@@ -52,3 +52,4 @@ Maintenance:
 - Always ask the user to validate the work before creating pull requests.
 - `docs/` contains the project documentation.
 - When performing discovery tasks. Discoveries that can be useful in the future should be documented.
+- Do not commit or push any game asset (dlls, extracted javascript, game data files). Such content is copyrighted.
