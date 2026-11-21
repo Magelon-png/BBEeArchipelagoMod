@@ -1,31 +1,37 @@
 # STATUS
 
-_Last updated: 2026-11-21 — issue #2 completed (Breed mode detection)_
+_Last updated: 2026-11-21 — issue #6 completed (save isolation discovery)_
 
 ## Now
 
-**Issue #2 — Discovery: detect when the player enters Breed mode → DONE.**
+**Issue #6 — save isolation: discovery validated → DONE (awaiting issue closure).**
 
-Deliverable: [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-breed-mode-detection.md)
+Deliverable: [`docs/discovery/06-save-isolation.md`](docs/discovery/06-save-isolation.md)
+— save format/paths, the path choke point, isolation strategy, failure modes and runtime
+verification.
 
-- Answer: gate on `GamePlay.BattleContextBase.BattleJsClass ==
-  "GamePlay/Battle/BattleBreed"`, observed via a Harmony postfix on
-  `SceneFight.CreateBattleBase(BattleContextBase)`; clear on `SceneFight.Exit` /
-  `SceneFight.OnDestroy`.
-- Run scope (wider than battle scope) comes from the JS singleton
-  `BattleBreedRun.SilentInstance`.
-- Verified in-game for: main menu, fresh run, quit to lobby, restore from save.
-  Team/Co-op Breed were not runtime-verified (not unlocked) — static evidence only.
-- Awaiting user validation before the GitHub issue is closed (no git/GitHub actions
-  were taken, by request).
+The design was validated with a temporary MVP (two Harmony prefixes rewriting the relative
+save keys into `Ap/`). The POC was **removed from the code after validation**; the
+repository is back to the stub plugin and keeps only the discovery. The game is currently
+in vanilla state (plugin not installed).
+
+Both acceptance criteria were verified in-game:
+
+1. **Installed** → save-select showed 10 empty slots; the usual save was not listed; a new
+   run wrote `Ap/Save/1`; vanilla files stayed byte-identical.
+2. **DLL removed** → the usual save was listed and used again; `Ap/` stayed untouched.
+
+Implementation starts from the checklist in discovery 06 §6 as a separate issue.
 
 ## Next
 
-1. Validate discovery 02, then pick the next discovery issue. The best follow-ups:
-   - #6 — separate Archipelago saves from normal saves
+1. Validate the discoveries 02/06, then pick the next discovery issue:
    - #7 — detect when a zone is completed
    - #9 — detect when a run is completed successfully
-   All three build directly on the run lifecycle described in discovery 02.
+   Both build on the run lifecycle from discovery 02.
+2. Create the save-isolation implementation issue from discovery 06 §6: session sidecar
+   (`ap-session.json`), last-known-good copy, per-slot provenance, and a re-check of
+   `Ap/Save/Backup` after a normal exit.
 
 ## Later
 
@@ -42,6 +48,7 @@ Deliverable: [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-bre
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
+| Save format / isolation | `docs/discovery/06-save-isolation.md` |
 | Game IL2CPP assemblies | `dlls/` (151 dummies, metadata only, no method bodies) |
 | Decrypted game JS | `<game>/BepInEx/config/BBEntropyEffectMinimalRepro/js_dump/` (1,034 modules) |
 | Reference material | external `BBEntropyEffectPlugin` checkout — local path in `CONFIG.md` |
@@ -56,5 +63,8 @@ Deliverable: [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-bre
   behaviour.
 - `BattleJsClass` (`GamePlay.BattleContextBase`) is the game's own string enum of
   battle modes and is the cheapest reliable mode signal.
-- Puerts may run several environments (`JsEnv.jsEnvs`). In the verification session
+- Puerts may run several environments (`JsEnv.jsEnvs`). In the verification sessions
   only one of them exposed the game modules, so a JS probe must iterate all of them.
+- Save slot files have **no version field**; a corrupt/missing slot is treated as a new
+  save by `ServerModel.Load` after `ArchiveStrategy.ValidateArchive` had its chance to
+  restore a backup.

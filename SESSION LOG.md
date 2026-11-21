@@ -11,6 +11,119 @@ Rules:
 
 ---
 
+## 2026-11-21 — Issue #6: Save isolation MVP validated (POC removed)
+
+### Why an MVP in the main plugin instead of a probe
+
+The discovery had proven the mechanism on a throwaway probe, but not that the game's real
+login/save/reload flow behaves when the namespace is active. The acceptance criteria were
+about what the *player* sees, so the smallest production-shaped implementation was put in
+the actual plugin: two Harmony prefixes, one namespace constant, one config switch.
+
+The MVP deliberately does **not** include the sidecar, per-slot provenance or the
+last-known-good copy yet. It answers one question only: can the vanilla and AP save trees
+be made mutually invisible without breaking either? Anything that mutates progression
+must not be built on an unproven storage layer.
+
+### Result
+
+* Installed: all 10 save slots empty, new run wrote `Ap/Save/1`, vanilla files
+  byte-identical. `Settings/` still shared, as intended.
+* DLL removed: the usual save came back and the game wrote to it; `Ap/` untouched.
+* Both criteria confirmed by the user, not just by file inspection.
+
+### Decisions worth remembering
+
+1. **The mode is a boot-time config, not a runtime toggle.** The prefix is registered in
+   `BasePlugin.Load()`, before `TsConfigDataManager.Start` reads `PlayerData` and
+   `Save/CloudData`. A toggle would split in-memory state across two namespaces.
+2. **Bootstrap is lazy but deterministic.** The first path lookup calls
+   `TryGetAccountWritablePath("")` (never rewritten) and creates `Ap/Save`, `Ap/Backup`,
+   `Ap/ColdBackup`. This avoids composing the platform/account path in the mod and avoids
+   depending on `TryMake` semantics.
+3. **`Settings/` stays vanilla.** Only `Save/`, `Backup/`, `ColdBackup/`, `Debug/` and
+   `PlayerData` are rewritten. Settings are account-scoped but not progression.
+4. **The plugin was left uninstalled** after validation so the user's vanilla game works;
+   re-enabling is a DLL copy, which also makes the "installed vs removed" acceptance
+   trivial to reproduce.
+
+### The POC was removed from the code
+
+The MVP lived in `SaveIsolation.cs` plus the plugin wiring only long enough to run the
+acceptance test. It was deleted afterwards (the plugin is back to the stub and the csproj
+to its original references) so the repository stays at the discovery stage: the
+implementation gets its own issue and starts clean. The measured behaviour is preserved in
+discovery 06 §7.1, including the exact hook shape (§3.3) and bootstrap (§4.2), so the POC
+can be recreated from the document without re-running the investigation.
+
+The `<account>/Ap` tree created during the test was left on disk; it is inert while the
+plugin is not installed.
+
+### Follow-ups recorded in discovery 06 §6/§7.1
+
+Session sidecar, per-slot provenance, last-known-good copy, and a re-check of
+`Ap/Save/Backup` after a normal exit (the async cloud copy was missing once).
+
+## 2026-11-21 — Issue #6: Discovery — separate Archipelago saves
+
+### Why a namespace and not a reserved slot
+
+Reserving a vanilla slot (e.g. slot 10) would still expose the AP save to vanilla: the
+player can select it, overwrite it, delete it, or load it after disabling the mod. The
+goal is that neither side can even *see* the other, so the decision was to move the whole
+save tree to a different directory instead of sharing the slot table.
+
+The save system made this cheap: every path is produced by two static helpers
+(`AssetManagerBase.TryGetAccountWritablePath` / `TryMakeAccountWritablePath`) from a
+small set of relative keys (`Save/…`, `Backup/…`, `ColdBackup/…`, `Debug/…`,
+`PlayerData`, `Save/CloudData`). Prepending `Ap/` to those keys isolates slots, backups,
+cold backups and the active-slot marker in one place.
+
+### Why C# and not a JS patch
+
+`ArchiveEnv` (JS) builds the paths, but `TsConfigDataManager` (also JS) calls the same two
+C# statics, and `SettingsManager` calls them from C# before the JS environments are
+guaranteed to exist. A Harmony prefix installed in `BasePlugin.Load()` is active before
+the first lookup (verified) and is independent of the multi-`JsEnv` problem from issue
+#2. The prefix rewrites the *relative key* and lets the original run: it preserves the
+`false` result the method returns before the account is resolved, and avoids rebuilding
+platform-specific absolute paths.
+
+### Discoveries that shaped the design
+
+1. **The save has no version field.** It is a plain protobuf `DataSave`; compatibility
+   relies on merge-by-model-name and `Initialize()` for missing models. Renamed models
+   are silently dropped. The mod therefore records the game version in its own sidecar
+   and keeps a pre-update copy instead of pretending the game can detect a mismatch.
+2. **A corrupt slot is "a new save" to `ServerModel.Load`.** `ArchiveIO.LoadFromFile`
+   returns `null` on decode errors, so the game would start fresh and overwrite on the
+   next autosave. `ArchiveStrategy.ValidateArchive()` at login is the only guard; the AP
+   namespace inherits it but should not rely on it alone.
+3. **`PlayerData` holds `ActiveArchive` and lives outside the slot files.** Redirecting it
+   is required for the two modes to remember different active slots; the cost is that
+   AP mode has its own agreement/update-log state (shown once).
+4. **`Settings/` goes through the same helpers.** A blanket redirect would move user
+   settings too, and that key is resolved before the account is ready (returns `false`).
+   Hence an explicit allowlist.
+5. **Steam Auto-Cloud only tracks `Save/`.** AP saves under `Ap/` are local-only; this is
+   a deliberate trade-off (vanilla cloud safety) and must be in the user docs.
+6. **The game ships its own save↔JSON tooling** (`ArchiveDebug.DeserializeArchive` /
+   `SerializeArchive`) — future save experiments do not need a custom protobuf decoder.
+
+### Verification
+
+A throwaway probe (built outside the repo, removed afterwards) logged every path lookup
+and save write, decoded a real slot offline (LZ4 frame → `DataSave`, 30 models), and
+proved both hook variants with one-shot rewrites that never ran while the game was
+saving. Also confirmed that `TryGet` resolves paths that do not exist yet, so the rewrite
+works on a fresh namespace.
+
+### Not verified
+
+End-to-end AP-mode session (write, quit, reload) and the game's export/import service on
+an AP save. Both are listed as open items in the discovery's §7 and are implementation
+tasks, not blockers for the design.
+
 ## 2026-11-21 — Issue #2: Discovery — detect Breed mode
 
 ### Why discovery-first
