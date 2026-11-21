@@ -1,0 +1,54 @@
+# BBEeArchipelagoMod
+
+Archipelago implementation for Blazblue Entropy Effect
+
+## Preliminary project configuration
+
+The configuration of the project is stored in the `CONFIG.md` file. This file should never be commited, and its information is considered as sensitive information that should not be commited.
+
+When starting a conversation read the content of `CONFIG.md` and verify that the following information is present in it:
+
+1. The path to the game directory
+2. The path to the game's JavaScript files extracted.
+
+If not present, ask the user to provide the missing information and refuse to start until they are provided.
+
+If the JavaScript files are missing, propose the user to build and use the following project https://github.com/Magelon-png/BbEeExtractJsFiles to dump the JavaScript files.
+
+## Persistent session memory - TO READ WHEN STARTING A NEW SESSION
+
+This repository contains *its own versioned project memory* (Conversation memory is unreliable and can't replace those files).
+
+When:
+
+- Starting a new conversation
+- Starting a new session
+- Compacting a conversation with `/compact`
+- Clearing a conversation with `/clear`
+
+1. Read `STATUS.md` - *Where are we*: Now / next / Later + fast context retrieval
+2. Read `SESSION LOG.md` - *Project memory*: milestones, decision, rule changes, ...
+3. Act accordingly
+
+Maintenance:
+- **SESSION LOG.md**: 1 entry per milestone / github issue. Contains architecture decisions, design choices, discoveries, ... Explain the **why**, not the **what**. Do not add a log for each prompt in a conversation.
+- **STATUS.md**: Updated at the end of a session or before a commit.
+- Never include personal or sensitive information
+
+## Follow up => Github issues (source of truth for the plan)
+
+- Github repository https://github.com/Magelon-png/BBEeArchipelagoMod
+- Detailed description of the plan in issues and PRs
+- Atomic issues: 1 issue = 1 deliverable. Either done or not done. Do not deliver partial work.
+- Language: English
+
+## Workflow git
+
+- All pull requests on the source repository should target the `dev` branch
+- Never commit or push unless the user ask for it. This directive can be overridden if the user's AGENT.md contradicts it.
+
+## Project directives
+
+- Always ask the user to validate the work before creating pull requests.
+- `docs/` contains the project documentation.
+- When performing discovery tasks. Discoveries that can be useful in the future should be documented.
