@@ -11,6 +11,88 @@ Rules:
 
 ---
 
+## 2026-11-22 — Issue #21: DLC ownership is a real hard gate; `CheckActor` also leaks installed DLC
+
+### Result: the entitlement API is local and cheap
+
+DLC is not a separate account flag. `ContentUnlockUtil.CheckTag` handles
+`EResourceUnlockType.Dlc = 4` with
+`U.GetSingleton(csharp.SdkManager).IsDlcInstalled(BigInt(param))`. On Steam this is the
+Steamworks `BIsDlcInstalled` check, i.e. **owned and installed**; Steam has no owned-only
+query. `U.GetActorDLCId(actorId)` picks the per-platform id from `BaseActorConf`
+(`steamDlcId`, `wegameDlcId`, `nsDlcId`, `psDlcId`). A read-only in-game probe confirmed
+the four Steam ids and their install state, so the mod can do this check itself at the
+title screen without touching the save.
+
+### Mapping and enforcement
+
+The four PC DLC characters are Rachel `100401` (Steam `3085820`), Hazama `101401`
+(`3422870`), Bullet `102201` (`3681910`) and Naoto `103101` (`4212180`), each with a
+`DLC_*` content tag (`DLC_RC/HZ/BL/NT`) and a WeGame/Taptap twin. The Steam ids are real
+store apps (confirmed against the Steam store).
+
+`ModelPlayer.CheckActor` is the save-side enforcement: it grants any DLC actor whose
+content tag is unlocked and `needInit=true`, and deletes an owned actor whose tag is
+locked. If the deleted actor is the active Breed/Explore/Boss Rush actor, the run is
+cleared. `BreedDungeonEnter`, Boss Rush and Challenge then reject a locked actor with
+`EErrorCode.Dlclimit = 650`. The hero select refuses to spend `4001` on a DLC actor, but
+the `ApiResourceConvert` server handler has **no** DLC check, so a direct grant bypasses
+the UI and is revoked later.
+
+### Decision: block at connect, split YAML validation and runtime verification
+
+The AP server cannot see the player's store account, so the world cannot verify
+entitlement. The world can only validate a self-declared `dlc_owned` list at generation
+time and publish the included DLC characters in `slot_data`; the mod does the authoritative
+check before creating/loading the AP save. Default is a blocking IMGUI dialog plus a
+warning log, because a missing starting character makes the seed unplayable and a missing
+character item can make it unwinnable. Remediation: install the pack and restart, or
+regenerate without those characters.
+
+### Discovery: installed DLC auto-grants characters, which conflicts with AP items
+
+`CheckActor` grants every installed DLC character on login, independent of the AP item
+stream. That is vanilla behaviour (buying the pack should give the character), but it means
+installed DLC leaks characters into the AP pool unless #3 blocks the `needInit` grant or
+the seed excludes DLC characters. Conversely, an AP-granted DLC character is deleted at the
+next login if the pack is missing. #21 therefore supplies both the ownership check and a
+cross-issue constraint for #3/#5.
+
+### Trap: `lockByDlc` is not "DLC missing"
+
+`BattlePrepareUtil.GetBaseActorUnlockState` sets `lockByDlc` from `unlockType == Dlc`
+without calling `IsDlcInstalled`. It is true for every DLC actor until granted, even when
+the pack is installed. The missing-DLC signal is `ActorUtil.IsDlcLock(actorId)` (content
+tag) or `!SdkManager.IsDlcInstalled(GetActorDLCId(actorId))`. The probe showed exactly that
+on one screen: Rachel/Hazama/Bullet `lockByDlc=true` at the title but `isDlcLock=false`;
+Naoto both true after login.
+
+### Platform caveats
+
+Steam/WeGame/PS/Switch use `GetActorDLCId`; Taptap PC uses ids in `ContentUnlockConf` and
+`GetActorDLCId` does not handle it. Xbox PC has no per-actor DLC field: the
+`XBOXPC_Phy_BASE_NOT_INIT` tag has no DLC condition and may unlock the actor by itself.
+Mobile/Ohos bypass DLC conditions entirely (`IsOhos` short-circuit). `DLCIdToPlatformDLCIdConf`
+is console SKU metadata (`GREATACTGAMEDLC1`…), not PC ids. `IsDlcInstalled` is a generic
+platform licence check; it returned true for small ids that only exist in Switch rows, so
+only evaluate ids from platform-matched rows.
+
+### Verification
+
+A throwaway `BbEeDlcProbe` (read-only, outside the repo, removed) dumped the tables,
+`SdkManager` state and `IsDlcInstalled` results on Steam. Confirmed: Rachel/Hazama/Bullet
+installed, Naoto not; `DLC_NT` unlock false and `isDlcLock=true`; the save owned the three
+installed DLC characters and not Naoto; `DLCIdToPlatformDLCIdConf` has only console rows;
+`CheckShowDlcOurchaseBox=true`. Output stayed outside the repo.
+
+### Not verified
+
+WeGame/PS/Switch/Taptap entitlement, the Xbox PC tag path, a fresh save with a missing DLC,
+and the `Dlclimit` rejection end to end (it was reasoned from the code; the probe was
+read-only).
+
+---
+
 ## 2026-11-22 — Issue #19: the Breed loop is story-free; the character economy is the real conflict
 
 ### Result: story does not gate the Breed loop
