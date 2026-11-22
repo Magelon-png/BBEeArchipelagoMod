@@ -11,6 +11,170 @@ Rules:
 
 ---
 
+## 2026-11-22 — Issue #19: the Breed loop is story-free; the character economy is the real conflict
+
+### Result: story does not gate the Breed loop
+
+The issue assumed that modes, menus or systems could be locked behind story progress. In
+this build they are not. Runs, save slots, the character menu, the potential selection and
+the Normal/Master modes do not read quest or dialogue state. The only lobby locks on a
+fresh save are `F02R` (playable bounds on the newbie side), `F1_2Achievement` (a camera
+region) and `PlotFragmentLock` (story drop boxes). The run entrance, mode pedestal and prep
+teleporter are on the reachable side of `F02R`.
+
+Consequence: the V1 story bootstrap is **empty**. The only mandatory story bypass remains
+the tutorial skip (#4). This is a discovery result worth keeping: it removes a whole class
+of risky save writes from the implementation.
+
+### Decision: do not write quests or dialogues in the boot path
+
+`ModelQuest.HandIn` is the game's own completion path, but it grants the reward list. Ten
+quests award `Item 4001`, the Prototype Analyzer used to unlock characters. A story
+fast-forward would therefore hand out free character unlocks behind the AP item stream —
+exactly what #3/#5 must prevent.
+
+Other traps found:
+
+* `ModelQuest.QuestDebug`/`QuestOutput` are **empty stubs on PC**, so the GM "skip life"
+  button only marks dialogues; its quest loop is dead.
+* Setting a quest to `Finished` is not stable: `copyCorrectQuest` demotes it to
+  `InProgress` on the next login when its targets are unmet. `Reward` is stable.
+* Setting one late main quest to `Reward` makes `CheckQuestStatus` force-finish and
+  **hand-in** every earlier main quest on the next login (with rewards).
+* `FinishAllDialogue` is real but all-or-nothing: it marks all 312 rows (including console
+  content), loses `result`/counterpart/group data, and the force-mutex cleanup can delete
+  some entries.
+
+### LobbySwitchConfig is the only lobby gate, and two of its rows are dead
+
+The table has 12 PC rows. `LobbySwitchOpType.EnterBreedLock` and `HeatSystemUnlock` are
+supported by the code but never used, and `LockHeat` has no reader. Rows 104 and 107
+reference guide ids `BreedPrep1`/`HeatMenuOpen` that do not exist, so they never apply.
+The remaining rows gate `F02R`, the `F1_2Achievement` camera region, the ending door, a
+light and plot-fragment drops.
+
+The floor-2 elevator is separately gated by
+`Misc.lobbySceneMisc.elevator2fRequireTask = "8_3|8_4"` (quest 8 finished/rewarded). It is
+on the story side of the `F02R` clamp.
+
+### F02R is a newbie-side clamp; the run side is reachable
+
+`BattleLobbyLockSwitch` clamps the player to `x >= -9.5` while `F02R` is locked. The
+runtime geometry (tested save) puts the elevator at x ≈ -36.7 and the run switch, mode
+pedestal and prep teleporter at x ≈ 32 / 20 / 151. They are on the reachable side, and the
+clamp snaps a left-side avatar spot to -9.5 instead of stranding it. The `BoundsNewbie1`
+region itself is absent on the current lobby stage, so the clamp is what does the work.
+
+This is code + geometry evidence; a functional run-start test on a fresh AP save is still
+the acceptance check for the implementation issue.
+
+### The real conflict is the Prototype Analyzer economy
+
+Characters are not story unlocks and are not granted by quests/tasks:
+
+* character unlock is the prep-room hero select → `ApiResourceConvert` → `ChangeBaseActor`;
+* cost: `Item 4001` ×1 for default characters, `4091` for ICEY, `4092` for The Prisoner;
+* the four DLC characters are gated by DLC ownership (`unlockType=4`), and `CheckActor`
+  grants/revokes them from their content tags on login;
+* ten quests award `4001`; no quest or task reward grants a `BaseActor`; task rewards are
+  skins/decorations/music only;
+* the vanilla first character is quest 1's analyzer. `RecoverPlayerStatus` adds another
+  analyzer after quest 5 if the player has exactly one actor and none.
+
+The mod must intercept the conversion path and the analyzer sources, and #5 must supply the
+starting character. Potential lines are independent: the offer pool is the static
+`BaseActorPotentialConf` filtered by `preLabels`, with no story or account-level unlock
+state.
+
+### Modes and heat are record-derived
+
+`InitDungeonMode` re-adds Normal at every login and Master/Expert from the heat record;
+Expert requires max actor heat ≥ 50. `FixModeHeat` overwrites `modeMaxHeat[Master]` with
+the max actor heat at every login. `EXPERT_UNLOCK` is a task-visibility tag, not the
+expert-mode gate. This is #20's area, but it means a one-shot `modeMaxHeat` write would be
+lost.
+
+### No completed-save path
+
+`ServerModel.CreateInitDataSave` creates an empty save. `ArchiveStrategy.InheritArchive` /
+`ServerModel.Inherit` copy fields listed in `ArchiveInheritFields` (19 models, including
+characters and records) — it is the save "Inherit" action, not a story skip, and it would
+duplicate AP-controlled progression. `STPlayerBase.gameFinished`/`newGameRound` exist but
+have no reader.
+
+### Probe lesson: ContentUnlockUtil is its own export
+
+The first probe resolved `ContentUnlockUtil` as `U.ContentUnlockUtil` (undefined), the same
+mistake as discovery 04 §9.4. It also missed `Misc.lobbySceneMisc`. A second read-only run
+fixed both and added map geometry, `ResourceConvertConf` and the real
+`GetTotalBreedTimes()`. Lesson: when a table evaluation returns an empty object, check the
+module export path before trusting the result.
+
+### Verification
+
+Read-only probe (`BbEeStoryGateProbe`, removed): 14 tables, live state and gate replay in
+one session, plus a pre-login snapshot. No game state was written. The plugin folder is
+empty again. Details and numbers are in `docs/discovery/19-unlock-game-features.md` §4.
+
+### Not verified
+
+Fresh vanilla save (the user chose the existing-save probe), `FinishAllDialogue`, the
+`HandIn` cascade and console/Team paths were not executed; they are reasoned from the code.
+The fresh-save `F02R` reachability is code + geometry, not an end-to-end run start.
+
+### MVP validation: the fully open lobby works on a 0-run save
+
+After the discovery, the user asked for an MVP with three acceptance criteria: a new save,
+the tutorial skipped, and all features available on entering the lobby. The "minimal V1
+loop" variant (no story writes) would leave the station's story side locked, so the MVP
+implemented the **targeted-write** fallback instead and answered the stronger question.
+
+The throwaway `BbEeStoryFreeMvp` plugin patched `GuideManager.GetStatusFromServer` and, only
+when `normal_try_times === 0` (so an existing save is never touched):
+
+1. skipped the tutorial (discovery 04);
+2. wrote the main chain `[1,2,3,4,5,6,61,7,8]` plus side quest `2000` to `Reward`
+   **directly**, creating missing entries, never `Finished` and never `HandIn`;
+3. marked dialogue `30000` finished;
+4. refreshed the client quest DB with `QuestNetWorkHandler.GetQuests()`;
+5. granted Hibiki only if the save owned no actor (not exercised: the test save already
+   owned 3);
+6. patched `GuideUtils.GetTotalBreedTimes` to `max(1, value)` for the mode pedestal;
+7. let the autosave persist.
+
+Result on the 0-run save: `GuideNewbie 0→1`, quest 8/2000 `0→4`, dialogue 30000
+`false→true`, `GuideLockStatus.LockParts=[]`, `LockPlotFragment=false`,
+`GetTotalBreedTimes 0→1`, **`Item 4001` 0→0**, lobby `Test/Capital_F1_2`. The user
+confirmed the in-game acceptance (station open, run/prep, character select, potential
+selection, pedestal).
+
+### Why the MVP changed the implementation notes
+
+Two facts learned at runtime were not obvious from the discovery:
+
+1. **The client quest DB is stale at the seam.** `Login.OnLoginSuccess` calls
+   `QuestNetWorkHandler.GetQuests()` *before* `GuideManager.GetStatusFromServer()`, so a
+   quest write at the seam is invisible to `LobbySwitchConfig` until `GetQuests()` is
+   called again. Without it, `F02R`, the elevator and `F1_2Achievement` stay locked.
+2. **A server-side character grant does not update `DB.BaseActor`.** The change list
+   returned by `AddResource` must be applied with
+   `ResourceChange.RC.UpdateChanges(list)`, or the hero select still sees the actor as
+   fake.
+
+A POC bug worth remembering: `ManualSave` is an instance method, and the POC called it on
+the class (`saved=false`). The autosave still wrote slot 2, but the implementation must use
+`TsDataSaveManager.Instance.ManualSave()` (or `SaveData()`).
+
+`CheckQuestStatus` did not cascade because the chain was written in order to `Reward`; it
+skips quests already in `Reward`. No `HandIn` ran and no analyzer was granted. The pedestal
+only needed the `GetTotalBreedTimes` wrapper; no run record was faked.
+
+Caveats: the test slot was not character-empty, so the Hibiki branch remains to be tested;
+persistence across a relaunch was not explicitly re-checked (the save file was rewritten by
+autosave). The POC was removed and `BepInEx/plugins` is clean; evidence is outside the repo.
+
+---
+
 ## 2026-11-22 — Issue #4: The tutorial is the first guide, not a mode
 
 ### Decision: the tutorial flag is guide progress, not a tutorial record
