@@ -11,6 +11,75 @@ Rules:
 
 ---
 
+## 2026-11-22 — Issue #11: Potentials have no unlock flag; the offer list is the gate
+
+### Result: there is nothing to "unlock"
+
+The first assumption to test was that a potential has an unlock flag somewhere in the save.
+It does not. `BaseActorPotentialConf.unlockTotalCount` exists only in the protobuf schema,
+`new` is a content-version marker, `invalid` is static, and `potentialSelectList` is an
+"ever obtained" history used by the collection UI and completion tasks. Within a run, the
+only ownership is `FesActor.potentials`; between runs, nothing persists. AP must therefore
+own the potential unlock set. The AP client already keeps the received-item list, so no game
+save write is needed; the mod only has to expose that set to the server JS environment.
+
+### Decision: `(actorId, orderId)` is the line, and one item unlocks one line
+
+Every `orderId` group shares one potential name/icon, and the in-battle HUD groups owned
+potentials by `orderId[0]`. The table has 171 normal lines and 17 damage lines (`orderId 99`,
+"Potential Unleashed"). One item per **normal** line is the chosen granularity: 171 items,
+matching the game's own display unit. The damage lines are left as a separate policy
+question because `fillDamagePotential` uses them as an offer filler, not as a normal sampled
+row. Keeping vanilla `preLabels` inside a line preserves the rank sequence; 35 cross-line
+references need the world to unlock the prerequisite line (or the mod to add a closure), and
+6 `preLabels` are not potential ids and must be treated as satisfied.
+
+### Decision: filter the server candidate pool, not the UI
+
+`ModelBreedDungeon.refreshPotentialReward` builds `stageSelectRewards` via
+`OrderPotentialRandomGenerator.RandomAllOrderPotential`; the client only renders that list
+and sends back a card index. Hiding cards after build would leave the locked ids in the
+server list and a direct request could still select them. The recommended hook is a temporary
+`ActorPotentialPool` swap around `RandomAllOrderPotential` with a `finally` restore: it keeps
+the vanilla `preLabels`/fallback logic, and `CanPotentialRandom`, shop, rest-room and refresh
+all see the same pool. `fillDamagePotential` must be wrapped separately because it reads
+`ActorDamagePotential` and bypasses the pool entirely.
+
+### Discovery: the layout is fixed at three cards
+
+`BattleChoosePotential` binds the prefab's `ListPotential` children once; `GetIndexArray`
+supports 3, 2 and 1 rewards and the empty slots use the `ImgPotentialityPanel4` texture.
+Never pass 0 rewards: `ShowPotentialDetail` would index `GetStrategy(-1).bless[0]`. The server
+sample count is `Misc.potentialRandomMisc.potentialRandomCount = 3`, so the prefab matches the
+sampler. Empty unlocked pools are safe at the room/device level because `CanPotentialRandom`
+prevents the Skill reward from being generated.
+
+### Verification
+
+A throwaway `BbEePotentialProbe` (built outside the repo, removed afterwards) wrapped the
+sampler, `refreshPotentialReward`, `BattleChoosePotential` and `FesActorUtils.Generate`, and
+ran a read-only self-test that temporarily restricted Ragna's pool to one line.
+
+Runtime confirmed the important trap: with the pool restricted to Inferno Divider and no
+current potentials, the offer was `[5303,5340]` with `damageLeaked=true`; with `5303` owned
+it was `[5305,5334,5306]` and no damage row. A live Noel run had `potentials=[]`,
+`rewards=3`, `slots=3`, `locks=[0,0,0]`, and the UI logged trigger ids (`5502 -> 55021`)
+rather than potential ids. The full log is in discovery 11 §9.3.
+
+A second `BbEeForceDashPoc` replaced the Noel sampler result with `[5521,5522,5523]` (the
+three pre-free Dash rows); the live offer logged `rewards=[5521,5522,5523]` and
+`ui.set ... slots=3 ids=[5521,5522,5523]`. The visible cards were all Dash, proving that the
+server sampler is the point to control; the production filter still needs to exercise the
+temporary pool swap and AP line set, which the POC deliberately did not.
+
+### Not verified
+
+A live 2-card or 1-card window (only the sampler result was observed), a live offer after the
+AP filter is enforcing, ICEY/Prisoner `init` rows, and the Dead Cell/Explore/PvP/ICEY
+potential paths. They are implementation/acceptance tasks, not design blockers.
+
+---
+
 ## 2026-11-22 — Issue #3: A character unlock is a paid conversion; the client sees a mirror
 
 ### Result: one save model, two states
