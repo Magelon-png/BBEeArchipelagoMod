@@ -1,7 +1,8 @@
 Those are the milestones for the first version of the plugin.
 
 - Game mode supported: Breed (Individual runs)
-- Starting character: 3 options. Random, player chosen, default (Hibiki)
+- Starting character: 2 options. Random, player chosen (no vanilla default; the mod
+  grants the first character — see discovery 05)
 - Character sanity (DLC characters only when the pack is owned; missing
   packs block the seed at connect — see discovery 21)
 - Potential as items
