@@ -4,7 +4,7 @@ _Last updated: 2026-11-22 — issue #7 completed (zone-completion discovery)_
 
 ## Now
 
-**Issue #7 — zone completion: discovery done (awaiting issue closure).**
+**Issue #7 — zone completion: DONE (closed via PR #25).**
 
 Deliverable: [`docs/discovery/07-zone-completion.md`](docs/discovery/07-zone-completion.md)
 — zone definition, completion lifecycle, stable ids, idempotency, runtime verification.
