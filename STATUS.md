@@ -1,47 +1,62 @@
 # STATUS
 
-_Last updated: 2026-11-22 — issue #7 completed (zone-completion discovery)_
+_Last updated: 2026-11-22 — issue #4 completed (tutorial discovery)_
 
 ## Now
 
-**Issue #7 — zone completion: DONE (closed via PR #25).**
+**Issue #4 — tutorial handling: DONE (discovery).**
 
-Deliverable: [`docs/discovery/07-zone-completion.md`](docs/discovery/07-zone-completion.md)
-— zone definition, completion lifecycle, stable ids, idempotency, runtime verification.
+Deliverable: [`docs/discovery/04-tutorial-skip.md`](docs/discovery/04-tutorial-skip.md)
+— flags, storage, login gate, supported skip paths, compensations.
 
-Verified in two in-game sessions (Mai Natsume, Master dungeon `1002`):
+Key results (verified with a read-only in-game probe on an existing save and a write POC
+on a brand-new save):
 
-1. **Zone = run phase ("depth level").** Completion is
-   `BattleBreedRunBase.SilentInstance.curPhaseInfo.finished`.
-2. **The flag flips on the reward pick, not on the last-room kill.** The boss room ends
-   `roomFinished=true, roomRewarded=false` while `finished=false`; it flips only after
-   `RequestSelectBlessReward`. `RequestFinishStageData` alone never reports the
-   completion of a reward-gated depth.
-3. **The next phase scrubs the previous phase object** (`phaseIndex/theme/finished =
-   null`), so detection must happen at completion time.
-4. **No per-zone persistence exists.** `STBreedDungeonRecord` only stores per-dungeon and
-   per-actor aggregates; the mod must persist the AP check itself.
-5. **Zone count corrected to 6 per character.** `maxPhase` = 4 (Normal), 5 (Master), 6
-   (Expert) for PC single dungeons; the union is 6 depth zones (`zone_1`…`zone_6`).
-   `docs/V1 milestones.md` and discovery 07 §7.3 were corrected (the earlier "10 zones"
-   came from a pre-discovery guess). Zones 5/6 are gated by Master/Expert.
+1. **The tutorial is the first entry of the guide system, not a mode.** The flag is
+   `ModelTutorial.tutorialSteps["GuideNewbie"] = 1` in the slot save; the guide row is
+   `GuideOpen` id `BreedNewbie` (`progIndex = GuideNewbie`, `progValue = 1`).
+2. **`Login.enterLobbyAct91Plot` is the only PC trigger.** It runs after
+   `await GuideManager.GetStatusFromServer()` and after the save is loaded, so patching
+   `GuideManager.prototype.GetStatusFromServer` is the safe seam.
+3. **The vanilla skip is `BattleTutorial.SkipTutorial()`**: set `GuideNewbie=1`,
+   `NewbieTutorial=true`, and `TaskUtil.CheckTask(All, FinishNewbieTutorial, 1)`.
+4. **Only one compensation is real**: achievement `9101` (`FinishNewbieTutorial`). There
+   is no `TaskConf` row, `GuideOpenRewardConf` is empty, and `NewbieTutorial` has no
+   reader in this build.
+5. **Never post a partial progress map**: `ModelTutorial.FinishSteps` **replaces**
+   `tutorialSteps`, so use `SetAndSendGuideProg` (which posts all `CurProgs`).
+6. **The first Normal run still uses the newbie dungeon `1000`** while `stdTryTimes < 1`
+   — same as vanilla. Do not fake `stdTryTimes`.
+7. **The skip was validated end-to-end on a new save** (throwaway POC): `before=0 →
+   after=1`, `tutorialSteps.GuideNewbie=1`, `CurProgs.GuideNewbie=1`, the tutorial battle
+   was never created, user confirmed the lobby was reached. POC removed.
 
-The throwaway probe was removed and the game is back to a clean `BepInEx/plugins`.
+The read-only probe and the POC were both removed; `BepInEx/plugins` is clean again.
+
+## Done recently
+
+- **#7 — zone completion** (closed via PR #25): [`docs/discovery/07-zone-completion.md`](docs/discovery/07-zone-completion.md)
+  — zone = run phase, completion on `curPhaseInfo.finished`, 6 depth zones per character.
+- **#6 — save isolation** (discovery + MVP): [`docs/discovery/06-save-isolation.md`](docs/discovery/06-save-isolation.md)
+- **#2 — Breed mode detection** (discovery): [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-breed-mode-detection.md)
 
 ## Next
 
-1. Validate the discoveries 02/06/07, then pick the next discovery issue:
+1. Validate the discoveries 02/04/06/07, then pick the next discovery issue:
    - #9 — detect when a run is completed successfully
    - #8 — detect when a boss is defeated
    Both build on the run/phase lifecycle from discoveries 02 and 07.
 2. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
    baseline/adopt, poll fallback, AP-state dedupe (6 zones per character, depth 1–6).
+3. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
+   `GuideManager.GetStatusFromServer`, mirror `BattleTutorial.SkipTutorial`, grant
+   achievement 9101.
 
 ## Later
 
 - Character / potential application (#3, #11)
 - Victory condition (#10), DeathLink (#12), traps (#13), in-game UI (#14)
-- Tutorial handling (#4), Hibiki default unlock (#5)
+- Hibiki default unlock (#5)
 - Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
@@ -52,6 +67,7 @@ The throwaway probe was removed and the game is back to a clean `BepInEx/plugins
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
+| Tutorial flags / skip | `docs/discovery/04-tutorial-skip.md` |
 | Save format / isolation | `docs/discovery/06-save-isolation.md` |
 | Zone completion / phases | `docs/discovery/07-zone-completion.md` |
 | Game IL2CPP assemblies | `dlls/` (151 dummies, metadata only, no method bodies) |
