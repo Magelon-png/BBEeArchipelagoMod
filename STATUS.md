@@ -1,10 +1,55 @@
 # STATUS
 
-_Last updated: 2026-11-22 — issue #5 completed (no default character unlock)_
+_Last updated: 2026-11-22 — issue #3 completed (character unlock mechanics + in-game POC)_
 
 ## Now
 
-**Issue #5 — no character is unlocked by default: DONE (discovery + runtime MVP).**
+**Issue #3 — character unlocking is a paid conversion, not a story unlock: DONE (discovery + runtime POC).**
+
+Deliverable: [`docs/discovery/03-character-unlock.md`](docs/discovery/03-character-unlock.md)
+— persistence (server pack + client mirror), every `BaseActor` write path, the conversion
+rows, the grant API, the layered block strategy, the unlock side effects and a scoped
+potential-lines section.
+
+Key results (tables + JS + fresh AP save POC):
+
+1. **Ownership is one save model.** `ModelPlayerNewBaseActorPack.baseActorPack.dict[actorId]`
+   (`STBaseActor {id, timestamp}`); `BaseActorConf.unlocked = 1` is only a config flag. The
+   client reads a separate mirror, `DB.BaseActor`, filled by `RC.Init` at login and updated
+   by `RC.UpdateChanges`. A server grant is invisible to the hero select until the change
+   pack is applied.
+2. **The only player-facing unlock is a conversion.** Hero select →
+   `HandleApiResourceConvert` → `HandleStateLimitConvert` → `CostResource(370)` +
+   `AddResource(370, BaseActor)`. All 17 character rows are `StateLimit`, cost `4001` ×1
+   (or `4091`/`4092` for ICEY/Prisoner), `maxConvertNum = 1`, counted in
+   `extraState.resConvertState`. No quest/story/zone path grants an actor.
+3. **Grant API:** `AddResource(..., STResource{BaseActor, id, 1})` runs the vanilla
+   `ChangeBaseActor` with all side effects. At `Login` the response applies it; after login
+   call `GetChangePack()` then `RC.UpdateChanges(list)`. Duplicates are no-ops (`delta 0`,
+   no transfer list in this build).
+4. **Block at the handler and at `AddResource`.** `HandleApiResourceConvert.post` for any
+   conversion whose result contains a `BaseActor` (before cost/grant), plus a `BaseActor`
+   firewall gated by an AP allow flag (covers DLC `CheckActor`, remote unlock, GM/debug).
+   Keep `CostResource`, the `CheckActor` revoke branch and the #5 token firewall.
+5. **Side effects on PC:** `GetMbaseActor` has 0 task rows; `UnlockP0BaseActor` is task 3059
+   (ICEY linkage achievement, no reward); `UnlockMbaseActor` is quest 1006 (Mobile only);
+   Platinum's `BASEACTORUNLOCK_PT` grants its avatar/skin; 4 music tracks unlock at 5/8
+   owned non-special actors.
+6. **Potentials have no persistent unlock.** Static `BaseActorPotentialConf`, per-run offer
+   pool filtered by labels; the only persistent structure is the per-actor
+   `potentialSelectList` history. AP potential items need offer-pool interception or a
+   direct in-run grant — separate issue.
+7. **Runtime result (fresh `Ap/` save):** the unblocked conversion unlocked `100101`
+   server-side while `DB.BaseActor` stayed at 3 (the split is real); the blocked conversion
+   of `102901` returned an error with the token untouched; the AP grant of `103701` produced
+   `db=4`, `fake103701=owned`, task 3059 `1→2`; the duplicate stayed at one actor; the
+   persisted save owns `100101/100401/101401/102201/103701`, `4001 = 1`, and
+   `resConvertState[100101] = 1`. Vanilla `Save/` untouched.
+
+The POC (`BbEeCharacterUnlockPoc`) was removed; `BepInEx/plugins` is empty again. The test
+save tree is `Ap.issue3-test-20261122` outside the repo.
+
+### Previously — issue #5: no character is unlocked by default (DONE)
 
 Deliverable: [`docs/discovery/05-default-character-unlock.md`](docs/discovery/05-default-character-unlock.md)
 — the corrected starting state, every character/currency source, the enforcement design and
@@ -105,6 +150,9 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#3 — character unlock mechanics** (discovery + runtime POC): [`docs/discovery/03-character-unlock.md`](docs/discovery/03-character-unlock.md)
+  — server pack vs `DB.BaseActor`, the `StateLimit` conversion table, `ChangeBaseActor`
+  grant API, handler + `AddResource` block, unlock side effects, potential-line notes.
 - **#5 — no default character** (discovery + runtime MVP): [`docs/discovery/05-default-character-unlock.md`](docs/discovery/05-default-character-unlock.md)
   — zero owned actors, quest 1's token, DLC auto-grant, `AddResource` firewall and AP
   starting-character grant.
@@ -123,7 +171,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/04/05/06/07/19/21, then pick the next discovery issue:
+1. Validate the discoveries 02/03/04/05/06/07/19/21, then pick the next discovery issue:
    - #9 — detect when a run is completed successfully
    - #8 — detect when a boss is defeated
    Both build on the run/phase lifecycle from discoveries 02 and 07.
@@ -136,13 +184,17 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
    minimal vs fully-open variant, tutorial skip, targeted quest/dialogue writes,
    `GetQuests` refresh, starting character + `RC.UpdateChanges`, pedestal patch,
    `ManualSave`, and fresh-save acceptance (coordinate with #3/#5/#20/#21).
-5. Create the default-character implementation issue from discovery 05 §9: `AddResource`
-   firewall, `Login` currency cleanup + starting grant, `ApiResourceConvert` block, DLC
-   cross-check and existing-save adoption (coordinate with #3/#21).
+5. Create the character-application implementation issue from discoveries 03 §12 and
+   05 §9: conversion handler block + status patch, `BaseActor` firewall with an AP allow
+   flag, token firewall + login cleanup, starting-character grant, item-receipt grant with
+   `GetChangePack`/`RC.UpdateChanges`, DLC cross-check and existing-save adoption
+   (coordinate with #5/#21/#22).
+6. Create the potential-line implementation issue from discovery 03 §8: offer-pool
+   interception (`RandomAllOrderPotential`) or direct in-run grant, with the
+   `UpdatePotentialRecord` side effects (coordinate with #23).
 
 ## Later
 
-- Character / potential application (#3, #11)
 - DLC validation at connect + `slot_data` contract (#21 implementation)
 - Victory condition (#10), DeathLink (#12), traps (#13), in-game UI (#14)
 - Save-isolation implementation from discovery 06 §6
@@ -155,6 +207,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
+| Character unlock / persistence / blocking | `docs/discovery/03-character-unlock.md` |
 | Default character / starting character | `docs/discovery/05-default-character-unlock.md` |
 | Tutorial flags / skip | `docs/discovery/04-tutorial-skip.md` |
 | Save format / isolation | `docs/discovery/06-save-isolation.md` |
@@ -190,6 +243,13 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 - Characters are unlocked with `Item 4001`/`4091`/`4092` in the prep-room hero select, not
   by story flags; `CheckActor` re-derives DLC actors on login, **auto-grants** installed DLC
   characters and **revokes** them (and clears their active run) when the pack is missing.
+- Ownership is `ModelPlayerNewBaseActorPack.baseActorPack.dict[actorId]`; `DB.BaseActor` is a
+  separate client mirror filled by `RC.Init` and updated by `RC.UpdateChanges`. The hero
+  select reads `DB.BaseActor`, so a server grant needs the change pack applied.
+- The conversion is `HandleApiResourceConvert` → `HandleStateLimitConvert` (17 character rows,
+  `4001` ×1 or `4091`/`4092`, `maxConvertNum = 1`). Block it at the handler; pair it with a
+  `BaseActor` firewall at `ModelPlayer.AddResource` (AP allow flag) so DLC/remote/GM grants
+  cannot leak either.
 - A fresh PC save owns **no character**: `PlayerInitRes` has no active `BaseActor` row. The
   tutorial Hibiki (`102901`) is a fixed `HeroID`, not an owned actor. The "1 token at start"
   is quest 1's `Item 4001` ×1, handed in by the intro sequence; `PlayerInitRes` only
