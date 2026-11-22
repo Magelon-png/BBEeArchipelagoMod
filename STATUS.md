@@ -1,40 +1,60 @@
 # STATUS
 
-_Last updated: 2026-11-22 — issue #4 completed (tutorial discovery)_
+_Last updated: 2026-11-22 — issue #19 completed and validated by a 0-run-save MVP_
 
 ## Now
 
-**Issue #4 — tutorial handling: DONE (discovery).**
+**Issue #19 — unlock game features without story progress: DONE (discovery + MVP validated).**
 
-Deliverable: [`docs/discovery/04-tutorial-skip.md`](docs/discovery/04-tutorial-skip.md)
-— flags, storage, login gate, supported skip paths, compensations.
+Deliverable: [`docs/discovery/19-unlock-game-features.md`](docs/discovery/19-unlock-game-features.md)
+— gate inventory, lobby table, quest/dialogue traps, character economy audit, re-derive
+matrix, validation results and implementation checklist.
 
-Key results (verified with a read-only in-game probe on an existing save and a write POC
-on a brand-new save):
+Key results (static analysis + read-only probe + write MVP):
 
-1. **The tutorial is the first entry of the guide system, not a mode.** The flag is
-   `ModelTutorial.tutorialSteps["GuideNewbie"] = 1` in the slot save; the guide row is
-   `GuideOpen` id `BreedNewbie` (`progIndex = GuideNewbie`, `progValue = 1`).
-2. **`Login.enterLobbyAct91Plot` is the only PC trigger.** It runs after
-   `await GuideManager.GetStatusFromServer()` and after the save is loaded, so patching
-   `GuideManager.prototype.GetStatusFromServer` is the safe seam.
-3. **The vanilla skip is `BattleTutorial.SkipTutorial()`**: set `GuideNewbie=1`,
-   `NewbieTutorial=true`, and `TaskUtil.CheckTask(All, FinishNewbieTutorial, 1)`.
-4. **Only one compensation is real**: achievement `9101` (`FinishNewbieTutorial`). There
-   is no `TaskConf` row, `GuideOpenRewardConf` is empty, and `NewbieTutorial` has no
-   reader in this build.
-5. **Never post a partial progress map**: `ModelTutorial.FinishSteps` **replaces**
-   `tutorialSteps`, so use `SetAndSendGuideProg` (which posts all `CurProgs`).
-6. **The first Normal run still uses the newbie dungeon `1000`** while `stdTryTimes < 1`
-   — same as vanilla. Do not fake `stdTryTimes`.
-7. **The skip was validated end-to-end on a new save** (throwaway POC): `before=0 →
-   after=1`, `tutorialSteps.GuideNewbie=1`, `CurProgs.GuideNewbie=1`, the tutorial battle
-   was never created, user confirmed the lobby was reached. POC removed.
+1. **The Breed loop needs no story unlock.** Runs, save slots, the character menu, the
+   potential selection and Normal/Master modes do not read quest or dialogue state. The
+   only fresh-save lobby locks are `F02R` (newbie-side bounds), `F1_2Achievement` (camera
+   region) and `PlotFragmentLock` (story boxes). The run entrance, mode pedestal and prep
+   teleporter are on the reachable side of the `F02R` clamp (x ≥ -9.5; they are at
+   x ≈ 32/20/151).
+2. **The fully open lobby variant was validated.** On a 0-run save the MVP skipped the
+   tutorial, wrote the main chain 1–8/61 plus quest 2000 as `Reward` **directly** (no
+   `HandIn`), finished dialogue 30000, refreshed the client quest DB, patched the pedestal
+   gate, and reached `LockParts=[]`, `LockPlotFragment=false`. The user confirmed the
+   station, run/prep, character selection, potential selection and pedestal worked.
+3. **No AP item was granted.** `Item 4001` stayed 0; the MVP did not hand out analyzers or
+   story rewards. The test save already owned 3 actors (not character-empty), so the
+   Hibiki-grant branch was not exercised.
+4. **The real conflict is the character economy.** Characters are bought with
+   `Item 4001` (default), `4091` (ICEY) or `4092` (Prisoner) via the prep-room
+   `ApiResourceConvert` path. Ten quests award `4001`; no quest/task reward grants a
+   `BaseActor`. #5 must supply the starting character and #3 must block the conversion.
+5. **`LobbySwitchConfig` has 12 PC rows**; two are dead (missing guide ids), and
+   `EnterBreedLock`/`HeatSystemUnlock`/`LockHeat` are unused. The floor-2 elevator is gated
+   by `elevator2fRequireTask = "8_3|8_4"` (quest 8).
+6. **Quest flags are fragile**: `Finished` is demoted on load if targets are unmet;
+   `CheckQuestStatus` auto-hand-ins earlier main quests; `QuestDebug` is a no-op on PC;
+   `FinishAllDialogue` is all-or-nothing. The MVP avoided the cascade by writing the chain
+   in order to `Reward`.
+7. **Boot-time implementation traps**: the client quest DB is fetched before
+   `GetStatusFromServer` (call `QuestNetWorkHandler.GetQuests()` after writes);
+   `ManualSave` is `TsDataSaveManager.Instance.ManualSave()` (not the class); a
+   server-side character grant needs `ResourceChange.RC.UpdateChanges`; the pedestal needs
+   the `GetTotalBreedTimes` patch, not a fake run record.
+8. **No completed-save path**: `CreateInitDataSave` is empty; `InheritArchive` copies
+   progression (including characters); `gameFinished`/`newGameRound` are dead fields.
 
-The read-only probe and the POC were both removed; `BepInEx/plugins` is clean again.
+The MVP and probe were removed; `BepInEx/plugins` is clean again. Persistence across a
+relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#19 — story-free unlock** (discovery + MVP): [`docs/discovery/19-unlock-game-features.md`](docs/discovery/19-unlock-game-features.md)
+  — Breed loop is story-free; fully open lobby validated with targeted `Reward` writes;
+  character-currency audit.
+- **#4 — tutorial handling** (discovery): [`docs/discovery/04-tutorial-skip.md`](docs/discovery/04-tutorial-skip.md)
+  — flags, login gate, supported skip, achievement 9101.
 - **#7 — zone completion** (closed via PR #25): [`docs/discovery/07-zone-completion.md`](docs/discovery/07-zone-completion.md)
   — zone = run phase, completion on `curPhaseInfo.finished`, 6 depth zones per character.
 - **#6 — save isolation** (discovery + MVP): [`docs/discovery/06-save-isolation.md`](docs/discovery/06-save-isolation.md)
@@ -42,7 +62,7 @@ The read-only probe and the POC were both removed; `BepInEx/plugins` is clean ag
 
 ## Next
 
-1. Validate the discoveries 02/04/06/07, then pick the next discovery issue:
+1. Validate the discoveries 02/04/06/07/19, then pick the next discovery issue:
    - #9 — detect when a run is completed successfully
    - #8 — detect when a boss is defeated
    Both build on the run/phase lifecycle from discoveries 02 and 07.
@@ -51,6 +71,10 @@ The read-only probe and the POC were both removed; `BepInEx/plugins` is clean ag
 3. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
    `GuideManager.GetStatusFromServer`, mirror `BattleTutorial.SkipTutorial`, grant
    achievement 9101.
+4. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
+   minimal vs fully-open variant, tutorial skip, targeted quest/dialogue writes,
+   `GetQuests` refresh, starting character + `RC.UpdateChanges`, pedestal patch,
+   `ManualSave`, and fresh-save acceptance (coordinate with #3/#5/#20/#21).
 
 ## Later
 
@@ -70,6 +94,7 @@ The read-only probe and the POC were both removed; `BepInEx/plugins` is clean ag
 | Tutorial flags / skip | `docs/discovery/04-tutorial-skip.md` |
 | Save format / isolation | `docs/discovery/06-save-isolation.md` |
 | Zone completion / phases | `docs/discovery/07-zone-completion.md` |
+| Story-free unlock / character economy | `docs/discovery/19-unlock-game-features.md` |
 | Game IL2CPP assemblies | `dlls/` (151 dummies, metadata only, no method bodies) |
 | Decrypted game JS | `<game>/BepInEx/config/BBEntropyEffectMinimalRepro/js_dump/` (1,034 modules) |
 | Reference material | external `BBEntropyEffectPlugin` checkout — local path in `CONFIG.md` |
@@ -94,3 +119,15 @@ The read-only probe and the POC were both removed; `BepInEx/plugins` is clean ag
   phase opens.
 - `BattleBreedRunUtil` is a **named export** (`exports.BattleBreedRunUtil`), not a
   default export; a JS wrapper that resolves `.default` silently does nothing.
+- Lobby gating is data-driven (`LobbySwitchConfig` → `GuideUtils.GetGuideLockStatus` →
+  `BattleLobbyLockSwitch`); `EnterBreedLock`/`HeatSystemUnlock` are unused in this build.
+- Characters are unlocked with `Item 4001`/`4091`/`4092` in the prep-room hero select, not
+  by story flags; `CheckActor` re-derives DLC actors on login and can revoke them.
+- Quest `Reward` is stable across login; quest `Finished` can be demoted, and
+  `CheckQuestStatus` auto-hand-ins earlier main quests (with rewards). Write the chain in
+  order to `Reward` to avoid the cascade.
+- At the `GetStatusFromServer` seam the client quest DB is already loaded: after a quest
+  write, call `QuestNetWorkHandler.GetQuests()` before the lobby is created.
+- `TsDataSaveManager.ManualSave` is an instance method (`Instance.ManualSave()`); a
+  server-side character grant needs `ResourceChange.RC.UpdateChanges(list)` for
+  `DB.BaseActor`; the mode pedestal needs the `GuideUtils.GetTotalBreedTimes` gate patch.
