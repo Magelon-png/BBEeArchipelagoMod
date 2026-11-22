@@ -46,6 +46,7 @@ Maintenance:
 
 - All pull requests on the source repository should target the `dev` branch
 - Never commit or push unless the user ask for it. This directive can be overridden if the user's AGENT.md contradicts it.
+- All PRs and commits assisted by a coding agent should be signed with the fact that a coding agent was involved, along the model used by the coding agent.
 
 ## Project directives
 
