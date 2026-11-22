@@ -11,7 +11,89 @@ Rules:
 
 ---
 
-## 2026-11-22 — Issue #5: There is no default character; the "Hibiki unlock" was the tutorial
+## 2026-11-22 — Issue #3: A character unlock is a paid conversion; the client sees a mirror
+
+### Result: one save model, two states
+
+Ownership is a single key in `ModelPlayerNewBaseActorPack.baseActorPack.dict`
+(`STBaseActor {id, timestamp}`). The UI never reads that model: it reads `DB.BaseActor`, a
+client mirror that `RC.Init` builds from the login response and `RC.UpdateChanges` updates
+from change packs. The runtime POC made the split visible: a vanilla conversion applied
+through the handler put `100101` in the server pack while `DB.BaseActor` still had 3 entries
+and `100101` stayed `fake` in the hero-select seed. The save persisted `100101` anyway.
+This is the reason discovery 19's warning about `RC.UpdateChanges` exists, and the reason the
+AP grant helper must apply the change pack explicitly after login.
+
+The `unlockType`-based skin helpers (`CheckAvatarSkinRecordWithBaseActorUnlock*`) are dead in
+this build; PC goes through `ContentUnlockConf` tags.
+
+### Decision: block the conversion handler, not the UI
+
+The hero select's `CheckCanUnlock`/`CheckHeroCanUnlock` are display helpers. The server
+handler performs no ownership or DLC check and is reachable directly. Blocking
+`HandleApiResourceConvert.prototype.post` for any conversion whose result contains a
+`BaseActor` stops the cost and the grant in one place and still returns a normal error to the
+UI. The UI check stays as a convenience only; `HandleApiResourceConvertStatus` can be patched
+to report `ok=false` for polish.
+
+The alternative — hiding the unlock button — was rejected: the request is a plain local API
+call, and discovery 21 already showed the UI is not a server-side gate.
+
+### Decision: firewall `AddResource` with an allow flag, not a reason
+
+`CheckActor` (installed DLC), `HandleApiRemoteUnlockBaseActor` (`RemoteServer`) and the GM
+skip helpers (`Gm`) all reach `AddResource` with different reasons. Filtering a specific
+reason would leave the others open; a module-level `__apActorGrant` flag around the mod's own
+grant covers every non-AP path and keeps the `CheckActor` revoke branch, `CostResource` and
+the conversion's legitimate side effects untouched. The runtime duplicate test also showed
+that `ChangeBaseActor` already ignores an existing actor (`delta = 0`, no `transfer` list in
+this build), so the AP layer only needs its own dedupe for UI noise.
+
+The token firewall and login cleanup from discovery 05 remain necessary: without them the
+hero select has something to spend even if the conversion fails.
+
+### Discovery: the "StateLimit" row is a persistent one-time purchase
+
+All 17 character rows in `ResourceConvertConf` are `StateLimit` with `maxConvertNum = 1`;
+`HandleStateLimitConvert` counts conversions in `extraState.resConvertState[actorId].callNum`
+and the saved slot keeps that count (the POC saved `100101: 1`). The AP grant bypasses the
+counter, so it must not rely on it for idempotency — check `GetBaseActorCount` instead.
+
+### Discovery: the unlock side effects are small on PC, but real
+
+`ChangeBaseActor` fires four side-effect calls. On PC: `GetMbaseActor` has no task rows;
+`UnlockP0BaseActor` matches only task 3059 (ICEY, linkage achievement, no reward — observed
+`1 → 2` at runtime); `UnlockMbaseActor` matches only the Mobile quest 1006; owning Platinum
+grants its `BASEACTORUNLOCK_PT` avatar/skin; 4 music tracks unlock at 5/8 owned non-special
+actors. An AP grant should keep these side effects, because they are the vanilla behaviour.
+
+### Decision: potentials are a separate problem
+
+There is no persistent potential unlock. The offer pool is the static
+`BaseActorPotentialConf`, filtered per run by the run's own labels; the only persistent
+structure is the per-actor "ever obtained" history, used for UI history and completion
+tasks. An AP potential item cannot set a flag — it must intercept the offer pool or grant
+into the active run — so it gets its own implementation issue instead of widening #3.
+
+### Verification
+
+A throwaway `BbEeCharacterUnlockPoc` (built outside the repo, removed afterwards) used the
+`Ap/` namespace and a one-shot test at `GuideManager.GetStatusFromServer`, after `RC.Init`:
+A) vanilla conversion of `100101` with the block off — server unlock, client mirror
+unchanged; B) vanilla conversion of `102901` with the block on — refused, token intact;
+C) AP-style grant of `103701` — `db=4`, `fake103701=owned`, task 3059 `1→2`; D) duplicate —
+`delta 0`, one actor. The persisted `Ap/Save/1` held
+`100101/100401/101401/102201/103701`, `4001 = 1` and `resConvertState[100101] = 1`; the
+vanilla `Save/` files were untouched. The test tree is `Ap.issue3-test-20261122`.
+
+### Not verified
+
+A real UI click on the unlock button, a DLC AP character grant, the 5/8 music threshold at
+runtime, Platinum's avatar/skin at runtime, non-Steam platforms, and the AP item receipt
+itself (no client yet, #22). All are implementation/acceptance tasks, not design blockers.
+
+---
+
 
 ### Result: the corrected starting state
 
