@@ -55,3 +55,7 @@ Maintenance:
 - `docs/` contains the project documentation.
 - When performing discovery tasks. Discoveries that can be useful in the future should be documented.
 - Do not commit or push any game asset (dlls, extracted javascript, game data files). Such content is copyrighted.
+
+## Development directives
+
+- When you need the user to test the plugin, provide the user with instructions. Never launch the game by yourself.
