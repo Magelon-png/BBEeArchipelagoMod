@@ -11,6 +11,54 @@ Rules:
 
 ---
 
+## 2026-11-22 — Issue #7: Zone completion is a run phase, not a save record
+
+### Decision: "zone" = run phase (depth level)
+
+The game has no "zone" concept. A Breed run is a sequence of phases ("depth levels"),
+each with a theme, rooms and a boss. The player-facing UI literally says
+`Depth Level-NN`. The V1 plan's "10 zones per character" was a pre-discovery guess and
+did not match the game: a single run has `maxPhase` 4 (Normal), 5 (Master) or 6 (Expert),
+so the union is **6 depth zones per character**. We corrected the V1 milestone to 6 and
+use `phaseIndex` (1–6) as the zone id; the theme stays metadata. Zones 5 and 6 are
+gated by Master and Expert respectively.
+
+### Decision: completion is detected on the reward, not on the boss kill
+
+The first probe session showed the phase flag going from
+`roomFinished=true, roomRewarded=false, finished=false` to `finished=true` only after the
+reward was picked. `RequestFinishStageData` never reports `phaseFinished` for a
+reward-gated last room, because the server only sets it once the room is `rewarded`.
+Wrapping only the room-finish call would therefore miss every depth whose boss offers a
+reward — which is all of them in practice. The recommended hooks are
+`RequestFinishStageData` **and** `RequestSelectBlessReward`, with
+`RequestEnterNextPhase` as a confirmation edge.
+
+### Decision: no save-based reconstruction
+
+`STBreedDungeonRecord` only keeps per-dungeon and per-actor aggregates. There is no
+"character X cleared depth N" entry, and the previous phase object is scrubbed
+(`phaseIndex/theme/finished = null`) as soon as the next phase opens. This killed the
+alternative design of reading completion from the save after the fact; the mod must
+persist the AP check itself and reconcile only by adoption at run entry.
+
+### Verification lesson: named vs default JS exports
+
+The first probe resolved `BattleBreedRunUtil` as `module.default`, but the module exports
+it as a named symbol (`exports.BattleBreedRunUtil`). The wrappers silently did not install
+(`patch: ok:FinishStageData,Quit`), which is why a probe must log the list of wrappers it
+actually installed, not just "patch installed". The corrected probe verified the exact
+order: `ServerGetReward` → `SelectReward` (client flag flips) → `ServerEnterPhase` →
+`EnterNextPhase`, and confirmed that death (`Quit(mode=2)`) produces no completion.
+
+### Not verified
+
+Restore adoption (run reloaded with an already-finished current phase), the final depth
+(`Quit(WinQuit)` / `Phase6FinalQuit`), and Team/Co-op exclusion remain reasoned from code
+only. They are listed as open items in the discovery's §10.
+
+---
+
 ## 2026-11-21 — Issue #6: Save isolation MVP validated (POC removed)
 
 ### Why an MVP in the main plugin instead of a probe

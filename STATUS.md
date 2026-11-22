@@ -1,44 +1,48 @@
 # STATUS
 
-_Last updated: 2026-11-21 — issue #6 completed (save isolation discovery)_
+_Last updated: 2026-11-22 — issue #7 completed (zone-completion discovery)_
 
 ## Now
 
-**Issue #6 — save isolation: discovery validated → DONE (awaiting issue closure).**
+**Issue #7 — zone completion: discovery done (awaiting issue closure).**
 
-Deliverable: [`docs/discovery/06-save-isolation.md`](docs/discovery/06-save-isolation.md)
-— save format/paths, the path choke point, isolation strategy, failure modes and runtime
-verification.
+Deliverable: [`docs/discovery/07-zone-completion.md`](docs/discovery/07-zone-completion.md)
+— zone definition, completion lifecycle, stable ids, idempotency, runtime verification.
 
-The design was validated with a temporary MVP (two Harmony prefixes rewriting the relative
-save keys into `Ap/`). The POC was **removed from the code after validation**; the
-repository is back to the stub plugin and keeps only the discovery. The game is currently
-in vanilla state (plugin not installed).
+Verified in two in-game sessions (Mai Natsume, Master dungeon `1002`):
 
-Both acceptance criteria were verified in-game:
+1. **Zone = run phase ("depth level").** Completion is
+   `BattleBreedRunBase.SilentInstance.curPhaseInfo.finished`.
+2. **The flag flips on the reward pick, not on the last-room kill.** The boss room ends
+   `roomFinished=true, roomRewarded=false` while `finished=false`; it flips only after
+   `RequestSelectBlessReward`. `RequestFinishStageData` alone never reports the
+   completion of a reward-gated depth.
+3. **The next phase scrubs the previous phase object** (`phaseIndex/theme/finished =
+   null`), so detection must happen at completion time.
+4. **No per-zone persistence exists.** `STBreedDungeonRecord` only stores per-dungeon and
+   per-actor aggregates; the mod must persist the AP check itself.
+5. **Zone count corrected to 6 per character.** `maxPhase` = 4 (Normal), 5 (Master), 6
+   (Expert) for PC single dungeons; the union is 6 depth zones (`zone_1`…`zone_6`).
+   `docs/V1 milestones.md` and discovery 07 §7.3 were corrected (the earlier "10 zones"
+   came from a pre-discovery guess). Zones 5/6 are gated by Master/Expert.
 
-1. **Installed** → save-select showed 10 empty slots; the usual save was not listed; a new
-   run wrote `Ap/Save/1`; vanilla files stayed byte-identical.
-2. **DLL removed** → the usual save was listed and used again; `Ap/` stayed untouched.
-
-Implementation starts from the checklist in discovery 06 §6 as a separate issue.
+The throwaway probe was removed and the game is back to a clean `BepInEx/plugins`.
 
 ## Next
 
-1. Validate the discoveries 02/06, then pick the next discovery issue:
-   - #7 — detect when a zone is completed
+1. Validate the discoveries 02/06/07, then pick the next discovery issue:
    - #9 — detect when a run is completed successfully
-   Both build on the run lifecycle from discovery 02.
-2. Create the save-isolation implementation issue from discovery 06 §6: session sidecar
-   (`ap-session.json`), last-known-good copy, per-slot provenance, and a re-check of
-   `Ap/Save/Backup` after a normal exit.
+   - #8 — detect when a boss is defeated
+   Both build on the run/phase lifecycle from discoveries 02 and 07.
+2. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
+   baseline/adopt, poll fallback, AP-state dedupe (6 zones per character, depth 1–6).
 
 ## Later
 
-- Character / potential item application (#3, #11)
-- Boss detection (#8), victory condition (#10)
-- DeathLink (#12), traps (#13), in-game UI (#14)
+- Character / potential application (#3, #11)
+- Victory condition (#10), DeathLink (#12), traps (#13), in-game UI (#14)
 - Tutorial handling (#4), Hibiki default unlock (#5)
+- Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
 
@@ -49,6 +53,7 @@ Implementation starts from the checklist in discovery 06 §6 as a separate issue
 | V1 scope | `docs/V1 milestones.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
 | Save format / isolation | `docs/discovery/06-save-isolation.md` |
+| Zone completion / phases | `docs/discovery/07-zone-completion.md` |
 | Game IL2CPP assemblies | `dlls/` (151 dummies, metadata only, no method bodies) |
 | Decrypted game JS | `<game>/BepInEx/config/BBEntropyEffectMinimalRepro/js_dump/` (1,034 modules) |
 | Reference material | external `BBEntropyEffectPlugin` checkout — local path in `CONFIG.md` |
@@ -68,3 +73,8 @@ Implementation starts from the checklist in discovery 06 §6 as a separate issue
 - Save slot files have **no version field**; a corrupt/missing slot is treated as a new
   save by `ServerModel.Load` after `ArchiveStrategy.ValidateArchive` had its chance to
   restore a backup.
+- A Breed run is a sequence of phases ("depth levels"); `phaseIndex` is the depth id and
+  `phase.finished` is the zone signal. Older phase objects are scrubbed when the next
+  phase opens.
+- `BattleBreedRunUtil` is a **named export** (`exports.BattleBreedRunUtil`), not a
+  default export; a JS wrapper that resolves `.default` silently does nothing.
