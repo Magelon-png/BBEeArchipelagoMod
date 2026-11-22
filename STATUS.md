@@ -1,48 +1,63 @@
 # STATUS
 
-_Last updated: 2026-11-22 — issue #21 completed (DLC entitlement discovery)_
+_Last updated: 2026-11-22 — issue #5 completed (no default character unlock)_
 
 ## Now
 
-**Issue #21 — DLC ownership and unusable characters: DONE (discovery, runtime-verified).**
+**Issue #5 — no character is unlocked by default: DONE (discovery + runtime MVP).**
+
+Deliverable: [`docs/discovery/05-default-character-unlock.md`](docs/discovery/05-default-character-unlock.md)
+— the corrected starting state, every character/currency source, the enforcement design and
+the POC results.
+
+Key results (table extraction + JS code + runtime POC on a fresh AP save):
+
+1. **No character is granted on a fresh PC save.** `PlayerInitRes` has no active
+   `BaseActor` row on retail PC; its `PlotDialogue1` row grants a plot fragment, 200 coins
+   and an `Item 4001` with **count 0** (a UI placeholder, not a token).
+2. **Hibiki is a tutorial fixed hero, not an owned character.** `window/login.js` creates
+   `BattleTutorial` with `HeroID = 102901`; no `ChangeBaseActor`/`BaseActor` grant is
+   associated with it. This is why the old issue assumed she was unlocked.
+3. **The "1 token at start" is quest 1's reward.** `QuestConf` id 1 (`NpcDialog`, reward
+   `Item 4001` ×1) is taken by `GetCurrentQuestInfo` and handed in by the intro sequence
+   (`EResourceChangeReason.Quest = 680`). Clearing only at save creation misses it.
+4. **Installed DLC characters are the only real default unlock.** `CheckActor` grants every
+   actor whose `contentTag` is unlocked and `needInit=true`; the POC dropped Rachel
+   `100401`, Hazama `101401` and Bullet `102201` (Naoto was not installed).
+5. **The zero-character UI is intentional.** `GetListSeedHero` marks unowned actors `fake`;
+   the hero select selects the first non-fake actor or index 0, hides `BtnConfirm` and shows
+   the unlock button. The mod must grant the starting character before the prep room.
+6. **Enforcement that worked.** Filter `BaseActor` grants with
+   `EResourceChangeReason.PlayerInitialize` and `Item 4001/4091/4092` in
+   `ModelPlayer.AddResource`; clear currency and grant the `starting_character`
+   (POC: `102901`) in the `Login` postfix with a non-`PlayerInitialize` reason; block
+   `HandleApiResourceConvert`. `CheckActor`'s revoke branch still runs.
+7. **Runtime result.** Fresh `Ap/` save: `owned=102901`, `analyzer=0`, tutorial skipped,
+   DLC auto-grants dropped, quest 1's `4001` dropped. The persisted save owns only `102901`,
+   has an empty item pack, `quest1=Reward`, and a started newbie run with
+   `actorId=102901`; the vanilla `Save/` tree was untouched.
+8. **Starting-character options:** only **Random** and **Player chosen**; there is no
+   vanilla default. Hibiki is a normal possible choice.
+
+The POC (`BbEeCharacterDefaultPoc`) was removed; `BepInEx/plugins` is empty again. The test
+save tree was moved to `Ap.issue5-test-20261122` outside the repo.
+
+### Previously — issue #21: DLC ownership (DONE)
 
 Deliverable: [`docs/discovery/21-dlc-entitlement.md`](docs/discovery/21-dlc-entitlement.md)
-— entitlement API, DLC→character table, every enforcement point, runtime probe results and
-the recommended early-warning flow.
+— entitlement API, DLC→character table, every enforcement point, probe results and the
+early-warning flow.
 
-Key results (static analysis + read-only Steam probe):
-
-1. **Entitlement API is `SdkManager.IsDlcInstalled(ulong)`.** JS calls it through
-   `ContentUnlockUtil` for `EResourceUnlockType.Dlc = 4`; on Steam it is the Steamworks
-   `BIsDlcInstalled` check (owned **and installed**). `U.GetActorDLCId` picks the platform
-   id from `BaseActorConf`.
-2. **Four PC DLC characters**, each with its own pack: Rachel `100401` (Steam `3085820`),
-   Hazama `101401` (`3422870`), Bullet `102201` (`3681910`), Naoto `103101` (`4212180`).
-   WeGame ids and Taptap ids are in the doc; the Steam ids were confirmed against the
-   store.
-3. **`lockByDlc` is not "DLC missing"** — it only marks a DLC actor and is true even when
-   the pack is installed. The missing-DLC signal is `ActorUtil.IsDlcLock(actorId)` or
-   `!SdkManager.IsDlcInstalled(GetActorDLCId(actorId))`.
-4. **`CheckActor` is the save enforcement.** It auto-grants every installed DLC character
-   at login (`needInit=true`) and deletes an owned actor whose pack is missing. If that
-   actor is the active run, the run is cleared. The probe confirmed Rachel/Hazama/Bullet
-   owned and Naoto DLC-locked (`isDlcLock=true`).
-5. **Run entry is a hard gate.** `BreedDungeonEnter`, Boss Rush and Challenge return
-   `EErrorCode.Dlclimit = 650` for an actor whose content tag is locked. Force-granting the
-   actor does not let the run start.
-6. **`ApiResourceConvert` has no DLC check**; only the hero-select UI refuses
-   (`CheckCanUnlock` / `lockByDlc`). A direct `ChangeBaseActor`/`AddResource` bypasses the
-   UI and is revoked at login or rejected at run entry.
-7. **The check can be read-only and early.** `SdkManager` is initialized at the title
-   screen; with `slot_data` carrying `characters` / `starting_character` /
-   `dlc_characters`, the mod can block before the AP save is created. The AP world can only
-   validate a declared `dlc_owned` list at generation time; the mod is the authority.
-8. **A missing starting DLC is an immediate block**; a missing character item can make the
-   seed unwinnable, and uninstalling a pack can clear an in-progress run. Default should be
-   a blocking warning, not a toast.
-
-The probe (`BbEeDlcProbe`) was removed; `BepInEx/plugins` is empty again. Output stayed
-outside the repo.
+* `SdkManager.IsDlcInstalled(ulong)` is the entitlement check (owned and installed on
+  Steam); `U.GetActorDLCId` picks the platform id from `BaseActorConf`.
+* Four PC DLC characters: Rachel `100401`, Hazama `101401`, Bullet `102201`, Naoto
+  `103101`, each with its own pack.
+* `lockByDlc` only means "DLC actor"; use `ActorUtil.IsDlcLock` or `IsDlcInstalled`.
+* `CheckActor` auto-grants installed DLC and revokes actors whose pack is missing; run
+  entry rejects locked actors with `EErrorCode.Dlclimit = 650`.
+* `ApiResourceConvert` has no DLC check; the hero-select UI is the only DLC gate.
+* The mod should block a seed whose `starting_character`/`dlc_characters` are not owned;
+  the AP world can only validate a self-declared `dlc_owned` list.
 
 ### Previously — issue #19: unlock game features without story progress (DONE)
 
@@ -90,6 +105,9 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#5 — no default character** (discovery + runtime MVP): [`docs/discovery/05-default-character-unlock.md`](docs/discovery/05-default-character-unlock.md)
+  — zero owned actors, quest 1's token, DLC auto-grant, `AddResource` firewall and AP
+  starting-character grant.
 - **#21 — DLC entitlement** (discovery, runtime-verified): [`docs/discovery/21-dlc-entitlement.md`](docs/discovery/21-dlc-entitlement.md)
   — `SdkManager.IsDlcInstalled`, four DLC characters, `CheckActor` grant/revoke,
   `Dlclimit` run gate, blocking early-warning flow.
@@ -105,7 +123,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/04/06/07/19/21, then pick the next discovery issue:
+1. Validate the discoveries 02/04/05/06/07/19/21, then pick the next discovery issue:
    - #9 — detect when a run is completed successfully
    - #8 — detect when a boss is defeated
    Both build on the run/phase lifecycle from discoveries 02 and 07.
@@ -118,13 +136,15 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
    minimal vs fully-open variant, tutorial skip, targeted quest/dialogue writes,
    `GetQuests` refresh, starting character + `RC.UpdateChanges`, pedestal patch,
    `ManualSave`, and fresh-save acceptance (coordinate with #3/#5/#20/#21).
+5. Create the default-character implementation issue from discovery 05 §9: `AddResource`
+   firewall, `Login` currency cleanup + starting grant, `ApiResourceConvert` block, DLC
+   cross-check and existing-save adoption (coordinate with #3/#21).
 
 ## Later
 
 - Character / potential application (#3, #11)
 - DLC validation at connect + `slot_data` contract (#21 implementation)
 - Victory condition (#10), DeathLink (#12), traps (#13), in-game UI (#14)
-- Hibiki default unlock (#5)
 - Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
@@ -135,6 +155,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
+| Default character / starting character | `docs/discovery/05-default-character-unlock.md` |
 | Tutorial flags / skip | `docs/discovery/04-tutorial-skip.md` |
 | Save format / isolation | `docs/discovery/06-save-isolation.md` |
 | Zone completion / phases | `docs/discovery/07-zone-completion.md` |
@@ -169,6 +190,12 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 - Characters are unlocked with `Item 4001`/`4091`/`4092` in the prep-room hero select, not
   by story flags; `CheckActor` re-derives DLC actors on login, **auto-grants** installed DLC
   characters and **revokes** them (and clears their active run) when the pack is missing.
+- A fresh PC save owns **no character**: `PlayerInitRes` has no active `BaseActor` row. The
+  tutorial Hibiki (`102901`) is a fixed `HeroID`, not an owned actor. The "1 token at start"
+  is quest 1's `Item 4001` ×1, handed in by the intro sequence; `PlayerInitRes` only
+  creates a 0-count entry. Suppress game-init grants at `ModelPlayer.AddResource`
+  (`BaseActor` + `PlayerInitialize`, and `Item 4001/4091/4092`) and grant the AP
+  `starting_character` with a non-`PlayerInitialize` reason.
 - DLC ownership is `SdkManager.IsDlcInstalled(ulong)`; `U.GetActorDLCId(actorId)` picks the
   platform id from `BaseActorConf`. `lockByDlc` only means "DLC actor", not "DLC missing";
   use `ActorUtil.IsDlcLock` or `IsDlcInstalled`. Run entry rejects locked actors with
