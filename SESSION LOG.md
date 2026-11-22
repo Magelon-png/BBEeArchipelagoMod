@@ -11,6 +11,90 @@ Rules:
 
 ---
 
+## 2026-11-22 — Issue #5: There is no default character; the "Hibiki unlock" was the tutorial
+
+### Result: the corrected starting state
+
+The issue assumed Hibiki is unlocked by default. The real fresh-save state is:
+
+* **No character is granted** on retail PC. `PlayerInitRes` has 45 rows, but every
+  `BaseActor` row is gated by `TrialVersionContent`/`DemoVersionContent`; the only PC row
+  (`PlotDialogue1`) grants a plot fragment, 200 coins and an `Item 4001` with **no count**.
+* **The tutorial Hibiki is a fixed battle hero.** `window/login.js` creates
+  `BattleContextBase { HeroID = 102901, BattleJsClass = BattleTutorial }`. A fixed hero is
+  not an owned actor, so the character select still shows Hibiki locked afterwards.
+* **The starting token is quest 1's reward.** `QuestConf` id 1 (`NpcDialog`, reward
+  `Item 4001` ×1) is taken by `GetCurrentQuestInfo` and handed in by the intro sequence
+  (the forced lobby plot dialogue / quest refresh). This is the "1 character unlock token at
+  the start".
+* **Installed DLC characters are the only real default unlock.** `CheckActor` grants every
+  actor whose `contentTag` is unlocked and `needInit=true`; on the test profile that was
+  Rachel/Hazama/Bullet. Naoto was not installed.
+
+The table data was extracted read-only from the game bundles (UnityPy in Docker, outside the
+repo) and decoded with the game's own `gen/pbdef.js` schemas. No game asset was added to the
+repository.
+
+### Decision: filter at `ModelPlayer.AddResource`, not after `CheckActor`
+
+`CheckActor` grants DLC actors through `AddResource(PlayerInitialize, …, BaseActor)`.
+A wrapper that deletes the new actors after `CheckActor` would still let `ChangeBaseActor`
+fire `GetMbaseActor`/`UnlockP0BaseActor` tasks and the `UnlockMbaseActor` quest target.
+Filtering the `AddResource` call prevents the grant before those side effects and leaves the
+`else` revoke branch untouched. The same firewall drops `Item 4001/4091/4092` from any
+source.
+
+The mod's own grant must use a reason the firewall does not drop; the POC used `Gm`.
+`CostResource` is separate, so legitimate costs are unaffected. The character conversion is
+blocked separately (#3).
+
+### Decision: clear currency at login; save creation is not enough
+
+Quest 1 is handed in during the lobby intro, after `ModelPlayer.Login`. A one-shot cleanup
+when the AP save is created would miss the token. The POC added a `Login` postfix that
+deletes `4001/4091/4092` from `itemPack.dict` and then grants the AP starting character.
+The login response (`BuildResponse`) copies the split packs after the postfix, so
+`DB.BaseActor` sees the new actor without an extra change pack. A grant made **after** login
+still needs `ResourceChange.RC.UpdateChanges` (discovery 19).
+
+### Discovery: zero characters is a deliberate UI dead end
+
+`ActorUtil.GetListSeedHero` marks every unowned actor `fake`; `SceneUIHeroSelect.PrepareData`
+selects the first non-fake actor, else index 0. `GetBaseActorUnlockState` reports
+`locked=true` for a missing `DB.BaseActor`, so the UI hides `BtnConfirm`/`BtnFight` and shows
+the unlock button. A fresh AP save without the starting grant cannot start a run. Also,
+`BreedDungeonEnter` does **not** check ownership, only the DLC content tag; the client
+`DB.BaseActor` is the ownership gate.
+
+### Decision: two starting-character options, no vanilla default
+
+The V1 "default (Hibiki)" option is removed: it was based on the tutorial hero and there is
+no vanilla default character. Only **Random** and **Player chosen** remain; both are the same
+mod path, with the world publishing `slot_data.starting_character`. Hibiki is a normal
+choice, not a default.
+
+### Verification
+
+A throwaway `BbEeCharacterDefaultPoc` (built outside the repo, removed afterwards) enabled
+the `Ap/` save namespace and installed the `AddResource` firewall, `Login` cleanup + grant,
+tutorial skip and `ApiResourceConvert` block. The old #6 `Ap/` tree was moved aside first.
+
+Runtime log: `4001` count 0 dropped, Rachel/Hazama/Bullet dropped, `pre-owned=` empty,
+`grant-start:102901`, `owned=102901`, `analyzer=0`, `tutorial-skip`, then quest 1's
+`4001` with `reason=680` (Quest) dropped. The persisted `Ap/Save/1` decoded to only
+`102901` in `baseActorPack`, an empty `itemPack`, `quest1=Reward`, `GuideNewbie=1`, and a
+started newbie run (`ModelBreedDungeon.baseInfo.actorId = 102901`, dungeon 1000, Normal,
+phase 1, not finished). The vanilla `Save/` files were untouched. The test tree is
+`Ap.issue5-test-20261122`.
+
+### Not verified
+
+Adoption of a save that already owns characters, a DLC character as the starting character,
+non-Steam platforms, and a screenshot-level check of every locked portrait. These are
+implementation tasks, not blockers for the design.
+
+---
+
 ## 2026-11-22 — Issue #21: DLC ownership is a real hard gate; `CheckActor` also leaks installed DLC
 
 ### Result: the entitlement API is local and cheap
