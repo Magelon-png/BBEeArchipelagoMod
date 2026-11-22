@@ -11,6 +11,97 @@ Rules:
 
 ---
 
+## 2026-11-22 — Issue #4: The tutorial is the first guide, not a mode
+
+### Decision: the tutorial flag is guide progress, not a tutorial record
+
+There is no `TutorialCompleted` boolean. The scripted battle (`BattleTutorial`, fixed hero
+`102901`) is the first entry of the **guide** system, and the login gate
+(`Login.enterLobbyAct91Plot`) reads `GuideManager.GetGuideProgByIndex("GuideNewbie")`.
+The authoritative flag is therefore `ModelTutorial.tutorialSteps["GuideNewbie"] = 1` in
+the slot save (`SMPlayerTutorial`). The guide row is `GuideOpen` id `BreedNewbie`, which
+is deliberately unopenable: `openEvent=[]`, `openUi=""`, and `reqs` is a
+`BreedFinishCount >= 99999` sentinel. It exists only so the login gate has a progress key.
+
+We also found `customData["NewbieTutorial"]` (a `STClientCustomData` map entry, JSON text
+`"true"`), but it is **write-only**: no JS or C# reader in this build. It is a mirror kept
+for consistency with `SkipTutorial`/`NewbieTutorialEnd` and the archive-delete reset, not
+a gate. The design must not rely on it.
+
+### Decision: mark complete at login, not in the battle
+
+`Login.StartGame` loads the save before `OnLoginSuccess`, and `OnLoginSuccess` awaits
+`GuideManager.GetStatusFromServer()` **before** `enterLobbyAct91Plot`. A postfix on
+`GuideManager.prototype.GetStatusFromServer` is the only seam that is both late enough
+(the progress map is loaded) and early enough (the gate has not run). Patching the
+prototype at boot covers the first login; patching an instance after the fact would not.
+
+A C#/offline-save write was rejected: the model is a JS `DataSaveWrapper`, and hand-writing
+an LZ4-framed protobuf slot the game did not produce is fragile. The mod already needs JS
+bridges for zones (discovery 07), so this adds no new dependency.
+
+### Decision: mirror `BattleTutorial.SkipTutorial`, not just the flag
+
+The in-game Skip button (added by the "players can now choose to skip the new-player
+tutorial" patch) is the supported skip path. It does three things: set `GuideNewbie=1`,
+set `NewbieTutorial=true`, and call
+`TaskUtil.CheckTask(ETaskScope.All, ETaskType.FinishNewbieTutorial, 1)` from
+`QuitToLobby`. The login bypass branch does **not** run the task check, so raw flag writing
+would leave the tutorial achievement locked. Runtime data showed exactly one side effect:
+`AchievementConf` id `9101` (`type=156`, maxProgress 1, `xboxId=2`, PS true). There is no
+`TaskConf` row of that type and `GuideOpenRewardConf` is empty, so nothing else is granted.
+
+### Pitfall found: `FinishSteps` replaces the whole map
+
+`ModelTutorial.FinishSteps(finishSteps, res)` assigns
+`this.data.tutorialSteps = DeepCopy(finishSteps)` — it does not merge. The game only ever
+posts the full `CurProgs` map (`ForceSendStatus`), so a partial post such as
+`{GuideNewbie:1}` would erase every other guide's progress. The implementation must use
+`SetAndSendGuideProg` (which posts all of `CurProgs`), never a hand-built partial map.
+
+### Decision: do not touch `stdTryTimes`
+
+The tutorial is also naturally suppressed once `stdTryTimes >= 1`, because the gate checks
+`ContentUnlockConf` tag `91Newbie_StdDungeonTimes<1` (type 27 `StdDungeonTimes < 1`). But
+that is a run statistic, not the tutorial flag. Skipping the tutorial leaves the first
+Normal run on the newbie dungeon `1000` (`BreedPrepareUI` selects the `newbie` tag while
+`stdTryTimes < 1`), which is exactly what vanilla does after the tutorial win. Faking the
+run count would corrupt stats for no benefit.
+
+### Console data inconsistency recorded
+
+The console code reads/writes `GuideNewbieConsole`, but the `BreedNewbieConsole`
+`GuideOpen` row has `progIndex = "GuideNewbie"`; no row uses `GuideNewbieConsole`. Since
+V1 is PC-only, this is documented and deferred.
+
+### Verification choice: read-only probe
+
+The user chose a read-only probe. It confirmed the live completed state
+(`GuideNewbie=1`, `NewbieTutorial="true"`, `stdTryTimes=8`), the table contents (103
+guides, empty reward table, 356 tasks, 95 achievements, 479 content unlocks, newbie
+dungeons `1000`/`3000`) and the pre-login/post-login seam. The skip write itself was
+deliberately **not** exercised on the vanilla save during the exploration phase; it was
+validated separately by the POC on a new save (below).
+One probe bug: the `IsUnlock` replay used `U.ContentUnlockUtil` instead of the module
+export, so the runtime unlock value was `undefined`; the unlock was derived from the
+`ContentUnlockConf` row and `stdTryTimes` instead. The probe DLL was removed afterwards.
+
+### Validation: the skip works on a new save
+
+A throwaway POC (`BbEeTutorialSkipPoc`, outside the repo) installed the
+`GetStatusFromServer` postfix at boot and ran the three writes only when
+`GuideNewbie < 1`. On a brand-new save it logged `install=patched`, then
+`skipped|before=0|after=1|steps=1|curProg=1|battleStarted=false|error=`; the user
+confirmed the game landed in the lobby with no tutorial. This proves the seam, that the
+tutorial battle is never created (the `CreateTutorialBattle` wrapper never fired), and
+that the flags persist in the new save. The POC was removed afterwards.
+
+The read-only probe choice still stands for the exploration phase: it established the
+flags and tables without touching the vanilla save, and the POC was the deliberate,
+reversible write test on a new slot.
+
+---
+
 ## 2026-11-22 — Issue #7: Zone completion is a run phase, not a save record
 
 ### Decision: "zone" = run phase (depth level)
