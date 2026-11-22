@@ -1,10 +1,42 @@
 # STATUS
 
-_Last updated: 2026-11-22 — issue #3 completed (character unlock mechanics + in-game POC)_
+_Last updated: 2026-11-22 — issue #11 completed (potential selection + in-game probe)_
 
 ## Now
 
-**Issue #3 — character unlocking is a paid conversion, not a story unlock: DONE (discovery + runtime POC).**
+**Issue #11 — potential selection is server-generated; gate the candidate pool: DONE (discovery + runtime probe).**
+
+Deliverable: [`docs/discovery/11-potential-selection.md`](docs/discovery/11-potential-selection.md)
+— offer pipeline, line model, `fillDamagePotential` leak, UI capacity, leak inventory and
+implementation checklist.
+
+Key results (tables + JS + in-game probe):
+
+1. **Potentials have no persistent unlock flag.** `BaseActorPotentialConf` has no reader for
+   `unlockTotalCount`; `preLabels` is a per-run prerequisite filter; the save's
+   `potentialSelectList` is history, not an unlock gate. AP must own the line set.
+2. **The line is `(actorId, orderId)`.** Every group shares one name/icon and the HUD groups
+   by `orderId[0]`; 171 normal lines plus 17 damage lines (`orderId = 99`). One AP item per
+   normal line is the recommended mapping.
+3. **The authoritative gate is server-side.** `ModelBreedDungeon.refreshPotentialReward` →
+   `OrderPotentialRandomGenerator.RandomAllOrderPotential` builds the reward list; the client
+   only renders it and sends an index. Hiding cards after build is not a gate.
+4. **`fillDamagePotential` is a separate leak.** It injects the actor's damage potential when
+   the filtered pool has fewer than 3 eligible rows; a pool-only filter is not enough.
+5. **The UI has three fixed slots.** `BattleChoosePotential` supports 3/2/1 rewards with empty
+   non-selectable cards; never pass 0. The sampled count is
+   `Misc.potentialRandomMisc.potentialRandomCount = 3`.
+6. **Runtime result:** with the pool restricted to Ragna's Inferno Divider line, the probe
+   returned `[5303,5340]` and `damageLeaked=true`; with `5303` owned it returned three
+   follow-ups and no damage row; a live Noel offer had `rewards=3`, `slots=3`, `locks=[0,0,0]`.
+7. **Forced-offer POC:** replacing Noel's sampler result with `[5521,5522,5523]` rendered
+   exactly three Dash cards (`rewards=3`, `slots=3`). This confirms the server sampler is the
+   authoritative control point for what the UI shows.
+
+The probes (`BbEePotentialProbe`, `BbEeForceDashPoc`) were removed; `BepInEx/plugins` is
+empty again.
+
+### Previously — issue #3: character unlocking is a paid conversion, not a story unlock (DONE)
 
 Deliverable: [`docs/discovery/03-character-unlock.md`](docs/discovery/03-character-unlock.md)
 — persistence (server pack + client mirror), every `BaseActor` write path, the conversion
@@ -150,6 +182,9 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#11 — potential selection** (discovery + runtime probe): [`docs/discovery/11-potential-selection.md`](docs/discovery/11-potential-selection.md)
+  — server-generated offers, `(actorId, orderId)` lines, `fillDamagePotential` leak, fixed
+  3-card layout, AP filter design and leak inventory.
 - **#3 — character unlock mechanics** (discovery + runtime POC): [`docs/discovery/03-character-unlock.md`](docs/discovery/03-character-unlock.md)
   — server pack vs `DB.BaseActor`, the `StateLimit` conversion table, `ChangeBaseActor`
   grant API, handler + `AddResource` block, unlock side effects, potential-line notes.
@@ -171,7 +206,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/03/04/05/06/07/19/21, then pick the next discovery issue:
+1. Validate the discoveries 02/03/04/05/06/07/11/19/21, then pick the next discovery issue:
    - #9 — detect when a run is completed successfully
    - #8 — detect when a boss is defeated
    Both build on the run/phase lifecycle from discoveries 02 and 07.
@@ -189,9 +224,10 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
    flag, token firewall + login cleanup, starting-character grant, item-receipt grant with
    `GetChangePack`/`RC.UpdateChanges`, DLC cross-check and existing-save adoption
    (coordinate with #5/#21/#22).
-6. Create the potential-line implementation issue from discovery 03 §8: offer-pool
-   interception (`RandomAllOrderPotential`) or direct in-run grant, with the
-   `UpdatePotentialRecord` side effects (coordinate with #23).
+6. Create the potential-line implementation issue from discovery 11 §12: server-side
+   `RandomAllOrderPotential` pool filter + `fillDamagePotential` gate, one item per normal
+   line, `preLabels`/cross-line policy and `FesActorUtils.Generate` `init` handling
+   (coordinate with #23).
 
 ## Later
 
@@ -208,6 +244,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | V1 scope | `docs/V1 milestones.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
 | Character unlock / persistence / blocking | `docs/discovery/03-character-unlock.md` |
+| Potential selection / lines / offer gating | `docs/discovery/11-potential-selection.md` |
 | Default character / starting character | `docs/discovery/05-default-character-unlock.md` |
 | Tutorial flags / skip | `docs/discovery/04-tutorial-skip.md` |
 | Save format / isolation | `docs/discovery/06-save-isolation.md` |
@@ -250,6 +287,15 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   `4001` ×1 or `4091`/`4092`, `maxConvertNum = 1`). Block it at the handler; pair it with a
   `BaseActor` firewall at `ModelPlayer.AddResource` (AP allow flag) so DLC/remote/GM grants
   cannot leak either.
+- Potentials have **no persistent unlock flag**: `unlockTotalCount` has no reader and
+  `potentialSelectList` is history only. The line is `(actorId, orderId)`; the HUD groups by
+  `orderId[0]`. Gate the **server** candidate pool at `RandomAllOrderPotential` (temporary
+  `ActorPotentialPool` swap) and gate `fillDamagePotential` separately (it injects the
+  `orderId = 99` damage row when the filtered pool has fewer than 3 rows).
+- The potential selection window has **three fixed card slots**; 3/2/1 rewards are supported
+  with empty non-selectable cards, and 0 must never reach it. The sampler count is
+  `Misc.potentialRandomMisc.potentialRandomCount = 3`; the client sends only the card index,
+  so hiding cards after build is not a gate.
 - A fresh PC save owns **no character**: `PlayerInitRes` has no active `BaseActor` row. The
   tutorial Hibiki (`102901`) is a fixed `HeroID`, not an owned actor. The "1 token at start"
   is quest 1's `Item 4001` ×1, handed in by the intro sequence; `PlayerInitRes` only
