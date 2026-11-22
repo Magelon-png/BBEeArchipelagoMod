@@ -10,6 +10,7 @@ When starting a conversation read the content of `CONFIG.md` and verify that the
 
 1. The path to the game directory
 2. The path to the game's JavaScript files extracted.
+3. The preferred method of inspecting DLLs.
 
 If not present, ask the user to provide the missing information and refuse to start until they are provided.
 
