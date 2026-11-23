@@ -309,8 +309,9 @@ Leave it at `3` for the real V1 rule; the POC logs the threshold with every vict
 
 ### 7.4 Session 1 (partial): the clear path is confirmed
 
-One full Master run (`actor=100301`, dungeon `1002`, `maxPhase=5`) was completed with God
-mode on. The decisive lines were:
+One full Master run with Noel Vermillion (`actor=100301`, dungeon `1002`, `maxPhase=5`) was
+completed with God mode on. Actor ids follow the project table in
+[`docs/data/actor_names.txt`](../data/actor_names.txt). The decisive lines were:
 
 ```text
 RUN_QUIT|actor=100301|dungeon=1002|mode=2|phase=5|maxPhase=5|phaseFinished=1|dungeonFinished=0|...|win=1|resolved=1

@@ -23,7 +23,8 @@ Key results:
    with `dungeon.finished` (or `currentPhase >= maxPhase && curPhaseInfo.finished`); the server
    re-derives `finished` in `BreedDungeonBalance` and only then writes `finishTimes`. Death is
    `LoseQuit` + `dead=1`; manual quit is `MenuQuit` + `manualQuit=true`; neither records a clear.
-3. **Runtime POC:** a full Master run (`actor=100301`, dungeon `1002`) produced exactly one
+3. **Runtime POC:** a full Master run with Noel Vermillion (`actor=100301`, dungeon `1002`)
+   produced exactly one
    `RUN_CLEAR`, server `finished=1`, `SERVER_RUN_RECORD finished=1`, and Susanoo
    (`Stage05/boss_sueam`, `BossId=503301`). A death run produced `LoseQuit`, `newDead=1`,
    `finished=0`, `SERVER_RUN_RECORD finished=0`. A pause-menu quit produced `manualQuit=1`

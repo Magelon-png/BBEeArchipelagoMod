@@ -47,8 +47,8 @@ clear location first, then send the goal once when the set reaches 3. On reconne
 
 ### Runtime result
 
-The POC confirmed the clear, death and manual-quit paths on one Master run with Ragna
-(`100301`):
+The POC confirmed the clear, death and manual-quit paths on one Master run with Noel
+Vermillion (`100301`):
 
 - clear: `RUN_CLEAR`, `SERVER_SET_DEAD dead=0 finished=1`, `SERVER_RUN_RECORD finished=1`;
 - death: `LoseQuit`, `newDead=1`, `finished=0`, `SERVER_RUN_RECORD finished=0`;
