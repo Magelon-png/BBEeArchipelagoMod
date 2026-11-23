@@ -242,7 +242,8 @@ Same session as `#9` (see `docs/discovery/09-run-completion.md` §7):
 
 ### 7.4 Session 1 (partial): the tracker and clear hand-off are confirmed
 
-The first full run (`actor=100301`) produced:
+The first full run with Noel Vermillion (`actor=100301`; see
+[`docs/data/actor_names.txt`](../data/actor_names.txt)) produced:
 
 ```text
 RUN_CLEAR|actor=100301|...|win=1
