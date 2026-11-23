@@ -1,10 +1,50 @@
 # STATUS
 
-_Last updated: 2026-11-22 — issue #11 completed (potential selection + in-game probe)_
+_Last updated: 2026-11-23 — issues #8/#9/#10 discovery + runtime POC_
 
 ## Now
 
-**Issue #11 — potential selection is server-generated; gate the candidate pool: DONE (discovery + runtime probe).**
+**Issues #8/#9/#10 — boss defeat, run clear and victory: DONE (discovery + runtime POC).**
+
+Deliverables:
+
+- [`docs/discovery/08-boss-defeat.md`](docs/discovery/08-boss-defeat.md)
+- [`docs/discovery/09-run-completion.md`](docs/discovery/09-run-completion.md)
+- [`docs/discovery/10-victory-condition.md`](docs/discovery/10-victory-condition.md)
+
+Key results:
+
+1. **Only three boss rooms are V1 boss locations.** Susanoo `503301` (family `5033`,
+   `boss_su*`), Take-Mikazuchi `503601` (family `5036`, `boss_ta`) and Izanami `503401`
+   (family `5034`, `boss_mi`). Ordinary phase bosses (Sweeper, NAN-FIRE BITE, Reki, Nine the
+   Phantom, …) must be filtered out. The boss signal is the room's `finished` flag
+   (`Boss`/`FinalBoss` room type), resolved through `SceneStageBase.BossId`.
+2. **A clear is a winning quit plus a finished final phase.** `Quit(WinQuit=1|Phase6FinalQuit=3)`
+   with `dungeon.finished` (or `currentPhase >= maxPhase && curPhaseInfo.finished`); the server
+   re-derives `finished` in `BreedDungeonBalance` and only then writes `finishTimes`. Death is
+   `LoseQuit` + `dead=1`; manual quit is `MenuQuit` + `manualQuit=true`; neither records a clear.
+3. **Runtime POC:** a full Master run (`actor=100301`, dungeon `1002`) produced exactly one
+   `RUN_CLEAR`, server `finished=1`, `SERVER_RUN_RECORD finished=1`, and Susanoo
+   (`Stage05/boss_sueam`, `BossId=503301`). A death run produced `LoseQuit`, `newDead=1`,
+   `finished=0`, `SERVER_RUN_RECORD finished=0`. A pause-menu quit produced `manualQuit=1`
+   and no record. The tracker stayed `{"cleared":[100301],"victorySent":false}`.
+4. **Victory:** `ArchipelagoSession.SetGoalAchieved()` sends
+   `StatusUpdatePacket { Status = ArchipelagoClientState.ClientGoal }` (status 30). Guard with
+   the per-seed+slot `clearedActors` set, a persisted `victorySent` flag, and
+   `DataStorage.GetClientStatus(slot) == ClientGoal` on reconnect. The clear location is sent
+   before the goal. Lowering the POC threshold to 1 produced `VICTORY_REACHED ... source=load`
+   and the next launches produced `victory already sent (load), no resend`.
+5. **POC God mode:** Breed-only, 5× HP loss on monsters and no HP loss for the player
+   (`PlayerObjType.MainHero`); `F8` toggles it and `godmode.off` is a file fallback. The first
+   F8 build polled input inside the 1 Hz tick; after fixing it to poll every frame, session 3
+   confirmed `GODMODE toggled ON/OFF (F8)`.
+6. **Still pending:** runtime kills of Take-Mikazuchi/Izanami, the real
+   3-distinct-character count, restore adoption/timeout/alt-F4, and the real AP call (`#22`).
+
+The POC (`BbEeRunPoc`) was removed from `BepInEx/plugins` after session 3; the evidence
+(logs, table dump, tracker and the exact DLL) is archived outside the repo.
+
+### Previously — issue #11: potential selection is server-generated; gate the candidate pool (DONE)
 
 Deliverable: [`docs/discovery/11-potential-selection.md`](docs/discovery/11-potential-selection.md)
 — offer pipeline, line model, `fillDamagePotential` leak, UI capacity, leak inventory and
@@ -182,6 +222,11 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#8/#9/#10 — boss/clear/victory detection** (discovery + runtime POC):
+  [`08-boss-defeat.md`](docs/discovery/08-boss-defeat.md),
+  [`09-run-completion.md`](docs/discovery/09-run-completion.md),
+  [`10-victory-condition.md`](docs/discovery/10-victory-condition.md) — three-boss whitelist,
+  room-finished boss signal, winning-quit clear rule, AP goal packet and double-send guard.
 - **#11 — potential selection** (discovery + runtime probe): [`docs/discovery/11-potential-selection.md`](docs/discovery/11-potential-selection.md)
   — server-generated offers, `(actorId, orderId)` lines, `fillDamagePotential` leak, fixed
   3-card layout, AP filter design and leak inventory.
@@ -206,25 +251,27 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/03/04/05/06/07/11/19/21, then pick the next discovery issue:
-   - #9 — detect when a run is completed successfully
-   - #8 — detect when a boss is defeated
-   Both build on the run/phase lifecycle from discoveries 02 and 07.
-2. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
+1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/19/21, then pick the next discovery
+   issue.
+2. Create the boss/clear/victory implementation issue from discoveries 08/09/10: room-finished
+   boss watcher with the 3-boss whitelist, `OnRunCleared` at the winning `Quit`, per-seed+slot
+   clear set, `SetGoalAchieved()` behind `IVictoryReporter`, and the reload guard (`#22` for
+   the socket).
+3. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
    baseline/adopt, poll fallback, AP-state dedupe (6 zones per character, depth 1–6).
-3. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
+4. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
    `GuideManager.GetStatusFromServer`, mirror `BattleTutorial.SkipTutorial`, grant
    achievement 9101.
-4. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
+5. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
    minimal vs fully-open variant, tutorial skip, targeted quest/dialogue writes,
    `GetQuests` refresh, starting character + `RC.UpdateChanges`, pedestal patch,
    `ManualSave`, and fresh-save acceptance (coordinate with #3/#5/#20/#21).
-5. Create the character-application implementation issue from discoveries 03 §12 and
+6. Create the character-application implementation issue from discoveries 03 §12 and
    05 §9: conversion handler block + status patch, `BaseActor` firewall with an AP allow
    flag, token firewall + login cleanup, starting-character grant, item-receipt grant with
    `GetChangePack`/`RC.UpdateChanges`, DLC cross-check and existing-save adoption
    (coordinate with #5/#21/#22).
-6. Create the potential-line implementation issue from discovery 11 §12: server-side
+7. Create the potential-line implementation issue from discovery 11 §12: server-side
    `RandomAllOrderPotential` pool filter + `fillDamagePotential` gate, one item per normal
    line, `preLabels`/cross-line policy and `FesActorUtils.Generate` `init` handling
    (coordinate with #23).
@@ -232,7 +279,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 ## Later
 
 - DLC validation at connect + `slot_data` contract (#21 implementation)
-- Victory condition (#10), DeathLink (#12), traps (#13), in-game UI (#14)
+- DeathLink (#12), traps (#13), in-game UI (#14)
 - Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
@@ -243,6 +290,10 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
+| Boss defeat / 3-boss whitelist | `docs/discovery/08-boss-defeat.md` |
+| Run clear / quit modes / save records | `docs/discovery/09-run-completion.md` |
+| AP victory call / double-send guard | `docs/discovery/10-victory-condition.md` |
+| Breed God mode test cheat (5× / invincible) | `docs/reference/god-mode.md` |
 | Character unlock / persistence / blocking | `docs/discovery/03-character-unlock.md` |
 | Potential selection / lines / offer gating | `docs/discovery/11-potential-selection.md` |
 | Default character / starting character | `docs/discovery/05-default-character-unlock.md` |
