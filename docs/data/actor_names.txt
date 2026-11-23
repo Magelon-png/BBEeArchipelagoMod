@@ -1,0 +1,32 @@
+# BBEntropyEffectPlugin actor names
+# Verified against https://blazblue.wiki/wiki/Category:Entropy_Effect_Characters
+# and the game's data/xlsx/baseactorconf.ab config names.
+#
+# Potential-set checks that resolved the ambiguous ids:
+#   102801 -> Λ-No.11-       (Sword Summoner EX Elysium, Sword Summoner EX,
+#                             Act Parcer Tri: Cavalier, Corsair Sabre,
+#                             Calamity Sword, Luminous Slave EX, Legacy Edge)
+#   102901 -> Hibiki Kohaku  (Oblivion Glaive, Double Wing Rapid Cyclone,
+#                             Staggering Cuts, Pulverizing Fin,
+#                             Black Thunder: Ran, Endlos Lace, Shadow Heel,
+#                             Dual Wing Double Smash)
+#   103801 -> The Prisoner   (Weapon/Skill Backpack I-III, Mutations)
+#
+# actorId | englishName | configName
+100101 | Ragna the Bloodedge | 拉格纳
+100201 | Jin Kisaragi | 琴恩
+100301 | Noel Vermillion | 诺爱儿
+100401 | Rachel Alucard | 雷其儿
+100501 | Taokaka | 桃卡卡
+101101 | Hakumen | 白面
+101401 | Hazama | 哈札马
+101801 | Platinum the Trinity | 白金
+102201 | Bullet | 芭烈特
+102501 | Kokonoe | 九重
+102801 | Λ-No.11- | RM
+102901 | Hibiki Kohaku | 琥珀响
+103101 | Naoto Kurogane | 黑铁直人
+103401 | Es | ES
+103501 | Mai Natsume | 枣麻衣
+103701 | ICEY | 艾希
+103801 | The Prisoner | 细胞人
