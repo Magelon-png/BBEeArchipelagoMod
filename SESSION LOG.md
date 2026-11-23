@@ -11,6 +11,70 @@ Rules:
 
 ---
 
+## 2026-11-23 — Issues #8/#9/#10: boss/clear/victory detection is a filtered room+quit signal
+
+### Decision: a boss location is one of three named bosses, not every boss room
+
+The first reading treated `Boss`/`FinalBoss` room types as the boss locations. The runtime
+POC showed a Master run with five boss rooms: Sweeper, Serpent of Destruction, Arakune,
+NAN-FIRE BITE and Susanoo. Only Susanoo is in the V1 list. The location set is therefore a
+whitelist of `SceneStageBase.BossId`: Susanoo `503301` (family `5033`, `boss_su*`),
+Take-Mikazuchi `503601` (family `5036`, `boss_ta`) and Izanami `503401` (family `5034`,
+`boss_mi`). `boss_leiji` is Reki `353201` and `boss_ph` is Nine the Phantom `503701`; both are
+out of V1. The room-finished signal (`CheckFinishSpecialRoomTarget` →
+`UpdateDungeonBossRecord`) remains the right edge, but it must be filtered by `BossId`.
+
+### Decision: a clear is a winning quit plus a finished final phase
+
+`BattleBreedRun.Quit` has four modes. `WinQuit` and `Phase6FinalQuit` are the only successful
+ones; `MenuQuit` is a manual give-up and `LoseQuit` is death or a fatal API error. The client
+may still show `dungeonFinished=0` at the `Quit` edge because the server rounds the phase in
+the same tick, so the clear test is `dungeon.finished || (currentPhase >= maxPhase &&
+curPhaseInfo.finished)`. The server re-derives `finished` in `BreedDungeonBalance` and only
+then writes `finishTimes`; that is the persisted proof.
+
+Do **not** hook `OnBreedQuitNormal(true)` alone: `RestoreFromHalfWay` calls it with `win=true`
+when loading an already-cleared final phase. Report at `Quit` and adopt the restore explicitly,
+deduping in AP state.
+
+### Decision: victory is an AP status packet, not a game flag
+
+The official `Archipelago.MultiClient.Net` session exposes `SetGoalAchieved()`, which sends a
+`StatusUpdatePacket` with `ArchipelagoClientState.ClientGoal` (status 30). The goal tracker is
+separate from the clear location: track the set of distinct `actorId`s per seed+slot, send the
+clear location first, then send the goal once when the set reaches 3. On reconnect, read
+`DataStorage.GetClientStatus(slot)` and never resend if the server already has `ClientGoal`.
+
+### Runtime result
+
+The POC confirmed the clear, death and manual-quit paths on one Master run with Ragna
+(`100301`):
+
+- clear: `RUN_CLEAR`, `SERVER_SET_DEAD dead=0 finished=1`, `SERVER_RUN_RECORD finished=1`;
+- death: `LoseQuit`, `newDead=1`, `finished=0`, `SERVER_RUN_RECORD finished=0`;
+- pause-menu quit: `MenuQuit`, `manualQuit=1`, no record;
+- tracker: `{"cleared":[100301],"victorySent":false}`.
+
+God mode was needed to make the clear practical. Two POC bugs were found and fixed: (1) every
+actor is a `PlayerObj`, so the first version blocked monster damage too; the fix checks
+`PlayerObjType.MainHero` / `IsMonster`; (2) F8 was polled inside the 1 Hz POC tick and missed
+the one-frame key event; it now polls every frame and keeps a `godmode.off` file fallback.
+Session 3 confirmed `GODMODE toggled ON/OFF (F8)`.
+
+The victory plumbing was exercised without another run: with `cleared=[100301]` and
+`VictoryThreshold=1`, the next launch logged `VICTORY_REACHED ... source=load` and persisted
+`victorySent=true`; two reloads then logged `victory already sent (load), no resend`.
+
+The POC was removed afterwards; the evidence is archived outside the repo. The reusable God
+mode write-up is [`docs/reference/god-mode.md`](docs/reference/god-mode.md).
+
+### Not verified
+
+Take-Mikazuchi/Izanami kills at runtime, the real 3-distinct-character count, restore adoption,
+timeout and alt-F4. The real AP socket call waits for `#22`.
+
+---
+
 ## 2026-11-22 — Issue #11: Potentials have no unlock flag; the offer list is the gate
 
 ### Result: there is nothing to "unlock"
