@@ -11,6 +11,162 @@ Rules:
 
 ---
 
+## 2026-11-23 — Issue #14: the V1 UI is uGUI, not IMGUI; native toasts/dialogs carry the feedback
+
+### Result: the game UI is uGUI + TMP behind a custom `NOAH.UI.UIManager`
+
+The game's windows are uGUI prefabs managed by `NOAH.UI.UIManager`: a `UIWindowBase`
+C# component plus a `JsInjector` whose Puerts `BindingObject` binds the prefab to a JS class.
+The manager owns the root canvas, the `WindowNormal`/`WindowOverlay`/`WindowBlackEdge` roots,
+the window cache and 20 canvas sorting layers. The JS `UIUtil` is a thin wrapper over
+`AcquireWindow`/`FindWindow`/`RecycleWindow`, and 829 TMP / 292 Image / 237 Button references
+show the UI vocabulary. UI Toolkit is in the build but unused by the game UI.
+
+There is **no mod UI pattern yet**: `Plugin.cs` is the bare BepInEx IL2CPP stub, with no
+MonoBehaviour host, no UI, no config and no game-assembly references. The implementation
+issue has to create all of it.
+
+### Decision: do not use IMGUI for the overlay
+
+The natural BepInEx approach (`OnGUI`) is wrong here. Unity composites Screen Space - Overlay
+canvases **after** IMGUI, so an `OnGUI` panel draws behind the game's own HUD/menus exactly
+where the AP status must be visible. Even if the game root happened to be Screen Space -
+Camera (the manager has a dedicated camera and 20 sorting layers, so this is plausible), that
+would be a build-specific accident. The V1 layer is a runtime uGUI canvas: a root
+`DontDestroyOnLoad` `ScreenSpaceOverlay` canvas at `sortingOrder = 30000`, a `CanvasScaler`
+using `UIManager.GetReferenceResolution()`, and TMP text with
+`TMP_Settings.defaultFontAsset`. It needs no prefab, AssetBundle or JS `BindingObject`, so it
+is immune to the game's prefab paths and window cache.
+
+This supersedes the "IMGUI overlay" wording in discoveries 06 and 21; those docs now point
+here. IMGUI remains a developer-only tool when the game UI is hidden, not a V1 surface.
+
+### Decision: native toasts and dialogs, not a custom notification system
+
+`WindowUtil.QueueMessages` already is a scene-safe, input-safe, deduplicating toast queue
+(`MessageRoller` + `MessageSlot`, duration in seconds, 1 s minimum interval, fade). It is the
+same channel the game uses for rewards and network tips. `DialogBox` (via
+`WindowUtil.ShowDialogOK/YesNo*`) is the native modal, with gamepad navigation and an input
+group stack. Using them keeps the game's look, input handling, localization of buttons and
+scene behavior. `MessageTipWithAudio`/`ShowGuideMsgTip` is a guide/tutorial channel
+(sets `ForbidConsoleInteract`) and must not be used for AP messages.
+
+The custom overlay is therefore **display-only**: no `GraphicRaycaster`, no raycast targets,
+no second `EventSystem`, no custom buttons. Decisions go through the native dialog. This
+sidesteps the game's Rewired/`InputGroup` navigation, which a plain `UnityEngine.UI.Button`
+does not participate in. A future interactive panel would have to join
+`GamePlay.InputGroupRoot`/`InputGroup`, push a sort order and acquire a
+`NOAH.Input.LockFlag` (`ScriptRequire` shows no indicator; `LogView` does).
+
+### Discovery: the manager persists, the windows do not
+
+`UIManager` is a persistent singleton (the `Loading` window survives a scene load), but
+individual windows are cached, recycled and destroyed per scene. `FloatingUI` explicitly
+clears all its children on `PreSceneUnload`, and the JS
+`CloseAllFloatingWindowsOnSceneSwitch` recycles top `WindowNormal` windows whose name does not
+contain `BattleUI`. The production rule is: root `DontDestroyOnLoad` canvas outside the window
+system, `NOAH.Scene.SceneManager.PostSceneLoad`/`PreSceneUnload` listeners, revalidate/rebuild
+on load, no cached `UIWindowBase`/`Transform`/scene object, and close the F1 panel/release
+locks on unload.
+
+### Discovery: a topmost overlay can sit above the native DialogBox
+
+A root Overlay canvas at `sortingOrder = 30000` is above the game's canvases when its order
+is higher and can also sit above the native `DialogBox`. That is the one real z-order trap:
+a blocking dialog must be the topmost thing. The chip and F1 panel must hide whenever a
+known blocking window is on top (`DialogBox`, `Loading`, `FullScreenMovie`,
+`MessageTipWithAudio`, `PromptDetail`, `InputLock`) — **not** merely when
+`UIWindowBase.Config.FullScreen` is true, because the title, save select, lobby and normal
+menus are full-screen and must keep the chip. This also solves loading/movie overlap. The
+exact game root render mode and the dialog layering are runtime-verification items.
+
+### Decision: mod strings live in the mod; game names use the game's localization
+
+The game's `LocalizationManager` has no safe public API for adding keys, and a reload would
+drop injected entries. The mod ships `ui_strings.json` (embedded default + config override)
+keyed by `LocalizationManager.Instance.Language` (observed `chs`) with an English fallback.
+Raw toasts are formatted by the mod; game names (characters, resources) can use the game's
+`ResourceUtil.GetName` through the JS bridge, and the AP world may publish display names in
+`slot_data`.
+
+### Decision: the V1 surface is deliberately small
+
+Title/save-select/lobby: a status chip (seed/slot/items/checks + colored dot). In-run: a
+status dot and toasts; the text chip is off by default to avoid covering the Breed HUD.
+F1: a read-only details/history panel for support. Native toasts for item/location/trap/
+DeathLink/connection; native dialogs for DLC, adoption, fatal errors and victory. No
+pause-menu injection, no per-slot save label (needs a `WidgetArchive` patch), no custom
+interactive menu, no game prefab. The #17 replay never toasts; adoption shows one summary.
+
+### Build constraints for the implementation
+
+- `BepInEx.Unity.IL2CPP.BasePlugin` is **not** a MonoBehaviour; use
+  `Plugin.AddComponent<ApUiHost>()` (it registers the type and puts it on `BepInEx_Manager`).
+- The UI code needs interop references (`Assembly-CSharp`, `UnityEngine.CoreModule`,
+  `UnityEngine.UI`, `UnityEngine.UIModule`, `Unity.TextMeshPro`, `Localization`) with
+  `Private=false`, from the game's `BepInEx/interop` (or the local `dlls/` copy for IDE).
+  Do not commit game assemblies or copy them to the output.
+- The AP socket thread must only enqueue; drain on the main thread. The JS toast/dialog
+  bridge uses `Eval<string>` (the #17 `Eval<object>` failure applies) and a static C# result
+  bridge registered with `ClassInjector` for dialog choices.
+
+### POC artifact: a pre-main-menu configuration screen
+
+A throwaway `BbEeUiPoc` was built outside the repo (DLL `dist/BbEeUiPoc.dll`, final hash
+`1df9fe7a…dfb693`) and **validated by the user** on 2026-11-23. It builds the runtime uGUI
+overlay and a pre-main-menu configuration screen with **server URL / password / slot name**,
+locks the game's UI/action input (reapplying `ScriptRequire | LogView` and disabling the
+active `InputGroup`s while open), saves server/slot (never the password), shows a status chip
+and calls the native `WindowUtil.QueueMessages` toast through an `Eval<string>` bridge. `F9`
+reopens it on the title screen only (not the save select, lobby or a run). `F10` toggles a
+modal **Received / Sent / Hints** log panel (`F11` cycles tabs, wheel scrolls) with
+Archipelago item-type colours and a case-insensitive autocompleting hint search box; the
+hint action is local and raises `PocLogUi.HintRequested`. `F7` simulates a received item,
+which also exercises the native item toast. The top-right chip hides during a Breed run.
+
+The interactive config screen is a deliberate POC extension beyond the proposed
+display-only V1 surface: it tests text entry, pre-menu gating and input isolation. Production
+can use the game's `UniversalTextInput` or a dedicated interactive-UI issue instead of
+building a full custom input screen.
+
+### POC validation and reusable constraints
+
+The reusable implementation notes are in
+[`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md).
+The important constraints learned from the validated POC:
+
+- **Runtime `Image` needs a sprite.** A null-sprite runtime `Image` rendered nothing; the
+  blocker/panel/fields were invisible until a 1×1 white `Texture2D`/`Sprite` was assigned to
+  every `Image` (plus an optional game UI material from the `InputLock`/`Login` windows).
+- **A one-shot `ScriptRequire` lock is not enough.** The config opened at 20:37:21, the title
+  loaded at 20:37:32 and cleared/overrode the lock. Use `ScriptRequire | LogView`, re-apply
+  every ~50 ms while modal, and disable every enabled `InputGroup` with
+  `FindObjectsOfType<InputGroup>(true)`; restore on close.
+- **Breed detection has no C# `BattleBreedRun`.** Use
+  `BattleBase.Cur.BattleContextBase.BattleJsClass.Contains("Breed")` for the chip hide.
+- **F9 is title-only.** Require `SceneLogin` + `Login` and exclude `GameArchive`, `Lobby`,
+  `DialogBox`, `Loading`, `GameSettings`.
+- **Item-type colours and hint autocompletion** are client-side presentation only; the AP
+  client supplies `PocItemType` and the candidate list, and the hint action raises
+  `HintRequested` for the server.
+- **The log is modal** for hint input; it blocks game input but not the game simulation.
+
+### Validated / remaining production work
+
+The user validated the configuration screen before the menu, black blocker, gamepad
+isolation, config save/reload, title-only F9, item-type colours, log tabs/scrolling,
+case-insensitive hint autocompletion (`Noe`), the F7 received-item toast, the Breed chip hide
+and scene persistence. A final `PostSceneLoad` re-lock for an open modal log was added after
+the test (safety fix, no feature change); the feature-validated build hash was
+`ea0be12b…dd42d4`.
+
+Remaining production work: the real AP session (#22) and packet-level item/hint feed,
+server-side hint requests and found/not-found state, gamepad text entry, the native
+`DialogBox` layering/blocking-window checks, localization strings, DLC/adoption/victory
+dialogs, and a non-modal read-only log split.
+
+---
+
 ## 2026-11-23 — Issue #13: traps are run curses, not combat buffs
 
 ### Decision: the trap lives in the run model, not on the player actor
@@ -666,9 +822,9 @@ the UI and is revoked later.
 The AP server cannot see the player's store account, so the world cannot verify
 entitlement. The world can only validate a self-declared `dlc_owned` list at generation
 time and publish the included DLC characters in `slot_data`; the mod does the authoritative
-check before creating/loading the AP save. Default is a blocking IMGUI dialog plus a
-warning log, because a missing starting character makes the seed unplayable and a missing
-character item can make it unwinnable. Remediation: install the pack and restart, or
+check before creating/loading the AP save. Default is a blocking native dialog (see #14)
+plus a warning log, because a missing starting character makes the seed unplayable and a
+missing character item can make it unwinnable. Remediation: install the pack and restart, or
 regenerate without those characters.
 
 ### Discovery: installed DLC auto-grants characters, which conflicts with AP items

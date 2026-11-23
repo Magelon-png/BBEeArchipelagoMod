@@ -1,10 +1,65 @@
 # STATUS
 
-_Last updated: 2026-11-23 — issue #13 discovery + POC_
+_Last updated: 2026-11-23 — issue #14 discovery + validated POC + implementation reference_
 
 ## Now
 
-**Issue #13 — traps: DONE (discovery + runtime POC).**
+**Issue #14 — in-game UI: DONE (discovery + user-validated POC).**
+
+Deliverables:
+
+- [`docs/discovery/14-in-game-ui.md`](docs/discovery/14-in-game-ui.md)
+- [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md) — reusable POC implementation notes for production.
+
+Key results:
+
+1. **The game UI is uGUI + TextMeshPro, managed by `NOAH.UI.UIManager`.** Windows are
+   prefabs with a `UIWindowBase` C# component and a `JsInjector`/`BindingObject`; the manager
+   owns the canvas roots, window cache, 20 canvas sorting layers and the normal/overlay
+   roots. UI Toolkit is present but unused. `Plugin.cs` is the bare BepInEx stub: there is
+   no existing mod UI pattern.
+2. **IMGUI is the wrong layer.** Unity composites Screen Space - Overlay canvases **after**
+   IMGUI, so an `OnGUI` panel draws behind the game's own UI. V1 must use uGUI. This
+   supersedes the "IMGUI overlay" wording in discoveries 06 and 21 (corrected there).
+3. **Recommended injection:** a root `DontDestroyOnLoad` `ScreenSpaceOverlay` canvas
+   (`sortingOrder` 30000) with `CanvasScaler` using `UIManager.GetReferenceResolution()` and
+   TMP with `TMP_Settings.defaultFontAsset`. The normal V1 chip/toasts are display-only (no
+   `GraphicRaycaster`, no raycast targets, no second `EventSystem`); the POC's modal
+   configuration/log/hint extensions add a raycaster and blockers deliberately.
+4. **Native channels:** `WindowUtil.QueueMessages` (MessageRoller) for 2–4 s toasts with
+   dedupe/batching, and `WindowUtil.ShowDialogOK/YesNo` (`DialogBox`) for blocking
+   decisions. `DialogBox` is gamepad-navigable and input-modal; `MessageTipWithAudio` is a
+   guide channel and must not be used.
+5. **V1 surface:** title/save-select/lobby status chip, in-run status dot (text chip off by
+   default), F1 read-only details panel, native item/location/trap/DeathLink/connection
+   toasts, native DLC/adoption/victory dialogs. No pause-menu injection, no custom
+   interactive uGUI, no game prefabs, no per-slot save label.
+6. **Scene handling:** `UIManager` persists but windows are recycled/destroyed per scene;
+   `FloatingUI` clears its children on `PreSceneUnload`; use
+   `NOAH.Scene.SceneManager.PostSceneLoad`/`PreSceneUnload`, rebuild/revalidate the root
+   canvas, never cache scene/window refs, and hide the chip/F1 while a blocking
+   dialog/loading/movie window is on top (a topmost custom canvas may be above the native
+   `DialogBox`).
+7. **Input:** display-only overlay cannot steal input; gamepad decisions go through the
+   native dialog. A future interactive panel must either join `InputGroup`/`InputGroupRoot`
+   or isolate the game with `LockFlag.ScriptRequire | LogView` plus disabling active
+   `InputGroup`s (the validated POC recipe); a plain uGUI button is not gamepad-navigable.
+8. **Implementation shape:** create an `ApUiHost` MonoBehaviour from
+   `Plugin.AddComponent<ApUiHost>()` (BepInEx IL2CPP `BasePlugin` is not a MonoBehaviour),
+   drain a thread-safe event queue on the main thread, and use an `Eval<string>` Puerts
+   bridge for native toasts/dialogs (the #17 `Eval<object>` failure applies). The csproj
+   will need interop references (`Assembly-CSharp`, `UnityEngine.UI`, `Unity.TextMeshPro`,
+   `Localization`) with `Private=false`; never commit game assemblies.
+9. **The throwaway `BbEeUiPoc` was validated by the user** on 2026-11-23 (DLL
+   `dist/BbEeUiPoc.dll`; feature-validated hash `ea0be12b…dd42d4`, final documented build
+   `1df9fe7a…dfb693` with a post-test `PostSceneLoad` re-lock for the modal log). It builds
+   the runtime uGUI overlay, a pre-main-menu configuration screen (server URL, password
+   masked/not saved, slot name), full input isolation, item-type-coloured Received/Sent/Hints
+   logs, a modal hint search with case-insensitive autocompletion, a native received-item
+   toast, and a chip that hides during Breed runs. Reusable implementation notes:
+   [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md).
+
+### Previously — issue #13 — traps: DONE (discovery + runtime POC).
 
 Deliverable: [`docs/discovery/13-traps.md`](docs/discovery/13-traps.md)
 
@@ -365,6 +420,11 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#14 — in-game UI** (discovery + user-validated POC): [`docs/discovery/14-in-game-ui.md`](docs/discovery/14-in-game-ui.md)
+  and [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md)
+  — uGUI + TMP + `NOAH.UI.UIManager`, no IMGUI (Overlay composites after it), runtime overlay
+  canvas + native toasts/dialogs, V1 surface, scene/lifetime rules, and the validated
+  configuration/log/hints POC with its reusable implementation notes.
 - **#13 — traps** (discovery + runtime POC): [`docs/discovery/13-traps.md`](docs/discovery/13-traps.md)
   — run-debuff `sanDebuffsRound` vehicle, 15-entry individual debuff pool, room budget,
   apply/expiry lifecycle, identity pitfall, `traps.json` contract.
@@ -403,7 +463,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/17/19/21, then pick the next
+1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/14/17/19/21, then pick the next
    discovery issue.
 2. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
    hook, the two receive paths (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in
@@ -440,11 +500,17 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
     trap ledger, `breedStageInit` prefix/postfix, identity-safe `sanDebuffsRound` add/remove,
     room budget, safety caps, HUD refresh, pool-1 debuff acceptance and the #17 adoption rule
     (coordinate with #17/#22 and the AP world item names).
+11. Create the in-game UI implementation issue from discovery 14 §10 and
+    [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md):
+    reuse `ApUiHost`/`ApUiOverlay`, the white-sprite `Image` recipe, the
+    `ScriptRequire | LogView` + `InputGroup` isolation, the item-type log, the autocompleting
+    hint search with `HintRequested`, the received-item toast, the Breed chip predicate,
+    `ui_strings.json`, BepInEx config and interop references (coordinate with #22/#17/#13/
+    #12/#10/#21/#6).
 
 ## Later
 
 - DLC validation at connect + `slot_data` contract (#21 implementation)
-- In-game UI (#14)
 - Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
@@ -454,6 +520,8 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Machine-specific paths | `CONFIG.md` (**never commit**) |
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
+| In-game UI / overlay / toasts / dialogs | `docs/discovery/14-in-game-ui.md` |
+| Reusable UI POC implementation (config/log/hints, input isolation, pitfalls) | `docs/reference/14-ui-poc-implementation.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
 | Boss defeat / 3-boss whitelist | `docs/discovery/08-boss-defeat.md` |
 | Run clear / quit modes / save records | `docs/discovery/09-run-completion.md` |
@@ -477,6 +545,17 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 ### Key technical facts (short version)
 
 - Engine: Unity IL2CPP + Puerts/V8. Game logic is **JavaScript**, not C#.
+- The game UI is **uGUI + TextMeshPro + `NOAH.UI.UIManager`** (prefab windows with a
+  `UIWindowBase` C# component and a `JsInjector`/`BindingObject`). Do **not** build the V1 AP
+  overlay with IMGUI: Unity composites Screen Space - Overlay canvases after `OnGUI`, so
+  IMGUI draws behind the game's UI. Use a runtime uGUI overlay + the native
+  `WindowUtil.QueueMessages` toasts and `DialogBox` dialogs (discovery 14).
+- Validated UI POC constraints: a runtime `Image` with no sprite does **not** render (assign a
+  1×1 white sprite + a game UI material); a one-shot `ScriptRequire` input lock is cleared by
+  the title flow (use `ScriptRequire | LogView`, re-apply, and disable `InputGroup`s); there is
+  no C# `BattleBreedRun` (use `BattleBase.Cur.BattleContextBase.BattleJsClass.Contains("Breed")`
+  for the Breed chip hide). See
+  [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md).
 - The JS is NOAH-encrypted; it can only be read through the game's own
   `Js.RuntimeLoader.ReadFile`, hence the `js_dump` folder.
 - The C# assemblies in `dlls/` are Il2CppInterop dummies: full type/member/enum
