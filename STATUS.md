@@ -58,6 +58,8 @@ Key results:
    logs, a modal hint search with case-insensitive autocompletion, a native received-item
    toast, and a chip that hides during Breed runs. Reusable implementation notes:
    [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md).
+   The POC plugin/config/source were removed after validation; the reference is the source of
+   truth.
 
 ### Previously — issue #13 — traps: DONE (discovery + runtime POC).
 
