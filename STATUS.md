@@ -1,10 +1,60 @@
 # STATUS
 
-_Last updated: 2026-11-23 — issue #12 discovery_
+_Last updated: 2026-11-23 — issue #17 discovery_
 
 ## Now
 
-**Issue #12 — DeathLink: DONE (discovery + runtime POC; boss path not verified).**
+**Issue #17 — exactly-once item receipt: DONE (discovery; live stream not run).**
+
+Deliverable: [`docs/discovery/17-item-receipt-idempotency.md`](docs/discovery/17-item-receipt-idempotency.md)
+
+Key results:
+
+1. **Every connect is a full replay from index 0.** The server sends
+   `ReceivedItems { index: 0, items: start_inventory + all_received }` at login, on `Sync`
+   and on an `items_handling` change; non-zero indexes only carry live tails after that.
+   `send_index` is per connection and reset on reconnect. There is no client
+   acknowledgement and no "continue at the last acknowledged index".
+2. **The library cannot dedupe the replay.** `Archipelago.MultiClient.Net` 6.7.1 re-fires
+   `ItemReceived` for every item on an `index: 0` resync; its
+   `previouslyReceived.Contains(item)` is reference equality because `ItemInfo` has no
+   `Equals`. `AllItemsReceived` is also an unordered `ConcurrentDictionary.Values` snapshot.
+   Consume `session.Socket.PacketReceived` + `ReceivedItemsPacket` instead, and keep an
+   ordered in-memory stream.
+3. **The cursor must live inside the save.** `ModelClientCustomData.customData` is a
+   game-supported `map<string, bytes>` (field 16) inside the 30-model `DataSave`; a real AP
+   save decoded with the game's `NewbieTutorial`/`PvpPlayed` keys proves the container
+   round-trips. Unknown `DataSave` messages are dropped on load/save, so a new model would
+   need invasive patches.
+4. **Config / mod JSON / `ap-session.json` are mirrors, not authority.** They do not roll
+   back with the save, so an older save would have a newer cursor and skip items. That is
+   exactly the failure the issue describes.
+5. **Store a cursor + prefix hash, not the full list.** The hash detects a server rollback,
+   a regenerated world or a different server with the same stream length. Apply the tail;
+   use desired-state operations for characters/lines/currency/helpers; queue traps by
+   stream index.
+6. **Adoption replaces replay.** A new save (`isNew=true`) applies the full stream. An
+   existing save without a ledger rebuilds progression sets, skips one-shot effects, sets
+   the cursor to the current stream length and warns. Identity/hash/short-stream mismatches
+   block.
+7. **Save ordering:** apply state and update the ledger in one main-thread JS turn, refresh
+   `DB.ClientCustomData` (the whole-object mirror) and call
+   `TsDataSaveManager.Instance.ManualSave()` at the batch boundary; do not rely on the
+   async autosave. No write-ahead journal is needed: the cursor and state share the save.
+
+Runtime POC A passed on 2026-11-23: the `Poc/` namespace save round-tripped `bbee_ap`
+across a relaunch, the full replay applied zero items (`REPLAY_SKIP cursor=5 stream=5`), a
+continuation applied exactly one, gap/duplicate were dropped, a shorter stream and a changed
+prefix hash blocked, adoption rebuilt the line set without replaying effects, and
+`U.SetClientData` did not clobber the key (`CLOBBER_OK`). Still not run: a live AP stream
+(needs #22), the autosave/`ManualSave` overlap, import/inherit, multiple AP slots and server
+rollback. The POC also found two implementation constraints: install the JS applier before
+the save-select screen (a fixed 25 s delay is too late; a late install falls back to
+adoption plus `slot_data` starting character), and use `Eval<string>` in the C# pump
+because `Eval<object>` hit a Puerts generic-method-store failure (§7.4). The fixed POC's
+timing check passed: `[POC] install` preceded `[IR] LOADED`, with no late-install fallback.
+
+### Previously — issue #12: DeathLink (DONE — discovery + runtime POC; boss path not verified)
 
 Deliverable: [`docs/discovery/12-deathlink.md`](docs/discovery/12-deathlink.md)
 
@@ -260,6 +310,9 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#17 — exactly-once item receipt** (discovery; source + offline save): [`docs/discovery/17-item-receipt-idempotency.md`](docs/discovery/17-item-receipt-idempotency.md)
+  — full replay from index 0, library replay-event trap, in-save `customData` ledger,
+  cursor + prefix hash, desired-state items, adoption and failure matrix.
 - **#12 — DeathLink** (discovery, static analysis): [`docs/discovery/12-deathlink.md`](docs/discovery/12-deathlink.md)
   — final-death hook (`BattleBreed.NotifyPlayerDie`), forced death (`MannulBattleLose`),
   state gate (`BattleState == Run`), no-echo design and AP client wiring.
@@ -292,7 +345,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/19/21, then pick the next
+1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/17/19/21, then pick the next
    discovery issue.
 2. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
    hook, the two receive paths (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in
@@ -303,21 +356,25 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
    boss watcher with the 3-boss whitelist, `OnRunCleared` at the winning `Quit`, per-seed+slot
    clear set, `SetGoalAchieved()` behind `IVictoryReporter`, and the reload guard (`#22` for
    the socket).
-3. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
+4. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
    baseline/adopt, poll fallback, AP-state dedupe (6 zones per character, depth 1–6).
-4. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
+5. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
    `GuideManager.GetStatusFromServer`, mirror `BattleTutorial.SkipTutorial`, grant
    achievement 9101.
-5. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
+6. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
    minimal vs fully-open variant, tutorial skip, targeted quest/dialogue writes,
    `GetQuests` refresh, starting character + `RC.UpdateChanges`, pedestal patch,
    `ManualSave`, and fresh-save acceptance (coordinate with #3/#5/#20/#21).
-6. Create the character-application implementation issue from discoveries 03 §12 and
+7. Create the item-receipt implementation issue from discovery 17 §10: packet-level
+   `ReceivedItems` stream, in-save `bbee_ap` ledger with cursor + prefix hash,
+   desired-state applier, trap queue, `LoadData`/`UnloadData` wrappers and adoption UI
+   (coordinate with #11/#22 and the AP world item design).
+8. Create the character-application implementation issue from discoveries 03 §12 and
    05 §9: conversion handler block + status patch, `BaseActor` firewall with an AP allow
    flag, token firewall + login cleanup, starting-character grant, item-receipt grant with
    `GetChangePack`/`RC.UpdateChanges`, DLC cross-check and existing-save adoption
    (coordinate with #5/#21/#22).
-7. Create the potential-line implementation issue from discovery 11 §12: server-side
+9. Create the potential-line implementation issue from discovery 11 §12: server-side
    `RandomAllOrderPotential` pool filter + `fillDamagePotential` gate, one item per normal
    line, `preLabels`/cross-line policy and `FesActorUtils.Generate` `init` handling
    (coordinate with #23).
@@ -340,6 +397,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Run clear / quit modes / save records | `docs/discovery/09-run-completion.md` |
 | AP victory call / double-send guard | `docs/discovery/10-victory-condition.md` |
 | DeathLink / death hook / forced death | `docs/discovery/12-deathlink.md` |
+| Exactly-once item receipt / in-save ledger | `docs/discovery/17-item-receipt-idempotency.md` |
 | Breed God mode test cheat (5× / invincible) | `docs/reference/god-mode.md` |
 | Character unlock / persistence / blocking | `docs/discovery/03-character-unlock.md` |
 | Potential selection / lines / offer gating | `docs/discovery/11-potential-selection.md` |
@@ -373,6 +431,14 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   phase opens.
 - `BattleBreedRunUtil` is a **named export** (`exports.BattleBreedRunUtil`), not a
   default export; a JS wrapper that resolves `.default` silently does nothing.
+- AP item receipt: every connect is a full `ReceivedItems { index: 0 }` replay; there is no
+  ack. Persist the cursor in the save, in `ModelClientCustomData.customData["bbee_ap"]`
+  (field 16 map), not in config/sidecar. The 6.7.1 `ItemReceived` event re-fires every item
+  on resync (no `ItemInfo.Equals`), and `AllItemsReceived` is a `ConcurrentDictionary`
+  snapshot with no order contract; consume `session.Socket.PacketReceived` and keep an
+  ordered in-memory stream + prefix hash. Apply desired-state sets/counts where possible,
+  queue traps by stream index, and `ManualSave()` after a batch. A foreign/lost ledger is
+  **adoption** (sets only, no effect replay), not a replay.
 - DeathLink send edge: `BattleBreed.NotifyPlayerDie(dead, killer)` with
   `dead == Battle.PlayerSelf`; a reborn (`ActorAttrMgr.RebornRemain`) revives instead of
   ending the run. Forced death: `MannulBattleLose` in a live fight, `Quit(LoseQuit)` in
