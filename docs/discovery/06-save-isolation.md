@@ -17,7 +17,7 @@
 | Where and how are saves stored (path, slot naming, format, encryption)? | `<persistentDataPath>/<platform>/<accountId>/Save/<slot>`, slots `1..10` with **no extension**. Each file is an **LZ4 frame** whose payload is a protobuf `DataSave` (`gen/pbdef.js`). No encryption on slot files; the auxiliary JSON files (`PlayerData`, `CloudData`, `GameData`) are NOAH-obfuscated, not encrypted. |
 | Can the mod force a distinct save slot/profile for Archipelago without touching vanilla slots? | **Yes, with a separate path namespace.** All save IO goes through two C# statics, `NOAH.Asset.AssetManagerBase.TryGetAccountWritablePath` / `TryMakeAccountWritablePath`. Rewriting their *relative key* (`Save/…` → `Ap/Save/…`) moves every slot file, backup, cold backup and the active-slot marker under `<account>/Ap/`, while vanilla keeps using `Save/`. Verified in-game (§7). |
 | Is the save path influenced by anything the mod can override at runtime? | Yes: the two statics above are the single choke point (two small Harmony prefixes). The slot index is `ArchiveEnv.ActiveSlot` (JS static), persisted as `ActiveArchive` in the account's `PlayerData`. Both are overridable, but only the path hook is needed. |
-| How are save metadata displayed in the save select UI — can AP saves be labeled? | `WidgetArchive.SetData(summary)` renders: local date/time, duration, challenge `id/total`, Breed try count, best actor (highest score), max score. There is **no free-text field** and no per-slot name. With a namespace, the whole save-select screen is AP, so a screen-level label (the V1 IMGUI overlay) is sufficient; a per-slot label would need a JS patch of `WidgetArchive`. |
+| How are save metadata displayed in the save select UI — can AP saves be labeled? | `WidgetArchive.SetData(summary)` renders: local date/time, duration, challenge `id/total`, Breed try count, best actor (highest score), max score. There is **no free-text field** and no per-slot name. With a namespace, the whole save-select screen is AP, so a screen-level label (the V1 mod UI overlay; see #14) is sufficient; a per-slot label would need a JS patch of `WidgetArchive`. |
 | What happens on version mismatch or a save created without the mod? | The save format has **no version field**. Compatibility relies on protobuf merge + `Initialize()` for missing models, so additive changes are tolerated. An unreadable save is treated as "no save" by `ServerModel.Load` (the game would start a fresh one), but `ArchiveStrategy.ValidateArchive()` repairs from `Save/Backup`/`.bak` and offers cold-backup recovery at login first. A save created without the mod simply lives in the other namespace and is never seen. |
 
 **Recommendation:** decide AP mode at boot from the plugin config, then prepend `Ap/`
@@ -377,9 +377,8 @@ Rules:
 
 * Write it atomically (temp + rename) when the AP save namespace is first used.
 * On boot with AP mode on: if the file exists and `seed`/`slotName` differ from the
-  current connection, **do not touch the save tree**; show the mismatch in the IMGUI
-  window and let the player choose another AP session or move/rename `Ap/`.
-* If the file is missing but `Ap/Save/*` exists, treat the namespace as foreign (the
+  current connection, **do not touch the save tree**; show the mismatch in the mod UI
+  (see #14) and let the player choose another AP session or move/rename `Ap/`.* If the file is missing but `Ap/Save/*` exists, treat the namespace as foreign (the
   player imported a save with the game's own import feature, §4.6); require explicit
   adoption before applying items/checks.
 * The mod's own progress state (checked locations, received items) stays in
@@ -397,9 +396,9 @@ With the namespace active, the vanilla save-select window (`GameArchive_Standalo
 is showing **only AP slots**; its 10 slots, copy/paste, inherit, delete, recover and
 import/export all operate on `Ap/`.
 
-* Show the AP session (seed / slot / connection state) in the V1 IMGUI overlay while the
-  login or save-select screen is open. That is enough labeling: there is no ambiguity
-  because vanilla slots are not visible.
+* Show the AP session (seed / slot / connection state) in the V1 mod UI overlay
+  (see #14) while the login or save-select screen is open. That is enough labeling:
+  there is no ambiguity because vanilla slots are not visible.
 * If a per-slot marker is wanted, patch `WidgetArchive.SetData` (JS) and append a suffix
   to `TextId`/`TextLastSaveTime`; it is presentation only. Do not rely on it for
   correctness.
@@ -462,8 +461,8 @@ are the production hardening.
 2. `ApMode.cs`: mode read at `Plugin.Load`; expose `IsApMode`; log the decision once.
 3. Bootstrap the `Ap/` roots at `GameGlobal.IsReady` (§4.2), before the login screen.
 4. Sidecar read/validate/write (§4.3), atomic, with `schemaVersion` + `gameVersion`.
-5. Expose the resolved AP directory in the IMGUI window and log the first save path once
-   per session (useful for support).
+5. Expose the resolved AP directory in the mod UI (F1 panel, see #14) and log the first
+   save path once per session (useful for support).
 6. Keep a "last known good" copy of the AP slot before the first save after a game
    version change.
 7. Tests to run manually: AP mode on (write, quit, reload), AP mode off (vanilla tree

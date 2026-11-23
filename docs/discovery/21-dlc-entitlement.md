@@ -21,7 +21,7 @@
 | Where is entitlement checked? | At login (`ModelPlayer.CheckActor` grants/revokes), at run entry (`ModelBreedDungeon.BreedDungeonEnter` → `EErrorCode.Dlclimit=650`), in Boss Rush and Challenge entry, in the hero-select UI (`lockByDlc` / purchase button), and for DLC skins and music. `ApiResourceConvert` does **not** check DLC — only the UI does. |
 | What happens if a save contains an unowned DLC character? | At the next login `CheckActor` deletes the actor. If that actor is the current Breed/Explore/Boss Rush actor, the run is cleared. If the actor is somehow selected, `BreedDungeonEnter` refuses with `Dlclimit` ("no dlc"). No crash or save corruption. |
 | Can the mod detect the problem early without touching the save? | **Yes.** `SdkManager.IsDlcInstalled` and the xlsx tables are read-only and available before/at login. With a `slot_data` contract the check can run before the AP save is created or loaded. |
-| Warning surface and remediation? | A blocking IMGUI dialog at connect (plus a warning log), listing missing packs and characters, with "open DLC page" and "disconnect" actions. Remediation: buy/install the pack and restart, or regenerate the seed without those characters. A warning-only mode can be a config switch, but the default should block because the seed can be unwinnable. |
+| Warning surface and remediation? | A blocking **native `DialogBox`** at connect (see discovery 14), plus a warning log, listing missing packs and characters, with "open DLC page" and "disconnect" actions. Remediation: buy/install the pack and restart, or regenerate the seed without those characters. A warning-only mode can be a config switch, but the default should block because the seed can be unwinnable. |
 | Where does the check belong — mod, AP world, or both? | **Both.** The AP world cannot see the player's store entitlements, so it can only validate a self-declared `dlc_owned` list and publish the included DLC characters in `slot_data` at generation time. The mod performs the authoritative runtime check and blocks before applying items. |
 | Partial ownership and platform variants? | Check **per character**, never a global "DLC owned" flag. Steam, WeGame, PlayStation and Switch use the platform id in `BaseActorConf`; Taptap PC uses ids in `ContentUnlockConf`; Xbox PC, mobile and Harmony PC take different paths and are **not** covered by the Steam result. There is no EA App variant in this build. |
 
@@ -433,7 +433,7 @@ selection, which arrives at AP connect.
 
 ### 7.4 Warning surface
 
-Use the mod's IMGUI layer (#14), not a game toast:
+Use a blocking native `DialogBox` (see discovery 14), not a game toast:
 
 ```text
 Archipelago: missing character DLC
@@ -582,7 +582,7 @@ For the AP client / character implementation:
    to `slot_data`; include `characters` and `starting_character`.
 2. At connect, before creating/loading the AP save, wait for `SdkManager.Instance` and run
    the per-character entitlement check. Block on missing packs by default.
-3. Show a blocking IMGUI dialog with names, pack names, store ids and remediation; log one
+3. Show a blocking native dialog with names, pack names, store ids and remediation; log one
    warning. Offer "open DLC page" and "disconnect".
 4. On item receipt for a DLC character, re-check before `ChangeBaseActor`/`AddResource`.
    Keep the item pending if missing; never force the actor.
@@ -611,7 +611,7 @@ For the AP client / character implementation:
   created/loaded.
 * **#23 / #24 (items/locations)** — character items for missing DLC must not be applied;
   locations that require those characters must not be reachable in the seed.
-* **#14 (UI)** — the warning dialog belongs in the mod's IMGUI layer; it must be modal and
+* **#14 (UI)** — the warning dialog belongs in the native game `DialogBox`; it must be modal and
   available before the in-game lobby is created.
 * **#19 (story-free unlock)** — independent; DLC revocation happens in `CheckActor` and is
   not story-driven.
