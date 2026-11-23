@@ -11,6 +11,115 @@ Rules:
 
 ---
 
+## 2026-11-23 — Issue #12: DeathLink sends on the final death edge, never on `Quit(LoseQuit)`
+
+### Decision: the send hook is the death event, not the run-end event
+
+The obvious hook, `BattleBreedRun.Quit(LoseQuit)`, is wrong. Three code paths converge there:
+a real death (`NotifyPlayerDie` → `NotifyBattleLose`), the API-error give-up
+(`TipErrorAndQuit` → "YES"), and the internal forced loss (`MannulBattleLose`). The server
+records all three as `dead=1`, so neither the game state nor the save can tell a death from a
+deliberate give-up. The only edge that means "the player died" is
+`BattleBreed.NotifyPlayerDie(dead, killer)` with `dead == Battle.PlayerSelf`.
+
+Runtime feedback corrected one detail from the first draft: **the retail pause menu has no
+"End" button**. It offers **Abort / Give up** (`GiveUpAsync` → `MenuQuit`) and **Return to
+title** (`OnBackClick`). The `PDAssistant.OnEndClick` handler still exists and is the game's
+internal forced-loss implementation, but it is not user-facing. The argument against sending
+from `Quit(LoseQuit)` is therefore the API-error path and the internal forced loss, not a
+player-facing button.
+
+The C# equivalent is `BattleBase.NotifyPlayerDie(deadPl, killer, triggerScript)`. It has a
+`triggerScript` flag that suppresses the JS death callback for cleanup paths, so a C# postfix
+must filter it; the JS hook is only invoked when the game actually runs the death script.
+Result: prefer the JS wrapper, keep the C# postfix for logging in the POC.
+
+### Discovery: HP zero is not death, a reborn is
+
+`ActorAttrMgr` has `RebornMax`/`RebornUseCount`/`RebornRemain` and `PlayerObj.Revive(pos)`.
+The JS run code tracks the per-stage `RebornUseCount` delta (`stageReviveUsed`), and modes
+without revives explicitly set `RebornMax = 0`. A death with reborns left is a revive, and the
+game only calls `NotifyPlayerDie` when it is final. Sending on the first HP-zero frame would
+broadcast a death that the game undoes; the wrapper avoids the whole problem.
+
+### Decision: two forced-death methods, one per state family
+
+In a live fight the right call is `BattleBreed.MannulBattleLose()` (double "n" is the game's
+spelling). It adds `BattleWinProtect`, calls `TriggerBattleLose()`, hides the battle UI, plays
+the dead effect, waits 2 s and calls `Quit(LoseQuit)`. It is a supported path, it never calls
+`NotifyPlayerDie`, and it works regardless of HP/reborn/god mode.
+
+In a rest/shop/event room, a room-reward selection or the boss-death show there is no fight to
+lose (`BattleState == End`). `MannulBattleLose` is a fight death show and dereferences the
+battle HUD, so the clean path is `BattleBreedRun.Quit(LoseQuit)` directly. It stops time, kills
+the enemies, removes the player and runs `OnBreedQuitNormal(false)` → `SetDead(true)` + result
+screen. It also bypasses `NotifyPlayerDie`.
+
+The first run of the POC dropped rest/reward links; the user asked that they end in a death,
+which the two-path design now does. The `run.dungeon.finished == false` guard is the boundary:
+once the final reward is taken, the clear is secured and the link is dropped instead of
+turning it into a loss. Before that, a death during the final boss show/reward is a normal
+loss.
+
+### Decision: the apply gate is the run, not the battle state
+
+`BattleState` is `NotStart/Run/End`. The first version gated on `Run`, which excluded the rest
+and reward rooms. The correct gate is `BattleClassName == "BattleBreed"` + a
+`BattleBreedRun.SilentInstance` + `run.dungeon.finished == false`, then branch on `BattleState`
+to pick `MannulBattleLose` vs `Quit(LoseQuit)`. Lobby, prep, other modes and the results screen
+all fail the class/run check; a finished run fails the `dungeon.finished` check.
+
+The fight path also checks the live self (`!Attr.IsHPZero`) and the HUD (`BreedUI`/`UIMain`)
+because `MannulBattleLose` dereferences them. The non-fight `Quit` path does not need them.
+
+### Decision: drop only when there is nothing left to kill
+
+Queueing is still rejected (it would kill the player minutes later in an unrelated room), but
+the V1 policy is no longer "drop outside a live fight". A link is dropped only in the lobby,
+the prep room, other modes, the results screen, or after `run.dungeon.finished` became true.
+
+### Decision: a received death is explicitly suppressed, not just structurally disjoint
+
+Both input paths stop producing a local loss signal, so the loops cannot happen by construction. The
+implementation still keeps an explicit marker: before the kill it sets `applying`,
+`suppress` and `lastIncoming = { source, at }`; the `NotifyPlayerDie` wrapper refuses to enqueue
+an outgoing link while `suppress` is true. The marker is cleared only after the run ends (the
+battle class leaves `BattleBreed`), never on the death event itself. The
+`DeathLinkService.lastSendDeathLink` check only filters the client's own bounce and is not a
+substitute for this.
+
+### Decision: the local message is not the AP cause
+
+The AP `cause` is written for other games' clients and can be any sentence. The in-game message
+is standardized: exactly `DeathLink received from {source}` (the sender's slot name). The cause
+is still logged and sent in our own outgoing links.
+
+### Runtime result (user retest)
+
+The user retested every path that was not covered by the first run, except the boss path. All
+passed: fight kill (`MannulBattleLose`), paused kill, rest/shop/event and reward selection
+(`Quit(LoseQuit)`), pause **Abort**, pause **Return to title**, the production message
+`DeathLink received from {source}`, natural-death send, and no echo from a DeathLink-caused
+death. This also confirms the POC's `Quit(LoseQuit)` path produces the death result screen in
+the non-fight rooms.
+
+The boss-death / final-reward path is the only untested in-run state. It is the same
+`Quit(LoseQuit)` receive path as the rest/reward rooms; the untested part is the
+`run.dungeon.finished` boundary at the final reward. It is an implementation acceptance test.
+
+The POC was removed after the retest; `BepInEx/plugins` is clean again.
+
+### Not verified
+
+* boss-death show / final reward selection and the `dungeon.finished` boundary;
+* reborn/HP-zero ordering (a revive must not send) — not part of the retest;
+* the exact C# call sites of `NotifyPlayerDie` with `triggerScript=false`;
+* alt-F4 during the 2 s kill window and the restore prompt;
+* the real server bounce/echo (the POC injects locally; #22 owns the socket);
+* Team/Co-op Breed (gated by class name; not tested).
+
+---
+
 ## 2026-11-23 — Issues #8/#9/#10: boss/clear/victory detection is a filtered room+quit signal
 
 ### Decision: a boss location is one of three named bosses, not every boss room
