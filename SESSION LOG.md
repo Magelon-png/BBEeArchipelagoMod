@@ -158,7 +158,9 @@ isolation, config save/reload, title-only F9, item-type colours, log tabs/scroll
 case-insensitive hint autocompletion (`Noe`), the F7 received-item toast, the Breed chip hide
 and scene persistence. A final `PostSceneLoad` re-lock for an open modal log was added after
 the test (safety fix, no feature change); the feature-validated build hash was
-`ea0be12b…dd42d4`.
+`ea0be12b…dd42d4`. The POC was removed from `BepInEx/plugins`, the POC config/log folder and
+the throwaway source folder after validation; the reference document is the implementation
+source of truth.
 
 Remaining production work: the real AP session (#22) and packet-level item/hint feed,
 server-side hint requests and found/not-found state, gamepad text entry, the native

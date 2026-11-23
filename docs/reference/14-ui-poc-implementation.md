@@ -12,8 +12,9 @@
 > `ea0be12b…dd42d4`; the final documented build is
 > `1df9fe7a774b33bad3e0d6338183b0bc5b1e0a919ab39680e8757463c6dfb693`, which adds a
 > `PostSceneLoad` re-lock for an open modal log (safety fix after the user test, no feature
-> change). The POC source and DLL were kept outside the repository (throwaway); production
-> should reuse the pattern, not the throwaway file.
+> change). The POC source and DLL were kept outside the repository (throwaway) and **removed
+> after validation**; this document is the implementation source of truth. Production should
+> reuse the pattern, not the throwaway file.
 
 ## 1. What the POC proves
 
