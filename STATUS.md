@@ -1,10 +1,47 @@
 # STATUS
 
-_Last updated: 2026-11-23 — issues #8/#9/#10 discovery + runtime POC_
+_Last updated: 2026-11-23 — issue #12 discovery_
 
 ## Now
 
-**Issues #8/#9/#10 — boss defeat, run clear and victory: DONE (discovery + runtime POC).**
+**Issue #12 — DeathLink: DONE (discovery + runtime POC; boss path not verified).**
+
+Deliverable: [`docs/discovery/12-deathlink.md`](docs/discovery/12-deathlink.md)
+
+Key results:
+
+1. **A death is a final self HP-zero, detected at `BattleBreed.NotifyPlayerDie`.** A reborn
+   (`ActorAttrMgr.RebornRemain`) revives the player instead of ending the run; the game's
+   `m_AlreadyNotifiedPlayerDie` gives the edge once-per-actor semantics. The C# equivalent is
+   `BattleBase.NotifyPlayerDie` (`deadPl == PlayerSelf`, `triggerScript != false`,
+   `BattleJsClass == "GamePlay/Battle/BattleBreed"`).
+2. **`Quit(LoseQuit)` is not a death signal.** The API-error give-up and the internal
+   forced-loss path (`MannulBattleLose`) share it. The retail pause menu has no "End" button:
+   it offers **Abort** (`MenuQuit`) and **Return to title** only.
+3. **The forced death has two paths:** `BattleJs.Instance.MannulBattleLose()` in a live fight,
+   and `BattleBreedRun.Quit(LoseQuit)` in rest/shop/event rooms, reward selection and the
+   boss-death show. Both bypass `NotifyPlayerDie`, so neither echoes.
+4. **Gate the kill on the run:** `BattleClassName == "BattleBreed"`, a run instance, and
+   `run.dungeon.finished == false`. An already-cleared run is dropped; before the final reward,
+   a death is a normal loss.
+5. **Loop prevention is structural:** send only from `NotifyPlayerDie`, never send from `Quit`,
+   never forward a received link. A received death sets a `suppress` marker before the kill and
+   clears it only when the next run starts; a local death while suppressed is never sent.
+6. **AP client:** `Archipelago.MultiClient.Net` 6.7.1 — `session.CreateDeathLinkService()`,
+   `EnableDeathLink()`, `SendDeathLink(new DeathLink(source, cause))`, `OnDeathLinkReceived`;
+   the `"DeathLink"` tag at login; socket events are off the Unity main thread.
+7. **Incoming message:** exactly `DeathLink received from {source}`; the raw AP `cause` is only
+   for other games' clients.
+8. **No soft lock:** a forced death is the normal `LoseQuit` ending (`dead=1`, `finished=0`,
+   result screen, lobby). It is not a clear and cannot advance victory.
+
+The user retest passed: fight kill, paused kill, rest/shop/event, reward selection, pause
+**Abort**, pause **Return to title**, the production message, natural-death send and the
+no-echo marker. The **boss-death / final-reward** path is the only untested in-run state and is
+an implementation acceptance test. The POC was removed afterwards; `BepInEx/plugins` is clean
+again. The implementation issue is next (§10 of the document).
+
+### Previously — issues #8/#9/#10: boss defeat, run clear and victory (DONE — discovery + runtime POC)
 
 Deliverables:
 
@@ -223,6 +260,9 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#12 — DeathLink** (discovery, static analysis): [`docs/discovery/12-deathlink.md`](docs/discovery/12-deathlink.md)
+  — final-death hook (`BattleBreed.NotifyPlayerDie`), forced death (`MannulBattleLose`),
+  state gate (`BattleState == Run`), no-echo design and AP client wiring.
 - **#8/#9/#10 — boss/clear/victory detection** (discovery + runtime POC):
   [`08-boss-defeat.md`](docs/discovery/08-boss-defeat.md),
   [`09-run-completion.md`](docs/discovery/09-run-completion.md),
@@ -252,9 +292,14 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/19/21, then pick the next discovery
-   issue.
-2. Create the boss/clear/victory implementation issue from discoveries 08/09/10: room-finished
+1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/19/21, then pick the next
+   discovery issue.
+2. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
+   hook, the two receive paths (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in
+   rest/reward/boss show), no-echo suppression, AP `DeathLink` service wiring, main-thread
+   pump, and the acceptance tests (§8) — including the untested boss/final-reward
+   `dungeon.finished` boundary.
+3. Create the boss/clear/victory implementation issue from discoveries 08/09/10: room-finished
    boss watcher with the 3-boss whitelist, `OnRunCleared` at the winning `Quit`, per-seed+slot
    clear set, `SetGoalAchieved()` behind `IVictoryReporter`, and the reload guard (`#22` for
    the socket).
@@ -280,7 +325,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 ## Later
 
 - DLC validation at connect + `slot_data` contract (#21 implementation)
-- DeathLink (#12), traps (#13), in-game UI (#14)
+- Traps (#13), in-game UI (#14)
 - Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
@@ -294,6 +339,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Boss defeat / 3-boss whitelist | `docs/discovery/08-boss-defeat.md` |
 | Run clear / quit modes / save records | `docs/discovery/09-run-completion.md` |
 | AP victory call / double-send guard | `docs/discovery/10-victory-condition.md` |
+| DeathLink / death hook / forced death | `docs/discovery/12-deathlink.md` |
 | Breed God mode test cheat (5× / invincible) | `docs/reference/god-mode.md` |
 | Character unlock / persistence / blocking | `docs/discovery/03-character-unlock.md` |
 | Potential selection / lines / offer gating | `docs/discovery/11-potential-selection.md` |
@@ -327,6 +373,14 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   phase opens.
 - `BattleBreedRunUtil` is a **named export** (`exports.BattleBreedRunUtil`), not a
   default export; a JS wrapper that resolves `.default` silently does nothing.
+- DeathLink send edge: `BattleBreed.NotifyPlayerDie(dead, killer)` with
+  `dead == Battle.PlayerSelf`; a reborn (`ActorAttrMgr.RebornRemain`) revives instead of
+  ending the run. Forced death: `MannulBattleLose` in a live fight, `Quit(LoseQuit)` in
+  rest/reward/boss-show; both bypass `NotifyPlayerDie`. Gate on
+  `BattleClassName == "BattleBreed"`, a run instance and `run.dungeon.finished == false`.
+  Do **not** send from `Quit(LoseQuit)` (API error + internal forced loss). A received death
+  sets a suppress marker before the kill, cleared only at the next run; the in-game message is
+  `DeathLink received from {source}`.
 - Lobby gating is data-driven (`LobbySwitchConfig` → `GuideUtils.GetGuideLockStatus` →
   `BattleLobbyLockSwitch`); `EnterBreedLock`/`HeatSystemUnlock` are unused in this build.
 - Characters are unlocked with `Item 4001`/`4091`/`4092` in the prep-room hero select, not
