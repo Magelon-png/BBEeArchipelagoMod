@@ -1,8 +1,63 @@
 # STATUS
 
-_Last updated: 2026-11-23 — issue #17 discovery_
+_Last updated: 2026-11-23 — issue #13 discovery + POC_
 
 ## Now
+
+**Issue #13 — traps: DONE (discovery + runtime POC).**
+
+Deliverable: [`docs/discovery/13-traps.md`](docs/discovery/13-traps.md)
+
+Key results:
+
+1. **Traps belong in the game's own run-debuff list, not in `BuffMgr`.** Store a
+   `BuffRound` in `ModelBreedDungeon.buffInfo.sanDebuffsRound`; the game re-applies it at every
+   room through `BattleBreed.applySanBuffs()` and the individual HUD lists it.
+   `eventDebuffsRound` auto-expires but is not shown in the individual HUD; `BuffMgr` buffs
+   are room-scoped because the player actor is rebuilt per room.
+2. **The game ships a curated 15-entry individual debuff pool** (pool 1): MP recovery down,
+   enemy HP/armor up, damage taken up, intermittent damage, fewer rewards, etc. This is the
+   safe V1 trap catalog. The 8501+ challenge/heat debuffs (stun, HP-to-5%, all negatives) are
+   out.
+3. **`sanDebuffsRound` is run-persistent** (`modeRound.effectRound = 999`, no automatic
+   decrement, saved with the dungeon), so the AP layer owns the room budget and must remove
+   the entry when the trap expires. The final 8027 retest removed it cleanly after two rooms
+   (`TRAP_EXPIRED created=true removed=true`); the earlier duplicate bug (now fixed) had left a
+   second copy behind.
+4. **Runtime POC passed** on a Master Noel run (`100301`, dungeon `1002`): injected 8016
+   (ShopPriceUp) → next room had San trigger `{id:80161, blessId:8016, source:8}` →
+   persisted across rooms → expired after two rooms; injected 8017 (HpRecoveryDisable) and
+   removed it cleanly. No crash, no save corruption.
+5. **Critical pitfall (second retest):** the model and run `buffInfo` can be different objects
+   that **share the same `sanDebuffsRound` array**. An object-level check is not enough; writing
+   both doubles the entry. The duplicate causes
+   `BreedDungeonSanBuffLevelConf ... (buffId, level) 8027, 2` and raises the effect level.
+   Treat the model list as authoritative, dedupe by `buffId`, assign the model list to the run
+   copy, and remove all AP-owned rows by `buffId`. Also: off-pool `8016`/`8017` have no
+   localized `TriggerName_`/`TriggerDesc_` and render as `Trigger_<id>`; use pool-1 debuffs on
+   the HUD path.
+6. **Lifecycle:** queue trap items in the `bbee_ap` ledger; add **buff** traps at the room-finish
+   boundary (`ModelBreedDungeon.UpdateBuffInfo`, before `BuildFinishRes`) so the room-clear HUD
+   confirms them and `applySanBuffs()` activates them next room; apply **direct** effects at the
+   next `breedStageInit` postfix; expire by room budget; run end `ModelBreedDungeon.clear()`
+   resets everything. Never apply from the socket callback, in the lobby/prep/menu, or after
+   `run.dungeon.finished`. HUD: the first `RefreshSanBuffsAndRoomBuff()` only
+   initializes/collapses the list; call it a second time (and show a `Trap: <name>` toast) if a
+   direct effect needs immediate confirmation.
+7. **Definitions:** game buff ids and effects in a mod `traps.json` (embedded + config
+   override); AP world owns item names/weights and publishes `slot_data.trap_items`; never
+   send `buffId` from the world.
+8. **Final display/error retest passed (8027):** F10 queued → room-clear application → exactly
+   one `8027` row in model/run → San trigger `{id:80271, source:8}` in the next room →
+   `TRAP_EXPIRED removed=true`. `LogOutput.log` had **zero** `BreedDungeonSanBuffLevelConf`
+   errors and **zero** `TriggerName_80271`/`TriggerDesc_80271` warnings. The HUD confirmation is
+   on the room-clear screen by design (the game renders the named list there; the effect starts
+   next room).
+
+The POC passed; the plugin is removed from `BepInEx/plugins` and evidence is kept outside the
+repo.
+
+### Previously — issue #17: exactly-once item receipt (DONE — discovery; live stream not run)
 
 **Issue #17 — exactly-once item receipt: DONE (discovery; live stream not run).**
 
@@ -310,6 +365,9 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#13 — traps** (discovery + runtime POC): [`docs/discovery/13-traps.md`](docs/discovery/13-traps.md)
+  — run-debuff `sanDebuffsRound` vehicle, 15-entry individual debuff pool, room budget,
+  apply/expiry lifecycle, identity pitfall, `traps.json` contract.
 - **#17 — exactly-once item receipt** (discovery; source + offline save): [`docs/discovery/17-item-receipt-idempotency.md`](docs/discovery/17-item-receipt-idempotency.md)
   — full replay from index 0, library replay-event trap, in-save `customData` ledger,
   cursor + prefix hash, desired-state items, adoption and failure matrix.
@@ -345,7 +403,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/17/19/21, then pick the next
+1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/17/19/21, then pick the next
    discovery issue.
 2. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
    hook, the two receive paths (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in
@@ -378,11 +436,15 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
    `RandomAllOrderPotential` pool filter + `fillDamagePotential` gate, one item per normal
    line, `preLabels`/cross-line policy and `FesActorUtils.Generate` `init` handling
    (coordinate with #23).
+10. Create the traps implementation issue from discovery 13 §9: `traps.json`, the in-save
+    trap ledger, `breedStageInit` prefix/postfix, identity-safe `sanDebuffsRound` add/remove,
+    room budget, safety caps, HUD refresh, pool-1 debuff acceptance and the #17 adoption rule
+    (coordinate with #17/#22 and the AP world item names).
 
 ## Later
 
 - DLC validation at connect + `slot_data` contract (#21 implementation)
-- Traps (#13), in-game UI (#14)
+- In-game UI (#14)
 - Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
@@ -398,6 +460,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | AP victory call / double-send guard | `docs/discovery/10-victory-condition.md` |
 | DeathLink / death hook / forced death | `docs/discovery/12-deathlink.md` |
 | Exactly-once item receipt / in-save ledger | `docs/discovery/17-item-receipt-idempotency.md` |
+| Traps / run debuffs / debuff pool | `docs/discovery/13-traps.md` |
 | Breed God mode test cheat (5× / invincible) | `docs/reference/god-mode.md` |
 | Character unlock / persistence / blocking | `docs/discovery/03-character-unlock.md` |
 | Potential selection / lines / offer gating | `docs/discovery/11-potential-selection.md` |
@@ -439,6 +502,15 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   ordered in-memory stream + prefix hash. Apply desired-state sets/counts where possible,
   queue traps by stream index, and `ManualSave()` after a batch. A foreign/lost ledger is
   **adoption** (sets only, no effect replay), not a replay.
+- Traps: use a `BuffRound` in `ModelBreedDungeon.buffInfo.sanDebuffsRound` from the game's own
+  15-entry individual debuff pool (pool 1); `BattleBreed.applySanBuffs()` re-applies it every
+  room and the HUD lists it. `sanDebuffsRound` never auto-expires (`effectRound = 999`), so
+  the AP layer owns the room budget. `eventDebuffsRound` auto-expires but is not in the
+  individual HUD; `BuffMgr` buffs are per actor/room. `ModelBreedDungeon.Instance.buffInfo`
+  and `BattleBreedRun.SilentInstance.dungeon.buffInfo` can be the **same object** early in a
+  run — insert once and remove all owned entries, or duplicates raise the
+  `ShopPriceUp`/`HpRecoveryDisable` level. Apply at `breedStageInit` (prefix for buffs,
+  postfix for direct effects); queue outside a run; skip `run.dungeon.finished`.
 - DeathLink send edge: `BattleBreed.NotifyPlayerDie(dead, killer)` with
   `dead == Battle.PlayerSelf`; a reborn (`ActorAttrMgr.RebornRemain`) revives instead of
   ending the run. Forced death: `MannulBattleLose` in a live fight, `Quit(LoseQuit)` in
