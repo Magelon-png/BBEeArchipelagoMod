@@ -1,10 +1,48 @@
 # STATUS
 
-_Last updated: 2026-11-23 — issue #14 discovery + validated POC + implementation reference_
+_Last updated: 2026-11-23 — issue #22 discovery + live POC (AP client stack)_
 
 ## Now
 
-**Issue #14 — in-game UI: DONE (discovery + user-validated POC).**
+**Issue #22 — Archipelago client: DONE (discovery + live POC).**
+
+Deliverable: [`docs/discovery/22-archipelago-client.md`](docs/discovery/22-archipelago-client.md)
+
+Key results:
+
+1. **Stack:** embed `Archipelago.MultiClient.Net` 6.7.1 (net6.0, MIT). Validated under BepInEx
+   `6.0.0-be.793` / .NET `6.0.7` / Wine `11.0` against AP `0.6.8`: the plugin folder DLLs
+   (`Archipelago.MultiClient.Net.dll`, `Newtonsoft.Json.dll`) load and
+   `System.Net.WebSockets.Client` is already in the game runtime. The package's `Newtonsoft.Json`
+   `11.0.0.0` and the game interop `13.0.0.0` coexisted without a binding failure.
+2. **Handshake:** use `CreateSession(new Uri("ws://…"))` (or `wss://`); the `(host, port)`
+   overload probes `wss://` first and causes a server-side `400` on every connect. Subscribe to
+   `Socket.PacketReceived`/`SocketClosed` **before** login, call
+   `TryConnectAndLogin(..., ItemsHandlingFlags.AllItems, requestSlotData: true)`, validate
+   seed/slot/team/slot_data, then consume the raw `index: 0` replay. Login returns before the
+   replay is processed; an empty stream sends no `ReceivedItems` packet at all on AP 0.6.8.
+3. **Threading:** packet callbacks run on background threads (observed T7/T42/T43/T84); a Unity
+   `Update` pump drains a `ConcurrentQueue` on T1. Connect and blocking sends run on workers.
+   `SendPacket`/`SendPacketAsync` **never complete on a closed socket** (confirmed), so the
+   sender needs a timeout and session invalidation; `CompleteLocationChecksAsync` is not a
+   completion signal.
+4. **Reconnect:** the library has none; the mod owns a state machine with backoff. `SocketClosed`
+   fired **twice** for one close, so transitions must be idempotent. `InvalidSlot`/`InvalidGame`/
+   `InvalidPassword`/`IncompatibleVersion` are terminal; `ErrorCodes=[]` +
+   `Errors=["Connection timed out."]` is a transient network failure.
+5. **Persistence:** BepInEx config (host/port/TLS/slot/password), `Ap/ap-session.json`
+   (seed/slot/team identity, #6) and the in-save `bbee_ap` ledger (cursor, #17). Connection state
+   is ephemeral and never saved.
+6. **POC:** `BbEeApClientPoc` (SHA-256 `e405f5eb…f98a041`) connected, sent location checks,
+   received live items, force-disconnected, reconnected and replayed `index=0`, with every step
+   logged with thread IDs. Console tests covered wrong slot/game/password/version, a down server,
+   an explicit `ws://` URI and the closed-socket send hang. The POC and its config/log folder were
+   removed from `BepInEx/plugins`/`config` after validation; evidence is outside the repo.
+   Not verified: TLS/`wss://`, a live server kill while connected in-game, a real AP world room,
+   team > 0, high latency/packet loss, large replays, plugin unload and the DeathLink/hint/victory
+   paths through the client facade.
+
+### Previously — issue #14: in-game UI (DONE — discovery + user-validated POC)
 
 Deliverables:
 
@@ -422,6 +460,11 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#22 — Archipelago client** (discovery + live POC): [`docs/discovery/22-archipelago-client.md`](docs/discovery/22-archipelago-client.md)
+  — `Archipelago.MultiClient.Net` 6.7.1 embedded in the plugin, explicit ws/wss URI,
+  subscribe-before-login, raw `index: 0` replay, main-thread pump, connect/send workers,
+  reconnect/backoff and error mapping, config + `ap-session.json` + in-save ledger split, and a
+  local AP 0.6.8 test harness.
 - **#14 — in-game UI** (discovery + user-validated POC): [`docs/discovery/14-in-game-ui.md`](docs/discovery/14-in-game-ui.md)
   and [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md)
   — uGUI + TMP + `NOAH.UI.UIManager`, no IMGUI (Overlay composites after it), runtime overlay
@@ -465,44 +508,48 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/14/17/19/21, then pick the next
-   discovery issue.
-2. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
+1. Create the Archipelago client implementation issue from discovery 22 §10: `ApClient`
+   facade/state machine, explicit ws/wss URI, subscribe-before-login, raw item stream,
+   main-thread pump, connect/send workers, reconnect/backoff, error mapping, config +
+   `ap-session.json` + identity validation (coordinate with #14/#17/#12/#10/#21).
+2. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/14/17/19/21/22, then pick the
+   next discovery issue.
+3. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
    hook, the two receive paths (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in
    rest/reward/boss show), no-echo suppression, AP `DeathLink` service wiring, main-thread
    pump, and the acceptance tests (§8) — including the untested boss/final-reward
    `dungeon.finished` boundary.
-3. Create the boss/clear/victory implementation issue from discoveries 08/09/10: room-finished
+4. Create the boss/clear/victory implementation issue from discoveries 08/09/10: room-finished
    boss watcher with the 3-boss whitelist, `OnRunCleared` at the winning `Quit`, per-seed+slot
-   clear set, `SetGoalAchieved()` behind `IVictoryReporter`, and the reload guard (`#22` for
-   the socket).
-4. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
+   clear set, `SetGoalAchieved()` behind `IVictoryReporter`, and the reload guard using the
+   discovery 22 status/DataStorage async API.
+5. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
    baseline/adopt, poll fallback, AP-state dedupe (6 zones per character, depth 1–6).
-5. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
+6. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
    `GuideManager.GetStatusFromServer`, mirror `BattleTutorial.SkipTutorial`, grant
    achievement 9101.
-6. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
+7. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
    minimal vs fully-open variant, tutorial skip, targeted quest/dialogue writes,
    `GetQuests` refresh, starting character + `RC.UpdateChanges`, pedestal patch,
    `ManualSave`, and fresh-save acceptance (coordinate with #3/#5/#20/#21).
-7. Create the item-receipt implementation issue from discovery 17 §10: packet-level
+8. Create the item-receipt implementation issue from discovery 17 §10: packet-level
    `ReceivedItems` stream, in-save `bbee_ap` ledger with cursor + prefix hash,
    desired-state applier, trap queue, `LoadData`/`UnloadData` wrappers and adoption UI
    (coordinate with #11/#22 and the AP world item design).
-8. Create the character-application implementation issue from discoveries 03 §12 and
+9. Create the character-application implementation issue from discoveries 03 §12 and
    05 §9: conversion handler block + status patch, `BaseActor` firewall with an AP allow
    flag, token firewall + login cleanup, starting-character grant, item-receipt grant with
    `GetChangePack`/`RC.UpdateChanges`, DLC cross-check and existing-save adoption
    (coordinate with #5/#21/#22).
-9. Create the potential-line implementation issue from discovery 11 §12: server-side
-   `RandomAllOrderPotential` pool filter + `fillDamagePotential` gate, one item per normal
-   line, `preLabels`/cross-line policy and `FesActorUtils.Generate` `init` handling
-   (coordinate with #23).
-10. Create the traps implementation issue from discovery 13 §9: `traps.json`, the in-save
+10. Create the potential-line implementation issue from discovery 11 §12: server-side
+    `RandomAllOrderPotential` pool filter + `fillDamagePotential` gate, one item per normal
+    line, `preLabels`/cross-line policy and `FesActorUtils.Generate` `init` handling
+    (coordinate with #23).
+11. Create the traps implementation issue from discovery 13 §9: `traps.json`, the in-save
     trap ledger, `breedStageInit` prefix/postfix, identity-safe `sanDebuffsRound` add/remove,
     room budget, safety caps, HUD refresh, pool-1 debuff acceptance and the #17 adoption rule
     (coordinate with #17/#22 and the AP world item names).
-11. Create the in-game UI implementation issue from discovery 14 §10 and
+12. Create the in-game UI implementation issue from discovery 14 §10 and
     [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md):
     reuse `ApUiHost`/`ApUiOverlay`, the white-sprite `Image` recipe, the
     `ScriptRequire | LogView` + `InputGroup` isolation, the item-type log, the autocompleting
@@ -523,6 +570,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
 | In-game UI / overlay / toasts / dialogs | `docs/discovery/14-in-game-ui.md` |
+| AP client / session / threading / reconnect | `docs/discovery/22-archipelago-client.md` |
 | Reusable UI POC implementation (config/log/hints, input isolation, pitfalls) | `docs/reference/14-ui-poc-implementation.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
 | Boss defeat / 3-boss whitelist | `docs/discovery/08-boss-defeat.md` |
@@ -575,6 +623,20 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   phase opens.
 - `BattleBreedRunUtil` is a **named export** (`exports.BattleBreedRunUtil`), not a
   default export; a JS wrapper that resolves `.default` silently does nothing.
+- AP client: embed `Archipelago.MultiClient.Net` 6.7.1 (net6.0) + its `Newtonsoft.Json` next to
+  the plugin; it loads under BepInEx IL2CPP and `System.Net.WebSockets.Client` is in the game
+  runtime. Use `CreateSession(new Uri("ws://…"))` (or `wss://`); the `(host, port)` overload
+  probes `wss://` first, causing a server-side 400. Subscribe to `Socket.PacketReceived` **before**
+  `TryConnectAndLogin(..., ItemsHandlingFlags.AllItems, requestSlotData: true)`; the login call
+  returns **before** the `index: 0` replay. An empty stream sends **no** `ReceivedItems` packet
+  on AP 0.6.8. Socket callbacks run on background threads; drain a `ConcurrentQueue` on the Unity
+  thread. The library has **no reconnect**; own the state machine and discard the session.
+  `SocketClosed` can fire twice per close. `SendPacket`/`SendPacketAsync` **hang forever** on a
+  closed socket (confirmed); use a sender worker + bounded timeout and raw `LocationChecksPacket`s.
+  `DataStorage` synchronous getters block up to 2 s and throw if called from the packet thread;
+  use the async variants. Terminal errors (`InvalidSlot`, `InvalidGame`, `InvalidPassword`,
+  `IncompatibleVersion`) stop retrying; `ErrorCodes=[]` + `Errors=["Connection timed out."]` is a
+  transient network failure.
 - AP item receipt: every connect is a full `ReceivedItems { index: 0 }` replay; there is no
   ack. Persist the cursor in the save, in `ModelClientCustomData.customData["bbee_ap"]`
   (field 16 map), not in config/sidecar. The 6.7.1 `ItemReceived` event re-fires every item

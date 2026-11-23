@@ -11,6 +11,105 @@ Rules:
 
 ---
 
+## 2026-11-23 — Issue #22: the official AP library is the client, but it must be supervised
+
+### Decision: embed `Archipelago.MultiClient.Net` 6.7.1, do not hand-roll the protocol
+
+The AP protocol is not just "connect and send JSON": it has a data package, item/location
+streams, hints, data storage, DeathLink and a login/version negotiation. The official library is
+MIT, targets net6.0 and netstandard2.0, and has no native dependencies; it uses
+`System.Net.WebSockets.ClientWebSocket`, which is already in the game's .NET 6 runtime. A
+throwaway in-game `BbEeApClientPoc` loaded the plugin DLL plus `Archipelago.MultiClient.Net.dll`
+and `Newtonsoft.Json.dll` from a plugin subfolder under BepInEx `6.0.0-be.793` and connected to a
+local AP `0.6.8` room. A hand-rolled client would re-implement all of that; an external process
+would add packaging/IPC/lifecycle cost and fight the "one plugin, in-game UI" requirement.
+
+The game's `BepInEx/interop` already contains an IL2CPP `Newtonsoft.Json` `13.0.0.0`, while the
+package ships `11.0.0.0`. The POC loaded with both present, so the binding is compatible; log the
+resolved identity at startup and keep the package DLL next to the plugin so future BepInEx builds
+do not depend on the interop version.
+
+### Discovery: the library is single-use; reconnect is ours
+
+A session owns one `ClientWebSocket`; when it closes, the polling and send loops exit and there is
+no resume API. The mod therefore owns a state machine (`Idle → Connecting → Connected → Backoff`)
+that discards the session, creates a new one, re-subscribes and re-logs in. This is the same
+"throw away and rebuild" shape as the DeathLink service on reconnect.
+
+`SocketClosed` is **not exactly-once**: one forced disconnect produced two events (the explicit
+`DisconnectAsync` notification and the polling loop's close frame). The state machine needs a
+session generation/idempotent transitions; otherwise a duplicate close starts two reconnect
+workers.
+
+### Discovery: the login call returns before the item replay
+
+`TryConnectAndLogin` returns on `Connected`. The `ReceivedItems { index: 0 }` replay can arrive a
+few milliseconds later (POC: `LOGIN_OK` at `10.223`, replay at `10.224–10.226`), so a snapshot of
+`Items.AllItemsReceived` at login is not safe. Subscribe to `Socket.PacketReceived` **before**
+login and buffer. Also, AP 0.6.8 sends no `ReceivedItems` at all when the stream is empty (fresh
+slot: `items=0`, no packet); do not wait for one. This refines #17's "index 0 with an empty list"
+wording. The raw packet stream is still the only ordered source; `ItemReceived` re-fires on every
+replay and `AllItemsReceived` has no order contract.
+
+### Discovery: blocking sends hang forever on a closed socket
+
+`SendPacket` waits on a `TaskCompletionSource` that only the send loop completes, and the send loop
+exits as soon as the socket is not open. On a disconnected session, both
+`Locations.CompleteLocationChecks` and `Socket.SendPacketAsync` never completed (observed >4 s).
+The production design is a dedicated sender worker with a bounded queue, raw
+`LocationChecksPacket`s and `SendPacketAsync(...).Wait(timeout)`; on timeout, invalidate the
+session and reconnect. `CompleteLocationChecksAsync` is not a completion signal either: it uses
+`Task.Factory.StartNew(async ...)` and returns before the send. This is the single most important
+reason the client needs a supervisor layer rather than direct calls from the UI/game code.
+
+### Discovery: the implicit wss probe is visible to the server
+
+`CreateSession(string host, int port)` builds an `unspecified://` URI and always tries `wss://`
+before `ws://`. Against a plain `ws://` server that is a failed TLS handshake on every connect; AP
+0.6.8 logs `connection rejected (400 Bad Request)`, and it adds a round trip. Use
+`CreateSession(new Uri("ws://host:port"))` (or `wss://` when configured) and skip the probe.
+
+### Decision: connection state is ephemeral; identity and cursor are not
+
+Three layers, three lifetimes: the BepInEx config owns host/port/TLS/slot/password/tags
+(machine-scoped); `Ap/ap-session.json` owns the seed/slot/team/game identity (namespace-scoped,
+#6); the in-save `bbee_ap` ledger owns the item cursor (save-scoped, #17). Connection state is
+never saved. A login identity that differs from the sidecar/save identity is a blocking condition:
+do not apply items or checks. The library's login result is not the item authority; the #17
+ledger is.
+
+### Decision: thread model
+
+Every socket callback (packet, close, error, open) is a background thread, and the POC confirmed
+no callback ran on the Unity thread. The client copies packets into a `ConcurrentQueue`; a Unity
+`Update` pump drains it with a per-frame budget and fans out to the #14 UI and the #17 applier
+(same main-thread turn, then `ManualSave()` at the batch boundary). Connect and blocking sends run
+on dedicated workers. `DataStorage` synchronous getters block up to 2 s and throw if called from
+the packet thread, so use `GetClientStatusAsync`/`GetHintsAsync` or a worker. This is the same
+constraint #14/#17 already documented for Puerts: no Unity/JS/save work on the socket thread.
+
+### Runtime result
+
+The POC connected, sent location checks, received live items, force-disconnected, reconnected and
+replayed `index=0` with two items (one from an earlier console session, one from the POC's first
+check), and logged every packet's thread ID and every main-thread drain. Console tests covered:
+wrong slot (`InvalidSlot`), wrong game (`InvalidGame`), missing/wrong password (`InvalidPassword`),
+too-old version (`IncompatibleVersion`), a server-down failure (`ErrorCodes=[]`,
+`Errors=["Connection timed out."]`), an explicit `ws://` URI (no 400), a server restart with save
+persistence (`Loaded save file with 4 received items`), and the closed-socket send hang. The POC
+and its config/log folder were removed afterwards; evidence is outside the repo.
+
+### Not verified
+
+TLS/`wss://`, a live server kill while the in-game POC is connected (the forced disconnect covers
+the same state path), a real AP world room, team > 0/multiple slots, high latency/packet loss,
+large replays, plugin unload/reload, the DeathLink/hint/victory paths through the facade, AP
+versions other than 0.6.8, and the legacy `SlotAlreadyTaken` path.
+
+Deliverable: [`docs/discovery/22-archipelago-client.md`](docs/discovery/22-archipelago-client.md).
+
+---
+
 ## 2026-11-23 — Issue #14: the V1 UI is uGUI, not IMGUI; native toasts/dialogs carry the feedback
 
 ### Result: the game UI is uGUI + TMP behind a custom `NOAH.UI.UIManager`
