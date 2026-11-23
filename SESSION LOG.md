@@ -11,6 +11,103 @@ Rules:
 
 ---
 
+## 2026-11-23 — Issue #17: the item cursor belongs inside the save
+
+### Decision: the cursor is a property of the save, not of the installation
+
+The issue's worst-case list (older save, rolled-back save, mod reinstall, seed change) all
+come from one mistake: storing `lastAppliedIndex` somewhere that does not move with the slot
+file. A config value or a `slot_<seed>_<slot>.json` can be ahead of the save; an older save
+then silently skips the items it lacks, and a rollback silently skips the items the rollback
+removed. Putting the cursor in the save makes "cursor ahead of the state" impossible.
+
+The game has no free-text field in `DataSave`, but it does have `ModelClientCustomData` with
+an `STClientCustomData` protobuf whose `customData` is a `map<string, bytes>` (field 16). It
+is one of the 30 models serialized into the slot and all backups. A previous issue-5 AP save
+decoded offline already contained the game's `customData` keys (`NewbieTutorial`,
+`PveTeamMatch_SelectedFinalBoss`, `PvpPlayed`), which proves the container round-trips. A
+new `DataSave.Message` type would not work: `ServerModel.Load` ignores unknown types and
+`ServerModel.Save` only iterates the known model map, so the entry is dropped on the next
+save.
+
+### Discovery: every connect is index 0, and the library cannot dedupe it
+
+`MultiServer.py` sends `ReceivedItems { index: 0, items: start_inventory + received }` at
+login, on `Sync`, and when `items_handling` changes; `send_index` is per connection. There is
+no client acknowledgement. The 6.7.1 helper tries to suppress replay duplicates with
+`previouslyReceived.Contains(item)`, but `ItemInfo` has no `Equals`, so that is reference
+equality and every replay item fires `ItemReceived` again. `AllItemsReceived` is also a
+`ConcurrentDictionary.Values` snapshot, so it has no ordering contract. The robust consumer
+is the raw `session.Socket.PacketReceived` + `ReceivedItemsPacket`, with an ordered in-memory
+stream. This is the reason the issue exists: the high-level event is not an exactly-once API.
+
+### Decision: cursor + prefix hash; desired state where possible
+
+A count cursor is enough under a stable stream, but the server can roll back, a world can be
+regenerated, and a save can be imported. Hashing the applied prefix `(item, location,
+player, flags)` catches a changed order or a shorter stream before any item is applied.
+For the items themselves, characters and potential lines are sets; currency and helpers are
+grant-once counters (`expected total - already granted`, so spending is not refunded); traps
+are queued by stream index. That makes a lost index survivable for progression and keeps
+effect items exact-once.
+
+### Decision: adoption is not replay
+
+An existing save without the ledger may already contain effects from a previous AP history.
+Replaying the full stream would duplicate them. Adoption rebuilds the progression sets, sets
+the currency/helper counters to their stream totals without granting, skips one-shot
+effects, sets the cursor to the current stream length and warns. A new save
+(`ServerModel.Load(..., isNew=true)`) is the only case that applies the full stream.
+
+### Pitfall: two copies of the client custom data
+
+`ModelClientCustomData.Instance` is the serialized model; `DB.ClientCustomData.Value` is the
+login mirror used by `U.SetClientData`, which posts the whole object. Writing only through
+`ServerModel.SaveCustomData` leaves the mirror stale; a later game `SetClientData` can drop
+the AP key. Writing only through `SetClientData` from a stale mirror can drop game keys. The
+safe path is `SaveCustomData` + refresh `DB.ClientCustomData` from
+`ModelClientCustomData.Instance.Copy()` in the same turn, then `ManualSave()`.
+
+### Save ordering
+
+`ManualSave()` is the synchronous `ServerModel.Save()`; `SaveData()` marks dirty and lets the
+async autosave run. The async path serializes models with `setModelMessageAsync`, so it can
+tear across models if a mutation interleaves. Apply state + ledger in one main-thread JS
+turn and call `ManualSave()` once per batch. No write-ahead journal is needed: a failed or
+missing save also loses the in-memory effects, so replay from the older cursor is correct.
+
+### Runtime result: POC A passed
+
+The `BbEeItemReceiptPoc` (outside the repo, removed afterwards) used a throwaway `Poc/`
+save namespace and synthetic packets. The ledger survived a relaunch; the replay of the five
+applied items applied **zero** (`REPLAY_SKIP cursor=5 stream=5`); a continuation applied
+exactly one; gap and duplicate packets were dropped; a shorter stream and a changed prefix
+hash blocked; adoption rebuilt the line set without replaying effects. `U.SetClientData`
+after the write did not clobber `bbee_ap` (`CLOBBER_OK`), which validates the
+`ServerModel.SaveCustomData` + `DB.ClientCustomData` refresh recipe.
+
+The POC also found two implementation constraints:
+
+1. **Install before the save select.** A fixed 25 s delay let the player reach the save
+   select first. If the `LoadData` wrapper is missed, a new save cannot be distinguished
+   from an existing one; the fallback must be adoption, with the starting character
+   reconciled via `slot_data`.
+2. **No `Eval<object>` in the C# pump.** Puerts failed with
+   `MethodInfoStoreGeneric_Eval_Public_TResult_String_String_0`; `Eval<string>` works. The
+   DeathLink/zone pumps should use `Eval<string>` (or a static bridge).
+
+The fixed POC installs at `GameGlobal.IsReady` (retrying every second). Its timing check
+logged `[POC] install` before `[IR] LOADED` and no `LOADED_POLL_LATE`, so the `LoadData`
+wrapper saw the save load. The POC and its `Poc/` tree were removed afterwards;
+`BepInEx/plugins` is clean again.
+
+### Not verified
+
+A live `ReceivedItems` stream/packet subscription, the socket-thread pump, the
+autosave/`ManualSave` overlap, save import/inherit, multiple AP slots and server rollback.
+
+---
+
 ## 2026-11-23 — Issue #12: DeathLink sends on the final death edge, never on `Quit(LoseQuit)`
 
 ### Decision: the send hook is the death event, not the run-end event
