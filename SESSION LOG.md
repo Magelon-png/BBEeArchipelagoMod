@@ -11,6 +11,123 @@ Rules:
 
 ---
 
+## 2026-11-23 — Issue #13: traps are run curses, not combat buffs
+
+### Decision: the trap lives in the run model, not on the player actor
+
+The obvious API is `PlayerObj.BuffMgr.AddBuff(...)`, but it is the wrong lifetime. The actor is
+rebuilt when the room stage changes, so a `BuffMgr` buff disappears at the next door; it is also
+not tied to the run save. The game already has a run-level curse list:
+`ModelBreedDungeon.buffInfo.sanDebuffsRound`, a list of `BuffRound { buffId, effectRound }`.
+`BattleBreed.applySanBuffs()` expands `sanBuffsRound`, `sanDebuffsRound`, `eventBuffsRound` and
+`eventDebuffsRound` into `PlayerTriggerNode`s at every `breedStageInit`, so a debuff added to the
+model is re-applied room after room. The model is a `DataSaveWrapper` registered in the save, so
+the curse also survives alt-F4/restore. This is the same list the game uses for shop/rest curses,
+and the individual HUD reads it.
+
+### Decision: use the game's own debuff pool, not arbitrary buff ids
+
+`BreedDungeonSanBuffLevelConf` has 177 rows; only a small set is designed for the individual
+curse pool. The positive pool 2 has 72 entries, the individual negative pool 1 has 15,
+the team negative pool 11 has the same 15 plus three team-only debuffs, and the alternate
+dungeon family uses pool 12 for positives. Starting from pool 1 gives fair, localized,
+HUD-visible debuffs (MP recovery down, enemy HP/armor up, damage taken up, intermittent
+damage, fewer rewards) with no death or progression lock. The 8501+ challenge/heat debuffs
+(stun, HP-to-5%, "all negative effects") are out.
+
+### Decision: the AP layer owns the duration
+
+`sanDebuffsRound` is run-persistent: its `modeRound.effectRound` is 999 and neither
+`UpdateBuffInfo` nor `UpdateSanBuffRound` decrements it. The game's room-counted list is
+`eventDebuffsRound`, but the individual HUD does not display it. The chosen design keeps the
+HUD-visible list and manages the room budget in the `bbee_ap` ledger: store `expiresAt`, remove
+the AP-owned entry at the next room start, and let `applySanBuffs()` remove the stale San
+trigger. The POC's tracked entry expired after two rooms (`TRAP_EXPIRED`), but the duplicate
+POC bug below left one copy alive; the fixed script removes all owned entries (not re-run).
+
+### Discovery: the two buffInfo containers can be the same object
+
+The POC wrote the entry to both `ModelBreedDungeon.Instance.buffInfo.sanDebuffsRound` and
+`BattleBreedRun.SilentInstance.dungeon.buffInfo.sanDebuffsRound`. In the test run they were the
+same array, so the trap was inserted twice. The first removal removed one copy; the next room
+still had the duplicate and the trigger survived. This is not only a cleanup bug:
+`DungeonUtils.GetSanBuffConfByType` counts duplicate `buffId`s to derive the effect level, so a
+duplicate `ShopPriceUp` or `HpRecoveryDisable` silently strengthens the trap. The implementation
+must compare container identity, insert once and remove all owned entries.
+
+### Decision: traps are deferred to the room-clear boundary
+
+Applying on receipt would mutate the game from the AP socket thread and could interrupt a pause,
+reward or shop window. The ledger queues trap items; buff traps are added inside
+`ModelBreedDungeon.UpdateBuffInfo` at the room finish (before `BuildFinishRes`), so the
+room-clear HUD/delta refresh confirms them and `applySanBuffs()` activates them in the next room.
+Direct stat/resource traps are applied at the next `breedStageInit` postfix, when the new player
+exists. Lobby, prep, other modes, results and `run.dungeon.finished` keep the trap pending. This
+also makes the #17 adoption rule simple: historical trap items are skipped, not replayed.
+
+### Decision: definitions stay in the mod
+
+The world chooses the trap list and item names; the mod owns the game `buffId`, effect kind,
+duration and severity in `traps.json` (embedded default + config override). Sending `buffId` from
+the world would couple the seed to the installed game build; an unknown item is logged and
+skipped.
+
+### Runtime result
+
+A throwaway `BbEeTrapPoc` dumped 177 level-1 buffs (pools 1/2/11/12 = 15/72/18/76), injected
+`8016` (ShopPriceUp) into a Master Noel run (`100301`, dungeon `1002`), and observed the game's
+own `applySanBuffs()` create `San` trigger `{id:80161, blessId:8016, source:8}` in the next room.
+The tracked trap persisted across rooms and expired after two rooms; the duplicate bug left one
+copy alive until the script was fixed. `8017` (HpRecoveryDisable) applied and was removed
+cleanly. The POC used off-pool 8016/8017, whose localization keys are missing; the HUD showed
+`Trigger_8016` and the game log spammed `[Localization] Missing localization: TriggerName_80161`
+plus a `[Xlsx] BreedDungeonSanBuffLevelConf ... (buffId, level) 8016, 2` error from the duplicate
+entries. The redeployed POC starts from the pool-1 list (8027 "More Damage Taken"), checks the
+level-1 row and the localized name/description before injecting, and skips anything that would
+render as `Trigger_<id>`. The 15 pool-1 entries all have readable names/descriptions. The first
+POC was removed; the corrected POC is ready for a retest.
+
+### Second retest: display fixed, list identity and HUD timing exposed
+
+The first run's `Trigger_8016` symptom was a display problem, not an apply problem: `8016` and
+`8017` are off the individual pool and have no `TriggerName_`/`TriggerDesc_` localization, so the
+HUD falls back to `Trigger_<id>` and the log warns on every frame. A second POC injected pool-1
+`8027`; the locale resolves to `More Damage Taken` / `Damage taken is increased by 30%`, so the
+display fix is "use pool-1 ids and validate the localized strings before injecting".
+
+The Xlsx error survived the first fix because the identity check was at the wrong level. In the
+second run `ModelBreedDungeon.Instance.buffInfo` and `run.dungeon.buffInfo` were **different
+objects** but their `sanDebuffsRound` properties were the **same array**; adding to both pushed
+two rows. `GetSanBuffConfByType` counted two and asked for level 2
+(`BreedDungeonSanBuffLevelConf ... (buffId, level) 8027, 2`). The production rule is to mutate the
+model list as the single authority, dedupe by `buffId`, assign that array to the run copy, and
+remove by `buffId` (the game can replace `buffInfo` between rooms).
+
+The second run also explained the HUD delay: `BattleUISanBuffListTouch.RefreshSanBuffs` calls
+`ReserveBuffs(sanBuffs, sanDebuffs, !this.init)`; the first call initializes the list collapsed,
+and only the room-finish refresh (the second call) renders the names. Mid-room traps should call
+`RefreshSanBuffsAndRoomBuff()` twice and show a `Trap: <name>` toast for immediate feedback, but
+the clean design is to add the buff at the **room-finish boundary** so the room-clear refresh is
+the confirmation and `applySanBuffs()` applies it next room.
+
+The corrected POC now queues the trap, shows `Trap queued: …`, applies it inside
+`UpdateBuffInfo` at room end, dedupes by `buffId`, removes by `buffId`, skips rows without a
+level-1/localized display, and cleans the legacy `8016`/`8017` rows left by the first build
+(POC-only). The final retest passed on a fresh Noel Master run: `TRAP_QUEUED` → room clear
+`TRAP_APPLIED_AT_ROOM_END` → exactly one `8027` row → next room San trigger
+`{id:80271, source:8}` → `TRAP_EXPIRED removed=true` after two rooms. The game log had zero
+`BreedDungeonSanBuffLevelConf` errors and zero `TriggerName_80271`/`TriggerDesc_80271` warnings;
+the HUD confirmation appears on the room-clear screen by design. The POC was removed from
+`BepInEx/plugins` afterwards.
+
+### Not verified
+
+The 15 pool-1 debuffs individually beyond 8027, direct coin/time/San/MP traps, visual 8013/8014
+and control 8026/8502, boss/final-reward rooms, alt-F4 restore, multiple slots, adoption and the
+live AP stream.
+
+---
+
 ## 2026-11-23 — Issue #17: the item cursor belongs inside the save
 
 ### Decision: the cursor is a property of the save, not of the installation
