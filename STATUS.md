@@ -1,10 +1,56 @@
 # STATUS
 
-_Last updated: 2026-11-25 — starting-character POC validated (post-login grant, duplicate no-op, vanilla leaks reproduced); model adopted: `slot_data.starting_character`, no bootstrap item/location → 241 definitions, 360 placed items for 360 locations_
+_Last updated: 2026-11-25 — #38 region graph and access rules done; ICEY/The Prisoner verified usable in a Breed run; starting-character model remains `slot_data.starting_character` → 241 definitions, 360 placed items for 360 locations_
 
 ## Now
 
-**Issue #23 — V1 item list: DONE (live table dump + per-seed pool composition).**
+**Issue #38 — region graph and access rules: DONE (discovery).**
+
+Deliverable: [`docs/discovery/38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md)
+
+Key results:
+
+1. **Region model:** one region per `(character, zone)` plus shared regions — 102 character
+   regions, 2 shared-boss regions, 10 mind bands, 42 crystal regions (with per-crystal gates),
+   1 tactics region, 3 event regions and the menu → **~161 regions**
+   (~120 if crystals collapse to one region). The 136 zone-boss checks live in their zone region;
+   they do not need 136 regions. The graph is generated from the entitled actor set N.
+2. **Access rules:** the character item unlocks its `Zone 1`; each `Zone n → n+1` edge requires
+   `Zone n+1 Access` (shared across every character); zone 5 also needs Master/Expert and zone 6
+   needs Expert. A `native_heat` proxy gates Master after any run and Expert after any clear;
+   `forced_max` (#20) makes both available from the start. Mind level n needs `ceil(n/5)`
+   Progressive Mind Upgrade copies; a crystal location requires its crystal item; tactics require
+   a post-clear milestone. Potentials, traps, filler and DeathLink are not gates.
+3. **Goal:** 3 distinct clears. Any single character can clear Normal (zones 1–4), so the goal is
+   starting character + 2 character items + `Zone 2/3/4 Access`; no boss, mind, crystal, tactic,
+   potential line, `Zone 5` or Expert is required.
+4. **Sphere targets (conservative gates):** sphere 1 = 3 checks (starting character zone 1 + its
+   two bosses); goal target by sphere 6–8; all character/zone items by 10–12; all 360 by ~15.
+   The “honest” crystal/tactics model would put ~55 checks in sphere 1 and was rejected for
+   pacing. The bands are validated by generation tests, not hard-coded.
+5. **Defaults:** `accessibility: minimal` until #20, `full` after; `progression_balancing: 50`;
+   no default `local_items`/`non_local_items`; `starting_character: random | <actorId>`;
+   `death_link: false` (confirmed) and not logic. Dynamic N excludes unowned DLC (declared in the
+   `dlc_owned` YAML option); ICEY/The Prisoner are included (verified to start a Breed run).
+6. **Dynamic N budget:** locations = `15N + 105`; excluding an actor removes its 15 locations, its
+   character item and its L potential lines, and absorbs the remainder in traps/filler
+   (`T + F = 14N − 122 + E`), keeping items == locations.
+7. **Validation:** static count/assignment tests, 100-seed generation across N=17/15/13 and
+   `full`/`minimal`, logic-mutation tests, trap/DeathLink independence, manual seed review and
+   the runtime acceptance list in §8.
+8. **ICEY/Prisoner test POC:** `BbEeUnlockAllPoc` (throwaway, `/tmp/opencode/BbEeUnlockAllPoc`)
+   was built and installed, then removed after the test. It granted all 17 actors, skipped the
+   tutorial, opened the lobby, added Normal/Master/Expert, patched the pedestal gate and isolated
+   writes under `Ap/`. **Result: ICEY `103701` and The Prisoner `103801` were usable in a Breed
+   run**; `include_special_actors` stays `true`.
+9. **Confirmed:** crystal/mind economy is reachable and may be helped by currency-granting
+   useful/filler items (#23 follow-up, not a region-graph change); `dlc_owned` is a
+   player-declared YAML list; `death_link` defaults to `false`.
+
+This supersedes the stale #38 context (10 zones per character, 3 bosses per character, 3 starting
+characters).
+
+### Previously — issues #23/#24 — V1 item and location lists: DONE (live table dump + per-seed pool composition).
 
 **Issue #24 — V1 location list: UPDATED 2026-11-25** with 50 mind levels, 42 crystal unlock
 locations and 136 per-character zone-boss checks.
@@ -671,6 +717,12 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#38 — region graph and access rules** (discovery): [`docs/discovery/38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md)
+  — one region per (character, zone) plus shared boss/mind/crystal/tactics regions; character
+  item → zone chain, shared `Zone 2..6 Access`, native-heat proxies for Master/Expert, mind
+  bands, conservative crystal/tactics gates; 3-clear goal logic; sphere targets; dynamic-N
+  item/location budget; `accessibility: minimal` until #20; ICEY/The Prisoner verified in a
+  Breed run.
 - **#23 — V1 item list** (discovery + live table dump): [`docs/discovery/23-archipelago-items.md`](docs/discovery/23-archipelago-items.md)
   — 241 definitions, 360 placed items for 360 locations, 16 placed
   character items + `slot_data.starting_character`, 5 zone-access items, all 171 potential lines, 10 mind
@@ -737,14 +789,10 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Update the stale location context in issue #38 (it still says "10 zones per character" and
-   per-character bosses) to discovery 24's adopted **360 locations, no bootstrap location**
-   model, including 50 mind levels, 10 tactics thresholds (every 15 up to 150), 136 zone-boss
-   checks (17 × 8) and 42 crystal unlocks. Fold in discovery 23's item model:
-   360 placed items, **5 zone-access items**, all 171 potential lines, 10 mind copies, 42
-   crystals, `slot_data.starting_character` (no pre-collected character), trap tiers and filler.
-   `docs/V1 milestones.md` is updated; the #24/#23 decisions are in the discoveries and session
-   log.
+1. [#44](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/44) — 100-seed simulation and
+   sphere-band validation for the #38 region graph: deterministic harness, `docs/data/38-seed_simulation.csv`,
+   measured bands across N=17/15/13 and `full`/`minimal`. The stale #38 context is superseded by
+   [`38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md).
 2. Create the Archipelago client implementation issue from discovery 22 §10: `ApClient`
    facade/state machine, explicit ws/wss URI, subscribe-before-login, raw item stream,
    main-thread pump, connect/send workers, reconnect/backoff, error mapping, config +
@@ -833,6 +881,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | In-game UI / overlay / toasts / dialogs | `docs/discovery/14-in-game-ui.md` |
 | AP client / session / threading / reconnect | `docs/discovery/22-archipelago-client.md` |
 | V1 location list / mind levels / shared-boss model | `docs/discovery/24-archipelago-locations.md` |
+| Region graph / access rules / sphere targets | `docs/discovery/38-archipelago-regions.md` |
 | Additional location candidates (series/combo/bestiary) | `docs/discovery/24a-additional-location-candidates.md` |
 | Reusable UI POC implementation (config/log/hints, input isolation, pitfalls) | `docs/reference/14-ui-poc-implementation.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
@@ -1004,3 +1053,10 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   (`min(raw, 5 × mind copies, 50)`), not a table limit. `BlessConf` live is 336 rows / 39
   invalid / 297 valid; never hard-code 298. The 136 zone-boss checks are per character, live-edge
   only; the tactic-type idea is documented but not V1.
+- Region graph (#38): one region per `(character, zone)` plus shared boss/mind/crystal/tactics
+  regions; the character item gates `Zone 1`, shared `Zone n Access` gates each step, and
+  Master/Expert are gated by `native_heat` proxies (after any run / after any clear) or by
+  `forced_max` (#20). The goal is 3 distinct clears with `Zone 2/3/4 Access`; crystals and
+  tactics are conservative gates; potentials, traps, filler and DeathLink are not logic.
+  Locations = `15N + 105`; excluding an actor also removes its L potential lines and absorbs the
+  remainder in traps/filler.
