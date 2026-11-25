@@ -14,7 +14,8 @@
 > has **360 game locations**: 122 character/boss/clear checks, **136 per-character zone-boss**
 > checks (17 × 8: two possible bosses in each of zones 1–4), **50** shared **mind-level** checks,
 > 10 shared **tactics-collected** checks (one every 15 tactics up to 150) and **42 mind-crystal
-> unlock** checks. With the `bbee_start` bootstrap the seed total is **361**. The 2026-11-25
+> unlock** checks. There is **no bootstrap location**: the first character comes from
+> `slot_data.starting_character`, not from a check, so the seed total is **360**. The 2026-11-25
 > review raised the mind cap from 30 to 50, brought mind crystals (items and locations) into V1
 > and replaced the documented tactic-type idea with per-character zone-boss kills.
 
@@ -63,7 +64,7 @@ The game's own bookkeeping is the reason for the model:
 | `STBreedDungeonPhase.finished` (live) | this phase is complete now | zone signal; must be read at the edge, then persisted in AP state |
 | `baseInfo.phases[]` | phase history | **lossy**: previous phases are scrubbed when the next phase opens |
 
-### 1.1 V1 model — adopted (360 game locations + 1 bootstrap = 361)
+### 1.1 V1 model — adopted (360 locations, all game events)
 
 | Set | Count |
 |---|---:|
@@ -74,16 +75,14 @@ The game's own bookkeeping is the reason for the model:
 | 10 shared tactics thresholds (`tactics_*`, every 15 up to 150) | 10 |
 | 17 characters × 8 zone bosses (`<actorId>_zoneboss_<BossId>`) | 136 |
 | 42 shared mind-crystal unlocks | 42 |
-| **Game total** | **360** |
-| Bootstrap (`bbee_start`, non-game) | 1 |
-| **Seed total** | **361** |
+| **Total** | **360** |
 
 The 2026-11-25 review expanded the model: mind levels 30→50, mind crystals (items + locations)
 back in V1, and **136 per-character zone-boss checks** (Watcher/Sweeper, Sand Serpent/Tree of
 Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread). The tactic-type family is documented but not
-V1. The bootstrap is still required because
-no character is pre-collected; it is sent on the first login and must hold a local character
-item (discovery 23 §3.2).
+V1. A bootstrap location is **not** needed: the first character is `slot_data.starting_character`
+granted at login (discovery 23 §3.2), so it is not a check and consumes no item. Every location
+is therefore a real game event, and the item count equals the location count (360).
 
 ### 1.2 Rejected alternative — 3 bosses per character
 
@@ -101,7 +100,7 @@ reference only:
 | 42 shared mind-crystal unlocks | 42 |
 | **Total** | **408** |
 
-The seed adds the bootstrap: 409. The tactic-type family is not part of this count.
+The tactic-type family is not part of this count.
 
 The mechanical facts are identical; only the boss identity key changes. §4.4 and §12 record
 why the shared model was adopted instead.
@@ -413,14 +412,15 @@ bbee_<actorId>_zoneboss_356201   # Oread
 Add the 42 mind-crystal unlock keys (`bbee_mind_crystal_<crystalId>` for the 42 PC-pool crystals;
 the ids are frozen in discovery 23 §5.2 / `docs/data/23-mind_crystals.csv`).
 
-Total: **360 game locations**. With the non-game `bbee_start` bootstrap, the seed total is
-**361**. The 3 zone-5/6 shared bosses remain separate; the 136 zone 1–4 bosses are per
-character. The tactic-type family is not part of this total (documented in §17).
+Total: **360 locations, all game events**. There is no non-game bootstrap check: the first
+character is `slot_data.starting_character`, granted at login (discovery 23 §3.2). The 3 zone-5/6
+shared bosses remain separate; the 136 zone 1–4 bosses are per character. The tactic-type family
+is not part of this total (documented in §17).
 
 ### 6.2 Numeric AP location ids
 
 Archipelago locations are integers on the wire; a canonical key alone is not a location. Every
-one of the 361 locations has a stable positive `locationId` in **`6300000–6400000`** (separate
+one of the 360 locations has a stable positive `locationId` in **`6300000–6400000`** (separate
 from the item range `6200000–6300000`):
 
 | Range | Family | Used |
@@ -432,8 +432,7 @@ from the item range `6200000–6300000`):
 | `6304000–6304999` | Mind levels | `6304001–6304050` |
 | `6305000–6305999` | Tactics thresholds | `6305001–6305010` |
 | `6306000–6306999` | Mind-crystal unlocks | `6306001–6306042` |
-| `6307000–6307999` | Bootstrap | `6307001` |
-| `6308000–6399999` | Reserved for future families | — |
+| `6307000–6399999` | Reserved (id `6307001` retired with `bbee_start`) | — |
 
 The frozen catalog is
 [`docs/data/24-location_catalog.csv`](../data/24-location_catalog.csv) (`locationId`, key,
@@ -554,7 +553,7 @@ the queue: clear location before the goal.
 * AP wire locations are integers. The **world owns the numeric ids** from a frozen
   `locations.json` / `24-location_catalog.csv` (`locationId`, ranges `6300000–6400000`); the
   plugin must not invent or hash numbers.
-* The world publishes `slot_data.location_ids` (numeric id → canonical key) for all 361 V1
+* The world publishes `slot_data.location_ids` (numeric id → canonical key) for all 360 V1
   locations, plus `location_keys` as a name/key fallback and a table version/hash. The plugin
   builds the reverse key→id map and validates that every key it can emit is present; a missing
   key is logged and skipped, not guessed.
@@ -665,10 +664,11 @@ The V1 location set is **not** a subset of "10 per character": with the adopted 
 character has 6 zones + 1 clear + **8 zone-boss checks**, plus the shared 3 zone-5/6 bosses, 50
 mind levels, 10 tactics thresholds and 42 crystal unlocks. The world should not assume that all
 of a character's checks are on one run, and should not require a boss for a clear. Under
-`accessibility: full`, all **360 game checks** (+ `bbee_start`) are assumed reachable; under
+`accessibility: full`, all **360 checks** are assumed reachable; under
 `minimal`, the goal (3 distinct clears) is the only guaranteed path, and the remaining checks
 are optional. #38 owns the final spheres, `progression_balancing` and the difficulty-item
-ladder.
+ladder. The starting character is not a check: it is guaranteed by `slot_data` and is the
+baseline character that makes the first region reachable (discovery 23 §3.2).
 
 ## 11. What is deliberately excluded from V1
 
@@ -705,8 +705,9 @@ they are not part of the **360-game-location** V1 table.
 | Shared zone-5/6 bosses (adopted) | 102 | 3 | 136 | 17 | 50 | 10 | 42 | **360** |
 | Per-character zone-5/6 bosses (rejected) | 102 | 51 | 136 | 17 | 50 | 10 | 42 | **408** |
 
-The seed adds the non-game `bbee_start` bootstrap: **361** for the adopted model. The
-per-character zone-5/6 boss alternative is rejected; it is shown only as a count reference.
+The per-character zone-5/6 boss alternative is rejected; it is shown only as a count reference.
+The seed total equals the game total (**360**): there is no bootstrap check, because the starting
+character is configuration (`slot_data.starting_character`), not a location.
 
 ### 12.2 Region-model hints for #38
 
@@ -736,7 +737,7 @@ per-character zone-5/6 boss alternative is rejected; it is shown only as a count
 1. **Boss model:** **shared** for the three zone-5/6 bosses — `bbee_boss_<BossId>`, 3 locations.
    The zone 1–4 bosses are a separate **per-character** family: 17 × 8 = 136 locations
    (`bbee_<actorId>_zoneboss_<BossId>`). With the 50 mind levels, 10 tactics checks, 136 zone
-   bosses and 42 crystal unlocks V1 is **360** game locations (361 with the bootstrap). The
+   bosses and 42 crystal unlocks V1 is **360** locations, and the seed total is also 360. The
    per-character zone-5/6 boss alternative (408) is rejected.
 2. **Newbie clear:** the first-run `1000` clear **counts**. `tag=single` remains a possible
    world option, not the default.
