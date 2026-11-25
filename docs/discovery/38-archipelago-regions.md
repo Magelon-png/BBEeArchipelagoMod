@@ -171,6 +171,14 @@ still reach Master/Expert by playing, but the exact heat thresholds are not mode
 zones 5/6 and the shared bosses reachable for `full` instead of producing unreachable locations,
 while the default remains `minimal` until #20 removes the uncertainty.
 
+> **#20 resolution (2026-11-25):** `forced_max` is a **soft maximum**: the mod adds
+> Normal/Master/Expert to `availableMode`, defaults the mode to Expert and locks the **heat**
+> (training level + selection) in a read-only menu, but it does **not** force Expert. A clear is
+> at the mode's final phase (Normal 4, Master 5, Expert 6); hard-locking Expert would move every
+> clear to zone 6 and require `Zone 5/6 Access`, invalidating the `3 characters + Zone 2/3/4`
+> goal. The V1 pool has **no difficulty items**; the 10-copy Heat Regulator ladder is V1.1 and is
+> `useful`, not logic. See [20-difficulty-model.md](20-difficulty-model.md) §4/§8.
+
 ### 2.5 Save-level systems
 
 | System | State | V1 checks | Gate |
@@ -510,9 +518,12 @@ than logic; the logic is not a prohibition.
 
 ### 6.2 Why no difficulty items
 
-The current V1 item pool has no difficulty items. #20 is still a discovery. Adding progressive
-difficulty items would change the item count and the sphere model; #38 must not invent them. The
-`difficulty_model` switch is the only #20 hook in this document.
+The current V1 item pool has no difficulty items. #20 is now a discovery (2026-11-25) and keeps
+them out of V1: the 10-copy Heat Regulator ladder is V1.1, `useful`, and not a location gate, so
+the V1 sphere model is unchanged. If the ladder is enabled, its 10 copies replace 10 traps and
+the dynamic-N budget becomes `T + F = 14N − 132 + E`; see
+[20-difficulty-model.md](20-difficulty-model.md) §8. The `difficulty_model` switch remains the
+only #20 hook in this document.
 
 ## 7. Minimal formal rule set
 
