@@ -11,6 +11,81 @@ Rules:
 
 ---
 
+## 2026-11-25 — Issue #37: the tracker is Universal Tracker; a datapackage-only tracker cannot see logic
+
+### Decision: support UT, do not build a second tracker
+
+The issue describes a "YAML-less universal tracker" that derives the item/location universe from
+the server datapackage. That is enough for a checklist, but not for a tracker: the server sends
+names, ids, `checked ∪ missing` locations, items and hints, and never sends rules, regions or
+spheres. The only way to know what is reachable is to run the world's logic locally, which is
+exactly what **Universal Tracker** does. The owner clarified that the Universal Tracker is the
+Archipelago client feature, so the tracker UI is UT's own window, not the mod's #14 overlay.
+
+The mod is C#/BepInEx and UT is a Python `CommonClient` application; embedding UT or spawning it
+from the plugin is not a sane V1 design. The player runs UT next to the game, connected to the same
+server/slot with the `Tracker` tag (the server then rejects `LocationChecks`, so UT is read-only).
+The mod remains the only writer. This keeps the read model (UT) and the write model (#17 ledger)
+separate and avoids a second logic engine that would drift from the world.
+
+### Decision: "YAML-less" is `ut_can_gen_without_yaml`, not a mod setting
+
+UT normally needs the player's YAML to reconstruct the options. Its explicit-support mode writes an
+empty YAML, sets `multiworld.re_gen_passthrough = {game: slot_data}` and lets the world's
+`generate_early` restore every logic-affecting option and random result. So the AP world is still
+required — logic is code — but the player's YAML is eliminated. Seeds and slots work by
+regeneration; **world versions do not**: the installed apworld must match the server's datapackage,
+and UT only warns on a checksum mismatch. That is the honest limit of "universal".
+
+The world must publish every logic-affecting choice: `accessibility`, `difficulty_model`,
+`include_special_actors`, `dlc_owned`, the starting character, the entitled actors, and the
+schema/world/catalog versions. The numeric `item_ids`/`location_ids` maps stay for the mod; UT uses
+the AP names from the world's datapackage and ignores the keys.
+
+### Discovery: the starting character must be a precollected event, not a coded item
+
+This is the BBEe-specific trap. The starting character is `slot_data.starting_character`, not an
+item (#23). The world precollects it for logic, but UT's regeneration **drops every coded
+precollect** and keeps only `code is None` items, because coded precollects are supposed to arrive
+in the server's `start_inventory`. If the starting character were precollected as a normal item, UT
+would lose it, own no character, and show `Zone 1` out of logic.
+
+The portable shape is `Item(name, ItemClassification.progression, None, player)` +
+`push_precollected`. The event is collected by `CollectionState` on both the real and UT sides,
+`Main.py` filters it out of the server's `start_inventory` (only `int` codes are sent), and the mod
+still grants the character from `slot_data`. Source-verified in `TrackerCore.py`,
+`BaseClasses.py` and `Main.py`; not yet run live.
+
+### Decision: `forced_max` is the UT-supported difficulty model
+
+The `native_heat` Master/Expert proxies are game state ("after any run", "after any clear"). UT's
+`CollectionState` only knows items and missing locations, so it cannot observe them; zones 5/6
+would be under- or over-reported. `forced_max` (#20) makes both modes available from the start, so
+the rules are deterministic and UT tracks zones 5/6 correctly. V1 supports `forced_max`;
+`native_heat` remains a documented gap (and a possible future deferred-event design).
+
+### Decision: drift detection belongs in the world tests and the mod, not only UT
+
+UT fails loudly on an unknown **item** id (it cannot `create_item` it) and only warns on a
+checksum mismatch; it is **silent** on an unknown location because it only iterates the locations
+its own world created. The world's generation tests must assert name uniqueness and table
+completeness; the mod must compare `Connected.checked ∪ missing` against `slot_data.location_ids`
+and its registered watchers on connect. Unknown items are recorded in the ledger's `unmappedItems`
+and the cursor advances: this is a mapping failure, not the game-mutation failure #17's "stop
+before the item" rule covers. A later mod version can apply the recorded ids.
+
+### Not verified
+
+No BBEe apworld exists yet, so there was no seed to track. The event-precollect behavior, the UT
+`v0.3.8` (AP `0.6.9` branch) against an AP `0.6.8` server, `forced_max` vs `native_heat`,
+`accessibility: full` vs `minimal`, the `YamllessHook` on N=17/15/13, the 360-location tab with
+`custom_ut_sort`, and the mod-side drift banner are all source-verified only. The full acceptance
+list is in discovery 37 §9/§10.
+
+Deliverable: [`docs/discovery/37-universal-tracker.md`](docs/discovery/37-universal-tracker.md).
+
+---
+
 ## 2026-11-25 — Issue #20: difficulty is two axes; hard-locking Expert breaks the #38 goal
 
 ### Decision: the “difficulty training” ladder is the heat level, not the mode

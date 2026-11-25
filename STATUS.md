@@ -1,10 +1,55 @@
 # STATUS
 
-_Last updated: 2026-11-25 — #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-25 — #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Issue #20 — difficulty model: DONE (discovery).**
+**Issue #37 — YAML-less Universal Tracker support: DONE (discovery).**
+
+Deliverable: [`docs/discovery/37-universal-tracker.md`](docs/discovery/37-universal-tracker.md)
+
+Key results:
+
+1. **The tracker is Universal Tracker (UT), not an in-game UI.** UT is an external Archipelago
+   fork/client that re-runs the installed AP world locally to compute logic. It is Python; the mod
+   is C#/BepInEx, so it cannot embed UT. The player runs UT next to the game, connected to the same
+   slot name. The #14 chip/F1/log is unchanged; this issue adds no tracker window, map or checklist.
+2. **A datapackage-only tracker cannot compute reachability.** The server publishes item/location
+   names and ids, the slot's `checked ∪ missing` locations, items, hints and `slot_data`; it never
+   publishes rules, region graphs or spheres. The datapackage is a catalog and a drift check, not
+   the source of logic. UT's local generation is the only viable route.
+3. **"YAML-less" = `ut_can_gen_without_yaml` + `re_gen_passthrough`.** UT writes an empty YAML and
+   regenerates from the server's `slot_data`; the world's `generate_early` restores every
+   logic-affecting option and random result. The AP world is still required (logic is code); the
+   player's YAML is not. Seeds/slots work by regeneration; world versions require the same apworld
+   (UT warns on the datapackage checksum).
+4. **Critical BBEe finding: the starting character is a precollected `code is None` event, not a
+   coded item.** The server only puts coded precollects into `start_inventory`; UT drops coded
+   precollects after generation but keeps events, and `CollectionState` collects them. The event
+   gives the real fill and UT a character, does not appear in the item stream, and the mod still
+   grants the character from `slot_data.starting_character`.
+5. **`slot_data` additions:** `options` (`accessibility`, `difficulty_model`,
+   `include_special_actors`, `dlc_owned`), `schema_version`/`world_version`/`catalog_version`; keep
+   `starting_character`, `characters`, `dlc_characters` and the #23 `item_ids`/`item_keys`/
+   `location_ids`/`location_keys` maps. UT ignores the numeric maps; the mod uses them. No
+   tracker-specific `slot_data` block.
+6. **`forced_max` is UT-trackable; `native_heat` is not.** The native Master/Expert proxies are
+   game state, and UT's `CollectionState` only knows items and `missing_locations`. V1 supports
+   `forced_max`; `native_heat` is a documented gap for zones 5/6.
+7. **Id/name mapping:** UT resolves AP names via the world's `item_id_to_name`/
+   `location_id_to_name` and calls `create_item(name)`; the mod keeps numeric maps → canonical keys →
+   handlers. Unknown item → UT raises and stops; unknown location → UT is silent, so the mod's
+   connect-time check (`server - declared`, `declared - handled`) is the required safety net.
+   Unknown items are recorded in the ledger's `unmappedItems` and the cursor advances (mapping
+   failure, not a game mutation failure).
+8. **Validation is specified, not run:** UT's `YamllessHook` fuzzer (sphere-by-sphere vs the real
+   generation), 100 seeds at N=17/15/13, and a manual no-YAML acceptance list. No BBEe apworld
+   exists yet; the event-precollect and the UT/AP version pairing are source-verified only.
+9. **Version pin:** the UT `tracker` branch (UT `v0.3.8`) reports AP `0.6.9`; #22 validated AP
+   `0.6.8`. AP defaults to `compatibility: 2` (accepts), while a strict `compatibility: 0` room
+   rejects the mismatch. Pin UT and the server together.
+
+### Previously — issue #20 — difficulty model: DONE (discovery).
 
 Deliverable: [`docs/discovery/20-difficulty-model.md`](docs/discovery/20-difficulty-model.md)
 
