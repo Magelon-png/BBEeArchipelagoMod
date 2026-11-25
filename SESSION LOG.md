@@ -11,6 +11,67 @@ Rules:
 
 ---
 
+## 2026-11-25 — Adoption-preview POC: what a real save can prove
+
+### Decision: validate adoption from the save before writing the location watchers
+
+The location design (issue #24) says which families the save can adopt (tactics, mind, boss and
+clear corroboration) and which it cannot (zones). That distinction is easy to get wrong in code,
+so a throwaway read-only plugin (`BbEeLocationReportPoc`) read the user's live save through the
+game's own models (`ModelPlayer`, `ClientCustomData`, `Xlsx`) and printed the exact keys adoption
+would send. It never wrote the save, mutated a model or opened a socket; it was removed after
+validation. The findings are in discovery 24 §15.7.
+
+### Discovery: the live tactics table is 297, not the dump's 298
+
+`BlessConf.All.filter(r => !r.invalid)` returned 297 rows in the installed build. The offline
+extraction said 298 (335 rows − 37 invalid). The difference is one row and does not affect the
+fixed 15-step ladder, but it invalidates any hard-coded 298. Adoption and the watchers must count
+the **live** valid set. The tested save had 73 `blessSelect` keys, all valid and all quality > 0,
+so the extra selector filters (`invalid`, quality 0) changed nothing there; the 15-step boundary
+was confirmed at 73 → `15/30/45/60`.
+
+### Discovery: the raw mind level can exceed the 30-row table
+
+The save's `consciousInfo.level` was **32**, while `ConsciousLevelConf` has 30 rows. The effective
+value must be `min(raw, 5 × copies, 30)`; without the clamp, adoption would emit
+`bbee_mind_level_31/32`, which are not in the location table. With the `bbee_ap` ledger absent
+(copies = 0), the POC adopted **no** mind checks — the "no progressive items → no mind effect"
+rule holds on a real save, and a high raw level does not leak checks.
+
+### Discovery: boss record maps are keyed by the stage-key string
+
+The first POC build passed `parseInt(stageIdx)` to `SceneStageBase.Get`; the save's keys are
+strings (`Stage05/boss_suea`, `Stage01/m_boss_mountain`), so the lookup queried `NaN`, logged an
+`Xlsx` "no data, key NaN" error and reported zero bosses. The fix is to pass the raw key. After
+the fix, the same save corroborated exactly one V1 boss (Susanoo `503301`) from 15 record entries,
+and the two stage variants `boss_suea`/`boss_sueam` resolved to the same `BossId` — which
+confirms the "stage variant → one location" rule. `killedBosses` was empty on this save, so it is
+not a substitute for the record maps; `randomedBoss` proves an encounter, not a kill.
+
+### Discovery: clears need `finishTimes > 0`
+
+`actorRecordMap` contained entries with `finishTimes == 0` (the record is created on an attempt),
+so a key-presence check would over-adopt clears. The save corroborated 2 clears (`100301`,
+`103401`) out of 4 recorded actors. Clear adoption stays corroboration only; the winning-quit
+edge is the authority.
+
+### Result on the tested save
+
+7 owned actors, 73/297 tactics (4 checks), raw mind 32 / effective 0 (0 checks), 1 V1 boss, 2
+clears, 0 zones: **4 adoptable + 3 corroborated = 7 of 162 candidates**. The user confirmed the
+reported locations matched the save. Not covered: Take-Mikazuchi/Izanami, a non-empty ledger, a
+live threshold crossing, the `UnlockBless` path and Expert phase-6 records.
+
+### Consequence for implementation
+
+The pattern is reusable and cheap: read-only JS through `Eval<string>` in every `JsEnv`, gate on
+`TsDataSaveManager.loaded`, and log one line per rule. For production adoption, keep the same
+family split (adoptable = tactics + effective mind; corroborated = bosses + clears; zones = live
+edge only) and never hard-code table sizes.
+
+---
+
 ## 2026-11-25 — Tactics checks: one location every 15 tactics up to 150
 
 ### Decision: replace the 8 ad-hoc thresholds with a uniform 15-step ladder, drop `all`

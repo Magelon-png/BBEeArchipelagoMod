@@ -32,7 +32,7 @@
 | What is deliberately excluded? | Themes, difficulties and dungeon templates as separate locations; ordinary phase bosses; boss families; perfect/timeout finishes; repeat kills; Boss Rush/Challenge/story/PvP/team/co-op/Explore/Dead Cell/ICEY modes; achievements/tasks; potential lines, character unlocks, currency and traps (those are items/effects); mind crystal unlocks in V1 (future mode); victory (a goal, not a location). |
 | Are mind upgrades locations and items? | **Yes, both.** The save-level mind/“Conscious” level is 30 levels (`ConsciousLevelConf`; 1 is the base) and contributes **30 shared mind-level locations** (`bbee_mind_level_<n>`, n=1..30). The item side is one **Progressive Mind Upgrade** item with **6 copies**, each copy unlocking 5 effective levels (6 × 5 = 30). The game level may rise to 30, but only the effective level is applied (§14). |
 | What is the “mind crystal sanity” mode? | A **future, documentation-only** mode: one shared location per mind/Conscious crystal unlock (`bbee_mind_crystal_<crystalId>`), plus a pool sanity check that every crystal in the PC `ConsciousCrystalPool` has exactly one location and one item. It is **not** in V1. Crystal items themselves are V1 (a crystal unlocked in-game is unusable until its item is received). |
-| Are tactics collected locations? | **Yes, in V1.** The save-level tactics/bless collection (`dungeonInfo.record.blessSelect`) has **298 valid tactics in the current dump** (335 rows, 37 `invalid`; 198 single-series + 100 dual-series). V1 adds **10 shared threshold checks, one every 15 tactics up to 150**: `15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150` (`bbee_tactics_<n>`). The count is save-global, not per character; adoption sends every threshold `<= current count` once. There is no `all` threshold. |
+| Are tactics collected locations? | **Yes, in V1.** The save-level tactics/bless collection (`dungeonInfo.record.blessSelect`) has **298 valid tactics in the current dump** (335 rows, 37 `invalid`; 198 single-series + 100 dual-series) and **297 in the live 2026-11-25 build** (§15.7). V1 adds **10 shared threshold checks, one every 15 tactics up to 150**: `15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150` (`bbee_tactics_<n>`). The count is save-global, not per character; adoption sends every threshold `<= current count` once. There is no `all` threshold. |
 
 ## 1. The location model
 
@@ -246,6 +246,14 @@ The boss check is an extension of the zone watcher (discovery 08 §4):
 A boss room is finished before the phase reward and before `Quit`; the boss check is therefore
 sent before the zone/clear check. `RequestSelectBlessReward` is a safe re-scan point when the
 room state settles after a reward, but the boss room is already `finished` on the room edge.
+
+**Pitfall (POC, 2026-11-25): `stageIdx` is a stage-key string, not an integer.** The save maps
+`bossRecordMap` / `dungeonBossRecordMap[dungeonId].map` are keyed by the same string the run
+stores (`Stage05/boss_suea`, `Stage01/m_boss_mountain`, …). Passing `parseInt(stageIdx)` to
+`SceneStageBase.Get` queries `NaN` and silently resolves nothing. Adoption must pass the raw key;
+the live wrapper already has `room.stageIdx` as that string. Two recorded variants
+(`Stage05/boss_suea` and `Stage05/boss_sueam`) resolve to the same `BossId=503301`, which is the
+expected "stage variant → one location" behavior.
 
 ### 4.4 Shared vs per-character: decision
 
@@ -546,7 +554,8 @@ seed may contain unreachable locations.
   copy raises the effective cap by 5. The raw game level can rise to 30, but only
   `min(rawLevel, 5 × copies)` is effective. The world should place the six copies before the
   level checks it wants reachable; the levels themselves still require in-game level-ups.
-* Tactics collected is a save-level collection of 298 valid tactics; the 10 thresholds (every
+* Tactics collected is a save-level collection of 297–298 valid tactics (298 in the offline
+  dump, 297 live on 2026-11-25); the 10 thresholds (every
   15 tactics up to 150) are independent of characters and difficulty. The player collects them
   by selecting tactics in runs; no AP item gates the collection itself.
 * Mind crystals (future mode) are a save-level set; each crystal's item gates usability, not
@@ -681,6 +690,15 @@ The future crystal mode adds `N` locations (one per PC-pool crystal), so the fut
     and invalid `BlessConf` rows do not count.
 21. Bulk `UnlockBless`: a collection filled in bulk is adopted as already-collected (no 298
     individual sends); the 10 thresholds are sent at most once.
+22. Mind clamp: a save with `consciousInfo.level = 32` and 0 copies adopts no mind checks; with
+    6 copies it adopts `1..30` and never `31/32`.
+23. Live valid set: the tactics count is computed from `BlessConf.All.filter(!invalid)` at
+    runtime; a build with 297 valid rows still sends only the fixed thresholds it crosses.
+24. Boss/clear adoption from the save: `bossRecordMap` keys are passed to `SceneStageBase.Get`
+    as strings (never `parseInt`), `killedBosses`/`randomedBoss` do not create a check on their
+    own, and `actorRecordMap` entries with `finishTimes == 0` do not adopt a clear.
+25. Adoption preview sums: the POC's 2026-11-25 save reports 4 adoptable (tactics) + 3
+    corroborated (1 boss + 2 clears) = 7 candidates, with 0 zones and 0 mind checks.
 
 ## 13. Evidence index
 
@@ -700,6 +718,16 @@ The tactics count comes from a separate local extraction of the game's `data/xls
 27/26/29/1). The same extraction of `taskconf.ab` (354 rows) did not expose
 `SelectMdiffrentBless` (type 99) in this build, so the 10 thresholds (every 15 tactics up to
 150) are project-chosen. Neither table dump is committed.
+
+The live build returned **297** valid `BlessConf` rows (§15.7), one fewer than the extraction;
+re-extract before freezing any 298-based assertion.
+
+### 13.1b Runtime adoption preview (POC, 2026-11-25)
+
+`BbEeLocationReportPoc` (throwaway, outside the repository, removed after validation) read the
+loaded save through `ModelPlayer`, `ClientCustomData` and `Xlsx` and printed the adoption
+candidates. It made no writes and no network calls. The observed values and the rule changes are
+in §15.7; the user confirmed the reported locations matched the save.
 
 ### 13.2 JS symbols
 
@@ -746,7 +774,7 @@ per-character**: `ModelPlayer.consciousInfo.level` is one number for the whole p
 
 | Piece | Game state | Notes |
 |---|---|---|
-| Mind level | `ModelPlayer.consciousInfo.level`; `ConsciousLevelConf` rows `level`, `attr`, `cost`, `effects` | 30 levels (V1 decision; assert `ConsciousLevelConf.All.length == 30` at runtime); level 1 is the base (`ModelPlayer.Login` sets it when 0). `ConsciousLevelUp(target)` requires `target == level + 1`, costs `ConsciousLevelConf.Get(level).cost`, then sets the level. |
+| Mind level | `ModelPlayer.consciousInfo.level`; `ConsciousLevelConf` rows `level`, `attr`, `cost`, `effects` | 30 levels (V1 decision; assert `ConsciousLevelConf.All.length == 30` at runtime); level 1 is the base (`ModelPlayer.Login` sets it when 0). The **saved value can exceed the table** (observed 32 on 2026-11-25), so reads must clamp to 30. `ConsciousLevelUp(target)` requires `target == level + 1`, costs `ConsciousLevelConf.Get(level).cost`, then sets the level. |
 | Mind attrs | `ModelPlayer.GetConsciousLevelAttr()` returns `ConsciousLevelConf.Get(level).attr` | Applied to the run at `BreedDungeonEnter` / `ModelBreedDungeon` setup via `FesActorUtils.AddAttr`. |
 | Crystal collection | `ModelPlayerNewConsciousCrystalPack.consciousCrystalPack.dict[id]` → `STConsciousCrystal {id, level, timestamp, new}` | A crystal has levels 1..3; `ConsciousCrystalConf` has a row per `(id, level, platform)`. |
 | Crystal unlock | `GetTargetConsciousCrystal(id)` / `GetNewConsciousCrystal()` → `ChangeConsciousCrystal(id)` | `GetTargetConsciousCrystal` checks `ConsciousCrystalConf.Get(id, 1, platform).cost`, the crystal's task state, and the pool; `GetNewConsciousCrystal` spends fragments for a random unowned crystal from the pool. `ChangeConsciousCrystal` inserts the crystal at level 1. |
@@ -777,8 +805,12 @@ Dedupe: `n`; adoption sends the effective prefix `1..effectiveLevel` once on log
 **Effective level:**
 
 ```
-effectiveMindLevel = min(consciousInfo.level, 5 × progressiveMindUpgradeItemsReceived)
+effectiveMindLevel = min(consciousInfo.level, 5 × progressiveMindUpgradeItemsReceived, 30)
 ```
+
+The `30` clamp is required: the POC (2026-11-25) observed `consciousInfo.level = 32` on a real
+save, above the 30 `ConsciousLevelConf` rows. Without it, adoption would emit
+`bbee_mind_level_31/32`, which are not in the table.
 
 `progressiveMindUpgradeItemsReceived` is the applied count from the #17 `bbee_ap` item ledger
 (the replay-safe count), not the raw `ReceivedItems` length and not a UI event counter. The
@@ -908,6 +940,13 @@ The collection count is therefore **298 valid tactics in this dump**, not 335 an
 `blessSelect` key count if legacy/bulk keys exist. The 10 thresholds are fixed and independent
 of the total; there is no `all` threshold.
 
+**Runtime check (POC, 2026-11-25):** the live build's `BlessConf.All.filter(r => !r.invalid)`
+returned **297** valid rows, not 298. One row differs from the offline extraction (which row is
+not identified; the extraction may be one build/one platform behind). The ladder is unaffected —
+the thresholds are fixed and capped at 150 — but the implementation must count the **live**
+valid set, never a constant copied from the dump. (The tested save had 73 `blessSelect` keys, all
+valid and all `> 0`, so the two extra filters changed nothing there.)
+
 ### 15.2 V1 locations
 
 | Key | Display name | Trigger |
@@ -980,3 +1019,60 @@ selector is `validIds.filter(id => blessSelect[id] > 0).length`, not
 * Verify the `blessSelect` update is visible in `DB.Player.BreedDungeon` at the selection edge
   or only after the change pack; the hook is primary, the poll is fallback.
 * Re-dump `BlessConf` after a game update; confirm valid count and series distribution.
+
+### 15.7 Runtime validation — adoption preview POC (2026-11-25)
+
+A throwaway read-only plugin (`BbEeLocationReportPoc`, removed after the test) read the user's
+live save through the game's own JS models and printed the keys adoption would send. It never
+wrote the save, mutated a model or connected to a server.
+
+**Observed save:**
+
+| Value | Result |
+|---|---|
+| Owned actors | 7 (`100301`, `100401`, `101401`, `102201`, `102801`, `103401`, `103501`) |
+| `BlessConf.All` valid rows | **297** (the offline extraction said 298; see §15.1) |
+| `blessSelect` keys / valid collected | 73 / 73 (no invalid or quality-0 keys) |
+| Tactics thresholds crossed | `15`, `30`, `45`, `60` → 4 keys |
+| `bbee_ap` ledger | **absent** |
+| `consciousInfo.level` | **32** (above the 30-row `ConsciousLevelConf`) |
+| Progressive mind copies / effective level | 0 / 0 → 0 mind keys |
+| `bossRecordMap` | 15 stage-key strings, 11 distinct `BossId`s |
+| V1 bosses corroborated | **1** (`503301` Susanoo, via `Stage05/boss_suea` and `Stage05/boss_sueam`) |
+| `killedBosses` themes | 0 (empty) |
+| `randomedBoss` V1 encounters | 1 (`503301`) |
+| `actorRecordMap` | 4 actors: `100301:2`, `100401:0`, `103401:2`, `103501:0` |
+| Clear keys corroborated | 2 (`bbee_100301_clear`, `bbee_103401_clear`) |
+| Zone keys | 0 (no per-zone save record) |
+| Candidates | 4 adoptable + 3 corroborated = 7 of 162 |
+
+**Findings that change or sharpen the implementation rules:**
+
+1. **Tactics: count the live valid set.** 297 at runtime vs 298 in the dump. Fixed thresholds are
+   unaffected, but adoption/watchers must not hard-code 298, and a threshold count check must be
+   computed from `BlessConf.All`. The 15-step boundary is confirmed: 73 collected stops at 60.
+2. **Mind: clamp the prefix to 30.** `consciousInfo.level` was **32**, so the raw value can exceed
+   `ConsciousLevelConf` (30 rows). The effective value is
+   `min(raw, 5 × copies, 30)`; without the clamp, adoption would emit
+   `bbee_mind_level_31/32`, which do not exist. The tested save (32, ledger absent, 0 copies)
+   correctly adopted **no** mind checks, which validates the "no items → no mind effect" rule on
+   real data.
+3. **Bosses: the record map key is a stage-key string.** `bossRecordMap` /
+   `dungeonBossRecordMap[dungeonId].map` are keyed by `Stage05/boss_suea`, not by an integer.
+   `parseInt` + `SceneStageBase.Get` silently yields `NaN`. Pass the raw key and follow
+   `RelatedSceneName`; variants resolving to the same `BossId` are one location (confirmed by
+   `boss_suea`/`boss_sueam` → `503301`).
+4. **Bosses: `killedBosses` alone is not enough.** The tested save had 15 `bossRecordMap` entries
+   but an empty `killedBosses`, and only the record maps corroborated Susanoo. `randomedBoss`
+   proves an encounter, not a kill. Adoption should use `bossRecordMap` +
+   `dungeonBossRecordMap`, and treat `killedBosses`/`randomedBoss` as extra hints only.
+5. **Clears: use `finishTimes > 0`, not key presence.** `actorRecordMap` contained actors with
+   `finishTimes == 0` (a record is created on attempt), so a key-presence check would over-adopt
+   clears. This is corroboration only; the real clear is the winning-quit edge.
+6. **Zones remain non-adoptable.** The save had run data and clears but no per-zone record, as
+   designed; zone checks can only come from the live phase edge.
+
+**Not verified by the POC:** Take-Mikazuchi/Izanami kills (none on this save), a non-empty
+`bbee_ap` ledger, a live tactics selection crossing a threshold, the `UnlockBless` path, and the
+Expert phase-6 records (`dungeonBossRecordMap` had 2 dungeon keys but no V1 boss). The POC's
+first run also showed the `NaN` boss-key bug above; the fixed build validated the resolution.

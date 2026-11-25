@@ -2,7 +2,7 @@
 
 > Companion to [discovery 24](24-archipelago-locations.md). **Tactics collected was adopted
 > into V1 on 2026-11-23 and replaced on 2026-11-25**: 10 shared threshold checks, one every 15
-> tactics up to 150, 298 valid tactics in the current dump, V1 now **162 locations**. The other
+> tactics up to 150, 298 valid tactics in the dump (297 live), V1 now **162 locations**. The other
 > candidates in this document remain future/optional.
 >
 > Goal: identify other stable, persisted game milestones that could become Archipelago
@@ -47,7 +47,7 @@ A good additional location is:
 ## 2. Tactics collected — adopted into V1
 
 This was the best additional location family and is now part of V1. The game already has a
-first-class collection UI and persisted data: **298 valid tactics in the current dump**, 10
+first-class collection UI and persisted data: **298 valid tactics in the dump (297 live)**, 10
 shared threshold checks, one every 15 tactics up to 150 (`15`, `30`, `45`, `60`, `75`, `90`,
 `105`, `120`, `135`, `150`). The V1 details, trigger and pitfalls are in discovery 24 §15; this
 section records the candidate analysis and the dump.
@@ -92,6 +92,11 @@ they should replace the fixed set.
 
 The table must be frozen and published in `slot_data`. Fixed integer thresholds survive a game
 update that adds/invalidates tactics.
+
+Run-time note (2026-11-25): the installed build's `BlessConf.All.filter(!invalid)` returned
+**297** valid rows, one fewer than the offline extraction (298). The ladder is fixed and capped
+at 150, so the difference does not change any key; implementation must count the live valid set.
+Details and the adoption-preview POC: discovery 24 §15.7.
 
 ### 2.4 Location keys
 

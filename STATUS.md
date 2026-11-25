@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-25 — tactics thresholds changed to one every 15 up to 150 (V1 = 162 locations)_
+_Last updated: 2026-11-25 — location adoption-preview POC (tactics/mind/boss/clear findings)_
 
 ## Now
 
@@ -49,12 +49,41 @@ Key results:
     The native game gates Master/Expert behind heat; #20's forced-maximum-difficulty design is the
     dependency that makes all six zones reachable from the start. Mind levels are save-level and
     need the progressive items to be effective.
-11. **Tactics collected is V1.** The `blessSelect` collection has **298 valid tactics** (335
+11. **Tactics collected is V1.** The `blessSelect` collection has **298 valid tactics in the
+    dump (297 live)** (335
     rows, 37 invalid; 198 single + 100 dual). V1 adds **10 shared thresholds, one every 15
     tactics up to 150**: `15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150`
     (`bbee_tactics_<n>`; no `all` check). The count is save-global; adoption sends every
     threshold `<= current` once.
     `UnlockBless` bulk-fill is excluded/adopted, not fired as N events.
+
+### 2026-11-25 — adoption-preview POC (throwaway, read-only; validated on the user's save)
+
+A temporary plugin read the live save through `ModelPlayer`/`ClientCustomData`/`Xlsx` and printed
+which V1 keys adoption would send: no writes, no model mutations, no network. Results are in
+[`docs/discovery/24-archipelago-locations.md`](docs/discovery/24-archipelago-locations.md) §15.7.
+Rules sharpened by the run:
+
+1. **Tactics: live valid set is 297, not the dump's 298.** Fixed thresholds are unaffected, but
+   the count must come from `BlessConf.All.filter(!invalid)` at runtime. The save had 73
+   collected → `15/30/45/60` (4 checks), confirming the 15-step boundary.
+2. **Mind: clamp to 30.** The save's raw `consciousInfo.level` was **32**, above the 30-row
+   table; adoption must use `min(raw, 5 × copies, 30)`. With no `bbee_ap` ledger it adopted 0
+   checks, which validates "no progressive items → no mind effect" on real data.
+3. **Boss records are keyed by the stage-key string** (`Stage05/boss_suea`), not an integer;
+   `parseInt` reads `SceneStageBase.Get(NaN)` and silently finds nothing. Variants
+   (`boss_suea`/`boss_sueam`) resolve to the same `BossId` (503301) = one location.
+4. **`killedBosses` alone is insufficient**: the save had an empty list but 15
+   `bossRecordMap` entries; only the record maps corroborated Susanoo (`503301`).
+   `randomedBoss` proves an encounter, not a kill.
+5. **Clears: require `finishTimes > 0`**, not key presence: `actorRecordMap` held actors with
+   0 finishes. The save corroborated 2 clears (`100301`, `103401`).
+6. **Zones stay non-adoptable** (no per-zone save record), as designed.
+
+Save summary: 7 owned actors, 73/297 tactics, raw mind 32 (effective 0), 1 V1 boss (Susanoo),
+2 clears, 0 zones → 4 adoptable + 3 corroborated = 7 of 162 candidates. Not covered:
+Take-Mikazuchi/Izanami, a non-empty `bbee_ap` ledger, a live threshold crossing and Expert
+phase-6 records.
 
 ### Previously — issue #22: Archipelago client (DONE — discovery + live POC)
 
@@ -520,7 +549,10 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   150), AP-server idempotency,
   world-owned numeric ids via `slot_data`; adopted 162-location model (shared bosses), 210
   per-character alternative rejected. The future mind-crystal sanity mode (one location per
-  crystal unlock) is documented only.
+  crystal unlock) is documented only. Validated by a read-only adoption-preview POC on the
+  user's save (2026-11-25, §15.7): live valid tactics 297 (not 298), mind raw 32 must clamp to
+  30, boss record keys are stage-key strings, clears need `finishTimes > 0`, zones cannot be
+  adopted.
 - **#22 — Archipelago client** (discovery + live POC): [`docs/discovery/22-archipelago-client.md`](docs/discovery/22-archipelago-client.md)
   — `Archipelago.MultiClient.Net` 6.7.1 embedded in the plugin, explicit ws/wss URI,
   subscribe-before-login, raw `index: 0` replay, main-thread pump, connect/send workers,
@@ -625,6 +657,8 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
     hint search with `HintRequested`, the received-item toast, the Breed chip predicate,
     `ui_strings.json`, BepInEx config and interop references (coordinate with #22/#17/#13/
     #12/#10/#21/#6).
+14. Re-extract `BlessConf` to explain the live 297 vs dump 298 valid-row difference (one row;
+    no key impact). Keep counting the live set; do not hard-code 298.
 
 ## Later
 
@@ -700,17 +734,22 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   `bossRecordMap`/`killedBosses`/kill tasks are global. Adopted AP model: 3 shared boss
   locations (`bbee_boss_503301/503601/503401`) + 6 zones + 1 clear per character + 30 shared
   mind levels + 10 tactics thresholds = 162. The rejected per-character model would be 210 and
-  requires Expert on all 17.
+  requires Expert on all 17. Save records are keyed by the **stage-key string**
+  (`Stage05/boss_suea`), not an integer; resolve with `SceneStageBase.Get(rawKey)` and follow
+  `RelatedSceneName`. `killedBosses` can be empty while `bossRecordMap` has kills; use the record
+  maps first, `randomedBoss` is encounter-only. Clears need `finishTimes > 0`, not key presence.
 - Tactics: `dungeonInfo.record.blessSelect` is the save-global collection (`blessId → highest
-  quality`; `>0` = collected). `BlessConf` has 335 rows, 298 valid (37 `invalid`; 198 single +
-  100 dual). V1 uses 10 thresholds, one every 15 tactics up to 150
+  quality`; `>0` = collected). `BlessConf` has 335 rows, 298 valid in the offline dump but
+  **297 in the live build** (2026-11-25 POC); count the live `BlessConf.All.filter(!invalid)`.
+  V1 uses 10 thresholds, one every 15 tactics up to 150
   (`bbee_tactics_15/30/45/60/75/90/105/120/135/150`; no `all` check).
   Hook `ModelPlayer.UpdateBlessRecord` or poll the DB; adoption sends thresholds `<= current`
   once; `UnlockBless` bulk-fills and must be excluded/adopted, not fired as N events.
 - Mind/“Conscious” is save-level: `consciousInfo.level` (1..30, `ConsciousLevelConf`) is applied
   at run start via `GetConsciousLevelAttr`; V1 adds 30 `bbee_mind_level_<n>` checks and one
   **Progressive Mind Upgrade** item with 6 copies. Effective level is
-  `min(rawLevel, 5 × copies)`: 0 copies = no attrs/effects/checks. Level locations fire on the
+  `min(rawLevel, 5 × copies, 30)`: the raw save value can exceed 30 (observed 32), so the 30
+  clamp is mandatory; 0 copies = no attrs/effects/checks. Level locations fire on the
   effective level; adoption sends the effective prefix once.
 - Mind crystals are `consciousCrystalPack.dict[id]` (`STConsciousCrystal`, levels 1..3) from
   `ConsciousCrystalPool`; V1 has one item per crystal to gate usability (`ModifyCrystalSlot` +
