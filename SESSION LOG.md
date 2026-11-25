@@ -11,6 +11,81 @@ Rules:
 
 ---
 
+## 2026-11-25 — Issue #69: the foundation is a boot-time contract, not a feature
+
+### Decision: `ApMode` is snapshotted before the game can resolve account paths
+
+The game loads `PlayerData`/`Save/CloudData` inside `TsConfigDataManager.Start`, so any
+later decision to redirect saves is too late and risks writing into the vanilla tree.
+`Plugin.Load` therefore reads the BepInEx config, validates the seed as a single safe
+path segment and stores an immutable `ApMode` snapshot. This issue deliberately does
+**not** install the `TryGetAccountWritablePath` hooks; it only makes the decision
+available to #71. Keeping the snapshot separate from the live `ConfigFile` also means a
+runtime config reload cannot silently change the namespace of a loaded save.
+
+The seed whitelist is stricter than the discovery wording: letters, digits, `-`, `_`
+and `.`, plus a Windows reserved-name check and no trailing dot. The game ships a
+Windows build, so accepting `CON` or a name with `\` would create a path that works on
+Linux/Wine and fails on Windows. An invalid seed is logged as an error and
+`ApMode.IsArmed` stays false; #71 turns that into the blocking screen.
+
+### Decision: the AP client's own Newtonsoft.Json is packaged, not upgraded to 13
+
+`Archipelago.MultiClient.Net` 6.7.1 has no NuGet dependency edge; it ships
+`Archipelago.MultiClient.Net.dll` and `Newtonsoft.Json.dll` 11.0.0.0 in `lib/net6.0`.
+Adding an explicit `Newtonsoft.Json` 13 package would replace the assembly the client
+was compiled against. The validated runtime loaded the game's IL2CPP 13.0.0.0 interop
+copy alongside the plugin's 11.0.0.0, so the foundation keeps the package's bundled
+copy and sets `CopyLocalLockFileAssemblies` (the BepInEx library project otherwise does
+not copy runtime package assets). A post-build target asserts both DLLs exist, so a
+future SDK/package change fails the build instead of producing a plugin that dies at
+login.
+
+### Decision: embedded JSON, external JS
+
+`traps.json` and `ui_strings.json` are data: they are embedded defaults with an optional
+override under `BepInEx/config/BbEeArchipelagoMod/`. Game-override JavaScript is the
+opposite: it must be visible, editable and diffable next to the DLL. `ApJsLoader` reads
+`js/**/*.js` from disk and `Require()` logs and throws when a feature file is missing;
+`foundation.js` is the minimal external marker that proves the path. This is the project
+rule that prevents "fix it in C#" drift when a game patch changes a JS seam.
+
+### Decision: the F1 fallback is replaceable, and guards are permissive until wired
+
+F1 is a real hotkey service, not a UI: it logs the resolved versions, mode/seed, scene,
+JS count and probe states. #88 replaces the `core.diagnostics` registration with the
+read-only details panel. Scene/mode guards are registered as probes by #70
+(`BreedRun`, `TitleScreen`, `GameReady`, `ModalUi`); an unset probe passes, a throwing
+probe blocks and is rate-limited. This makes the foundation testable before the game
+hooks exist without turning a missing probe into an unexplained dead key.
+
+### Verification
+
+`dotnet build -c Debug` and `-c Release` both succeed with 0 warnings / 0 errors. The
+output contains the plugin DLL, the AP client DLL, Newtonsoft.Json, and `js/`; the
+post-build target also proves no `Assembly-CSharp`/Unity interop assembly was copied.
+`traps.json` and `ui_strings.json` parse as JSON, and both embedded resource names are
+present in the assembly.
+
+### Runtime finding: an unset negative guard swallowed F1
+
+The first launch proved the host and config path but F1 produced no `[AP:Diag]` line.
+The cause was the guard semantics, not input: `ApGuards.IsModalUiActive` used the
+"unset probe is permissive" helper, which returned `true`, so `NotBlockedByModal()`
+returned `false` and the hotkey was filtered before its action. The fix makes positive
+state getters report `false` when unset and builds negative guards (`NotInBreedRun`,
+`NotBlockedByModal`) on top of that. The host root is now also explicitly
+`DontDestroyOnLoad`-ed from `Plugin.Load`, matching the validated POC pattern, so a
+scene change cannot destroy the `Update` pump.
+
+The second launch validated the fix: `[AP:Diag] summary reason=hotkey ... scene=SceneLogin`
+appeared after pressing F1, and the startup block logged the external `foundation.js`
+path, size and SHA-256. Issue #69 is runtime-validated.
+
+Deliverable: [`docs/reference/69-plugin-foundation.md`](docs/reference/69-plugin-foundation.md).
+
+---
+
 ## 2026-11-25 — Mod implementation plan: epic #68 and the `Ap/<seed>` namespace
 
 ### Decision: split the C# runtime into atomic deliverables, not one mega-issue
