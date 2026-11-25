@@ -1,10 +1,31 @@
 # STATUS
 
-_Last updated: 2026-11-25 — mod implementation plan created as epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/` (seed is an explicit boot-time setting validated against `Connected.seed`); §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-25 — issue #69 plugin foundation DONE (runtime validated: host created, startup block logged, F1 `reason=hotkey` at `SceneLogin`, external JS path/hash logged); `dotnet build` 0 warnings/errors in Debug and Release; next issues #70/#71. Previous state: epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/` (seed is an explicit boot-time setting validated against `Connected.seed`); §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Mod implementation plan — epic #68 created (2026-11-25).**
+**Issue [#69](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/69) — plugin foundation, build and packaging: DONE (runtime validated).**
+
+- Production `Plugin.cs`: config + static `ApMode` snapshot before account paths, `ApRuntimeHost`
+  via `AddComponent` + explicit `DontDestroyOnLoad`, unload/shutdown path.
+- `Config/`: all four sections (`General`, `Client`, `UI`, `Diagnostics`), seed path-segment
+  validation, password never logged, diagnostics flags applied on reload.
+- `Runtime/`: `ApRuntimeHost` main-thread queue + lifecycle, `ApHotkeys` with scene/mode guards,
+  `ApJsLoader` (external `js/**/*.js`, path/size/`@version`/SHA-256, `Require()` fails loudly),
+  `ApLog` category+thread logging/rate limits, `ApVersion`, `ApPaths`, `ApDiagnostics`.
+- Packaging: `Archipelago.MultiClient.Net` 6.7.1 + its Newtonsoft.Json copied next to the DLL;
+  game interop compile-only; `Data/traps.json` and `Data/ui_strings.json` embedded; external
+  `js/` published; post-build target rejects missing AP DLLs/JS or leaked game assemblies.
+- Reference: [`docs/reference/69-plugin-foundation.md`](docs/reference/69-plugin-foundation.md).
+- Runtime evidence: startup block + `embedded data files verified`, `registered
+  core.diagnostics -> F1`, `host ready`, `summary reason=first frame scene=SceneEntry`, and
+  `summary reason=hotkey scene=SceneLogin`; external `foundation.js` logged with its on-disk
+  SHA-256.
+- The first launch exposed an unset-guard bug (`NotBlockedByModal` returned false); fixed by
+  making positive probe state false when unset and negative guards permissive.
+- Next: #70 (runtime integration, JS bridge, Breed gate) and #71 (`Ap/<seed>/` save hooks).
+
+### Previously — epic #68 — mod implementation plan created (2026-11-25)
 
 Deliverable: the V1 mod breakdown, not code yet.
 
