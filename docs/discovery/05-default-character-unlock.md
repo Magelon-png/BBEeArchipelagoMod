@@ -10,6 +10,15 @@
 > Status: **done** — the premise was corrected with table data from the game bundles and
 > code from the JS dump, then validated end to end with a throwaway POC on a fresh AP save
 > (§6). The POC was removed afterwards.
+>
+> **Amended (2026-11-25):** the `slot_data.starting_character` grant below is **adopted
+> deliberately**, with one change: the actor is not a fixed choice but the **one drawn per slot**
+> from the entitled actors (discovery 23 §3.2, which also defines the one-grant-per-save ledger
+> rules). A short-lived alternative — a Bootstrap Character item locked at a `bbee_start`
+> location — was implemented as a POC and then rejected in review because it added a fake
+> location and coupled playability to the `index: 0` item replay. The firewall (`AddResource`
+> filtering, `Item 4001/4091/4092`, DLC auto-grants, conversion block) and every finding in this
+> document still apply.
 
 ## 0. Answers at a glance
 
@@ -25,7 +34,7 @@
 | How does the mod grant the first character? | At the `ModelPlayer.Login` postfix, call `AddResource(BaseActor, …, startingCharacter)` with a reason that the firewall does not drop (the POC used `EResourceChangeReason.Gm`). The login response is built after the postfix, so the actor pack already contains it. A grant made **after** login needs `ResourceChange.RC.UpdateChanges(list)` (discovery 19). |
 | What happens with zero owned characters? | The UI is designed to stop the player: `ActorUtil.GetListSeedHero` marks every unowned actor `fake`, `SceneUIHeroSelect.PrepareData` selects the first non-fake actor or index 0, `BattlePrepareUtil.GetBaseActorUnlockState` reports `locked=true`, and `BtnConfirm` is hidden while `BtnUnlock` is shown. The player cannot start a run until the mod grants a character. |
 | Does the server validate ownership at run entry? | **No.** `ModelBreedDungeon.BreedDungeonEnter` only validates the actor's DLC `contentTag`; it does not check `baseActorPack`. The ownership gate is the client `DB.BaseActor` + hero-select UI. Do not rely on the server as a safety net. |
-| What are the V1 starting-character options? | **Random** and **player chosen** only. There is no vanilla default. Both are the same mod path; the world decides the id and publishes `starting_character` in `slot_data`. Hibiki remains a normal possible choice, without special status. |
+| What are the V1 starting-character options? | **Random per slot** (default) and **player chosen** (YAML bias), over the entitled actors. There is no vanilla default. Both are the same mod path; the world decides the id and publishes `starting_character` in `slot_data`, and the other N−1 actors become character items (discovery 23 §3.2). Hibiki remains a normal possible choice, without special status. |
 
 **Recommendation:** keep the AP save character-empty and grant exactly one
 `starting_character` from `slot_data` at the login seam. Suppress all game-init
@@ -349,26 +358,23 @@ blocker.
 
 ### 4.6 Starting-character options (V1)
 
-> **Superseded for V1 by discovery 23 §3.2 (2026-11-25).** The owner decision is that all 17
-> characters are items and **none is pre-collected**. A fresh slot therefore starts with zero
-> characters; the first one is delivered by a dedicated bootstrap location (`bbee_start`) that
-> must hold a local character item, not by a login grant. The `starting_character` YAML option,
-> if kept, only biases which character is placed there. The table below is kept as the
-> pre-#23 design and for adoption/migration reference.
-
-Only two options remain:
+> **Adopted model (2026-11-25):** discovery 23 §3.2. The actor is **drawn per slot** from the
+> entitled actors and published as `slot_data.starting_character`; the other N−1 actors are the
+> character items. Nothing is pre-collected on a fresh save: the login grant is what creates the
+> first actor. A short-lived alternative (a Bootstrap Character item at a `bbee_start` location)
+> was rejected. The table below describes the option surface that survived.
 
 | Option | Who picks the id | Mod behaviour |
 |---|---|---|
-| Random | the AP world at generation time | grants the selected `slot_data.starting_character` at login |
-| Player chosen | the player in the YAML (or, if the client supports it, at connect) | grants the selected id; validate it against the included characters |
+| Random per slot (default) | the AP world, per-slot RNG from (seed, slot) | grants `slot_data.starting_character` at login |
+| Player chosen | the player in the YAML (fixed actor id) | the world excludes that actor from the pool and publishes it; the mod grants it at login |
 
-There is no "vanilla default". Hibiki is a normal character that can be randomly selected
-or chosen; she has no special unlock. The world must include the starting character in
-`characters`, validate it against `dlc_owned` (#21), and publish it in `slot_data`
-(`characters`, `starting_character`, `dlc_characters`). The mod must treat the starting
-character as a normal AP item: it is granted once, it is not re-granted if already owned,
-and it must be usable (DLC installed, run entry accepts it).
+There is no "vanilla default". Hibiki is a normal character that can be drawn or chosen; she has
+no special unlock. The world must exclude unowned DLC from the entitled set (#21) and publish
+`starting_character`, `characters` and `dlc_characters`; the mod validates
+`starting_character ∉ characters`, grants it **once per save** (ledger-checked), and never
+re-grants a different actor into an existing save. `characters` must not include the starting
+actor.
 
 ## 5. Cross-issue notes
 
@@ -470,8 +476,76 @@ check of every locked portrait was not captured; the persisted pack and the `fak
 
 * Adoption of a save that already owns characters (the POC used a fresh AP save).
 * A DLC character as the starting character (the test used Hibiki).
+* A DLC actor granted by an AP item (§6.6 granted a base actor).
 * Non-Steam entitlement paths.
 * A UI screenshot showing every DLC portrait locked.
+
+### 6.6 Post-login grant POC (2026-11-25)
+
+A second throwaway plugin (`BbEeBootstrapPoc`, built outside the repository) ran **without**
+the AP save namespace and **without** the firewall, i.e. on a plain retail profile. It polled
+every second until the JS model was ready (`JsEnv.jsEnvs` → `Player.Instance` +
+`DB.BaseActor` + `TsDataSaveManager.loaded`), then exposed three keys: F7 grant the
+starting-character stand-in `102901`, F8 grant the normal-item stand-in `100101`, F9 report. The
+grant is the production shape:
+
+```js
+Player.Instance.AddResource(P.EResourceChangeReason.Gm, 0,
+  new P.STResource({ type: P.EResourceType.BaseActor, id: id, count: 1 }));
+const pack = Player.Instance.GetChangePack();
+if (pack && pack.list && pack.list.length) RC.UpdateChanges(pack.list);
+```
+
+The final session had **6 selectable characters**, and the count reconciles exactly with
+this document:
+
+| Source | Count |
+|---|---:|
+| DLC auto-grant at login (`CheckActor`, §2.4) | 3 |
+| Quest-1 `Item 4001` token, spent on one purchase (§2.3) | 1 |
+| F7 starting-character grant | 1 |
+| F8 normal-character grant | 1 |
+| **Total** | **6** |
+
+```text
+POC start: bootstrap=102901 normal=100101
+auto: POC_AUTO_SKIP owned=[100301,100401,101401,102201,102801,103401,103501] selectable=7
+bootstrap: POC_BOOTSTRAP id=102901 before=0 after=1 owned=[100401,101401,102201,102901] selectable=4
+bootstrap: POC_BOOTSTRAP id=102901 before=1 after=1 owned=[100401,101401,102201,102901] selectable=4
+normal: POC_NORMAL id=100101 before=0 after=1 owned=[100101,100401,101401,102201,102901] selectable=5
+report: POC_REPORT owned=[100101,100301,100401,101401,102201,102901] selectable=6
+```
+
+The first `auto` line is a different, already-populated save (7 actors), so the auto-grant
+correctly skipped it. The three grants below ran on a fresh slot whose only pre-owned actors
+were the 3 DLC ones; `100301` appears in the final report without any POC grant, i.e. it was
+bought with the quest-1 token during the session.
+
+Findings:
+
+1. **A character granted after login is usable immediately.** No restart, no relog, no
+   scene reload: `AddResource` + `RC.UpdateChanges(GetChangePack().list)` is enough for the
+   hero select to see it. This is the seam every per-seed character item, and the
+   `slot_data.starting_character` grant, use.
+2. **A duplicate grant is a no-op.** The second F7 logged `before=1 after=1`; ownership is a
+   keyed map (`baseActorPack.dict`), so re-granting cannot create a second entry. Keep the
+   AP-side mirror anyway, for revoke and adoption.
+3. **Two independent ownership views agree.** `Player.Instance.baseActorPack.dict` (server
+   model) and `DataBinding.DB.BaseActor` (client mirror, `Size()`/`Values()`) both reported
+   the 6 owned actors. The cheap post-grant assertion is "server count == client count".
+4. **Both vanilla leaks reproduce live on a retail profile.** 3 DLC actors were owned before
+   any grant, and the intro handed out `4001` which was spent on a fourth. On an AP save
+   that would be **4 characters the world never placed**, which breaks the one-character-
+   per-slot contract (a purchased actor is an extra, unearned character). This confirms the
+   §4 firewall is a V1 prerequisite, not a hardening nice-to-have.
+5. **The firewall must not drop the mod's own reason.** The grant above uses `Gm`; the
+   starting-character grant still has to run at the **login seam** (or before the first hero
+   select), because zero owned actors hides `BtnConfirm` (§7.9) even though the post-login
+   path works.
+
+Caveat for future probes: this POC did not redirect saves (discovery 06), so it wrote the
+grants into whatever save was loaded. Run it on a disposable slot only, or install the `Ap/`
+namespace first.
 
 ## 7. Pitfalls
 
@@ -532,23 +606,28 @@ check of every locked portrait was not captured; the persisted pack and the `fak
 
 * `BbEeCharacterDefaultPoc` — throwaway BepInEx plugin, built outside the repository,
   removed after the session. Log lines are in `BepInEx/LogOutput.log` (`[AP-CHAR]`).
+* `BbEeBootstrapPoc` — throwaway BepInEx plugin for the post-login grant (§6.6), built
+  outside the repository; `BepInEx/config/BbEeBootstrapPoc/poc.log` plus `[BOOTSTRAP_POC]`
+  lines in `BepInEx/LogOutput.log`. Runs without the AP namespace: disposable slot only.
 * The AP save was decoded outside the repository; the test tree is
   `Ap.issue5-test-20261122`, the old #6 test tree is `Ap.poc6-backup-20261122`.
 
 ## 9. Implementation checklist
 
 1. Add `starting_character` to the `slot_data` contract and validate it against
-   `characters` and `dlc_owned` (#21/#22).
+   `characters` and `dlc_owned` (#21/#22): integer, known actor, entitled,
+   `starting_character ∉ characters`.
 2. Install the `AddResource` firewall for `BaseActor` + `PlayerInitialize` and for
    `Item 4001/4091/4092`.
 3. Add the `Login` postfix: clear existing character currency, grant the
-   `starting_character` with a non-`PlayerInitialize` reason.
+   `starting_character` with a non-`PlayerInitialize` reason, and record it in the
+   `bbee_ap` ledger as the save's one-time start grant (refuse a changed actor later).
 4. Block `HandleApiResourceConvert` for `BaseActor` targets (#3).
 5. Keep `CheckActor`'s revoke branch and the DLC entitlement check (#21).
 6. Add an adoption policy for saves that already own characters (fresh-save requirement
-   for V1 is acceptable).
-7. Update the V1 milestone: starting character = Random / player chosen only; no vanilla
-   default (Hibiki is a normal choice).
+   for V1 is acceptable; never grant a second start character).
+7. Update the V1 milestone: starting character = **drawn per slot** (default) or a fixed
+   YAML actor; no vanilla default (Hibiki is a normal choice); the other N−1 actors are items.
 8. Acceptance test on a fresh AP save:
    * zero owned actors before the AP grant;
    * only the `starting_character` owned after login;
@@ -556,4 +635,5 @@ check of every locked portrait was not captured; the persisted pack and the `fak
    * `Item 4001/4091/4092` count 0;
    * the hero select cannot unlock anyone;
    * a run can start with the AP character;
-   * the state survives a quit/reload.
+   * the state survives a quit/reload;
+   * a relaunch is a no-op and a changed `starting_character` is refused, not granted.

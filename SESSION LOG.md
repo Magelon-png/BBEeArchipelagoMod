@@ -11,7 +11,67 @@ Rules:
 
 ---
 
+## 2026-11-25 — The starting character is slot_data, not a bootstrap item
+
+### Decision: `slot_data.starting_character`, and the bootstrap item/location is dead
+
+The first character is the one thing every run depends on, but it is not a shuffled item: it
+cannot be found elsewhere, it can only ever be granted to its own player, and it must be
+reproducible for a seed+slot. That is configuration, not content. The Bootstrap Character item
+locked at a `bbee_start` location was implemented as a POC and then rejected in review because it
+added a fake check and a fake item, and because it coupled "can I open the hero select" to the
+`index: 0` item replay — exactly the ordering discovery 22 measured as unreliable (login returns
+before the replay; an empty stream sends no `ReceivedItems` at all). `slot_data` is already in the
+`Connected` packet, so the grant is local, immediate and offline-repairable.
+
+Consequences of the switch, which are the reason it is worth the churn: the seed is **241 item
+definitions / 360 placed items for 360 locations**, the fake bootstrap ids `6200018` and
+`6307001` are retired, and the world no longer needs a locked-item event.
+
+### Resilience is a one-grant-per-save rule, not a login rule
+
+The dangerous case is not a missing grant, it is a *second* one. Regenerating a seed (or
+reordering the player list) can change the per-slot draw; without a ledger guard, the save would
+receive the old actor plus the new one and be strictly richer than the seed. So the ledger records
+`{starting_character, seed, slot}` per save, and the plugin:
+
+* grants on the first login of a save;
+* re-grants the *same* actor only when the save lost it (backup/restore repair);
+* refuses a *different* actor with a message;
+* uses the ledger offline, and fabricates nothing when the ledger is empty;
+* records adoption of an existing save without revoking anything.
+
+The draw itself must be a per-slot RNG (seed, slot), never the shared pool RNG or the fill order,
+so unrelated options and fill changes do not move the character. It is also **independence, not
+uniqueness**: with 17 actors, two players drawing the same one is normal and must never be
+asserted against. The world precollects the starting actor's item for logic only — that keeps
+`state.has(character) >= 1` at generation and the 3-clear goal correct without putting a
+seventeenth item in the pool.
+
+### Why the session's 6 characters matter
+
+6 = 3 installed-DLC auto-grants + 1 character bought with the quest-1 `Item 4001` token + the
+2 POC grants. The two vanilla leaks reproduce on a retail profile **outside** the AP namespace,
+and on a V1 AP save they would be 4 characters the world never placed — an unearned head start
+that the one-grant rule cannot distinguish from a legitimate grant. The discovery 05 §4 firewall
+(filter `BaseActor`/`PlayerInitialize`, clear `4001/4091/4092`, block `ApiResourceConvert`) is
+therefore a **V1 prerequisite**, not hardening.
+
+### Rule: probes that grant ownership must use a disposable slot
+
+This POC did not install the `Ap/` save namespace from discovery 06, so the grants went into
+whatever save was loaded. The character grant has no in-game undo (the `CheckActor` revoke
+branch only fires for locked content). Future grant probes either redirect saves first or run on
+a throwaway slot; "back up the save" is not a substitute for isolation.
+
+---
+
 ## 2026-11-25 — Issue #23: the item list is a budget problem before it is a content problem
+
+> **Amended the same day:** the bootstrap item/location described below was replaced by
+> `slot_data.starting_character` (entry above). Read every "1 Bootstrap Character" and
+> "361" in this entry as "the starting character, no item" and "360"; the catalog is
+> **241 definitions**. The budget arithmetic and the all-171-lines argument are unaffected.
 
 ### Decision: the per-seed pool is 361 items for 361 locations, and all 171 lines fit
 

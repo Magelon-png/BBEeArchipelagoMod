@@ -16,7 +16,6 @@ itemId,key,itemName,category,maxCopies,poolRole,effect,source
 6200015,bbee_item_character_103501,Character: Mai Natsume,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
 6200016,bbee_item_character_103701,Character: ICEY,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
 6200017,bbee_item_character_103801,Character: The Prisoner,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200018,bbee_item_bootstrap_character,Bootstrap Character,progression,1,mandatory,Grants the character excluded from the 16 randomized character items (slot_data.bootstrap_character).,V1 bootstrap (locked at bbee_start)
 6201001,bbee_item_potential_100101_1,Ragna the Bloodedge — Attack,useful,1,mandatory,Unlocks potential line 1 for Ragna the Bloodedge (rows 5300 5301 5333).,BaseActorPotentialConf(orderId != 99)
 6201002,bbee_item_potential_100101_2,Ragna the Bloodedge — Inferno Divider,useful,1,mandatory,Unlocks potential line 2 for Ragna the Bloodedge (rows 5303 5304 5305 5306 5334).,BaseActorPotentialConf(orderId != 99)
 6201003,bbee_item_potential_100101_4,Ragna the Bloodedge — Heavy Strike,useful,1,mandatory,Unlocks potential line 4 for Ragna the Bloodedge (rows 5307 5308).,BaseActorPotentialConf(orderId != 99)

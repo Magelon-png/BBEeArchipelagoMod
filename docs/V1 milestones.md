@@ -1,10 +1,14 @@
 Those are the milestones for the first version of the plugin.
 
 - Game mode supported: Breed (Individual runs)
-- Starting character: no pre-collected character. The world selects 16 of the 17 actors for the
-  normal character pool with a deterministic per-slot RNG; the excluded actor is granted by the
-  **Bootstrap Character** item at `bbee_start` (sent on first login). The selection is idempotent
-  per seed/slot and different across players — see discovery 23 §3.2; supersedes discovery 05
+- Starting character: no pre-collected character. The world draws **one starting actor per slot**
+  with a deterministic per-slot RNG (seed + slot), independent of options and fill order, from the
+  entitled actors (17 minus unowned DLC; see discovery 21), and publishes it in
+  `slot_data.starting_character`. The mod grants it at the login seam; the other N−1 actors are
+  the normal character items. The world precollects the starting actor's item for logic but never
+  places it, so the item pool stays equal to the locations. Two slots may draw the same actor:
+  the guarantee is independence, not uniqueness. The 2026-11-25 Bootstrap Character item /
+  `bbee_start` location design was rejected — see discovery 23 §3.2; supersedes discovery 05
 - Character sanity (DLC characters only when the pack is owned; missing
   packs block the seed at connect — see discovery 21)
 - Zone access: 5 shared progression items (`Zone 2 Access` … `Zone 6 Access`). Zone 1 is always
@@ -29,22 +33,24 @@ Those are the milestones for the first version of the plugin.
   24 §16
 - Locations: 6 zones per character (run depth levels 1–6) + 3 shared zone-5/6 bosses (Susanoo,
   Take-Mikazuchi, Izanami) + 136 zone 1–4 boss checks + 1 clear per character + 50 shared mind
-  levels + 10 tactics thresholds + 42 crystal unlocks = **360 game locations**, plus the
-  **1 bootstrap location** = **361** for the V1 seed; see discovery 24 and discovery 23 §1
+  levels + 10 tactics thresholds + 42 crystal unlocks = **360 locations**; the seed total is also
+  **360** (no bootstrap location: the starting character is `slot_data`, not a check); see
+  discovery 24 and discovery 23 §1
 - Tactic-type checks (use 5 different tactics of a type) are **documented but not V1**; see
   discovery 24 §17
 - Victory condition (Run clear with 3 characters)
-- Randomized items: characters (17 definitions, 16 per seed) + Bootstrap Character (1), zone
-  access (5), potential lines (171), progressive mind
-  upgrades (10 copies), mind crystals (42), traps (3 tiers over the 15 pool-1 debuffs, 61 copies
-  by default) and Exchange Points/Repair Kit filler (55 copies by default, buffered when
-  received outside a Breed run); the per-seed pool is exactly 361 items for 361 locations — see
+- Randomized items: characters (17 definitions, 16 placed per seed) + zone access (5), potential
+  lines (171), progressive mind upgrades (10 copies), mind crystals (42), traps (3 tiers over the
+  15 pool-1 debuffs, 61 copies by default) and Exchange Points/Repair Kit filler (55 copies by
+  default, buffered when received outside a Breed run); the placed pool is exactly 360 items for
+  360 locations, plus one precollected starting-character item that is never placed — see
   discovery 23
 - Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in
-  fixed ranges (6200000+ characters, 6200018 Bootstrap Character, 6201000+ potential lines, 6202000+ mind items,
+  fixed ranges (6200000+ characters, 6201000+ potential lines, 6202000+ mind items,
   6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access), all inside
-  6200000–6300000. The world owns the ids; the mod maps `ItemInfo.ItemId` through
-  `slot_data.item_ids` and never guesses — see discovery 23 §2.2
+  6200000–6300000. `6200018` (Bootstrap Character) is retired and never reused. The world owns the
+  ids; the mod maps `ItemInfo.ItemId` through `slot_data.item_ids` and never guesses — see
+  discovery 23 §2.2
 - Location ids: every location has a **stable numeric AP location id** in the separate
   `6300000–6400000` range (catalog `docs/data/24-location_catalog.csv`). The world publishes
   `slot_data.location_ids`; the plugin sends the numeric id — see discovery 24 §6.2
