@@ -1,0 +1,34 @@
+using BbEeArchipelagoMod.Config;
+using UnityEngine.SceneManagement;
+
+namespace BbEeArchipelagoMod.Runtime;
+
+/// <summary>One-line diagnostics shared by the F1 fallback hotkey and startup logs.</summary>
+public static class ApDiagnostics
+{
+    public static void LogSummary(string reason)
+    {
+        string scene;
+        try
+        {
+            scene = SceneManager.GetActiveScene().name;
+        }
+        catch
+        {
+            scene = "<unavailable>";
+        }
+
+        var js = ApRuntimeHost.JsLoader;
+        ApLog.Info(
+            "Diag",
+            $"summary reason={reason} {ApVersion.Describe()} " +
+            $"mode=enabled:{ApMode.Enabled} armed:{ApMode.IsArmed} " +
+            $"seed={(string.IsNullOrEmpty(ApMode.Seed) ? "<unset>" : ApMode.Seed)} " +
+            $"js={js?.Count ?? 0} scene={scene} " +
+            $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
+            $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +
+            $"gameReady={ApGuards.Describe(ApGuards.GameReadyProbe, nameof(ApGuards.GameReadyProbe))} " +
+            $"modal={ApGuards.Describe(ApGuards.ModalUiProbe, nameof(ApGuards.ModalUiProbe))} " +
+            $"jsDir={ApPaths.JsDirectory}");
+    }
+}
