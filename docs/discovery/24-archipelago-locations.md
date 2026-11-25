@@ -625,6 +625,14 @@ when #20's forced-maximum behavior is installed, and as heat-gated otherwise. If
 implemented in V1, the world's `accessibility` model has to account for the heat unlock or the
 seed may contain unreachable locations.
 
+> **#20 resolution (2026-11-25):** V1 `forced_max` is a **soft maximum**: heat training and
+> selection are locked at max and the mode defaults to Expert, but Normal/Master stay selectable.
+> A clear happens at the mode's final phase (Normal 4, Master 5, Expert 6), so hard-locking
+> Expert would move the clear to zone 6 and require `Zone 5/6 Access`; the V1 goal therefore
+> stays the Normal zone-4 clear from #38. No difficulty items are in the V1 pool; the 10-copy
+> Heat Regulator ladder is V1.1 and `useful`, not a location gate. See
+> [20-difficulty-model.md](20-difficulty-model.md) §4/§8.
+
 ### 10.3 Character and item gates
 
 * Each character's zone/clear locations require that character's AP item (the starting

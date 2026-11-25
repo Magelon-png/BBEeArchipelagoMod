@@ -11,6 +11,127 @@ Rules:
 
 ---
 
+## 2026-11-25 — Issue #20: difficulty is two axes; hard-locking Expert breaks the #38 goal
+
+### Decision: the “difficulty training” ladder is the heat level, not the mode
+
+The game has two independent difficulty axes, and the issue text treats them as one. The **mode**
+(`EBreedDungeonMode`: Normal/Master/Expert) selects the dungeon row and therefore `maxPhase`
+(4/5/6). The **heat** axis is the save-level training level (`heatRecord.currentLevel`,
+`HeatLevelConf` 11 rows → `0..10`), the per-mode punish/effect selection
+(`HeatConf`/`HeatPunishConf`/`HeatEffectConf`) and the Expert buffs. Normal does not use heat; it
+uses Assist levels. “Lock the difficulty training to the maximum” therefore means
+`currentLevel = MaxLevel` plus a max punish selection, not just adding Expert to `availableMode`.
+
+The maximum must be built from the model, not from the request. `HandleApiBreedDungeonEnter.post`
+**overwrites** the client's heat maps from `ModelPlayer.GetHeatSelectRecord()`,
+`GetHeatEffectRecord()` and `GetExpertStatus()`; `BreedDungeonEnter` then computes
+`baseInfo.heat` in `initHeatInfo`. Patching `BuildReqEnter` alone is therefore a trap. Use
+`SetHeatLevelAndEffectRecord` (it validates `unlockLevel` and `sanMin`) and rehydrate
+`DB.Heat.*` so the UI matches.
+
+### Decision: V1 `forced_max` is a soft maximum, because a clear is at the mode's final phase
+
+This is the overlap with #38 and the reason the obvious “force Expert” design is rejected for V1.
+A clear is a winning quit plus a finished final phase. `BattleBreedRun.FinishPhase` quits with
+`WinQuit` on Normal/Master and `Phase6FinalQuit` on Expert at `maxPhase`. A Normal clear is zone 4;
+an Expert clear is zone 6. #38's goal is equivalent to `3 characters + Zone 2/3/4 Access` **only
+while clears are played on Normal**. Hard-locking Expert would move every clear to zone 6, require
+`Zone 5/6 Access`, and invalidate the `minimal` guarantee and the sphere bands.
+
+V1 therefore locks the **heat** (training level + selection, read-only `HeatMenu`) and
+**defaults** the mode to Expert but keeps Normal/Master/Expert available. `forced_max` in #38 means
+“Master/Expert are available from the start”, not “Expert is forced”. A separate
+`lock_mode: expert` option is documented with the required #38 amendment; it is not V1.
+
+### Decision: no difficulty items in the frozen V1 pool; the ladder is V1.1
+
+The V1 pool is 241 definitions / 360 placed copies and the #38 graph is stable. Adding difficulty
+items now would force a trap/filler rebalance and a world change for a feature that is not needed
+for the goal. The discovery therefore specifies the ladder but defers it:
+
+* one `bbee_item_heat_regulator` definition, **10 copies**, id `6207001` (reserved range),
+  `useful`;
+* copy *n* caps heat at `max(0, cap − cap/10·n)`; 0 = max, 10 = heat 0 but still Expert (6 phases);
+* a deterministic cap-fill over `HeatPunishConf.san` with a data-driven priority; comfort effects
+  follow `sanMin <= heat`; only already-unlocked Expert buffs are enabled;
+* enabling it replaces 10 trap copies (61→51), so the pool stays 360 and dynamic N becomes
+  `T + F = 14N − 132 + E`.
+
+The ladder is deliberately **not** a location gate. If the owner wants difficulty to gate the
+goal, that is the `mode_ladder`/`locked_expert` design with `Normal Mode`/`Master Mode` items and a
+#38 goal change; it should not be mixed silently into V1.
+
+### Notes: UI and records
+
+The read-only heat menu is a supported vanilla path
+(`HeatMenu.InitHeatMenuReadonlyManual`; `readonlyMode`, only back bound, no save/switch). For a soft
+mode lock, the pedestal flow must show the native `HeatChooseDifficulty` first and then the
+read-only heat panel; the vanilla `OpenHeat_Standalone` opens the editable menu directly. Changes
+apply at the next `BreedDungeonEnter`; a live run keeps its baked heat and cannot be “comforted”
+by an item received mid-run. Max heat raises `actorMaxHeat`/`modeMaxHeat`, satisfies high-heat
+tasks, unlocks 3B/Expert and may grant `HeatRewardConf` resources; those are game-side, not AP
+checks, but the rewards need an audit against the analyzer firewall.
+
+No runtime POC was run. The exact `levelMaxSanMap`/`san` values, the read-only solo flow, a
+max-heat run, a mid-run receipt, an Expert clear and the heat-reward audit are the implementation
+acceptance list in discovery 20 §9. The next step is the implementation issue.
+
+### POC: test the lock before building the production applier
+
+A throwaway `BbEeDifficultyLockPoc` was built outside the repo (`/tmp/opencode/BbEeDifficultyLockPoc`,
+not committed). It exists because the design has runtime assumptions that static analysis cannot
+settle: the native heat screen/open flow, the heat save guard, and the tutorial/lobby seams. The
+first iterations exposed two concrete UI facts: the vanilla `IModeSelect` is disabled unless
+`HeatUtil.ModeOpen(Normal)` is true, and the read-only `HeatMenu` leaves the detail/adjust action
+unbound. The POC therefore force-enables the pedestal and opens the editable `HeatMenu.InitHeat`
+screen directly.
+
+**Owner feedback (2026-11-25):** Normal and Master are complete from the start; Master starts at
+a 50-heat floor. Regulators are **shared across modes**: the first five lower Expert toward 50,
+further copies lower both Expert and Master (6 copies → Master floor 40). Only the remaining
+floor is a lower bound; the player may **redistribute** options or make the run harder (for
+example add enemy HP) as long as the Expert total is at least the floor preset (up to the game
+maximum). Master stays within its shared floor..50. Totals below the preset are rejected. This is
+the key difference from the first guard, which rejected every edit and broke the "choose the
+composition" requirement. The Save and exit handler now validates the current menu data **before**
+closing: an invalid heat keeps the menu open and queues `Minimum heat required: X`; a locked mode
+(F7/F8) queues `Mode not unlocked: <mode>` and also keeps it open. A valid total closes and
+persists. F1/F2/F3 reinitialize an already-open heat menu, so Expert is reachable after Master.
+This fixed the accidental Normal fallback by defaulting the selected mode to Expert on each
+login/new save instead of inheriting `baseInfo.currentMode`.
+
+A later test exposed one more mode-save bug: after F2 (Master) the player switched the open menu
+back to the Expert tab and saved; the Expert heat data was accepted, but the save wrappers called
+`applyAll`, which reset `DB.Heat.CurBattleMode` to the stale selected mode (Master) before
+`HeatMenu.OnBackClick` read it. The final mode therefore became Master and the Expert screen
+appeared "not saved". While the heat menu is open, `applyAll` now preserves the menu's DB mode for
+no-desired-mode calls (the explicit `SwitchBattleModeStatus` still sets the final mode). This is
+the expected behavior: F2 → Expert tab → Save should close and reopen in Expert.
+
+The POC also implements the discovery 04 tutorial skip (`GuideNewbie=1`, `NewbieTutorial=true`,
+`FinishNewbieTutorial` check) and the discovery 19 §4.7 0-run lobby unlock (quests `1–8/61` +
+`2000` to `Reward`, dialogue `30000`, `GetQuests` refresh), then patches
+`GuideUtils.GetTotalBreedTimes()` to a client-only floor of 1 and force-enables the pedestal.
+F1–F3 select Expert/Master/Normal, F4 opens the menu, F6 adds a regulator, F11 simulates a
+zero-heat save. Saves are isolated under `Ap/` first.
+
+The game-override JS is in `difficulty_lock.js`, not inline in C# (new project rule). C# only
+loads that file and writes `difficulty_lock_state.json`; the JS polls the state file and applies
+the lock itself, including the hotkey commands via sequence counters.
+
+It is built (0 warnings/errors) and **was validated by the user on 2026-11-25**: the tutorial
+skip, lobby unlock, pedestal, Expert/Master/Normal modes, shared regulator floor, editable screen,
+save-and-exit validation and mode preservation all behaved as expected. The DLL and
+`difficulty_lock.js` were copied to `BepInEx/plugins` for the test; the game was not launched by
+the agent. The POC does not exercise the real AP item ledger, mid-run receipts, Expert clears or
+the heat-reward audit; those remain for the implementation issue. The complete runtime findings
+are in discovery 20 §12.5.
+
+Deliverable: [`docs/discovery/20-difficulty-model.md`](docs/discovery/20-difficulty-model.md).
+
+---
+
 ## 2026-11-25 — ICEY/Prisoner test POC and the last #38 decisions
 
 ### Why the POC exists

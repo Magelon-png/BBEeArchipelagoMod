@@ -1,10 +1,72 @@
 # STATUS
 
-_Last updated: 2026-11-25 — #38 region graph and access rules done; ICEY/The Prisoner verified usable in a Breed run; starting-character model remains `slot_data.starting_character` → 241 definitions, 360 placed items for 360 locations_
+_Last updated: 2026-11-25 — #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Issue #38 — region graph and access rules: DONE (discovery).**
+**Issue #20 — difficulty model: DONE (discovery).**
+
+Deliverable: [`docs/discovery/20-difficulty-model.md`](docs/discovery/20-difficulty-model.md)
+
+Key results:
+
+1. **Difficulty is two axes, not one.** Mode (`EBreedDungeonMode` Normal/Master/Expert) picks
+   the dungeon and `maxPhase` (4/5/6); heat is the training level (`heatRecord.currentLevel`,
+   `HeatLevelConf` 11 rows → `0..10`), the per-mode punish/effect selection, and Expert buffs.
+   Normal has no heat; it uses Assist levels.
+2. **The maximum is Expert + training level 10 + every punish at `maxLevel` + every comfort
+   effect with `sanMin <= heat` + already-unlocked Expert buffs.** The run heat cap is
+   `max(Misc.heatMisc.levelMaxSanMap)` (expected 100; `expertUnlockHeat=50`). The exact map must
+   be read at runtime; the ladder is cap-driven, not hard-coded.
+3. **Storage:** `STPlayerBase.availableMode/currentMode` and `SMHeatRecord` (`currentLevel`,
+   `selectMap`, `effectMap`, `expertModeUnlock/currentExpertMode`, `modeMaxHeat`,
+   `actorMaxHeat`). At entry `BreedDungeonEnter` copies them into `STBreedDungeon.BaseInfo` and
+   computes `baseInfo.heat` in `initHeatInfo`; `HandleApiBreedDungeonEnter.post` overwrites the
+   request from `ModelPlayer.GetHeatSelectRecord/GetHeatEffectRecord/GetExpertStatus`, so the
+   model is the override point, not the request.
+4. **Locking is possible:** `HeatMenu.InitHeatMenuReadonlyManual` is a supported read-only path
+   (`readonlyMode`, no save/switch, only back bound); intercept
+   `HeatNetWorkHandler.SaveCurHeat/SaveCurExpertHeat/SwitchBattleModeStatus` as a backstop.
+   Changes apply to the **next** run; a live run keeps its baked heat/mode.
+5. **The central #38 interaction: a clear is at the mode's final phase.** Normal 4, Master 5,
+   Expert 6. Hard-locking Expert makes every clear require zone 6 and `Zone 5/6 Access`, which
+   invalidates #38's `3 characters + Zone 2/3/4` goal. V1 therefore locks heat and **defaults**
+   the mode to Expert but keeps Normal/Master selectable; `forced_max` means “Master/Expert are
+   available from the start”, not “Expert is forced”.
+6. **Progressive ladder (V1.1, opt-in):** one `bbee_item_heat_regulator` definition (`6207001`,
+   reserved range), **10 copies**, `useful`; copy *n* caps heat at `max(0, cap − cap/10·n)`.
+   Selection is a deterministic cap-fill over `HeatPunishConf.san` with a data-driven priority;
+   comfort effects follow `sanMin <= heat`. 0 copies = max; 10 copies = heat 0 but still Expert
+   (6 phases). It is **not** a location gate and does not change #38.
+7. **V1 item pool unchanged** (241 definitions / 360 placed copies). Enabling the ladder replaces
+   10 trap copies (61→51) so the pool stays 360; dynamic N becomes
+   `T + F = 14N − 132 + E`. World contract: `slot_data.difficulty_model`
+   (`forced_max` | `progressive`) and `difficulty_steps`.
+8. **Records:** max heat raises `actorMaxHeat`/`modeMaxHeat`, satisfies high-heat tasks, unlocks
+   3B/Expert and may grant `HeatRewardConf` resources. These are game-side, not AP checks; audit
+   the heat rewards against the `4001/4091/4092` firewall. Check identity (zones, bosses, clear)
+   is unchanged; only the mode changes the clear's final phase.
+9. **“Difficulty training” is the heat level ladder, not `GameSettingsTrain`.** `GameSettingsTrain`
+   is skill training; `BattleTraining` is the tutorial (discovery 04). The newbie dungeon `1000`
+   is Normal-only; Expert skips it, a soft Normal choice may still use it.
+10. **POC validated 2026-11-25:** `BbEeDifficultyLockPoc` (throwaway, outside the repo) skips the
+    tutorial (discovery 04), opens the lobby on a 0-run save (discovery 19 §4.7), force-enables
+    the `IModeSelect` pedestal, and opens the editable heat screen. **Normal and Master are
+    complete from the start** (Master starts at 50); regulators are shared, so 6 copies give
+    Master a floor of 40. Expert uses the regulator **floor**. The POC accepts any Expert
+    composition at or above the preset (up to the game max), and Master in `[preset, 50]`; it
+    rejects totals below the preset. Save and exit on an invalid heat keeps the menu open with a
+    native minimum-heat toast; Save and exit on a locked mode (F7/F8) shows `Mode not unlocked`
+    and stays open. F1–F3 select/reinitialize modes, F4 opens the menu, F6 adds a regulator,
+    F11 simulates a heat-lowering save. Menu-open saves preserve the currently viewed tab; F2 →
+    Expert tab → Save now closes in Expert instead of reverting to Master.
+    The override JS is in `difficulty_lock.js`,
+    loaded by C# (project rule); C# writes `difficulty_lock_state.json` for hotkeys. See
+    discovery 20 §12 and the POC README. The user ran and accepted the POC on 2026-11-25; the
+    runtime findings are in discovery 20 §12.5. It does not grant a character and does not
+    exercise the real AP item ledger, so the implementation issue still owns those paths.
+
+### Previously — issue #38 — region graph and access rules: DONE (discovery).
 
 Deliverable: [`docs/discovery/38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md)
 
@@ -717,6 +779,16 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#20 — difficulty model** (discovery): [`docs/discovery/20-difficulty-model.md`](docs/discovery/20-difficulty-model.md)
+  — two axes (mode + heat); max = Expert + heat level 10 + all punish levels; model override
+  (`heatRecord`/`SetHeatLevelAndEffectRecord`), read-only `HeatMenu`, next-run-only application;
+  clear/mode dependency (Normal zone 4 vs Expert zone 6) keeps #38's goal valid via a soft mode
+  lock; V1.1 10-copy Heat Regulator ladder (`6207001`, `useful`), item budget and validation plan.
+  Throwaway `BbEeDifficultyLockPoc` **validated on the user's save 2026-11-25**: tutorial/lobby
+  unlock, pedestal force-enable, editable heat screen, shared regulator floor (Expert + Master
+  after 5), save-and-exit validation and mode preservation. External JS (`difficulty_lock.js`) is
+  loaded by C#; F6 regulators, F7/F8 mode locks, F11 zero-heat simulation. Runtime findings in
+  discovery 20 §12.5.
 - **#38 — region graph and access rules** (discovery): [`docs/discovery/38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md)
   — one region per (character, zone) plus shared boss/mind/crystal/tactics regions; character
   item → zone chain, shared `Zone 2..6 Access`, native-heat proxies for Master/Expert, mind
@@ -789,7 +861,14 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. [#44](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/44) — 100-seed simulation and
+1. Create the #20 implementation issue from discovery 20 §3/§6/§9: login/run-start heat force
+   (`heatRecord.currentLevel`, `SetHeatLevelAndEffectRecord`), mode availability + default Expert,
+   read-only `HeatMenu`/`HeatChooseDifficulty` flow, save interception, `ManualSave`, and the
+   runtime acceptance list (max-heat run, mid-run receipt, Normal clear, restore, heat-reward
+   audit). Decide `lock_mode` (soft default) and whether the V1.1 regulator ladder is enabled.
+   POC validated 2026-11-25 (discovery 20 §12.5); carry the runtime findings (pedestal check,
+   editable screen + save guards, shared floor, mode-preserving saves) into the production applier.
+2. [#44](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/44) — 100-seed simulation and
    sphere-band validation for the #38 region graph: deterministic harness, `docs/data/38-seed_simulation.csv`,
    measured bands across N=17/15/13 and `full`/`minimal`. The stale #38 context is superseded by
    [`38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md).
@@ -882,6 +961,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | AP client / session / threading / reconnect | `docs/discovery/22-archipelago-client.md` |
 | V1 location list / mind levels / shared-boss model | `docs/discovery/24-archipelago-locations.md` |
 | Region graph / access rules / sphere targets | `docs/discovery/38-archipelago-regions.md` |
+| Difficulty model / heat training / progressive ladder | `docs/discovery/20-difficulty-model.md` |
 | Additional location candidates (series/combo/bestiary) | `docs/discovery/24a-additional-location-candidates.md` |
 | Reusable UI POC implementation (config/log/hints, input isolation, pitfalls) | `docs/reference/14-ui-poc-implementation.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
