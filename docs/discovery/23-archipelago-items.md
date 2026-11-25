@@ -7,14 +7,18 @@
 > make a seed beatable under the 3-character-clear victory.
 >
 > Status: **done** — live table dump (2026-11-25) plus the discoveries 03/05/11/13/17/21/24. The
-> catalog is **236 item definitions** and a V1 seed uses **361 item copies** for its **361
-> locations** (360 game locations + 1 bootstrap location). The bootstrap location is the
-> consequence of the owner decision “all 17 characters are items and none is pre-collected”
-> (2026-11-25); it is the only way to start a fresh slot without a pre-collected character.
+> catalog is **241 item definitions** and a V1 seed places **360 item copies** for its **360
+> locations**. The first character is **not** an item or a location: the world selects it per
+> slot and publishes it in `slot_data.starting_character`, and the mod grants it at the login
+> seam (owner decision 2026-11-25, replacing the Bootstrap Character item).
 > **Review update (2026-11-25):** mind crystals are back in V1 (42 items **and** 42 unlock
 > locations), the mind-level cap is **50** (10 Progressive Mind Upgrade copies), a new family of
 > **136 per-character zone-boss locations** (17 characters × 8 bosses in zones 1–4) replaced the
-> documented-only tactic-type idea, and **all 171 normal potential lines** are included. Derived tables:
+> documented-only tactic-type idea, and **all 171 normal potential lines** are included. A later
+> review added **5 shared zone-access progression items** (zones 2–6): without the matching item,
+> a Breed run ends when it would enter that zone; zone 1 is always open. The starting-character
+> design also changed: the other N−1 entitled actors are the randomized character items, and the
+> remaining one is published as `starting_character`. Derived tables:
 > [`docs/data/23-item_catalog.csv`](../data/23-item_catalog.csv),
 > [`docs/data/23-potential_items.csv`](../data/23-potential_items.csv),
 > [`docs/data/23-mind_crystals.csv`](../data/23-mind_crystals.csv).
@@ -23,59 +27,69 @@
 
 | Issue question | Answer |
 |---|---|
-| Character items: one per character? | **Yes, 17 items.** All `BaseActorConf` actors, including the four PC DLC actors and the two `special` actors (ICEY, The Prisoner; owner decision 2026-11-25). Item key `bbee_item_character_<actorId>`. Classification `progression`. |
-| Are the starting-character options items, or a YAML choice plus “all others are items”? | **Neither as previously designed.** The owner decision is **all 17 characters are items and none is pre-collected**; there is no `start_inventory` character. A fresh slot therefore needs a **bootstrap**: one always-reachable non-game location (`bbee_start`, sent on first login) must hold a **local character item**. The YAML `starting_character` option, if kept, only chooses which character is placed there; it is not granted at login (this supersedes discovery 05 §5.3). |
-| How is Hibiki handled? | **As a normal character item.** The tutorial’s fixed `HeroID = 102901` is not ownership (discovery 05 §2.2); Hibiki is `bbee_item_character_102901` like every other actor. |
-| Potential items: one per line, per character, or per tier? | **One per normal `(actorId, orderId)` line: 171 items, all included in V1.** Item identity is the pair, not the display name. The 17 order-99 “Potential Unleashed” damage rows stay unconditional and are **not** items. The expanded 344-location budget fits all 171; no line is excluded. |
+| Character items: one per character? | **17 definitions, N−1 per seed.** All `BaseActorConf` actors, including the four PC DLC actors and the two `special` actors (ICEY, The Prisoner; owner decision 2026-11-25). The world keeps one actor as the **starting character** and randomly places the other N−1; N = 17 when every DLC pack is owned. Item keys `bbee_item_character_<actorId>`; classification `progression`. |
+| Are the starting-character options items, or a YAML choice plus “all others are items”? | **`slot_data.starting_character` + N−1 randomized character items.** The world draws the starting actor per slot and publishes it; the mod grants it at login. It is not an item and has no location. The 16 placed character items are the rest of the entitled set. Selection is seeded per slot, so it is idempotent for a seed/slot and independent across players. This supersedes discovery 05 §5.3 and the 2026-11-25 Bootstrap Character item/`bbee_start` design. |
+| How is Hibiki handled? | **As a normal character item.** The tutorial’s fixed `HeroID = 102901` is not ownership (discovery 05 §2.2); Hibiki is `bbee_item_character_102901` like every other actor, and can be the starting character. |
+| Potential items: one per line, per character, or per tier? | **One per normal `(actorId, orderId)` line: 171 items, all included in V1.** Item identity is the pair, not the display name. The 17 order-99 “Potential Unleashed” damage rows stay unconditional and are **not** items. The 360-location budget fits all 171; no line is excluded. |
 | The exact enumerable potential set? | `BaseActorPotentialConf` in the live build: **562 rows**, **188 distinct lines** (**171 normal + 17 damage**). The offline `potential_dump.txt` is row-complete (562 rows, 17 damage rows, 545 normal rows); the line count comes from `orderId`, not the icon (`Hazama` orders 2 and 3 share row `6606` and the icon). |
-| Duplicate-able items / max counts? | **Progressive Mind Upgrade** is one item name with **10 copies** (5 effective levels each, cap 50). Traps and filler are repeatable by weight. Character, potential-line and crystal items have **max 1 copy per seed**. The default per-seed copy counts are in §1.2. |
+| Duplicate-able items / max counts? | **Progressive Mind Upgrade** is one item name with **10 copies** (5 effective levels each, cap 50). Traps and filler are repeatable by weight. Character, potential-line, crystal and zone-access items have **max 1 copy per seed**; N−1 of the character definitions are sampled per seed, and the N-th is the starting character (no item). The default per-seed copy counts are in §1.2. |
 | Traps: types, count, mapping? | **3 V1 trap tiers, one shared 15-effect debuff pool.** All 15 entries of the game’s individual `debuffPool` (pool 1) are merged into one “curse” effect pool; the three tiers differ in duration: **5 rooms**, **rest of the current zone**, **entire Breed run**. One random debuff per trap receipt. Keys `bbee_item_trap_short/zone/run`; the AP world never sends a `buffId`. Default **61 copies** (27/20/14). |
-| Filler/useful items for a sane pool? | **Exchange Points + heal filler:** `bbee_item_filler_ep` (“Filler: Exchange Points”, +100 EP) and `bbee_item_filler_heal` (“Filler: Repair Kit”, 50% HP). Default **60 copies** (30/30), absorbing the remainder of the 361-item budget. Both buffer in the AP ledger when received outside a Breed run and apply at the next run boundary. No other filler is needed. |
-| Classification rules? | `progression` = required for the 3-clear goal (characters). `useful` = power/comfort/checks without blocking the goal (potential lines, mind upgrades, mind crystals). `trap` = negative effect. `filler` = harmless economy/heal. The goal needs **3 characters**; it does **not** need bosses, mind levels, crystals, tactics, potential lines or Expert difficulty. |
+| Filler/useful items for a sane pool? | **Exchange Points + heal filler:** `bbee_item_filler_ep` (“Filler: Exchange Points”, +100 EP) and `bbee_item_filler_heal` (“Filler: Repair Kit”, 50% HP). Default **55 copies** (28 EP / 27 repair), absorbing the remainder of the 360-item budget. Both buffer in the AP ledger when received outside a Breed run and apply at the next run boundary. No other filler is needed. |
+| Classification rules? | `progression` = required for the 3-clear goal: **16 character items + 5 zone-access items** (the starting character is free, not an item). `useful` = power/comfort/checks without blocking the goal (potential lines, mind upgrades, mind crystals). `trap` = negative effect. `filler` = harmless economy/heal. The goal needs **3 characters and zones 2–4 access**; it does **not** need zones 5–6, bosses, mind levels, crystals, tactics, potential lines or Expert difficulty. |
 | Are zone 1–4 bosses locations? | **Yes, 136 per-character checks: 17 characters × 8 bosses.** Zones 1–4 each have a 50/50 pair (Watcher/Sweeper, Sand Serpent/Tree of Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread); the matching boss room fires the check. The 3 zone-5/6 bosses stay shared. See discovery 24 §16. |
-| What guarantees beatability? | The world must place **at least 3 character items** and guarantee the **bootstrap character**; a clear is possible on Normal (4 phases), so zones 5–6 / Expert / bosses are optional. Potential lines, mind upgrades, crystals and zone-boss checks are not logic requirements for the goal. See §8. |
-| Stable ids and game updates? | Every item has a **numeric AP id** (`itemId` in the catalog, ranges 6200000+ characters, 6201000+ lines, 6202000+ mind items, 6203000+ crystals, 6204000+ traps, 6205000+ filler) plus an append-only key (`bbee_item_character_<actorId>`, `bbee_item_potential_<actorId>_<orderId>`, `bbee_item_mind_upgrade`, `bbee_item_mind_crystal_<crystalId>`, `bbee_item_trap_<tier>`, `bbee_item_filler_ep` / `_heal`). The **world owns the ids** and publishes `slot_data.item_ids` (id→key); the plugin never guesses or renumbers. |
-| Which items are idempotent on re-receipt? | Characters, potential lines and mind crystals are **desired-state sets**; the mind upgrade is a **0..10 counter**; duplicates are no-ops. Traps and filler are **one-shot effects** and are never replayed from an `index: 0` stream. See §9. |
+| Are there zone-access progression items? | **Yes, 5 shared items:** `Zone 2 Access` … `Zone 6 Access`. Zone 1 is always open. Without the matching item, a run ends at the transition into that zone (forced loss, no clear). See §3.3. |
+| What guarantees beatability? | The world must place **at least 3 characters** (16 items, plus the free starting character) and **Zone 2/3/4 Access** for a Normal clear. Zone 1 is free; zones 5–6 / Expert / bosses are optional. Potential lines, mind upgrades, crystals and zone-boss checks are not logic requirements for the goal. See §8. |
+| Stable ids and game updates? | Every item has a **numeric AP id** (`itemId` in the catalog, ranges 6200000+ characters, 6201000+ lines, 6202000+ mind items, 6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access) plus an append-only key (`bbee_item_character_<actorId>`, `bbee_item_potential_<actorId>_<orderId>`, `bbee_item_mind_upgrade`, `bbee_item_mind_crystal_<crystalId>`, `bbee_item_trap_<tier>`, `bbee_item_filler_ep` / `_heal`, `bbee_item_zone_access_<n>`). The **world owns the ids** and publishes `slot_data.item_ids` (id→key); the plugin never guesses or renumbers. The starting character has **no id** — it is an actor id in `slot_data`, never a wire item. |
+| Which items are idempotent on re-receipt? | Characters, potential lines, mind crystals and zone-access items are **desired-state sets**; the mind upgrade is a **0..10 counter**; duplicates are no-ops. The starting character is granted from `slot_data` once per save (the save's owned set makes it idempotent). Traps and filler are **one-shot effects** and are never replayed from an `index: 0` stream. See §9. |
 | Generate/validate from game data? | Yes: `BaseActorConf`, `BaseActorPotentialConf`, `ConsciousLevelConf`, `ConsciousCrystalPool`/`Conf`, `Misc.consciousMisc`, `BreedDungeonConf`, `BreedDungeonSanBuffPoolConf`, `BlessConf` (tactic types). Assertions and the live counts are in §11. Do not hard-code table sizes. |
 
-## 1. The item model and the 361-item budget
+## 1. The item model and the 360-item budget
 
 ### 1.1 Locations first, items second
 
 Archipelago requires the multiworld item count to equal the location count. This world has
-**360 game locations** (discovery 24 + the 2026-11-25 expansions) and, by the bootstrap
-decision, **one non-game location**:
+**360 locations**, all real game checks (discovery 24 §1.1: 102 zones, 3 shared bosses,
+17 clears, **50** mind levels, 10 tactics thresholds, **136** per-character zone-boss checks
+(17 × 8) and **42** mind-crystal unlocks). **No non-game location is added.**
 
-| Location | Key | Trigger | Item placed there |
+The first character deliberately does not need one. It is per-slot configuration
+(`slot_data.starting_character`, §3.2), not a shuffled item, so a "session start" location would
+exist for nothing and would add a fake check, a fake item, a fake id pair and a hard dependency
+on the item stream before the player can even open the hero select. The budget is therefore
+
+**360 locations = 360 placed item copies** (+ 1 precollected character item that is never placed).
+
+| Thing | Item? | Location? | Where it comes from |
 |---|---|---|---|
-| Bootstrap / “AP Session Start” | `bbee_start` | the mod sends it once per seed+slot on the first successful login (AP deduplicates) | **must be a local character item** |
+| Starting character | no | no | `slot_data.starting_character`, granted at login (§3.2) |
+| The other N−1 characters | yes (`bbee_item_character_<actorId>`) | no | normal item pool (they unlock characters) |
+| Everything else | yes | yes | §1.2 |
 
-So the V1 budget is **361 locations = 361 item copies**. The game-location breakdown is in
-discovery 24 §1.1: 102 zones, 3 shared bosses, 17 clears, **50** mind levels, 10 tactics
-thresholds, **136** per-character zone-boss checks (17 × 8) and **42** mind-crystal unlocks.
-
-### 1.2 Default per-seed composition (361 copies)
+### 1.2 Default per-seed composition (360 copies)
 
 | Family | Definitions | Copies per seed (default) | Classification | Source |
 |---|---:|---:|---|---|
-| Character | 17 | 17 | progression | `BaseActorConf.actorId` |
+| Character | 17 | **16** (one is the starting character, no item) | progression | `BaseActorConf.actorId` |
+| Zone access | 5 | 5 | progression | V1 zone gate (`Zone 2..6 Access`) |
 | Potential line | 171 | **171** (all) | useful | `BaseActorPotentialConf` (`orderId != 99`) |
 | Progressive Mind Upgrade | 1 | **10** (cap 50) | useful | `ConsciousLevelConf` + V1 policy |
 | Mind crystal | 42 | 42 | useful | PC `ConsciousCrystalPool` + `ConsciousCrystalConf` |
 | Trap (3 tiers) | 3 | 61 (27 short / 20 zone / 14 run) | trap | `debuffPool 1` (15 effects) |
-| Filler (2 kinds) | 2 | 60 (30 EP / 30 repair) | filler | Exchange Points / `ActorAttrMgr` |
-| **Total** | **236** | **361** | | |
+| Filler (2 kinds) | 2 | 55 (28 EP / 27 repair) | filler | Exchange Points / `ActorAttrMgr` |
+| **Total** | **241** | **360** | | |
 
-The trap split (27/20/14) and filler split (30/30) are default weights; they absorb the budget.
+The trap split (27/20/14) and filler split (28/27) are default weights; they absorb the budget.
 A `trap_percentage`-style option can move copies between traps and filler without changing the
 total. The potential-line count is no longer sampled: **all 171 normal lines are items**, so no
-line is unobtainable in a seed.
+line is unobtainable in a seed. With fewer than 17 entitled actors (missing DLC, or `special`
+actors dropped), the same arithmetic applies with N−1 character items and the location list is
+reduced by the matching per-character checks (discovery 24 §1.3).
 
 ### 1.3 Why all 171 lines fit now
 
-The 361-location budget leaves `361 − 17 characters − 10 mind copies − 42 crystals = 292` slots
-for potential lines plus traps/filler. All 171 lines fit, with **121** slots left for the
-trap/filler defaults (61 + 60). This is why the earlier “sample 102 of 171” rule is gone: the
+The 360-location budget leaves `360 − 16 characters − 5 zone-access − 10 mind copies − 42
+crystals = 287` slots for potential lines plus traps/filler. All 171 lines fit, with **116**
+slots left for the trap/filler defaults (61 + 55). This is why the earlier “sample 102 of 171” rule is gone: the
 new zone-boss and crystal locations expanded the budget enough to include every potential line. If a world option lowers the line count, the removed lines become unobtainable (the
 server-side sampler filters them out); the default does not do that.
 
@@ -85,17 +99,21 @@ server-side sampler filters them out); the default does not do that.
 
 | Family | Numeric AP id range | Key pattern | AP item name | Copies |
 |---|---|---|---|---:|
-| Character | `6200000–6200999` (17 used: `6200001–6200017`) | `bbee_item_character_<actorId>` | `Character: <English name>` | 1 |
+| Character | `6200000–6200999` (17 used: `6200001–6200017`) | `bbee_item_character_<actorId>` | `Character: <English name>` | 16 (the 17th is the starting character) |
+| Zone access | `6206000–6206999` (5 used: `6206001–6206005`) | `bbee_item_zone_access_<n>` | `Zone <n> Access` | 1 |
 | Potential line | `6201000–6201999` (171 used: `6201001–6201171`) | `bbee_item_potential_<actorId>_<orderId>` | `<Actor> — <Line>` (order suffix on duplicates) | 1 |
 | Mind upgrade | `6202000–6202999` (`6202001` used) | `bbee_item_mind_upgrade` | `Progressive Mind Upgrade` | 10 |
 | Mind crystal | `6203000–6203999` (42 used: `6203001–6203042`) | `bbee_item_mind_crystal_<crystalId>` | `Mind Crystal <crystalId>` | 1 |
 | Trap | `6204000–6204999` (`6204001–6204003` used) | `bbee_item_trap_short` / `_zone` / `_run` | `Trap: Short Curse` / `Zone Curse` / `Run Curse` | weighted |
 | Filler | `6205000–6205999` (`6205001–6205002` used) | `bbee_item_filler_ep` / `_heal` | `Filler: Exchange Points` / `Filler: Repair Kit` | weighted |
 
-The full 236-row definition table (`itemId`, key, AP name, category, max copies, role, effect,
+The full 241-row definition table (`itemId`, key, AP name, category, max copies, role, effect,
 source) is [`docs/data/23-item_catalog.csv`](../data/23-item_catalog.csv). **Every item definition
-has a numeric AP item id**; the id ranges above are frozen. The per-line and per-crystal tables are
-separate because they are long and regenerated from game data:
+has a numeric AP item id**; the id ranges above are frozen. Character rows are `poolRole=sampled`:
+the world places **N−1 of the 17** per seed, so the CSV's `maxCopies` sum is 361 while the actual
+per-seed placed total is **360** (the 17th character is `slot_data.starting_character`). The
+per-line and per-crystal tables are separate because they are long and regenerated from game
+data:
 
 - [`docs/data/23-potential_items.csv`](../data/23-potential_items.csv) — 171 rows.
 - [`docs/data/23-mind_crystals.csv`](../data/23-mind_crystals.csv) — 42 PC-pool crystals.
@@ -103,8 +121,8 @@ separate because they are long and regenerated from game data:
 ### 2.2 Numeric AP item ids (mandatory)
 
 Archipelago items are integers on the wire; a name/key alone is not an item. Every definition in
-the catalog has one stable positive `itemId`; **all 236 ids are inside `6200000–6300000`** (the
-used values are `6200001–6205002`):
+the catalog has one stable positive `itemId`; **all 241 ids are inside `6200000–6300000`** (the
+used values are `6200001–6206005`):
 
 | Range | Family | Used |
 |---|---|---:|
@@ -114,11 +132,15 @@ used values are `6200001–6205002`):
 | `6203000–6203999` | Mind crystals | `6203001–6203042` |
 | `6204000–6204999` | Traps | `6204001–6204003` |
 | `6205000–6205999` | Filler | `6205001–6205002` |
-| `6206000–6299999` | Reserved for future families | — |
+| `6206000–6206999` | Zone access | `6206001–6206005` |
+| `6207000–6299999` | Reserved for future families | — |
 
+* `6200018` and the key `bbee_item_bootstrap_character` are **retired** (2026-11-25): the
+  Bootstrap Character item was replaced by `slot_data.starting_character` (§3.2). Retired ids are
+  never renumbered, reused or regenerated.
 * The **world owns** these ids; the plugin never allocates or guesses one.
 * Ranges are fixed; a new character uses the next free id in `6200000–6200999`, a new line
-  the next free id in `6201000–6201999`, etc. If a range is exhausted, open a new category range; never
+  the next free id in `6201000–6201999`, a new zone access in `6206000–6206999`, etc. If a range is exhausted, open a new category range; never
   renumber or reuse an id.
 * The numeric id is independent of the key/name. Keys are for logs and `slot_data`; the wire item
   is the integer.
@@ -136,7 +158,7 @@ id. Character and potential names are stable English strings from the local dump
 game’s localized crystal name (`ConsciousCrystal_<id>`) is a **UI detail**; the AP item identity
 is `Mind Crystal <crystalId>`.
 
-## 3. Character items (17, progression)
+## 3. Character items and the starting character (17 definitions, 16 placed per seed)
 
 | actorId | Character | Item key | Notes |
 |---|---|---|---|
@@ -160,11 +182,12 @@ is `Mind Crystal <crystalId>`.
 
 ### 3.1 Effect and grant path
 
-Receiving the item **unlocks and owns** the actor, using the discovery 03/05 grant path
-(`AddResource(..., STResource{BaseActor, actorId, 1})`, then `GetChangePack()` +
-`RC.UpdateChanges(...)` after login). It is the only way a character becomes owned; the natural
-conversion (`ApiResourceConvert` → `ResConverter`) stays blocked, and the `BaseActor` firewall
-stays in place.
+Receiving a normal character item **unlocks and owns** that actor, using the discovery 03/05 grant
+path (`AddResource(..., STResource{BaseActor, actorId, 1})`, then `GetChangePack()` +
+`RC.UpdateChanges(...)` after login). The **starting character** from `slot_data` uses the same
+path, but its trigger is login, not an item receipt (§3.2). Those are the only two ways a
+character becomes owned; the natural conversion (`ApiResourceConvert` → `ResConverter`) stays
+blocked, and the `BaseActor` firewall stays in place.
 
 * Duplicate receipt is a **no-op**: `baseActorPack.dict` already has the actor; the game takes the
   existing entry (`delta 0`) and no side effects fire. The AP log should still record it.
@@ -172,34 +195,202 @@ stays in place.
   mirrors the owned set from `baseActorPack.dict` and advances the ledger.
 * DLC: `SdkManager.IsDlcInstalled(U.GetActorDLCId(actorId))` must be true before the grant; a
   missing pack is a connect-time block (discovery 21). The world must know the player’s owned DLC
-  (`dlc_owned`/YAML) and **exclude unowned DLC actors from the pool**. Otherwise the bootstrap can
-  place an unowned DLC character and the seed is unplayable. If a DLC actor is excluded, its
-  6-zone + clear locations must be excluded from the location list (or declared unreachable);
-  leaving them in a `full`-accessibility seed makes the seed uncompletable.
+  (`dlc_owned`/YAML) and **exclude unowned DLC actors from the character pool and from the
+  starting-character draw**. Otherwise the seed is unplayable. If a DLC actor is
+  excluded, its 6-zone + clear locations must be excluded from the location list (or declared
+  unreachable); leaving them in a `full`-accessibility seed makes the seed uncompletable.
 * Special actors: they are grantable like any actor (discovery 03 §5.5). Whether ICEY/The
   Prisoner can actually start a **normal Breed** run is an acceptance test (§13); if they cannot,
-  they must be removed from both the item pool and the 162-location table and V1 drops to 15
+  they must be removed from both the item pool and the location table and V1 drops to 15
   characters.
 
-### 3.2 The bootstrap character (owner decision)
+### 3.2 The starting character (owner decision, 2026-11-25)
 
-All 17 characters are items and **none is pre-collected**. A fresh save owns zero actors, the
-hero select hides `BtnConfirm` (discovery 05 §2.5), and no location is checkable before a run.
-The bootstrap is therefore mandatory:
+No character is pre-collected. A fresh save owns zero actors, the hero select hides `BtnConfirm`
+(discovery 05 §2.5), and no location is checkable before a run. The first character must therefore
+exist before the first run, and it is **configuration, not a shuffled item**:
 
-1. The world treats `bbee_start` as a **priority location** and puts a **local character item**
-   there. The safe configuration is `local_items` for the character items (or a dedicated
-   bootstrap item), plus `priority_locations = ["bbee_start"]`. Without the local constraint the
-   location can hold another player’s item and the slot still has no character.
-2. The mod sends `bbee_start` on the first validated login for the save, then never stores it in
-   the save: the AP server (`AllLocationsChecked`) is the authority (discovery 24 §8).
-3. The character item arrives through the normal `ReceivedItems` stream and is granted by §3.1.
-4. The YAML `starting_character` option, if kept, only biases **which** character is placed at
-   `bbee_start`; it is not a login grant and does not bypass the item.
+* it cannot be found anywhere else, so it is not an item;
+* it can only ever be granted on the player's own login, so it is not a location;
+* it must be reproducible for a seed+slot, so it is published data.
 
-**Consequence for discovery 05:** the `slot_data.starting_character` + login-grant design is
-superseded for V1 by the bootstrap item. The existing method remains useful for adoption/migration,
-not for a fresh slot.
+The world selects it per slot and publishes `slot_data.starting_character`; the mod grants it at
+the login seam. This replaces the Bootstrap Character item / `bbee_start` location design
+(pre-merge review, 2026-11-25) and supersedes discovery 05's fixed `starting_character` grant: the
+field name is the same, but the actor is now selected by the N−1/N rule instead of being fixed by
+the player.
+
+#### 3.2.1 World: selection, publication, logic
+
+1. **Entitled set.** Start from `BaseActorConf` (17) and drop every actor whose DLC/content tag is
+   not owned (`dlc_owned` in the YAML, checked against `SdkManager.IsDlcInstalled`). Drop the
+   `special` actors if they cannot start a Breed run (§13). Call the result **N**; with every DLC
+   pack and both specials usable, N = 17.
+2. **Selection.** Draw the starting actor from those N with a **per-slot RNG** derived only from
+   (seed, player slot) — `multiworld.per_slot_randoms[player]` when available, otherwise
+   `random.Random((seed, slot))`. Never use the shared multiworld RNG, a shuffle of the pool, or
+   the fill order: those change when unrelated options or player order change, and the starting
+   character must not.
+3. **YAML bias.** `starting_character: random | <actorId>` (default `random`). An explicit id must
+   be in the entitled set, otherwise generation fails loudly instead of silently randomizing.
+4. **The other N−1 actors** become the normal `bbee_item_character_<actorId>` items in the pool.
+   The starting actor's item is **created for logic but never placed**: `create_item` it,
+   `push_precollected` it, and keep it out of the item pool. The generator then starts the player
+   with exactly one character, which is what the 3-clear goal and every run-gated location need,
+   while `itempool == locations` (360) stays true. The precollected item is never sent to any
+   client, so it cannot leak to another player and needs no location.
+5. **Publish** `starting_character` (int), `characters` (the N−1 item actors), the actor→item maps
+   and `dlc_characters`. Do not publish the precollected item as something to wait for: the AP
+   server does not send precollected items, and the mod must grant from `starting_character`, not
+   from the item stream.
+6. **No cross-player uniqueness.** Two slots may draw the same actor; with 17 actors and any
+   multiworld size that is expected. The guarantee is **independence and reproducibility**, never
+   "different from every other player". Never assert uniqueness in the world or the plugin.
+
+#### 3.2.2 Plugin: one grant per save, at the login seam
+
+The grant is the normal character grant (§3.1) with reason `Gm` (the `BaseActor` firewall must not
+drop it), executed at the `ModelPlayer.Login` postfix — before any hero select can appear — and
+recorded in the `bbee_ap` ledger. Rules, in order:
+
+1. **Validate the contract before granting.** `starting_character` must be an integer, must be one
+   of the 17 known actors, must be entitled (`IsDlcInstalled`), and must **not** appear in
+   `characters`; every id in `characters` must also be a known, entitled, unique actor. A
+   violation is a connect-time block with an explicit message. Never guess, never
+   substitute another actor, never grant twice.
+2. **First login of a save** (no `starting_character` in the ledger): grant it, then write
+   `{starting_character, seed, slot}` to the ledger. The grant is a keyed set add, so a crash
+   between the grant and the write is repaired on the next login.
+3. **Later logins, same actor:** grant only if the save does not own it (backup/restore repair);
+   otherwise no-op. Never re-record.
+4. **Later logins, different actor:** do **not** grant. Log `slot_data changed for this save` and
+   show a message. This is the guard against a regenerated seed or a reordered player list
+   silently handing the save a second free character.
+5. **Offline login:** slot_data is unknown, so grant the ledger's `starting_character` if the save
+   does not own it. If the ledger is empty too, grant nothing and show "waiting for Archipelago"
+   (the firewall keeps the save empty, so no run can start). The grant is retried at the next
+   successful login/handshake.
+6. **Adoption of an existing save:** do not revoke anything. Record the slot's
+   `starting_character`; grant only when the save owns **no** actor, or when the ledger is empty
+   **and** the published actor is already owned (then just record it). A save that owns characters
+   but not the published starting actor is an adoption mismatch — not a licence for a bonus
+   character.
+7. **Every grant is a keyed no-op if already owned.** Proven in game: a repeated grant logged
+   `before=1 after=1` (§3.2.5).
+
+#### 3.2.3 New-save sequence and resilience matrix
+
+The supported V1 path is a **new save created after the mod is installed** (the firewall must be
+active at boot, discovery 05 §4). Sequence:
+
+1. Install the mod; the `AddResource` firewall, token cleanup and conversion block are installed at
+   boot, before any save loads.
+2. Create a new save slot. The AP mod keeps its own namespace (`Ap/Save/<slot>`, discovery 06), so
+   vanilla saves are untouched.
+3. Connect from the menu; the client validates seed/slot/team and receives `slot_data`.
+4. Load the save → login → zero actors, empty ledger → the mod grants `starting_character` → toast.
+5. Hero select shows exactly one actor; the first run can start. Later character items add actors
+   through `RC.UpdateChanges` and refresh the hero select without a restart.
+
+The same rules expressed as failure handling:
+
+| Situation | Required behavior |
+|---|---|
+| New AP save, connected at first login | grant `starting_character`, record ledger, hero select shows exactly 1 actor |
+| New AP save, game loaded before a connection | grant nothing; "waiting for Archipelago"; grant at the next login/handshake |
+| Relaunch, same seed+slot | ledger matches, actor owned → no-op |
+| Save restored from a backup made before the grant | ledger matches, actor missing → re-grant (repair) |
+| Save deleted, new save created | empty ledger → grant again |
+| Regenerated seed / reordered players → different actor | refuse, message, existing save untouched |
+| Save copied from another slot (seed/slot mismatch) | existing seed/slot validation rejects the session; no grant, no item application |
+| DLC uninstalled after generation | `IsDlcInstalled` fails → connect-time block ("requires DLC"), never substitute |
+| `special` actor cannot run Breed | world removes it from the entitled set before the draw |
+| YAML `starting_character` not entitled | generation error |
+| `starting_character` also present in `characters` | connect-time block (inconsistent slot_data) |
+| Two players draw the same actor | allowed; the world must not promise uniqueness |
+| Firewall not installed on the save | the save may already own DLC/token actors; that save is not a valid AP save (discovery 05 §4) — do not treat its actors as items |
+| Ledger lost but save owns the actor | no-op (the owned set is the safety net) |
+| Received-items replay (`index: 0`) | irrelevant to the starting character; it must never be granted from the stream |
+
+The ledger fields are `starting_character` (int), `seed`, `slot`, and `granted_at` (log only).
+`bbee_ap` is per save+slot (discovery 17); `ap-session.json` is a mirror, not authority.
+
+#### 3.2.4 Why not a bootstrap location + locked item
+
+The earlier design added a `bbee_start` location whose locked item carried the excluded character.
+It worked, but it bought visibility at the cost of coupling:
+
+| | `slot_data.starting_character` (adopted) | `bbee_start` + locked item (rejected) |
+|---|---|---|
+| Budget | 360 locations = 360 placed items | 361 = 360 + 1 fake check |
+| Grant timing | in the `Connected` login response | depends on the `index: 0` item replay |
+| Failure mode | missing/invalid field → blocked at connect | missed replay → zero characters, no `BtnConfirm` |
+| Ids | none (actor id only) | extra item id + location id |
+| Logic | precollected item, never placed | item placed locally at a fake check |
+| Visibility | plugin logs a toast at login | shows in the client item list |
+
+Discovery 22 measured that login returns **before** the item replay is processed, and that an
+empty stream sends no `ReceivedItems` packet at all. Making playability depend on that ordering is
+the one thing this design removes. The cost — the live client item list does not show the starting
+character — is covered by the login toast/log line, the plugin's persisted session data, and the
+fact that `slot_data` stays available to tools that read it (e.g. Universal Tracker via the
+WebHost API).
+
+#### 3.2.5 Runtime validation (2026-11-25, throwaway POC)
+
+The grant shape in §3.1 was exercised on a retail profile: `AddResource(Gm, 0,
+STResource{BaseActor, actorId, 1})` + `RC.UpdateChanges(GetChangePack().list)` makes the actor
+owned and selectable **immediately after login** (no restart), a re-grant is a no-op
+(`before=1 after=1`), and the server model (`baseActorPack.dict`) and the client mirror
+(`DB.BaseActor`) agree. The same session reproduced the two vanilla ownership leaks — 3 DLC
+auto-grants plus the quest-1 `Item 4001` token purchase, 4 characters the world never placed — so
+the discovery 05 §4 firewall is a V1 prerequisite for this design too. Details: discovery 05 §6.6.
+
+**Login timing.** The grant must run at (or before) the login seam rather than waiting for the
+lobby: zero owned actors hides `BtnConfirm` (discovery 05 §2.5), and slot_data is already known
+from the `Connected` packet. The POC also showed that a later grant still refreshes the hero
+select, which is the fallback when the player connects after loading the save.
+
+### 3.3 Zone access items (5, progression, shared)
+
+Zone 1 is always open. Zones 2–6 each require one **shared** progression item:
+
+| Item key | AP name | Zone | Numeric id |
+|---|---|---|---:|
+| `bbee_item_zone_access_2` | `Zone 2 Access` | 2 | `6206001` |
+| `bbee_item_zone_access_3` | `Zone 3 Access` | 3 | `6206002` |
+| `bbee_item_zone_access_4` | `Zone 4 Access` | 4 | `6206003` |
+| `bbee_item_zone_access_5` | `Zone 5 Access` | 5 | `6206004` |
+| `bbee_item_zone_access_6` | `Zone 6 Access` | 6 | `6206005` |
+
+* Classification `progression`: a Normal clear needs zones 2–4, so the world must place those
+  three items before the goal. Zones 5–6 are needed only for Master/Expert checks; they are
+  `progression` in the catalog but optional for the 3-clear goal.
+* **Shared across all characters.** One receipt unlocks the zone for every character in the
+  save+slot; the AP state is a set of unlocked zone numbers. There is no per-character copy and
+  max 1 copy per seed.
+* Receiving the item does not teleport or mutate the run. The gate is evaluated at the **phase
+  transition**: after finishing zone n, before entering zone n+1, the mod checks the ledger for
+  `zone_access_(n+1)`.
+* **Locked transition:** if the item is missing, show a native message/dialog (“Zone N locked —
+  find Zone N Access”), send the finished zone’s check (and any boss/clear check already earned),
+  then call `BattleBreedRun.Quit(LoseQuit)` **instead of** entering the locked phase. The run ends
+  with the loss result; it is not a clear, not a victory and must not send a DeathLink echo. The
+  locked phase is never loaded, so no loot/rooms/checks from it.
+* **Normal clear boundary:** zone 4 is the final phase on Normal, so no Zone 5 Access is needed to
+  clear. Master needs Zone 5; Expert needs Zones 5 and 6.
+* **Restore/load:** if a run is restored with `currentPhase >= 2` and the current zone’s item is
+  missing (old save/adoption), force the loss at the next `breedStageInit` (before the room
+  starts). Never grant a zone from the save’s `currentPhase`; the AP item set is the authority.
+* **Sequence:** receiving Zone 4 without Zones 2–3 does not bypass Zone 3; the run still ends at
+  the first missing zone. The world should place 2→3→4 in logic order (or at least all three
+  before the goal).
+* **Hooks:** gate `BattleBreedRun.FinishPhase` (before it creates the next virtual stage) and
+  `BattleBreedRunUtil.RequestEnterNextPhase` (before the server call), plus the restore
+  `breedStageInit` check. Check the **ledger**, not a cached UI set; the AP pump and the phase
+  transition both run on the main thread.
+* Idempotency: set add; duplicate is a no-op. A receipt outside a run just updates the unlocked
+  set and has no immediate effect.
 
 ## 4. Potential line items (171, useful)
 
@@ -246,7 +437,7 @@ also include prerequisite lines together; the transitive expansion is the safety
 
 ### 4.4 All 171 lines are items
 
-The 361-location budget fits every normal line, so there is no sampling. Every `(actorId,
+The 360-location budget fits every normal line, so there is no sampling. Every `(actorId,
 orderId)` line is a real item in every seed; the player can unlock any line. If a future world
 option lowers the line count, the removed lines become unobtainable (the server-side sampler
 filters them out); the default does not do that.
@@ -368,12 +559,12 @@ run can be brick-adjacent with a bad build. A local config can widen them.
 
 | Item key | AP name | Effect | Default copies |
 |---|---|---|---:|
-| `bbee_item_filler_ep` | `Filler: Exchange Points` | +100 **Exchange Points (EP)** (`EBreedDungeonResType.Coin = 5`) at the next safe boundary | 30 |
-| `bbee_item_filler_heal` | `Filler: Repair Kit` | restore 50% of max HP at the next room start if HP is below max (`ActorAttrMgr`) | 30 |
+| `bbee_item_filler_ep` | `Filler: Exchange Points` | +100 **Exchange Points (EP)** (`EBreedDungeonResType.Coin = 5`) at the next safe boundary | 28 |
+| `bbee_item_filler_heal` | `Filler: Repair Kit` | restore 50% of max HP at the next room start if HP is below max (`ActorAttrMgr`) | 27 |
 
 Both are one-shot effects and follow the trap replay rule (queue by stream index; never replay).
-They do not affect logic. The world may split the 60 copies differently or replace some with
-traps; the total stays 361.
+They do not affect logic. The world may split the 55 copies differently or replace some with
+traps; the total stays 360.
 
 ### 7.1 Buffering outside a Breed run
 
@@ -400,10 +591,10 @@ EP and repair kits are **buffered**, never dropped and never applied from the so
 
 | Category | Items | Why |
 |---|---|---|
-| `progression` | 17 characters | Without a character no location can be checked and no clear can happen. The goal needs any **3**; no specific character is required. |
+| `progression` | 16 character items + 5 zone-access items (+ the free starting character) | Without a character no location can be checked and no clear can happen; a Normal clear needs Zone 2–4 Access. The goal needs any **3** characters, one of which is the starting character. |
 | `useful` | 171 potential lines, 10 mind copies, 42 crystals | Power/comfort/optional-check access. Not required for the 3-clear goal. |
 | `trap` | 3 tiers, 61 copies | Negative effects; never in logic. |
-| `filler` | 2 kinds, 60 copies | Harmless economy/heal; never in logic. |
+| `filler` | 2 kinds, 55 copies | Harmless economy/heal; never in logic. |
 
 The mind-level checks are a special case: they fire on the **effective** level, which is 0 with
 0 copies. They are `useful`/optional for the goal, but under `accessibility: full` the world must
@@ -420,21 +611,28 @@ either place the ten copies before them or declare them out of logic.
   kit (discovery 11 §2.3), and an empty offer pool makes the room fall back to another reward type.
   The world may still require a small line set for survivability; if it does, it must treat those
   lines as progression and budget them.
-* The only hard progression items are **characters**. The world must place at least 3 and must
-  guarantee the **bootstrap** character (§3.2).
+* The hard progression items are **characters plus Zone 2–4 Access**. The world must place at
+  least 3 characters and place Zone 2, 3 and 4 Access before the goal. The starting character is
+  guaranteed by `slot_data` (§3.2) and gives the baseline of one; the 16 items supply the rest.
+  Zone 5–6 Access is optional (Master/Expert checks only).
 * DLC: a character item whose pack is not installed cannot be granted; the seed must exclude
-  unowned DLC actors (or block at connect). The bootstrap must never be an unowned DLC actor.
-* Zones 5–6 need Master/Expert. That is #20’s forced-max-difficulty dependency; it affects
-  optional checks, not the goal.
+  unowned DLC actors (or block at connect). The starting character must never be an unowned DLC
+  actor.
+* Zones 5–6 need Master/Expert (and their access items). That is #20’s forced-max-difficulty
+  dependency; it affects optional checks, not the goal.
+* A missing zone-access item ends the run at the transition (forced loss), so the world must not
+  place Zone 2–4 Access after the goal is required; the generator logic has to treat them as
+  progression.
 
 ### 8.3 What would break beatability
 
 | Failure | Guard |
 |---|---|
-| Fewer than 3 character items reachable | World goal logic requires 3 characters; all 17 are `progression`; bootstrap is sphere 1. |
-| No character before the first run | Bootstrap location with a local character item (§3.2). |
-| Unowned DLC character at the bootstrap / in the pool | `dlc_owned` in the world; exclude unowned DLC; connect gate. |
-| Character items in the multiworld but the player’s world gets none | `local_items` for characters (or a dedicated bootstrap item). |
+| Fewer than 3 characters reachable | World goal logic requires 3 characters; 16 are `progression` and the starting character is precollected at generation. |
+| No character before the first run | `slot_data.starting_character` granted at login (§3.2); the world precollects it so logic starts with one. |
+| Unowned DLC character as the start or in the pool | `dlc_owned` in the world; exclude unowned DLC before the draw; connect gate. |
+| No character available at all | The login grant guarantees one even on a save with zero actors; the 16 items supply the rest. |
+| Missing zone access before a clear | Place Zone 2/3/4 Access before the goal; a run ends at the first locked transition. |
 | Mind-level checks required without copies | Never gate the goal on mind/crystal/tactics checks. |
 | Potential lines required but not placed | World option; if required, count them in the budget. |
 
@@ -442,10 +640,12 @@ either place the ten copies before them or declare them out of logic.
 
 | Family | Re-receipt | Duplicate copy | Adoption from an existing save |
 |---|---|---|---|
-| Character | set add; no-op if owned | max 1 | mirror `baseActorPack.dict`; do not re-grant |
+| Character | set add; no-op if owned | max 1 (N−1 per seed) | mirror `baseActorPack.dict`; do not re-grant |
+| Starting character | grant from `slot_data` once per save; keyed no-op | 1 per save | ledger `starting_character`; grant only on an empty save, or repair an owned/missing actor; never a different actor |
 | Potential line | set add; no-op | max 1 | **no** adoption from `potentialSelectList`/history; it is not ownership |
 | Progressive Mind Upgrade | counter 0..10; clamp | no-op at 10 | ledger count; no ledger → 0 |
 | Mind crystal | set add; no-op | max 1 | the item is the usability authority; the save-owned set is not converted |
+| Zone access | set add (zone number); no-op | max 1 | not adopted from the save; only received items unlock zones |
 | Trap tier | one-shot; queue once per stream index | repeatable by design | never replay history; pending queue survives saves |
 | Filler | one-shot; queue once per stream index | repeatable | buffered in the ledger across saves/runs; consumed at the next run boundary; never replay history |
 
@@ -468,17 +668,21 @@ Rules:
 ### 10.1 Keys
 
 ```
-bbee_item_character_<actorId>                 17
+bbee_item_character_<actorId>                 17 definitions (16 placed per seed)
 bbee_item_potential_<actorId>_<orderId>       171
 bbee_item_mind_upgrade                           1 (10 copies)
 bbee_item_mind_crystal_<crystalId>              42
+bbee_item_zone_access_<n>                        5 (zones 2..6)
 bbee_item_trap_short|zone|run                    3
 bbee_item_filler_ep|_heal                       2
-bbee_start                                       1 location (not an item)
 bbee_mind_crystal_<crystalId>                  42 locations
 bbee_<actorId>_zoneboss_<BossId>               136 locations
 bbee_mind_level_<n>                            50 locations (1..50)
 ```
+
+The starting character has **no item key and no location key**; it is `slot_data.starting_character`
+(an actor id). The retired keys `bbee_item_bootstrap_character` and `bbee_start` must not be
+reused.
 
 * Never use a localized name, display name or icon id in the key.
 * Append-only: a new actor/line/crystal gets a new key **and** a new numeric id; removed content
@@ -492,14 +696,17 @@ bbee_mind_level_<n>                            50 locations (1..50)
     "6201001": "bbee_item_potential_100101_1",
     "6203001": "bbee_item_mind_crystal_2",
     "6204001": "bbee_item_trap_short",
-    "6205001": "bbee_item_filler_ep"
+    "6205001": "bbee_item_filler_ep",
+    "6206001": "bbee_item_zone_access_2"
   },
   "item_keys": { "Character: Ragna the Bloodedge": "bbee_item_character_100101", "...": "..." },
-  "location_ids": { "6300001": "bbee_100101_zone_1", "6303001": "bbee_boss_503301", "6307001": "bbee_start" },
-  "location_keys": { "AP Session Start": "bbee_start", "...": "..." },
+  "location_ids": { "6300001": "bbee_100101_zone_1", "6303001": "bbee_boss_503301" },
+  "location_keys": { "Ragna — Zone 1": "bbee_100101_zone_1", "...": "..." },
+  "starting_character": 100101,
+  "characters": [100201, 100301, "... the other N−1 ..."],
   "dlc_characters": [100401, 101401, 102201, 103101],
   "trap_items": { "Trap: Short Curse": "bbee_item_trap_short", "...": "..." },
-  "bootstrap_location": "bbee_start"
+  "zone_access_items": { "2": "bbee_item_zone_access_2", "3": "bbee_item_zone_access_3", "4": "bbee_item_zone_access_4", "5": "bbee_item_zone_access_5", "6": "bbee_item_zone_access_6" }
 }
 ```
 
@@ -508,6 +715,9 @@ The plugin maps the received `ItemInfo.ItemId` through **`item_ids`**; that is t
 skipped (never guessed). Locations use the separate `6300000–6400000` range
 (`24-location_catalog.csv`); `location_ids` is the numeric id → key map, and `location_keys` is
 the fallback. The plugin sends the numeric `locationId` and never guesses one.
+`starting_character` is **not** in `item_ids`: it must never be looked up as an item, and it is
+granted only through §3.2.2. `characters` must contain exactly the N−1 item actors and must not
+contain `starting_character`; the mod rejects the session otherwise.
 
 ### 10.2 What may change safely
 
@@ -529,6 +739,7 @@ the fallback. The plugin sends the numeric `locationId` and never guesses one.
 | Characters | `BaseActorConf` | 17 |
 | Potential lines | `BaseActorPotentialConf` (`orderId`, `actorId`) | 562 rows / 188 lines (171 normal + 17 damage) |
 | Mind levels | `ConsciousLevelConf` | **91** (V1 cap 50) |
+| Zone access | `BreedDungeonConf.maxPhase` / `BreedDungeonPhaseConf` | 6 zones (items 2..6) |
 | Mind crystals | `ConsciousCrystalPool` + `Misc.consciousMisc.poolId` | 42 in pool 2 (PC) |
 | Crystal config | `ConsciousCrystalConf` (`platform = 1`) | 53 ids × 3 levels (42 in the pool) |
 | Trap pool | `BreedDungeonConf.debuffPool` + `BreedDungeonSanBuffPoolConf` | pool 1 = 15 |
@@ -538,7 +749,9 @@ the fallback. The plugin sends the numeric `locationId` and never guesses one.
 ### 11.2 Assertions for the generator
 
 1. `len(BaseActorConf.All) == 17`; every actor has a unique `actorId`; DLC/special flags come from
-   `unlockType`/`special`; the pool excludes unowned DLC.
+   `unlockType`/`special`; the pool excludes unowned DLC. Draw **one** starting actor and publish it
+   as `starting_character`; place exactly **N−1** character items and precollect the starting
+   actor's item for logic (never placed, never in the pool).
 2. `len(distinct (actorId, orderId) where orderId != 99) == 171`; the order-99 damage
    family has **17 lines** (one per actor); every normal line has at least one row; every row maps
    to at least one line (a row can map to two, e.g. Hazama 2/3).
@@ -551,8 +764,15 @@ the fallback. The plugin sends the numeric `locationId` and never guesses one.
    `3000`–`3004`) declare `debuffPool == 1`; every trap effect is in that set.
 6. `BlessConf` valid count is `count(!invalid)` (live 297); never hard-code 298. The 7 live
    single-series type counts are 29/28/29/29/27/26/29; each type has at least 5 usable tactics.
-7. Item copy budget: `17 + 171 + 10 + 42 + traps + filler == locations` (361 default).
+7. Item copy budget: `(N−1) character items + 5 zone access + 171 + 10 + 42 + traps +
+   filler == locations` (360 with N = 17); the precollected starting-character item is **outside**
+   the pool and must not be counted.
 8. Every item key is unique; every AP name is unique (suffix duplicate line names by `orderId`).
+9. Exactly 5 zone-access items (`2..6`), one copy each; zone 1 has no item.
+10. The starting-character draw is deterministic for a seed+slot, independent of options and fill
+    order, and `starting_character ∉ characters`. Two slots **may** collide; do not assert
+    uniqueness across players. `itempool` length equals the location count (the precollected item
+    is not in the pool), and generation succeeds without an "unplaced item" or pool-size error.
 
 ### 11.3 Regeneration
 
@@ -566,50 +786,66 @@ the mod should consume the same CSV/keys.
 |---|---|---|
 | Mind level table | `ConsciousLevelConf` = 30 rows; assert 30 | **91 rows**; 50 is the V1 design cap (10 × 5), so 50 is within the table |
 | Bless table | 335 rows / 37 invalid / 298 valid (offline dump) | **336 / 39 / 297**; the live `invalid` filter is authoritative; the 10 thresholds are unchanged |
-| Starting character | grant `slot_data.starting_character` at login (discovery 05) | **bootstrap location** holding a local character item; no pre-collected character |
-| Locations | 162 game locations | **360 game locations** (50 mind levels, 136 zone-boss checks, 42 crystal unlocks added) + **1 bootstrap** = **361** for the V1 seed |
+| Starting character | grant `slot_data.starting_character` at login (discovery 05) | **`slot_data.starting_character` selected per slot from the N entitled actors**; N−1 character items placed; the starting actor's item is precollected for logic only. The 2026-11-25 Bootstrap Character item/`bbee_start` design was rejected in review |
+| Locations | 162 game locations | **360 game locations** (50 mind levels, 136 zone-boss checks, 42 crystal unlocks added); no bootstrap location, so the seed total is **360** |
 | Potential dump | 562 rows verified | also **188 lines** (171 normal + 17 damage); the icon groups are 187 because Hazama 2/3 share an icon/row |
 
-The first two are also updated in discovery 24 / the session log; the bootstrap and the location
-counts are recorded here and in `docs/V1 milestones.md`.
+The first two are also updated in discovery 24 / the session log; the starting-character and
+location counts are recorded here and in `docs/V1 milestones.md`.
 
 ## 13. Acceptance tests (item level)
 
-1. **Bootstrap:** fresh save, zero characters → login sends `bbee_start` → the local character
-   item arrives → the hero is granted and the first run can start.
-2. **Character grant:** receive a character item outside a run → owned at the next login/`RC`
+1. **Starting character:** fresh save with the firewall installed and zero characters → login →
+   `slot_data.starting_character` is granted → the hero select shows exactly one actor and a run
+   can start. The 16 placed character items never include that actor.
+2. **Selection:** the same seed+slot produces the same starting actor and the same N−1 item set,
+   independent of options and fill order; two slots may collide but are drawn independently;
+   `starting_character ∉ characters`; the precollected item is not in the pool and generation
+   reports no pool-size error.
+3. **Grant resilience:** second login → no-op; ledger deleted (not the save) → no-op because the
+   actor is owned; save restored from before the grant → re-grant; save owning a *different*
+   actor than slot_data → refused with a message, no bonus character; offline login with a ledger
+   → grant from the ledger; offline login without a ledger → "waiting for Archipelago", no
+   character fabricated; DLC uninstalled after generation → connect-time block, no substitute.
+4. **Character grant:** receive a character item outside a run → owned at the next login/`RC`
    refresh; duplicate item → no second entry, no side effect.
-3. **DLC:** a character item for an unowned pack is never granted; the seed is blocked at connect
+5. **DLC:** a character item for an unowned pack is never granted; the seed is blocked at connect
    (discovery 21) or the item is excluded by the world.
-4. **Potential line:** receive one line → its rows appear in a later offer; receive a duplicate →
+6. **Potential line:** receive one line → its rows appear in a later offer; receive a duplicate →
    no change; receive a line with a cross-line `preLabel` → the prerequisite is expanded or the
    row is not offered (documented).
-5. **Potential budget:** a seed has all 171 normal line items; every line can be offered; the
+7. **Potential budget:** a seed has all 171 normal line items; every line can be offered; the
    damage line is always available.
-6. **Mind upgrade:** 0 copies → no attrs/effects/checks; 1 copy → levels 1–5 effective; 10 copies
+8. **Mind upgrade:** 0 copies → no attrs/effects/checks; 1 copy → levels 1–5 effective; 10 copies
    → 50; raw 52 is clamped; an 11th copy is a no-op.
-7. **Trap short:** receive → one debuff from pool 1 for 5 rooms → the room-clear HUD shows it →
+9. **Trap short:** receive → one debuff from pool 1 for 5 rooms → the room-clear HUD shows it →
    it expires after the fifth room; duplicate receipts are distinct traps.
-8. **Trap zone:** receive → the debuff lasts until the phase changes; a phase transition removes
-   it; it does not leak into the next zone.
-9. **Trap run:** receive → the debuff persists across phases until the run ends (`clear()`);
-   starting a new run does not carry it.
-10. **Trap replay:** disconnect/reconnect → `index: 0` replay → no trap is re-applied; the saved
+10. **Trap zone:** receive → the debuff lasts until the phase changes; a phase transition removes
+    it; it does not leak into the next zone.
+11. **Trap run:** receive → the debuff persists across phases until the run ends (`clear()`);
+    starting a new run does not carry it.
+12. **Trap replay:** disconnect/reconnect → `index: 0` replay → no trap is re-applied; the saved
     active trap/expiry is restored.
-11. **Filler:** receive EP in the lobby → it stays in `bbee_ap.pendingFillers`; start a run → EP is
+13. **Filler:** receive EP in the lobby → it stays in `bbee_ap.pendingFillers`; start a run → EP is
     applied at the first room boundary. Receive a Repair Kit in the lobby → it stays buffered;
     start a run with HP below max → one charge is consumed at the first room start; if HP is full,
     it stays queued. Reload/reconnect → the buffer persists; `index: 0` replay → no re-buffer.
-12. **Unknown item name:** logs and is skipped; no guessed grant, no crash.
-13. **Mind crystal:** unlock a crystal in-game without its item → not equippable and no effects;
+14. **Zone access:** a fresh run (zone 1) starts without any zone item; finish zone 1 without
+    Zone 2 Access → message + forced loss at the transition, the zone-1 check is sent, no clear.
+    Receive Zone 2 Access in the lobby → the next run enters zone 2 normally. Repeat for 3–6;
+    Zone 4 is the Normal final phase (no Zone 5 needed for a Normal clear).
+15. **Zone access restore:** restore a run in zone 3 without Zone 3 Access → forced loss at the
+    next `breedStageInit`; the save does not grant the zone.
+16. **Unknown item name:** logs and is skipped; no guessed grant, no crash.
+17. **Mind crystal:** unlock a crystal in-game without its item → not equippable and no effects;
     receive the item → usable; the unlock location fires once; a conf-only crystal is logged, not
     equippable.
-
 ## 14. Open questions for the AP world / other issues
 
-1. **Bootstrap mechanics:** confirm `local_items` for characters + `priority_locations =
-   ["bbee_start"]` (or a dedicated bootstrap item). This is the only way the “nothing
-   pre-collected” decision stays beatable.
+1. **Starting-character mechanics:** the per-slot draw (seed+slot), `slot_data.starting_character`,
+   the `starting_character ∉ characters` invariant, the precollected-for-logic item (not placed),
+   and the independence-not-uniqueness rule. No character is pre-collected into the save and no
+   `priority_locations` random draw is involved.
 2. **Potential lines:** all 171 are included by default; decide whether a small set should be
    `progression` for survivability (otherwise all lines are `useful`).
 3. **Mind-level checks in logic:** if `accessibility: full`, require the 10 mind copies before the
@@ -618,13 +854,17 @@ counts are recorded here and in `docs/V1 milestones.md`.
 5. **Filler effects:** confirm the EP amount (100) and heal (50% max HP); both are run-scoped and buffered outside a run.
 6. **Special actors in Breed:** verify ICEY/The Prisoner can start a normal Breed run; if not,
    drop them from items and the location table (15 characters).
-7. **DLC ownership:** define the YAML `dlc_owned` list and the exclusion/block rule; the bootstrap
-   must never be an unowned DLC character.
-8. **`starting_character` option:** keep it as a bootstrap bias only, or remove it.
+7. **DLC ownership:** define the YAML `dlc_owned` list and the exclusion/block rule; the starting
+   character must never be an unowned DLC actor.
+8. **`starting_character` option:** `random` (default) or a fixed entitled actor id. Confirm the
+   bias semantics and that an unentitled id is a generation error.
 9. **Difficulty items (#20):** if progressive difficulty items are added later, they become a new
-   progression family and the 361-item budget must be rebalanced (more locations or fewer
+   progression family and the 360-item budget must be rebalanced (more locations or fewer
    lines/traps/filler).
-10. **Zone-boss checks:** 136 per-character checks (8 bosses in zones 1–4). Confirm the live
+10. **Zone access:** confirm the forced-loss presentation (native dialog vs toast), the exact
+    `FinishPhase`/`RequestEnterNextPhase` gate, and the restore behavior. Zone 1 is free; Zones
+    2–4 Access are progression for a Normal clear.
+11. **Zone-boss checks:** 136 per-character checks (8 bosses in zones 1–4). Confirm the live
     `BossId` whitelist and that the per-character records are live-edge only (the save's boss
     records are global). The tactic-type idea is documented in discovery 24 §17 but is not V1.
 
@@ -650,7 +890,7 @@ counts are recorded here and in `docs/V1 milestones.md`.
 
 ### 15.2 Derived files
 
-- [`docs/data/23-item_catalog.csv`](../data/23-item_catalog.csv) — 236 V1 definitions with `itemId`.
+- [`docs/data/23-item_catalog.csv`](../data/23-item_catalog.csv) — 241 V1 definitions with `itemId`.
 - [`docs/data/23-potential_items.csv`](../data/23-potential_items.csv) — 171 normal lines.
 - [`docs/data/23-mind_crystals.csv`](../data/23-mind_crystals.csv) — 42 PC-pool crystals.
 - `docs/data/potential_dump.txt` — verified row dump (562 rows, 17 damage).
@@ -674,8 +914,9 @@ counts are recorded here and in `docs/V1 milestones.md`.
 
 ### 15.4 Not verified
 
-The bootstrap location end-to-end, the ICEY/Prisoner Breed entry, the trap tier expiry across a
-real phase transition and run end, the filler grants at the room boundary, a live all-171-line
-potential seed, the per-character zone-boss detection and the 42 crystal unlock
-locations, and the world-side `local_items` / `priority_locations` behaviour. These are
-implementation/acceptance items (§13) or world tasks (§14), not table gaps.
+The per-slot starting-character draw and the precollected-item logic end-to-end, the ICEY/Prisoner
+Breed entry, the trap tier expiry across a real phase transition and run end, the filler grants
+at the room boundary, a live all-171-line potential seed, the zone-access forced-loss gate and
+restore behavior, the per-character zone-boss detection, the 42 crystal unlock locations, and the
+world-side generation with `itempool == locations`. These are implementation/acceptance items
+(§13) or world tasks (§14), not table gaps.
