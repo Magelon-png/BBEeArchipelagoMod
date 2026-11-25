@@ -1,10 +1,57 @@
 # STATUS
 
-_Last updated: 2026-11-25 — #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-25 — #44 100-seed simulation DONE through the real Archipelago 0.6.8 generator; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Issue #16 — Breed gate: Co-op VERIFIED at runtime; Team deferred to #48.**
+**Issue #44 — 100-seed simulation and measured sphere bands: DONE.**
+
+Deliverables:
+
+- [`tools/seed_simulation/`](tools/seed_simulation/README.md) — deterministic harness + reference AP world.
+- [`docs/data/38-seed_simulation.csv`](docs/data/38-seed_simulation.csv) — 1,200 per-seed rows.
+- [`docs/discovery/38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md) §5.7 —
+  measured bands replacing §5.2.
+
+Key results:
+
+1. **The harness runs the real Archipelago 0.6.8 generator, fill and sphere code**, not a
+   look-alike: 12 configs (`N=17/15/13 × full/minimal × native_heat/forced_max`) × 100 fixed
+   seeds = **1,200/1,200 successful generations**. `item_count == location_count` everywhere.
+2. **Hard assertions pass.** `full`: 0 unreachable locations and 0 progression items in
+   unreachable locations (600/600). `minimal`: the goal is reachable in 600/600; 512/600 have
+   progression in optional unreachable locations, which is AP minimal semantics.
+3. **Sphere 1 is exactly 3 checks in all 1,200 seeds.** The first extra character or
+   `Zone 2 Access` arrives by sphere 4 in 90% of seeds and by sphere 6 in 98%.
+4. **The old goal target is too optimistic.** Goal sphere median **11**, p90 **16**, p95 **18**,
+   max **22**; only 26% of `full` seeds reach the goal by sphere 8. All character/zone items:
+   median 18–19, p95 24–25, max 30. All locations under `full`: median 20–21, p95 26, max 32.
+   The graph is sound; the §5.2 design targets were a fill-quality assumption.
+5. **`forced_max` is not a goal accelerant.** It only makes zones 5/6 available from the start;
+   goal and sphere medians are identical to `native_heat`. `progression_balancing=50` is a no-op
+   for a solo slot (AP skips it when `players == 1`, and balance only moves items in other
+   players' worlds).
+6. **World contract:** the catalog's `useful` Mind Upgrade and mind crystals must be
+   classified `progression | useful` by the world, because `CollectionState` only collects
+   `progression` items and `full` only protects advancement items. No other catalog row failed.
+7. **Determinism required two fixes:** pin `PYTHONHASHSEED=0`, and never call
+   `state.can_reach(...)` inside an entrance rule without AP indirect conditions. The reference
+   world uses `Post First Run` / `Post Clear` event items instead. Two invocations now produce
+   byte-identical CSVs.
+8. **Trap/DeathLink independence:** `trap_percentage=0` + `death_link=false` keeps `full`
+   reachability (10/10 spot check); no access rule references a trap/filler/DeathLink item.
+
+### Next — AP world implementation
+
+The production AP world is tracked by the epic
+[#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66), with 16 atomic issues
+`#50`–`#65`: skeleton/catalog maps, options/starting character/`slot_data`, region graph/rules,
+item pool/dynamic N, location catalog, generation tests, mutation tests, difficulty model, DLC
+validation, Universal Tracker, docs/template, packaging, multiworld tests, `slot_data`
+schema/drift, goal pacing and CI. The reference world in `tools/seed_simulation/bbee_world/` is
+the starting shape.
+
+### Previously — issue #16 — Breed gate: Co-op VERIFIED at runtime; Team deferred to #48.
 
 Deliverable: [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-breed-mode-detection.md)
 §7.1 (Co-op) and §7.2 (Team); the rest of the document is unchanged.
@@ -61,7 +108,7 @@ Key results:
    gives the real fill and UT a character, does not appear in the item stream, and the mod still
    grants the character from `slot_data.starting_character`.
 5. **`slot_data` additions:** `options` (`accessibility`, `difficulty_model`,
-   `include_special_actors`, `dlc_owned`), `schema_version`/`world_version`/`catalog_version`; keep
+   `include_collab_characters`, `dlc_owned`), `schema_version`/`world_version`/`catalog_version`; keep
    `starting_character`, `characters`, `dlc_characters` and the #23 `item_ids`/`item_keys`/
    `location_ids`/`location_keys` maps. UT ignores the numeric maps; the mod uses them. No
    tracker-specific `slot_data` block.
@@ -181,7 +228,7 @@ Key results:
    was built and installed, then removed after the test. It granted all 17 actors, skipped the
    tutorial, opened the lobby, added Normal/Master/Expert, patched the pedestal gate and isolated
    writes under `Ap/`. **Result: ICEY `103701` and The Prisoner `103801` were usable in a Breed
-   run**; `include_special_actors` stays `true`.
+   run**; `include_collab_characters` stays `true`.
 9. **Confirmed:** crystal/mind economy is reachable and may be helped by currency-granting
    useful/filler items (#23 follow-up, not a region-graph change); `dlc_owned` is a
    player-declared YAML list; `death_link` defaults to `false`.

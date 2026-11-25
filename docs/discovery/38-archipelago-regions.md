@@ -6,11 +6,11 @@
 > progression spheres are meaningful, the seed stays beatable under the 3-clear victory, and the
 > generator can validate the result.
 >
-> Status: **done (design)** — static model + decisions. There is no AP world code in the
-> repository yet, so this document is the logic specification for the world, not a runtime POC.
-> It supersedes the stale context in issue #38 (“10 zones per character”, “3 bosses per
-> character”, “3 starting-character options”): the adopted model is discoveries 23/24 and the
-> 2026-11-25 starting-character decision.
+> Status: **done (design + measured bands)** — static model + decisions, and the 100-seed
+> simulation in §5.7. There is no AP world code in the repository yet, so this document is the
+> logic specification for the world. It supersedes the stale context in issue #38 (“10 zones per
+> character”, “3 bosses per character”, “3 starting-character options”): the adopted model is
+> discoveries 23/24 and the 2026-11-25 starting-character decision.
 
 ## 0. Answers at a glance
 
@@ -19,7 +19,7 @@
 | What is the region model? | **One region per `(character, zone)`** plus shared regions for the shared bosses, mind bands, crystals, tactics and the goal. 17 characters × 6 zones = 102 character regions; the zone-boss checks live in their zone region, not in 136 extra regions. Total ≈ **161 regions** with per-crystal gates, ≈ **120** without. |
 | What actually gates access in game? | Character ownership (`BaseActor` item), the five shared `Zone 2..6 Access` items at the phase transition, the difficulty mode (Master/Expert), the ten Progressive Mind Upgrade copies (effective-level cap), the crystal items (conservative logic gate), and a post-clear milestone for tactics. Potentials, traps, filler and DeathLink are **not** gates. |
 | Are zones freely selectable? | **No.** A run is a linear phase sequence 1..maxPhase: the player chooses a character and a difficulty, not a zone. To reach zone n, zones 1..n-1 must be completed in the same run. The region graph must chain the six zones per character. |
-| How many locations per sphere? | With the conservative gates adopted here, sphere 1 is the starting character's zone 1 + its two zone-boss checks = **3**. The goal should be reachable by roughly sphere **6–8**, all character/zone-access items by sphere **10–12**, and all 360 locations by sphere **~15**. These are design targets validated by generation tests, not hard constraints. |
+| How many locations per sphere? | **Sphere 1 is always exactly 3 checks** (starting character zone 1 + its two zone bosses; 1,200/1,200 measured seeds). With the conservative gates adopted here, the goal is reachable at median sphere **11**, p90 **16**, p95 **18**, maximum **22**; all character/zone items at median **18–19**, p95 **24–25**; all locations under `full` at median **20–21**, p95 **26**, maximum **32**. These are the **measured** bands in §5.7; the original §5.2 design targets (goal 6–8, all locations ~15) are not reachable with a solo Archipelago fill and are superseded. |
 | Intended early-game choices? | One free starting character (per-slot draw), then the first extra character or `Zone 2 Access` in the first few spheres. There is **no** three-character starting choice; the issue text is stale. Hibiki is a normal character. |
 | How does the 3-clear goal interact with access? | Any single character can clear solo on Normal (zones 1–4). The goal requires **three distinct characters**, but all characters share the same `Zone 2/3/4 Access` items. The player repeats the 1→4 route with three characters; the seed does not require three separate zone-access sets. |
 | `accessibility`, `progression_balancing`, `local_items`? | Default `accessibility: minimal` until #20 (forced max difficulty); default `full` once #20 is in V1. `progression_balancing: 50`. No default `local_items`/`non_local_items`; expose them normally. `death_link` is supported but not logic. |
@@ -122,7 +122,8 @@ Consequences for the graph:
   logic therefore starts with exactly one character, and the other N−1 items are in the pool.
 - DLC actors are included only when the pack is owned. The world uses the player’s declared
   `dlc_owned` set; the mod validates `SdkManager.IsDlcInstalled` at connect (#21).
-- ICEY and The Prisoner are `special` actors. They are included, and the 2026-11-25
+- ICEY and The Prisoner are collab characters (`unlockType = 6`, formerly called special
+  actors). They are included, and the 2026-11-25
   `BbEeUnlockAllPoc` test confirmed that both can start a normal Breed run. Keep them in the
   entitled set; N stays 17 when every DLC pack is owned.
 
@@ -334,7 +335,8 @@ can_use_expert(state) =
 - Under `native_heat`, these are conservative proxies. They do not claim the exact heat
   thresholds; they make the zones reachable after a run/a clear and keep the graph sound.
 - `post_first_run` is reachable from the starting character’s zone 1, so it is effectively sphere
-  1. `post_clear` is mid-game (first clear).
+  1. `post_clear` is reachable from any zone 4 region, i.e. as soon as a clear is reachable; it
+  gates tactics and Expert, never zone 4 itself.
 - The region graph must not put `Zone 5 Access` behind `can_use_expert`; it is the other way
   around: the zone 5 edge requires both `Zone 5 Access` and `can_use_master`.
 
@@ -410,7 +412,11 @@ Goal-minimum progression: **5 placed progression items** (2 character items + `Z
 `Zone 4` Access), plus the free starting character. `Zone 5/6`, `Zone 5/6 bosses`, mind, crystals
 and tactics are optional for the goal.
 
-### 5.2 Target bands (conservative gates)
+### 5.2 Target bands (original design, superseded by §5.7)
+
+> **Superseded 2026-11-25.** The table below is the original design target, kept for history.
+> The 100-seed simulation in §5.7 replaced it with measured bands. Do not tune the world to
+> these numbers.
 
 | Sphere | Target checks | What should be true |
 |---|---:|---|
@@ -460,16 +466,20 @@ than logic; the logic is not a prohibition.
   characters. That is a V1 milestone decision; if it feels too repetitive, a future issue can
   change the goal (e.g. require different difficulties or per-character zone goals), but #38 must
   not silently change it.
+- **Measured (§5.7):** this shape holds, but the tail is longer and wider than assumed: the
+  median is 20–21 check spheres, the maximum is 32, and a single late sphere can contain 100+
+  optional checks. It is not a three-sphere linear slog; it is a broad collection tail.
 
 ### 5.5 Early-game choices
 
 - **Sphere 1:** exactly one character (the starting actor). There is no “3 starting options”
   model; the choice is which run to play, not which character to unlock.
-- **Spheres 2–3:** the player should see at least one additional character or `Zone 2 Access`.
-  The fill cannot guarantee a specific item in a specific sphere, but `progression_balancing: 50`
-  and the 5 goal-critical items make this likely.
+- **Spheres 1–4:** the player sees an additional character or `Zone 2 Access` in 42% of seeds by
+  sphere 1, 69% by sphere 2, 86% by sphere 3 and 90% by sphere 4 (measured, §5.7). The fill
+  cannot guarantee a specific item in a specific sphere.
 - **Goal:** the player needs two more characters plus `Zone 2/3/4 Access`; the world should not
-  require a specific character. The starting actor is always usable.
+  require a specific character. The starting actor is always usable. The measured goal is
+  median sphere 11, p90 16, not 6–8.
 
 ### 5.6 Feasibility check against the #23 pool
 
@@ -489,6 +499,149 @@ than logic; the logic is not a prohibition.
 - The target bands are a **fill-quality** goal, not a pool-count constraint. The 100-seed
   simulation is the check; this section only proves the pool is large enough to satisfy them.
 
+### 5.7 Measured sphere distribution (2026-11-25)
+
+The design targets above were measured with the real Archipelago 0.6.8 generator, fill and
+sphere code. The harness is [`tools/seed_simulation/`](../../tools/seed_simulation/README.md);
+the per-seed data is
+[`docs/data/38-seed_simulation.csv`](../data/38-seed_simulation.csv).
+
+Method:
+
+* 12 configs: `N=17/15/13 × accessibility=full/minimal × difficulty_model=native_heat/forced_max`.
+* 100 fixed seeds per config (`1..100`), 1,200 generations total.
+* `progression_balancing: 50`, `trap_percentage: 53`, `death_link: false`,
+  `include_collab_characters: true`.
+* The reference world implements §3/§4/§7.1 and the 3-clear completion rule. It is a
+  simulation reference, not the production apworld.
+* The command is reproducible byte-for-byte: the runner pins `PYTHONHASHSEED=0`, and the
+  reference world uses event items (`Post First Run`, `Post Clear`) instead of
+  `state.can_reach(...)` inside entrance rules. That second detail matters: an entrance rule
+  that calls `can_reach` without AP indirect conditions produced run-order-dependent fills.
+
+#### 5.7.1 Hard assertions
+
+| Assertion | Result |
+|---|---|
+| Generation/fill completes | **1,200/1,200** |
+| `item_count == location_count` | **1,200/1,200** |
+| `full`: every location reachable | **600/600**, unreachable = 0 |
+| `full`: no progression item in an unreachable location | **600/600**, 0 |
+| `minimal`: goal reachable | **600/600** |
+| No empty sphere before the goal | **1,200/1,200** |
+| Sphere 1 is exactly 3 checks | **1,200/1,200** |
+| `trap_percentage=0` + `death_link=false` keeps `full` reachability | **10/10** spot check; no rule references a trap/filler/DeathLink item |
+| Unentitled DLC is never the starting character | N=13/15 starts contain no unowned DLC actor |
+
+Under `minimal`, Archipelago deliberately stops protecting advancement items once the goal is
+reachable. **512/600** minimal rows contain at least one progression item in an optional,
+unreachable location. That is correct AP minimal semantics, not a graph error; it is a hard
+failure only under `full`.
+
+#### 5.7.2 Sphere statistics
+
+Values are `min / median / p90 / p95 / max` over the 200 seeds per `(N, accessibility)` cell
+(the two difficulty models are pooled; see §5.7.3 for the comparison).
+
+| Config | Goal sphere | Check spheres | First char/zone item | Last char/zone item |
+|---|---|---|---|---|
+| N=17 `full` | 5 / 11 / 16 / 18 / 22 | 14 / 21 / 25 / 26 / 32 | 1 / 2 / 4 / 5 / 9 | 11 / 19 / 23 / 25 / 30 |
+| N=15 `full` | 5 / 11 / 15 / 17 / 20 | 12 / 20 / 25 / 27 / 32 | 1 / 2 / 3 / 5 / 6 | 9 / 18 / 22 / 24 / 30 |
+| N=13 `full` | 4 / 10 / 16 / 16 / 19 | 12 / 20 / 24 / 25 / 27 | 1 / 2 / 4 / 5 / 9 | 10 / 17 / 21 / 22 / 24 |
+| N=17 `minimal` | 5 / 11 / 15 / 17 / 20 | 7 / 17 / 22 / 23 / 32 | 1 / 2 / 4 / 5 / 9 | 5 / 15 / 20 / 21 / 30 |
+| N=15 `minimal` | 4 / 11 / 15 / 16 / 20 | 9 / 17 / 22 / 24 / 27 | 1 / 2 / 3 / 5 / 6 | 7 / 14 / 20 / 21 / 24 |
+| N=13 `minimal` | 4 / 10 / 15 / 16 / 21 | 9 / 16 / 22 / 23 / 26 | 1 / 2 / 4 / 5 / 9 | 6 / 13 / 18 / 21 / 22 |
+
+Goal pass rates against the old targets:
+
+| Target | `full` | `minimal` |
+|---|---:|---:|
+| goal ≤ 8 | **26%** | **29%** |
+| goal ≤ 12 | 68% | 73% |
+| goal ≤ 16 | 93% | 95% |
+| goal ≤ 18 | 98% | 98% |
+
+The first extra character or zone-access item is early in practice: 42% by sphere 1, 69% by
+sphere 2, 86% by sphere 3, 90% by sphere 4 and 98% by sphere 6. The old “spheres 2–3” early-game
+expectation is therefore correct; the old **goal** expectation is not.
+
+#### 5.7.3 Per-sphere shape and difficulty model
+
+Per-sphere check counts under `full`, pooled over all N and both difficulty models
+(`min / median / max` across the 600 seeds that reach the sphere):
+
+| Sphere | min | median | max |
+|---:|---:|---:|---:|
+| 1 | 3 | 3 | 3 |
+| 2 | 1 | 3 | 15 |
+| 3 | 1 | 4 | 24 |
+| 4 | 1 | 5 | 28 |
+| 5 | 1 | 6 | 35 |
+| 6 | 1 | 6 | 46 |
+| 7 | 1 | 6 | 81 |
+| 8 | 1 | 9 | 92 |
+| 9 | 1 | 11.5 | 70 |
+| 10 | 1 | 13 | 86 |
+| 11 | 1 | 16 | 106 |
+| 12 | 1 | 20 | 79 |
+| 13 | 1 | 22 | 88 |
+| 14 | 1 | 23 | 80 |
+| 15 | 1 | 23 | 85 |
+| 16 | 1 | 22.5 | 89 |
+| 17 | 1 | 20 | 87 |
+| 18 | 1 | 19 | 78 |
+| 19 | 1 | 18 | 107 |
+| 20 | 1 | 16 | 111 |
+
+The largest late sphere is 115 checks. The early spheres are small (median 3–6 through sphere
+7), so the §5.2 concern about a wide sphere 1 is solved. The late tail is wide rather than
+linear: once the 42 crystal items, the 10 mind copies and the remaining character items are in
+play, a single sphere can contain 100+ checks. Those are optional cleanup checks after the goal,
+not progression blockers. If that shape becomes a pacing problem, it is a #24 tail question
+(crystal/mind location count), not a §3 access-rule change.
+
+`forced_max` versus `native_heat` makes no material difference to the goal or the check-sphere
+count: the medians are identical, and the maxima differ by one sphere or less. `forced_max`
+only makes zones 5/6 reachable from the start; it does not pull the goal earlier. `N` matters
+proportionally: N=13 is about one sphere earlier at the median than N=17 because it has 60 fewer
+locations.
+
+Progression balancing does **not** explain the goal band. In a single-player multiworld,
+`Main.main` skips `balance_multiworld_progression`; even when it runs, `Fill.py` only considers
+items whose `location.player != item.player`. A solo BBEe slot is therefore a no-PB baseline. In
+a real multiworld, PB can pull BBEe items that landed in *other* worlds earlier, but it cannot
+move BBEe items within the BBEe world. The measured bands are the conservative solo case.
+
+#### 5.7.4 Measured bands that replace §5.2
+
+| Property | Old §5.2 target | Measured | Proposed band |
+|---|---|---|---|
+| Sphere 1 size | 3 | 3 in 1,200/1,200 | **keep 3** |
+| First extra character / `Zone 2 Access` | spheres 2–3, 10–25 checks | p50 sphere 2, p90 sphere 4, p95 sphere 5 | **by sphere 5 (≥95%)** |
+| Goal reachable | ≤ 8 | p50 11, p90 16, p95 18, max 22 | **by sphere 16 (≥90%); ceiling 24** |
+| All character/zone-access items | ≤ 12 | p50 18–19, p90 21–23, p95 24–25, max 30 | **by sphere 24 (≥94%)** |
+| All locations, `full` | ≤ 15 | p50 20–21, p90 24–25, p95 26, max 32 | **by sphere 26 (96% pooled; 94–99% per N); ceiling 32** |
+| `minimal` unreachable locations | not specified | median 79–112, max 260–302 | **`full` is the completionist default**; `minimal` is goal-rush only |
+| Empty sphere before goal | none | 0/1,200 | **keep** |
+
+The old §5.2 “goal by sphere 6–8” and “all locations by sphere 15” targets are **replaced**;
+they are not achievable with a realistic Archipelago fill in a solo slot. The graph and rules
+are not the cause: `full` reaches every location, no progression item is stranded, sphere 1 is
+exactly three checks, and the early-game character/zone item timing matches the design. Only the
+late-game timing was optimistic.
+
+#### 5.7.5 World contract discovered by the simulation
+
+The catalog classifies the Progressive Mind Upgrade and the 42 mind crystals as `useful`.
+Archipelago's `CollectionState` only collects items whose classification contains `progression`
+(`Item.advancement`), and `accessibility: full` only protects advancement items during fill. If
+those families stay `useful`, their locations cannot be guaranteed under `full`. The reference
+world classifies them **`progression | useful`**. The catalog labels do not change; the world
+must override the classification (or the catalog must add `progression` for these families).
+
+No other rule/catalog row failed. The 100-seed run found no unreachable location under `full`,
+no count mismatch, and no missing goal.
+
 ## 6. Options and defaults
 
 | Option | Default | Meaning / notes |
@@ -499,7 +652,7 @@ than logic; the logic is not a prohibition.
 | `non_local_items` | empty | No item is forced out. Forcing characters out adds multiworld dependency but is allowed. |
 | `starting_character` | `random` | `random \| <actorId>`; the actor must be in the entitled set. Owned by #23 §3.2. |
 | `dlc_owned` | empty YAML list; the player declares the DLC packs they own | The world excludes unowned DLC actors and their 15 locations. The mod validates at connect (#21). Player-facing YAML UX (confirmed 2026-11-25). |
-| `include_special_actors` | `true` (verified 2026-11-25) | Both ICEY and The Prisoner start a normal Breed run, so they stay in the entitled set. The option remains as an escape hatch if a future build changes that. |
+| `include_collab_characters` | `true` (verified 2026-11-25) | Both ICEY and The Prisoner start a normal Breed run, so they stay in the entitled set. Formerly `include_special_actors`; the option remains as an escape hatch if a future build changes that. |
 | `difficulty_model` | `native_heat` | `native_heat` uses the post-first-run/post-clear proxies; `forced_max` is #20 and makes Master/Expert available from the start. |
 | `death_link` | `false` (confirmed) | Standard AP option; supported by the mod. It never affects logic. |
 | `trap_percentage` | fixed V1 split (61 traps / 55 filler) | Optional later; reweights traps vs filler. It never affects logic. |
@@ -530,7 +683,7 @@ only #20 hook in this document.
 ### 7.1 Generation shape
 
 ```python
-entitled = entitled_actors(dlc_owned, include_special_actors)  # N
+entitled = entitled_actors(dlc_owned, include_collab_characters)  # N
 zones = [1, 2, 3, 4, 5, 6]
 
 menu = Region("Menu", player, multiworld)
@@ -581,7 +734,7 @@ Everything else (character list, zone count, boss pairs, crystal list, line coun
 
 | Data | Source | Use |
 |---|---|---|
-| Entitled actors (N) | `BaseActorConf` minus unowned DLC / unusable specials | character regions, character items, clears |
+| Entitled actors (N) | `BaseActorConf` minus unowned DLC / unusable collab characters | character regions, character items, clears |
 | Zone count | `BreedDungeonPhaseConf` / V1 policy | 6 zones |
 | Zone bosses (8) | `docs/data/24-zone_bosses.csv`, `SceneStageBase` | zone 1–4 boss checks |
 | Shared bosses (3) | discovery 24 §4.1 | zone 5/6 boss checks |
@@ -626,13 +779,22 @@ seeds and assert:
 1. `full`: all `15N + 105` locations are reachable.
 2. `minimal`: the `victory` event is reachable.
 3. No empty sphere before the goal.
-4. The goal sphere is ≤ 8 (target; a warning if later).
-5. All character items and zone-access items are reachable by sphere 12 (target).
-6. All locations are reachable by sphere 15 (target under `full`).
-7. No progression item is placed in an unreachable location.
-8. Sphere sizes are within the §5.2 bands; report the distribution, do not fail on a single outlier
-   until the bands are tuned.
-9. A seed with `trap_percentage=0` and `death_link=false` has the same reachability as the default.
+4. The goal sphere is within the measured band in §5.7 (target ≤ 16 for ≥ 90% of seeds; the
+   original ≤ 8 target is superseded).
+5. All character items and zone-access items are reachable by sphere 24 (target ≥ 94% of seeds;
+   the original 12 target is superseded).
+6. All locations are reachable by sphere 26 (measured 96% pooled, 94–99% per N; the original
+   15 target is superseded).
+7. No progression item is placed in an unreachable location under `full`. Under `minimal`,
+   record the count; AP deliberately allows optional progression in unreachable locations.
+8. Sphere sizes are within the §5.7 bands; report the distribution and do not fail on a single
+   outlier. The late tail can exceed 100 checks in one sphere.
+9. A seed with `trap_percentage=0` and `death_link=false` has the same `full` reachability as
+   the default.
+
+**Measured 2026-11-25:** 1,200/1,200 generations; assertions 1, 2, 3, 7 and 9 pass. The
+original 4–6 targets fail at the stated rates, which is why §5.7 replaces them. See
+[`tools/seed_simulation/README.md`](../../tools/seed_simulation/README.md).
 
 ### 8.3 Logic mutation tests
 
@@ -696,8 +858,11 @@ seeds and assert:
    they share the zone region. Do not create 136 regions.
 5. **A clear is independent of the shared bosses.** Do not gate the clear on Susanoo,
    Take-Mikazuchi or Izanami.
-6. **The clear is in zone 4, not zone 6.** A Master/Expert run still passes zone 4; the clear
-   location is reachable there.
+6. **The clear is in zone 4 and is not its entry condition.** `Zone 4 Access` opens
+   zone 4; the clear check lives in the zone 4 region. `post_clear` becomes reachable when
+   zone 4 is reachable (the conservative “a clear is reachable” proxy), **not** after clearing
+   it, and it gates tactics and Expert only — never zone 4 itself. There is no cycle: the
+   graph is `Zone 4 Access → zone 4 → clear check`, not `clear → zone 4`.
 7. **Crystal logic is conservative.** The game fires the unlock on acquisition; the item gate is
    for pacing. A player can check earlier than logic; AP accepts it.
 8. **Tactics logic is conservative.** There is no AP item; `post_clear` is a pacing proxy, not a
@@ -728,12 +893,19 @@ seeds and assert:
 - Starting character: one per-slot draw (`random | <actorId>`).
 - Accessibility: `minimal` default until #20; `full` after.
 - Optional checks: conservative gates (crystal item, post-clear tactics, mind copies).
-- Actor set: dynamic N (exclude unowned DLC and unusable specials).
+- Actor set: dynamic N (exclude unowned DLC and unusable collab characters).
 
 ### 10.2 Open
 
 - #20: exact forced-max difficulty and progressive difficulty items.
-- Sphere bands: tune after the first 100-seed simulation.
+- Sphere bands: **measured 2026-11-25 (§5.7)**; the original §5.2 targets are replaced.
+  Recommended bands: sphere 1 = 3; first extra character/zone item by sphere 5; goal by
+  sphere 16 (≥90%); all character/zone items by sphere 24 (≥94%); all locations under `full`
+  by sphere 26 (96% pooled, 94–99% per N).
+- Goal pacing: the measured median goal sphere is 11, not 6–8. If that is too late, a future
+  issue can add early-items / priority placements; it is not a §3 rule change.
+- Late-tail pacing: a single late sphere can contain 100+ checks (crystal/mind cleanup). If
+  that is a problem, it is a #24 location-count decision, not an access-rule change.
 - Currency-granting useful/filler items for crystal/mind economy: #23 follow-up; the region
   graph only treats them as `useful`/`filler` and does not gate checks on them.
 
@@ -745,7 +917,7 @@ seeds and assert:
 - `death_link` defaults to `false`.
 - The starting character remains one per-slot draw (`random | <actorId>`).
 - ICEY `103701` and The Prisoner `103801` can start a normal Breed run; they stay in the
-  entitled actor set (`include_special_actors: true`).
+  entitled actor set (`include_collab_characters: true`).
 
 ### 10.4 Test POC (throwaway, outside the repository)
 
@@ -765,13 +937,17 @@ namespace and can be renamed/deleted. The POC is not part of the mod and is not 
 
 ### 10.5 Next implementation step
 
-Create the AP world skeleton from discovery 23 §3.2/§3.3 and this document, implement the rule
-functions in §7.1, then run the §8.2 generation tests. The world code is a separate deliverable
-from this discovery.
+The 100-seed simulation is done (§5.7). Create the AP world skeleton from discovery 23
+§3.2/§3.3 and this document, implement the rule functions in §7.1, then run the §8.2 generation
+tests against the measured bands. The world code is a separate deliverable from this discovery;
+the reference implementation in `tools/seed_simulation/bbee_world/` is the starting shape.
 
 ## 11. References
 
 - Issue: [Magelon-png/BBEeArchipelagoMod#38](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/38)
+- Seed simulation issue: [Magelon-png/BBEeArchipelagoMod#44](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/44)
+- Seed simulation harness: [tools/seed_simulation/README.md](../../tools/seed_simulation/README.md)
+- Per-seed data: [docs/data/38-seed_simulation.csv](../data/38-seed_simulation.csv)
 - Item list: [23-archipelago-items.md](23-archipelago-items.md)
 - Location list: [24-archipelago-locations.md](24-archipelago-locations.md)
 - Starting character: [05-default-character-unlock.md](05-default-character-unlock.md),
