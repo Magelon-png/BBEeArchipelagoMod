@@ -76,3 +76,7 @@ Those are the milestones for the first version of the plugin.
 - DeathLink supported (world option `death_link` defaults to `false`)
 - Traps enabled
 - UI => in-game
+- Universal Tracker: **YAML-less support** via `ut_can_gen_without_yaml` and `slot_data`
+  (`options` + random results + the existing id/key maps); the player runs UT separately, it is
+  read-only and the tracker UI is UT's. `forced_max` is the tracked difficulty model; `native_heat`
+  is a zones 5/6 gap. See [`docs/discovery/37-universal-tracker.md`](discovery/37-universal-tracker.md)
