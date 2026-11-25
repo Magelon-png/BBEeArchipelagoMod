@@ -1,0 +1,9 @@
+zone,bossName,bossId,stageKeys,roomType,otherBossId,otherBossName
+1,Watcher,350601,Stage01/boss_mountain (+ m_/s_/twin variants),Boss,355202,Sweeper
+1,Sweeper,355202,Stage01/boss_drill (+ m_/s_/twin variants),Boss,350601,Watcher
+2,Sand Serpent,353101,Stage03/boss_gss (+ m_/s_/twin variants; 113_bossgss resolves here),Boss,353001,Tree of Origin
+2,Tree of Origin,353001,Stage03/boss_bigtree (+ m_/s_/twin variants),Boss,353101,Sand Serpent
+3,Defiling Eye,351601,Stage02/boss_ar02 (+ m_/s_/twin variants),Boss,352101,Arakune
+3,Arakune,352101,Stage02/boss_arboss2 (+ m_/s_/twin variants),Boss,351601,Defiling Eye
+4,Nan-Fire Bite,356801,Stage04/boss_nanfire (+ m_/s_/twin variants),Boss,356201,Oread
+4,Oread,356201,Stage04/boss_ore (+ m_/s_/twin variants),Boss,356801,Nan-Fire Bite

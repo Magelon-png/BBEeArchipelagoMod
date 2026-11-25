@@ -349,6 +349,13 @@ blocker.
 
 ### 4.6 Starting-character options (V1)
 
+> **Superseded for V1 by discovery 23 §3.2 (2026-11-25).** The owner decision is that all 17
+> characters are items and **none is pre-collected**. A fresh slot therefore starts with zero
+> characters; the first one is delivered by a dedicated bootstrap location (`bbee_start`) that
+> must hold a local character item, not by a login grant. The `starting_character` YAML option,
+> if kept, only biases which character is placed there. The table below is kept as the
+> pre-#23 design and for adoption/migration reference.
+
 Only two options remain:
 
 | Option | Who picks the id | Mod behaviour |

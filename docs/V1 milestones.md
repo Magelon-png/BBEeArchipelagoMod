@@ -1,17 +1,46 @@
 Those are the milestones for the first version of the plugin.
 
 - Game mode supported: Breed (Individual runs)
-- Starting character: 2 options. Random, player chosen (no vanilla default; the mod
-  grants the first character — see discovery 05)
+- Starting character: no pre-collected character. All 17 characters are items; the first one
+  comes from a dedicated bootstrap location (`bbee_start`, sent on first login) that must hold a
+  local character item (see discovery 23 §3.2; supersedes the discovery 05 login grant)
 - Character sanity (DLC characters only when the pack is owned; missing
   packs block the seed at connect — see discovery 21)
-- Potential as items
-- Mind upgrades: 30 shared level locations (`bbee_mind_level_1..30`); one Progressive Mind Upgrade item with 6 copies, each unlocking 5 effective levels. The raw level may rise (observed 32) but is clamped to 30, and effects/slots above `5 × copies` are disabled — see discovery 24 §14
-- Mind crystals: one item per PC-pool crystal; a crystal unlocked in-game is not usable until its item is received. Crystal unlock locations are a future “mind crystal sanity” mode (documentation only, not V1)
-- Tactics collected: 10 shared threshold locations, one every 15 tactics up to 150 (`15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150`; 298 valid in the dump, 297 live, no `all` check) — see discovery 24 §15
-- Locations: 6 zones per character (run depth levels 1–6) + 3 shared bosses (Susanoo, Take-Mikazuchi, Izanami) + 1 clear per character + 30 shared mind levels + 10 tactics thresholds — 162 locations, see discovery 24
+- Potential as items: one item per normal `(actorId, orderId)` line; all 171 lines are included
+  in every seed (no sampling; see discovery 23 §4)
+- Mind upgrades: 50 shared level locations (`bbee_mind_level_1..50`); one Progressive Mind Upgrade
+  item with **10 copies**, each unlocking 5 effective levels. The live `ConsciousLevelConf` has 91
+  rows; V1 caps the effective level at 50, the raw level may rise above it, and effects/slots
+  above `5 × copies` are disabled — see discovery 23 §5.1 and discovery 24 §14
+- Mind crystals: **V1** — 42 crystal items and 42 crystal unlock locations (one per PC-pool
+  crystal). A crystal unlocked in-game is not usable until its item is received; the unlock
+  location fires once on first acquisition — see discovery 24 §14.3
+- Tactics collected: 10 shared threshold locations, one every 15 tactics up to 150 (`15`, `30`,
+  `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150`; 298 valid in the offline dump, **297 live**,
+  no `all` check) — see discovery 24 §15
+- Zone bosses: 17 characters × 8 bosses (2 possible bosses in each of zones 1–4: Watcher/
+  Sweeper, Sand Serpent/Tree of Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread) = **136
+  per-character locations**. Each zone is a 50/50 pair per run; a check fires when that
+  character finishes the matching boss room. The 3 zone-5/6 bosses stay shared — see discovery
+  24 §16
+- Locations: 6 zones per character (run depth levels 1–6) + 3 shared zone-5/6 bosses (Susanoo,
+  Take-Mikazuchi, Izanami) + 136 zone 1–4 boss checks + 1 clear per character + 50 shared mind
+  levels + 10 tactics thresholds + 42 crystal unlocks = **360 game locations**, plus the
+  **1 bootstrap location** = **361** for the V1 seed; see discovery 24 and discovery 23 §1
+- Tactic-type checks (use 5 different tactics of a type) are **documented but not V1**; see
+  discovery 24 §17
 - Victory condition (Run clear with 3 characters)
-- Randomized items: characters, potential lines, progressive mind upgrades, mind crystals and traps
+- Randomized items: characters (17), potential lines (171), progressive mind upgrades (10
+  copies), mind crystals (42), traps (3 tiers over the 15 pool-1 debuffs, 61 copies by default)
+  and Exchange Points/Repair Kit filler (60 copies by default, buffered when received outside a
+  Breed run); the per-seed pool is exactly 361 items for 361 locations — see discovery 23
+- Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in
+  fixed ranges (6200000+ characters, 6201000+ potential lines, 6202000+ mind items,
+  6203000+ crystals, 6204000+ traps, 6205000+ filler), all inside 6200000–6300000. The world owns the ids; the mod maps `ItemInfo.ItemId` through
+  `slot_data.item_ids` and never guesses — see discovery 23 §2.2
+- Location ids: every location has a **stable numeric AP location id** in the separate
+  `6300000–6400000` range (catalog `docs/data/24-location_catalog.csv`). The world publishes
+  `slot_data.location_ids`; the plugin sends the numeric id — see discovery 24 §6.2
 - Deathlink enabled
 - Traps enabled
 - UI => in-game

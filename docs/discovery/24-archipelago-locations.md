@@ -11,10 +11,12 @@
 > from the table dump) and 09 (clear); this document fixes the location set they feed. The
 > **shared-boss** model was adopted on 2026-11-23: zones and clears are per character, the three
 > bosses are shared, and the first-run newbie clear and the two special actors are included. V1
-> is **162 locations**: 122 character/boss/clear checks, 30 shared **mind-level** checks and 10
-> shared **tactics-collected** checks (one every 15 tactics up to 150). The **mind crystal
-> sanity** mode (one location per crystal unlock) is documented for a future version only; it is
-> not part of V1.
+> has **360 game locations**: 122 character/boss/clear checks, **136 per-character zone-boss**
+> checks (17 × 8: two possible bosses in each of zones 1–4), **50** shared **mind-level** checks,
+> 10 shared **tactics-collected** checks (one every 15 tactics up to 150) and **42 mind-crystal
+> unlock** checks. With the `bbee_start` bootstrap the seed total is **361**. The 2026-11-25
+> review raised the mind cap from 30 to 50, brought mind crystals (items and locations) into V1
+> and replaced the documented tactic-type idea with per-character zone-boss kills.
 
 ## 0. Answers at a glance
 
@@ -23,16 +25,18 @@
 | What is the canonical zone list per character — same six or character-specific routes? | **The same six depth levels for every character.** A zone is a run phase (`phaseIndex` 1..6). The phase table is keyed by `(breedDungeonId, phaseIndex)` and has no actor column; the character is only `dungeon.baseInfo.actorId`. There are no character-specific routes. |
 | Where does the game define zone ids? | `BreedDungeonPhaseConf` (keyed by dungeon + phase, with `themes[]`), `BreedDungeonConf.maxPhase` (4 Normal, 5 Master, 6 Expert), and the live `STBreedDungeonPhase.phaseIndex` / `STBreedDungeon.baseInfo.currentPhase`. `theme` is the area variant and is **not** a location. |
 | Are zone completions per character, per run, or global? How is "character X cleared zone N" persisted? | Completion is **live and per run/phase**: `curPhaseInfo.finished`. The save has **no per-zone record** (`STBreedDungeonRecord` only has per-dungeon/per-actor aggregates), so the AP layer must track `(actorId, phaseIndex)` itself. |
-| Are the three bosses per character or shared? | The **content is shared**: the same three `BossId`s appear for every character, in the same phase/dungeon configuration, and the game records boss kills **globally** (`bossRecordMap`, `dungeonBossRecordMap`, `killedBosses`, `ETaskScope.All`). V1 uses **3 shared boss locations** (owner decision, 2026-11-23); the per-character alternative is kept in §4.4 for reference. |
+| Are the three zone-5/6 bosses per character or shared? | The **content is shared**: the same three `BossId`s appear for every character, in the same phase/dungeon configuration, and the game records boss kills **globally** (`bossRecordMap`, `dungeonBossRecordMap`, `killedBosses`, `ETaskScope.All`). V1 uses **3 shared boss locations** for zones 5/6 (owner decision, 2026-11-23). The zone 1–4 bosses are a separate **per-character** family (§16). |
 | Can a boss be fought outside its zone? Should repeat kills count? | In **individual Breed** a boss room is part of a phase plan; a V1 boss only appears in the phase that declares it. The same boss can be killed again in later runs, but a location is sent **once** per AP seed+slot. Boss Rush, Challenge, story bosses, PvP and team/co-op modes are excluded by the `BattleBreedRun`/`BattleBreed` gate. |
 | What exactly counts as a clear, and is it per character? | A **winning quit** (`WinQuit=1` or `Phase6FinalQuit=3`) **and** a finished final phase (`dungeon.finished` or `currentPhase >= maxPhase && curPhaseInfo.finished`). It is per character and deduped; death, manual quit, timeout, a crash and the result screen are not clears. |
-| Stable ids/names and game updates | Canonical keys use stable game data: `bbee_<actorId>_zone_<n>` (1..6), `bbee_boss_<BossId>` (shared) or `bbee_<actorId>_boss_<BossId>` (per-character alternative), `bbee_<actorId>_clear`. The **world owns the numeric AP ids** and publishes the key→id map in `slot_data`; the plugin never guesses numbers. Never use localized names, themes or `stageIdx` in the key. Append new keys, never renumber. |
+| Stable ids/names and game updates | Canonical keys use stable game data: `bbee_<actorId>_zone_<n>` (1..6), `bbee_<actorId>_zoneboss_<BossId>` (zones 1–4), `bbee_boss_<BossId>` (shared zone 5/6), `bbee_<actorId>_clear`, `bbee_mind_level_<n>`, `bbee_mind_crystal_<crystalId>`. Every location also has a **numeric AP id** (`locationId`, range `6300000–6400000`; catalog `docs/data/24-location_catalog.csv`). The **world owns the ids** and publishes `slot_data.location_ids`; the plugin never guesses numbers. Never use localized names, themes or `stageIdx` in the key. Append new keys/ids, never renumber. |
 | Idempotency: where is "already checked" stored? | On the **AP server**, per seed+slot (`session.Locations.AllLocationsChecked`), plus a per-session `HashSet` in the mod for wrapper+poll double-fire. There is **no in-save location ledger**; the game save is only corroboration/adoption, never the authority. |
 | Early vs late locations; accessibility model | Zones 1–4 are available on Normal; zone 5 needs Master (or Expert); zone 6 needs Expert. Susanoo is a Master phase-5 final boss (and has an Expert phase-6 configuration); Take-Mikazuchi and Izanami are Expert phase-6 rooms. The world must not assume every character can reach Expert unless #20 (forced maximum difficulty) is implemented; otherwise Expert is gated by heat progression. |
-| What is deliberately excluded? | Themes, difficulties and dungeon templates as separate locations; ordinary phase bosses; boss families; perfect/timeout finishes; repeat kills; Boss Rush/Challenge/story/PvP/team/co-op/Explore/Dead Cell/ICEY modes; achievements/tasks; potential lines, character unlocks, currency and traps (those are items/effects); mind crystal unlocks in V1 (future mode); victory (a goal, not a location). |
-| Are mind upgrades locations and items? | **Yes, both.** The save-level mind/“Conscious” level is 30 levels (`ConsciousLevelConf`; 1 is the base) and contributes **30 shared mind-level locations** (`bbee_mind_level_<n>`, n=1..30). The item side is one **Progressive Mind Upgrade** item with **6 copies**, each copy unlocking 5 effective levels (6 × 5 = 30). The game level may rise to 30, but only the effective level is applied (§14). |
-| What is the “mind crystal sanity” mode? | A **future, documentation-only** mode: one shared location per mind/Conscious crystal unlock (`bbee_mind_crystal_<crystalId>`), plus a pool sanity check that every crystal in the PC `ConsciousCrystalPool` has exactly one location and one item. It is **not** in V1. Crystal items themselves are V1 (a crystal unlocked in-game is unusable until its item is received). |
-| Are tactics collected locations? | **Yes, in V1.** The save-level tactics/bless collection (`dungeonInfo.record.blessSelect`) has **298 valid tactics in the current dump** (335 rows, 37 `invalid`; 198 single-series + 100 dual-series) and **297 in the live 2026-11-25 build** (§15.7). V1 adds **10 shared threshold checks, one every 15 tactics up to 150**: `15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150` (`bbee_tactics_<n>`). The count is save-global, not per character; adoption sends every threshold `<= current count` once. There is no `all` threshold. |
+| What is deliberately excluded? | Themes, difficulties and dungeon templates as separate locations; **other** ordinary phase bosses (Reki, Nine the Phantom, Floating Mind, Nan-01 and the zone-5 bonus pool); boss families; perfect/timeout finishes; repeat kills; Boss Rush/Challenge/story/PvP/team/co-op/Explore/Dead Cell/ICEY modes; achievements/tasks; potential lines, character unlocks, currency and traps (those are items/effects); tactic-type checks (documented future, §17); victory (a goal, not a location). |
+| Are mind upgrades locations and items? | **Yes, both.** The save-level mind/“Conscious” level is **91 rows in the live `ConsciousLevelConf`**; V1 uses a **50-level policy cap** (`min(raw, 5 × copies, 50)`) and contributes **50 shared mind-level locations** (`bbee_mind_level_<n>`, n=1..50). The item side is one **Progressive Mind Upgrade** item with **10 copies**, each copy unlocking 5 effective levels (10 × 5 = 50). The raw game level may rise above 50 (table has 91 rows), but only the effective level is applied (§14). |
+| What are the mind crystal locations? | **V1, 42 shared locations.** One location per PC-pool crystal unlock (`bbee_mind_crystal_<crystalId>`) plus one item per crystal (`bbee_item_mind_crystal_<crystalId>`) to gate usability. The PC pool is 42 crystals; a first acquisition fires the location once, and a crystal level-up (1→2→3) does not. See §14.3. |
+| Are zone 1–4 bosses locations? | **Yes, 136 V1 locations: 17 characters × 8 bosses.** Each of zones 1–4 has a 50/50 pair: Watcher/Sweeper, Sand Serpent/Tree of Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread. A location fires when that character's run finishes the boss room with the matching `BossId`. The game's boss records are global, so these are **per-character live-edge** checks, not save-adoptable. See §16. |
+| Are tactic-type checks V1? | **No** (2026-11-25 review). The “use 5 different tactics of the same type” family (119 potential checks) was removed from V1 and is documented as a future candidate in §17. |
+| Are tactics collected locations? | **Yes, in V1.** The save-level tactics/bless collection (`dungeonInfo.record.blessSelect`) has **298 valid tactics in the current dump** (335 rows, 37 `invalid`; 198 single-series + 100 dual-series) and **297 in the live 2026-11-25 build** (§15.7). V1 adds **10 shared threshold checks, one every 15 tactics up to 150**: `15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150` (`bbee_tactics_<n>`). The per-character **zone-boss** family is separate (§16); the 119 tactic-type checks are documented but not V1 (§17). The threshold count is save-global, not per character; adoption sends every threshold `<= current count` once. There is no `all` threshold. |
 
 ## 1. The location model
 
@@ -43,9 +47,10 @@ Four concepts exist in the game and only three of them are locations:
 | **Zone** | `STBreedDungeonPhase.finished` / `curPhaseInfo.finished`; `phaseIndex`; `theme` | per run, per depth | **yes, per character** |
 | **Boss** | `curPhaseInfo.rooms[i].roomType` (`Boss=6`, `FinalBoss=21`) and `SceneStageBase.BossId` | per run, per room | **yes, shared** (adopted) |
 | **Clear** | `dungeon.finished` + `BattleBreedRun.Quit(mode)` | per run, per character | **yes, per character** |
-| **Mind level** | `ModelPlayer.consciousInfo.level` / `ConsciousLevelConf` (1..30) | per save, global | **yes, shared (V1)** |
+| **Mind level** | `ModelPlayer.consciousInfo.level` / `ConsciousLevelConf` (1..91) | per save, global | **yes, shared (V1, 1..50)** |
 | **Tactics collected** | `dungeonInfo.record.blessSelect` (valid ids) | per save, global | **yes, shared (V1)** |
-| **Mind crystal** | `consciousCrystalPack.dict[id]` (first acquisition) | per save, per crystal | **future mode only** |
+| **Zone boss** | `curPhaseInfo.rooms[i]` (`roomType = Boss`), `SceneStageBase.BossId` | per run, per character | **yes, per character (V1, 8 bosses)** |
+| **Mind crystal** | `consciousCrystalPack.dict[id]` (first acquisition) | per save, per crystal | **yes, shared (V1)** |
 | **Victory** | AP goal: 3 distinct characters cleared | per seed+slot | **no — goal, not a location** |
 
 The game's own bookkeeping is the reason for the model:
@@ -58,33 +63,45 @@ The game's own bookkeeping is the reason for the model:
 | `STBreedDungeonPhase.finished` (live) | this phase is complete now | zone signal; must be read at the edge, then persisted in AP state |
 | `baseInfo.phases[]` | phase history | **lossy**: previous phases are scrubbed when the next phase opens |
 
-### 1.1 V1 model — adopted (162 locations)
+### 1.1 V1 model — adopted (360 game locations + 1 bootstrap = 361)
 
 | Set | Count |
 |---|---:|
 | 17 characters × 6 zones | 102 |
 | 3 shared bosses (Susanoo, Take-Mikazuchi, Izanami) | 3 |
 | 17 characters × 1 clear | 17 |
-| 30 shared mind levels (`mind_level_1..30`) | 30 |
+| 50 shared mind levels (`mind_level_1..50`) | 50 |
 | 10 shared tactics thresholds (`tactics_*`, every 15 up to 150) | 10 |
-| **Total** | **162** |
+| 17 characters × 8 zone bosses (`<actorId>_zoneboss_<BossId>`) | 136 |
+| 42 shared mind-crystal unlocks | 42 |
+| **Game total** | **360** |
+| Bootstrap (`bbee_start`, non-game) | 1 |
+| **Seed total** | **361** |
 
-The future **mind crystal sanity** mode adds one location per crystal in the PC
-`ConsciousCrystalPool`; it is not part of V1 and its exact count is data-driven (see §14.3).
+The 2026-11-25 review expanded the model: mind levels 30→50, mind crystals (items + locations)
+back in V1, and **136 per-character zone-boss checks** (Watcher/Sweeper, Sand Serpent/Tree of
+Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread). The tactic-type family is documented but not
+V1. The bootstrap is still required because
+no character is pre-collected; it is sent on the first login and must hold a local character
+item (discovery 23 §3.2).
 
-### 1.2 Rejected alternative — 3 bosses per character (210 locations)
+### 1.2 Rejected alternative — 3 bosses per character
 
-This was the pre-decision milestone wording, with the 30 mind-level and 10 tactic checks added.
-It is kept only for reference:
+This was the pre-decision milestone wording, updated with the 2026-11-25 counts. It is kept for
+reference only:
 
 | Set | Count |
 |---|---:|
 | 17 characters × 6 zones | 102 |
 | 17 characters × 3 bosses | 51 |
 | 17 characters × 1 clear | 17 |
-| 30 shared mind levels | 30 |
+| 50 shared mind levels | 50 |
 | 10 shared tactics thresholds | 10 |
-| **Total** | **210** |
+| 17 characters × 8 zone bosses | 136 |
+| 42 shared mind-crystal unlocks | 42 |
+| **Total** | **408** |
+
+The seed adds the bootstrap: 409. The tactic-type family is not part of this count.
 
 The mechanical facts are identical; only the boss identity key changes. §4.4 and §12 record
 why the shared model was adopted instead.
@@ -237,8 +254,9 @@ The boss check is an extension of the zone watcher (discovery 08 §4):
    `curPhaseInfo.rooms[curPhaseInfo.currentStageIndex - 1]`.
 3. Require `room.finished` and `room.roomType ∈ {6, 21}`.
 4. Resolve `BossId` via `SceneStageBase.Get(room.stageIdx)` and follow `RelatedSceneName`.
-5. Keep only `503301`, `503601`, `503401`; ignore every other boss room
-   (`Sweeper`, `NAN-FIRE BITE`, Reki, Nine the Phantom, …).
+5. Keep only `503301`, `503601`, `503401`; ignore every other boss room for the **shared**
+   zone-5/6 family. The zone 1–4 bosses (Watcher, Sweeper, Sand Serpent, Tree of Origin, Defiling
+   Eye, Arakune, Nan-Fire Bite, Oread) use the separate per-character detector in §16.
 6. Emit the boss key with `actorId`, `dungeonId`, `phase`, `maxPhase`, `stageIdx`, `BossId`,
    `family`, `roomType` for support; the AP location key itself does **not** contain the actor
    in the shared model.
@@ -308,20 +326,20 @@ is not the V1 default.
 ## 6. The complete V1 location table
 
 The table below is complete by pattern; the character table in §2 enumerates every
-`zone_1..6` and `clear` key for all 17 actors, §4.1 enumerates the three boss keys, and §14
-details the 30 mind-level keys. The mind-crystal row is the future mode, not V1.
+`zone_1..6` and `clear` key for all 17 actors, §4.1 enumerates the three boss keys, §14 details
+the 50 mind-level and 42 crystal keys, and §16 details the 136 zone-boss keys.
 
 | Location type | Canonical key | Display name | Character | Trigger source | Persistence | Dedupe rule |
 |---|---|---|---|---|---|---|
 | Zone | `bbee_<actorId>_zone_<n>` (n=1..6) | `<Character> — Zone <n>` | that `actorId` | `curPhaseInfo.finished` for the current phase; wrappers on `RequestFinishStageData`, `RequestSelectBlessReward`; confirm on `RequestEnterNextPhase`; 1 Hz poll | AP state (seed+slot) + session set | `(actorId, phaseIndex)` |
 | Boss (shared, adopted) | `bbee_boss_<BossId>` | `<BossName>` | shared (any) | finished room with `roomType ∈ {6,21}` and resolved `BossId` in the V1 whitelist | AP state + session set; server boss records are corroboration only | `BossId` |
-| Boss (per-character, rejected) | `bbee_<actorId>_boss_<BossId>` | `<Character> — <BossName>` | that `actorId` | same room edge, plus the run's `actorId` | AP state + session set | `(actorId, BossId)` |
 | Clear | `bbee_<actorId>_clear` | `<Character> — Clear` | that `actorId` | winning `Quit` + finished final phase | AP state + session set; actor record is corroboration only | `actorId` |
-| Mind level (V1) | `bbee_mind_level_<n>` (n=1..30) | `Mind Upgrade — Level <n>` | shared (save-level) | effective mind level reaches `n`; `ModelPlayer.ConsciousLevelUp` / `ClientApiConsciousLevelUp` edge + poll on `DB.Player.Conscious.Value.level` | AP state + session set; `consciousInfo.level` is corroboration/adoption | `n` (prefix adoption) |
+| Mind level (V1) | `bbee_mind_level_<n>` (n=1..50) | `Mind Upgrade — Level <n>` | shared (save-level) | effective mind level reaches `n`; `ModelPlayer.ConsciousLevelUp` / `ClientApiConsciousLevelUp` edge + poll on `DB.Player.Conscious.Value.level` | AP state + session set; `consciousInfo.level` is corroboration/adoption | `n` (prefix adoption) |
 | Tactics collected (V1) | `bbee_tactics_<n>` (n=15/30/45/60/75/90/105/120/135/150) | `Tactics Collected — <n>` | shared (save-level) | valid `dungeonInfo.record.blessSelect` count reaches `n`; `ModelPlayer.UpdateBlessRecord` or poll `DB.Player.BreedDungeon.Value.record.blessSelect` | AP state + session set; `blessSelect` is corroboration/adoption | `n` (prefix adoption) |
-| Mind crystal (future mode) | `bbee_mind_crystal_<crystalId>` | `Mind Crystal — <name>` | shared (save-level) | first acquisition of `crystalId` (`ChangeConsciousCrystal` / `GetTargetConsciousCrystal` / `GetNewConsciousCrystal`); `HasConsciousCrystal` | AP state + session set; `consciousCrystalPack.dict` is corroboration/adoption | `crystalId` |
+| Zone boss (V1) | `bbee_<actorId>_zoneboss_<BossId>` | `<Character> — Zone <n>: <BossName>` | that `actorId` | finished `Boss` room in phase 1–4 with resolved `BossId` in the 8-boss whitelist; `RequestFinishStageData` / `RequestSelectBlessReward` edge + poll | AP state + session set; the game’s boss records are **global**, so no per-character save adoption | `(actorId, BossId)` |
+| Mind crystal (V1) | `bbee_mind_crystal_<crystalId>` | `Mind Crystal — <name>` | shared (save-level) | first acquisition of `crystalId` (`ChangeConsciousCrystal` / `GetTargetConsciousCrystal` / `GetNewConsciousCrystal`); `HasConsciousCrystal` | AP state + session set; `consciousCrystalPack.dict` is corroboration/adoption | `crystalId` |
 
-### 6.1 Full enumeration — character sets
+### 6.1 Full enumeration
 
 The 17 rows of §2 give the full 17 × 7 = 119 character keys (102 zones + 17 clears). Add the
 3 shared boss keys:
@@ -332,12 +350,12 @@ bbee_boss_503601   # Take-Mikazuchi
 bbee_boss_503401   # Izanami
 ```
 
-Add the 30 shared mind-level keys:
+Add the 50 shared mind-level keys:
 
 ```
 bbee_mind_level_1
 ...
-bbee_mind_level_30
+bbee_mind_level_50
 ```
 
 Add the 10 shared tactics thresholds (one every 15 tactics, up to 150):
@@ -355,20 +373,63 @@ bbee_tactics_135
 bbee_tactics_150     # final check; no `all` threshold
 ```
 
-Total: **162** locations. For the rejected per-character alternative, each character table row
-would also add `bbee_<actorId>_boss_503301`, `bbee_<actorId>_boss_503601`,
-`bbee_<actorId>_boss_503401`, for **210** total (with the 30 mind levels and 10 tactics checks).
+Add the 136 per-character zone-boss keys (17 actors × 8 bosses; the `BossId` determines the
+zone, so the key does not need `zone_<n>`):
 
-The future **mind crystal sanity** mode adds `bbee_mind_crystal_<crystalId>` for every crystal
-in the PC pool. Its count is `N` (data-driven, see §14.3), so the future total is **162 + N**.
+```
+# Zone 1
+bbee_<actorId>_zoneboss_350601   # Watcher
+bbee_<actorId>_zoneboss_355202   # Sweeper
+# Zone 2
+bbee_<actorId>_zoneboss_353101   # Sand Serpent
+bbee_<actorId>_zoneboss_353001   # Tree of Origin
+# Zone 3
+bbee_<actorId>_zoneboss_351601   # Defiling Eye
+bbee_<actorId>_zoneboss_352101   # Arakune
+# Zone 4
+bbee_<actorId>_zoneboss_356801   # Nan-Fire Bite
+bbee_<actorId>_zoneboss_356201   # Oread
+```
 
-### 6.2 Counting rule
+Add the 42 mind-crystal unlock keys (`bbee_mind_crystal_<crystalId>` for the 42 PC-pool crystals;
+the ids are frozen in discovery 23 §5.2 / `docs/data/23-mind_crystals.csv`).
+
+Total: **360 game locations**. With the non-game `bbee_start` bootstrap, the seed total is
+**361**. The 3 zone-5/6 shared bosses remain separate; the 136 zone 1–4 bosses are per
+character. The tactic-type family is not part of this total (documented in §17).
+
+### 6.2 Numeric AP location ids
+
+Archipelago locations are integers on the wire; a canonical key alone is not a location. Every
+one of the 361 locations has a stable positive `locationId` in **`6300000–6400000`** (separate
+from the item range `6200000–6300000`):
+
+| Range | Family | Used |
+|---|---|---:|
+| `6300000–6300999` | Zones | `6300001–6300102` |
+| `6301000–6301999` | Clears | `6301001–6301017` |
+| `6302000–6302999` | Zone 1–4 bosses | `6302001–6302136` |
+| `6303000–6303999` | Shared zone-5/6 bosses | `6303001–6303003` |
+| `6304000–6304999` | Mind levels | `6304001–6304050` |
+| `6305000–6305999` | Tactics thresholds | `6305001–6305010` |
+| `6306000–6306999` | Mind-crystal unlocks | `6306001–6306042` |
+| `6307000–6307999` | Bootstrap | `6307001` |
+| `6308000–6399999` | Reserved for future families | — |
+
+The frozen catalog is
+[`docs/data/24-location_catalog.csv`](../data/24-location_catalog.csv) (`locationId`, key,
+name, family, character). The world owns the ids; the plugin sends the numeric location id and
+never allocates or guesses one. New content appends the next free id in its range; removal
+retires the id, never renumbers or reuses it. Item and location ids are separate namespaces and
+their V1 ranges do not overlap.
+
+### 6.3 Counting rule
 
 The location count must be derived from the same `locations.json` that both the world and the
-plugin use. Do not derive it from the game roster at runtime: new DLC/new bosses/new mind
-levels must be a table version bump, not a silent count change. The 30 mind levels are fixed
-by `ConsciousLevelConf.All.length`; if a game update changes that, the table and the world
-logic must be versioned together (a level 31 would be a new key, not a renumber).
+plugin use. Do not derive it from the game roster at runtime: new DLC/new bosses/new mind levels
+must be a table version bump, not a silent count change. The V1 **50** mind levels are a policy
+cap (the live `ConsciousLevelConf` has 91 rows); a future level 51 would be a new key, not a
+renumber.
 
 ## 7. Detection hook map
 
@@ -381,9 +442,10 @@ mode gate and the `HeroID` cross-check.
 | Boss | `RequestFinishStageData` / `RequestSelectBlessReward` post-await | current room `finished`; `roomType ∈ {6,21}`; resolved `BossId ∈ {503301, 503601, 503401}` | server `UpdateDungeonBossRecord` cross-check during rollout only | 08 §4 |
 | Clear | `BattleBreedRun.Quit` static wrapper | `mode ∈ {1,3}` and `dungeon.finished` (or `currentPhase >= maxPhase && curPhaseInfo.finished`) | `OnBreedQuitNormal(true)` is **not** a primary edge (restore false positive); adopt on restore | 09 §3 |
 | Victory (not a location) | after the clear | `clearedActors.Count >= 3` and `!victorySent` | `DataStorage.GetClientStatus(slot) == ClientGoal` on connect | 10 §3 |
-| Mind level | `ModelPlayer.ConsciousLevelUp(target)` / client `ClientApiConsciousLevelUp` | effective level = `min(consciousInfo.level, 5 × progressiveMindUpgradeItems)` reaches `n` | poll `DB.Player.Conscious.Value.level` at 1 Hz; adoption sends the effective prefix | §14.1 |
+| Mind level | `ModelPlayer.ConsciousLevelUp(target)` / client `ClientApiConsciousLevelUp` | effective level = `min(consciousInfo.level, 5 × progressiveMindUpgradeItems, 50)` reaches `n` | poll `DB.Player.Conscious.Value.level` at 1 Hz; adoption sends the effective prefix | §14.1 |
 | Tactics collected | `ModelPlayer.UpdateBlessRecord(blesses, actorId)` | valid `blessSelect` count reaches a threshold | 1 Hz poll of `DB.Player.BreedDungeon.Value.record.blessSelect`; adoption sends thresholds `<= current` | §15 |
-| Mind crystal (future) | `ChangeConsciousCrystal` / `GetTargetConsciousCrystal` / `GetNewConsciousCrystal` | first acquisition of `crystalId` (`HasConsciousCrystal` false → true) | login adoption over `consciousCrystalPack.dict` | §14.3 |
+| Zone boss | `RequestFinishStageData` / `RequestSelectBlessReward` post-await | current room `finished`, `roomType = 6` (Boss), `phaseIndex` 1–4, resolved `BossId` in the 8-boss whitelist | poll the current room while the run exists; adopt on restore if the room is already finished | §16 |
+| Mind crystal | `ChangeConsciousCrystal` / `GetTargetConsciousCrystal` / `GetNewConsciousCrystal` | first acquisition of `crystalId` (`HasConsciousCrystal` false → true) | login adoption over `consciousCrystalPack.dict` | §14.3 |
 
 **Ordering:** boss and zone checks at their room/phase edge; the clear at the `Quit` edge; the
 victory after the third clear location. All go through the AP client's main-thread queue; the
@@ -396,9 +458,10 @@ tutorial and story battles fail this gate.
 **Installation:** one watcher per `JsEnv.jsEnvs` entry, after `GameGlobal.IsReady`, observing
 only. A late/partial install is covered by the poll baseline; log the installed wrapper list.
 
-**Mind and tactics checks are save-level, not run-level.** They do not depend on the Breed mode
-gate and can fire in the lobby/menu when the player levels the mind, unlocks a crystal or selects
-a new tactic. They still run on the main-thread pump and use the same AP state/dedupe rules.
+**Save-level vs run-level:** mind levels, tactics-collected thresholds and crystal unlocks are
+save-level and can fire in the lobby/menu; they do not depend on the Breed mode gate. Zone and
+zone-boss checks are run-level and require the Breed mode gate. Both kinds run on the main-thread
+pump and use the same AP state/dedupe rules.
 
 ## 8. Idempotency, persistence and reconnect
 
@@ -408,15 +471,15 @@ a new tactic. They still run on the main-thread pump and use the same AP state/d
 |---|---|---|
 | AP server | checked locations for the connected seed+slot (`session.Locations.AllLocationsChecked`) | **authoritative** |
 | Mod session | `HashSet<canonicalKey>` for wrapper+poll double-fire | fast path only |
-| Game save | `actorRecordMap`, `bossRecordMap`, `killedBosses`, `finishIds[]` | **not** authoritative: global/aggregate, not seed-bound, no per-zone entry |
+| Game save | `actorRecordMap`, `bossRecordMap`, `killedBosses`, `finishIds[]` | **not** authoritative: global/aggregate, not seed-bound, no per-zone or per-character boss entry |
 | Local config/sidecar | optional offline queue of unsent checks | convenience only; never used to suppress a check the server still wants |
 
 Location checks are **not** the #17 item cursor. #17's `bbee_ap` ledger is for exactly-once
 item application; location checks are idempotent at the AP server and need no in-save cursor.
 Do not put location state into `ModelClientCustomData`.
 
-Mind levels, mind crystals and the tactic collection are **game-save progression**, not AP
-item receipts. The game save (`consciousInfo.level`, `consciousCrystalPack.dict`,
+Mind levels, crystals and the tactic collection are **game-save progression**, not AP item
+receipts. The game save (`consciousInfo.level`, `consciousCrystalPack.dict`,
 `dungeonInfo.record.blessSelect`) is the source for adoption; the AP item set is the source for
 what is *effective/usable*. On login, the mod compares the two and sends the missing effective
 level checks, owned-crystal checks or crossed tactics thresholds once. It never grants a mind
@@ -444,7 +507,8 @@ effect or crystal use solely because the save has it.
 | New tactic collected | send each crossed tactics threshold | — | — | valid `blessSelect` count |
 | Save loaded with N tactics | send all thresholds `<= N` once | — | — | adoption prefix |
 | Duplicate tactic / bulk `UnlockBless` | send only newly crossed thresholds | — | — | not N separate events; §15.4 |
-| Crystal unlocked/loaded (future) | — | send each owned `crystalId` once | — | adoption over `consciousCrystalPack.dict` |
+| Crystal unlocked/loaded | — | send each owned `crystalId` once | — | adoption over `consciousCrystalPack.dict` |
+| Zone-boss room finished | send `(actorId, BossId)` once | — | — | boss room edge; adoption only while the run is active (the save records are global) |
 
 ### 8.3 Queueing while disconnected
 
@@ -460,17 +524,20 @@ the queue: clear location before the goal.
 
 * The canonical keys above are the **contract** between the world and the plugin. They are
   human-readable, stable and used in logs, `slot_data`, AP state and tests.
-* Mind keys are `bbee_mind_level_<n>` (n=1..30) in V1 and
-  `bbee_mind_crystal_<crystalId>` in the future crystal mode. The numeric `n`/`crystalId` are
-  game-data identities, not names.
+* Mind keys are `bbee_mind_level_<n>` (n=1..50) and `bbee_mind_crystal_<crystalId>` in V1. The
+  numeric `n`/`crystalId` are game-data identities, not names.
 * Tactics keys are `bbee_tactics_<n>` for the fixed thresholds (15, 30, …, 150). The key uses
   the threshold, not the tactic id; the collection is global, not per tactic. There is no `all`
   key: the last check is `bbee_tactics_150`.
+* Zone-boss keys are `bbee_<actorId>_zoneboss_<BossId>`; the `BossId` is the game's stable monster
+  id (350601/355202/353101/353001/351601/352101/356801/356201), not a localized name.
 * AP wire locations are integers. The **world owns the numeric ids** from a frozen
-  `locations.json`; the plugin must not invent or hash numbers.
-* The world publishes the key→id map in `slot_data` (162 entries in V1 is small) together with a
-  table version/hash. The plugin validates that every key it can emit is present; a missing key
-  is logged and skipped, not guessed.
+  `locations.json` / `24-location_catalog.csv` (`locationId`, ranges `6300000–6400000`); the
+  plugin must not invent or hash numbers.
+* The world publishes `slot_data.location_ids` (numeric id → canonical key) for all 361 V1
+  locations, plus `location_keys` as a name/key fallback and a table version/hash. The plugin
+  builds the reverse key→id map and validates that every key it can emit is present; a missing
+  key is logged and skipped, not guessed.
 * If the project prefers an embedded map instead of `slot_data`, the plugin and world must ship
   the same versioned file and compare hashes at connect. The world remains the authority.
 
@@ -481,10 +548,11 @@ the queue: clear location before the goal.
 | New character | append 6 zone keys + 1 clear key with **new** ids; never renumber |
 | New boss | append one shared boss key with its `BossId`; keep the old whitelist |
 | New phase/depth beyond 6 | new `zone_7+` keys, table version bump |
-| New mind level above 30 | new `bbee_mind_level_31+` keys, table version bump |
+| New mind level above 50 | new `bbee_mind_level_51+` keys, table version bump |
 | New mind crystal | new `bbee_mind_crystal_<id>` key and matching item; pool version bump |
 | Crystal pool/platform change | `ConsciousCrystalPool` list version bump; missing/extra crystals block or warn (§14.3) |
 | New tactic / valid count change | fixed 15-step thresholds up to 150 stay valid; no key changes; append a new threshold only with a table version bump |
+| New zone boss | new `bbee_<actorId>_zoneboss_<BossId>` keys for every actor; table version bump |
 | Tactic `invalid` flag change | recompute the valid set; do not renumber the threshold keys |
 | Game renames a stage/theme/locale | no key change; the key uses `BossId`/`phaseIndex`/`actorId` |
 | Boss stage variant (`boss_su` → `boss_suea`) | no key change; resolve through `SceneStageBase.RelatedSceneName` |
@@ -507,6 +575,7 @@ the game's localized names or the Chinese config names in keys.
 | Zones 1–4 | Normal | Newbie `1000` or single `1001`; first run is `1000` until `stdTryTimes >= 1` |
 | Zone 5 | Master or Expert | Master `1002` phase 5 theme `255`; Expert `1003` phase 5 theme `256` |
 | Zone 6 | Expert | `1003` phase 6 theme `266` only |
+| Zone 1–4 bosses | Normal+ | one of the two per zone per run (50/50); per character |
 | Susanoo | Master or Expert | live Master phase-5 final (`boss_sueam`); Expert phase-6 config row (`boss_suea_s`) |
 | Take-Mikazuchi | Expert | `1003` phase 6 `Boss` room |
 | Izanami | Expert | `1003` phase 6 `FinalBoss` room |
@@ -550,27 +619,32 @@ seed may contain unreachable locations.
   character rather than offering them independently.
 * Shared bosses are a global region: any character's Expert run can check them; no per-character
   boss gate is needed.
-* Mind levels are a save-level ladder. One **Progressive Mind Upgrade** item has 6 copies; each
-  copy raises the effective cap by 5. The raw game level can rise to 30, but only
-  `min(rawLevel, 5 × copies)` is effective. The world should place the six copies before the
-  level checks it wants reachable; the levels themselves still require in-game level-ups.
+* Mind levels are a save-level ladder. One **Progressive Mind Upgrade** item has **10 copies**;
+  each copy raises the effective cap by 5. The raw game level can rise above 50 (the live table
+  has 91 rows), but only `min(rawLevel, 5 × copies, 50)` is effective. The world should place the
+  ten copies before the level checks it wants reachable; the levels themselves still require
+  in-game level-ups.
 * Tactics collected is a save-level collection of 297–298 valid tactics (298 in the offline
   dump, 297 live on 2026-11-25); the 10 thresholds (every
   15 tactics up to 150) are independent of characters and difficulty. The player collects them
   by selecting tactics in runs; no AP item gates the collection itself.
-* Mind crystals (future mode) are a save-level set; each crystal's item gates usability, not
-  the game's unlock action. The crystal unlock locations are gated by the pool list, not by a
-  character.
+* Zone-boss checks are per character: each requires a run with that character that finishes the
+  zone 1–4 boss room with the matching `BossId`. The pair in each zone is random per run (50/50),
+  so a character may need multiple runs to see both bosses. No AP item gates them.
+* Mind crystals are **V1**: the crystal item gates usability, and the 42 unlock locations are
+  shared/save-level. A crystal unlocked without its item is not usable; the location fires on the
+  first acquisition.
 
 ### 10.4 Accessibility model
 
-The V1 location set is **not** a subset of "10 per character": with the adopted model it is
-7 per character (6 zones + 1 clear) plus 3 shared bosses, 30 shared mind levels and 10 shared
-tactics thresholds. The world should not assume that all 10 per character are on one run, and
-should not require a V1 boss for a clear. Under `accessibility: full`, all 162 checks are
-assumed reachable; under `minimal`, the goal (3 distinct clears) is the only guaranteed path,
-and the remaining checks are optional. #38 owns the final spheres, `progression_balancing` and
-the difficulty-item ladder. The future crystal mode would add `N` more checks (162 + N).
+The V1 location set is **not** a subset of "10 per character": with the adopted model each
+character has 6 zones + 1 clear + **8 zone-boss checks**, plus the shared 3 zone-5/6 bosses, 50
+mind levels, 10 tactics thresholds and 42 crystal unlocks. The world should not assume that all
+of a character's checks are on one run, and should not require a boss for a clear. Under
+`accessibility: full`, all **360 game checks** (+ `bbee_start`) are assumed reachable; under
+`minimal`, the goal (3 distinct clears) is the only guaranteed path, and the remaining checks
+are optional. #38 owns the final spheres, `progression_balancing` and the difficulty-item
+ladder.
 
 ## 11. What is deliberately excluded from V1
 
@@ -578,14 +652,13 @@ the difficulty-item ladder. The future crystal mode would add `N` more checks (1
 |---|---|
 | Themes, difficulty variants, dungeon templates as separate locations | A zone is a depth level; the same depth on Normal/Master/Expert and either phase-3 branch is one location. |
 | Zone 7–10 / "10 depths per character" | The PC dungeons have `maxPhase` 4/5/6; the union is 6. The old 10-depth figure was pre-discovery. |
-| Ordinary phase bosses (Sweeper, NAN-FIRE BITE, Reki, Nine the Phantom, …) | Only the three named V1 bosses are in the whitelist; the phase bosses are content, not AP locations. |
+| Other phase bosses (Reki, Nine the Phantom, Floating Mind, Nan-01, the zone-5 bonus pool) | The **8 zone 1–4 bosses are V1** (Watcher, Sweeper, Sand Serpent, Tree of Origin, Defiling Eye, Arakune, Nan-Fire Bite, Oread); the remaining phase bosses are content, not AP locations. The 3 zone-5/6 bosses stay shared. |
 | Boss families (`BossId / 100`), stage variants, perfect/timeout finishes | Same boss, same location; the full `BossId` is the identity and the finish quality is metadata. |
 | Team/co-op Breed | V1 is individual only; `BattleBreedRun.SilentInstance` is individual-only (discovery 02/16). |
 | Explore, Boss Rush, Challenge, PvP, Dead Cell, ICEY mode, tutorial, story bosses | Different battle classes/modes; the `BattleBreed`/`BattleBreedRun` gate rejects them. Story stages can contain `boss_su`/`boss_mi` strings but not a Breed run. |
 | Achievements, tasks, music, avatars/skins, currency | Not run milestones; character economy is handled by the item/character issues, not locations. |
 | Potential lines | Items (discovery 11), not locations. |
 | Character unlocks | Items (discovery 03/05/23), not locations. |
-| Mind crystal unlock **locations** in V1 | **Items** gate usability; the unlock **locations** are the future “mind crystal sanity” mode (§14.3), not V1. |
 | Mind-level costs/resources | The level-up cost is in-game progression; the AP item is the progressive cap. Only the effective level milestones are locations. |
 | Traps and DeathLink | Effects, not locations (discoveries 12/13). |
 | Victory | AP goal (`SetGoalAchieved`) after 3 distinct clears, not a location (discovery 10). |
@@ -593,22 +666,23 @@ the difficulty-item ladder. The future crystal mode would add `N` more checks (1
 | DLC characters | Not excluded: locations are conditional on the pack; a missing pack blocks the seed (#21). |
 | ICEY / The Prisoner | Special actors; included if #23 includes them as randomizable characters; no separate location type. |
 
-**Tactics collected** is now part of V1 (§15). The remaining candidates (tactic series,
-hidden potential combos, bestiary, areas, challenge records, future modes, cosmetics) are
-evaluated in [`24a-additional-location-candidates.md`](24a-additional-location-candidates.md);
-they are not part of the 162-location V1 table.
+**Zone bosses** (§16) and **tactics collected** (§15) are part of V1. The **tactic-type used**
+family was removed from V1 and is documented in §17. The remaining candidates (per-tactic
+collection, hidden potential combos, bestiary, areas, challenge records, future modes, cosmetics)
+are evaluated in [`24a-additional-location-candidates.md`](24a-additional-location-candidates.md);
+they are not part of the **360-game-location** V1 table.
 
 ## 12. World impact and decisions
 
 ### 12.1 Counts
 
-| Model | Zones | Bosses | Clears | Mind levels | Tactics | Total |
-|---|---:|---:|---:|---:|---:|---:|
-| Shared bosses (adopted) | 102 | 3 | 17 | 30 | 10 | **162** |
-| Per-character bosses (rejected) | 102 | 51 | 17 | 30 | 10 | **210** |
+| Model | Zones | Shared bosses | Zone bosses | Clears | Mind levels | Tactics thresholds | Crystals | Game total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Shared zone-5/6 bosses (adopted) | 102 | 3 | 136 | 17 | 50 | 10 | 42 | **360** |
+| Per-character zone-5/6 bosses (rejected) | 102 | 51 | 136 | 17 | 50 | 10 | 42 | **408** |
 
-The future crystal mode adds `N` locations (one per PC-pool crystal), so the future total is
-**162 + N**. The exact `N` is data-driven and not frozen in this document.
+The seed adds the non-game `bbee_start` bootstrap: **361** for the adopted model. The
+per-character zone-5/6 boss alternative is rejected; it is shown only as a count reference.
 
 ### 12.2 Region-model hints for #38
 
@@ -618,20 +692,28 @@ The future crystal mode adds `N` locations (one per PC-pool crystal), so the fut
   access under #20's design).
 * Zones 5/6 and the Expert bosses need an Expert-access rule; do not hide them behind
   per-character heat unless #20 is not implemented.
-* A save-level **mind region** with the 30-level ladder; the six Progressive Mind Upgrade
-  copies gate the effective bands (levels 1–5, 6–10, …, 26–30). The future crystal mode adds a
-  crystal region with one location per pool crystal.
+* A save-level **mind region** with the 50-level ladder; the ten Progressive Mind Upgrade
+  copies gate the effective bands (levels 1–5, 6–10, …, 46–50).
+* A save-level **crystal region** with 42 unlock checks; the matching crystal item gates
+  usability. A character is not required.
 * A save-level **tactics region** with the 10 thresholds (every 15 tactics up to 150); the player
   reaches them by collecting distinct tactics in runs. No character or item gate is needed for
   the collection itself.
+* A **per-character zone-boss region** with 8 checks per character (2 bosses in each of zones
+  1–4); each requires a run with that character that finishes the matching boss room. The pair in
+  each zone is 50/50, so repeat runs are expected. This is separate from the shared zone-5/6
+  boss region.
+* The tactic-type region (7 checks per character) is documented in §17 but is not part of V1.
 * The victory event is `clearedActors >= 3`, not a location; it is checked after the third
   clear check.
 
-### 12.3 Decisions taken (2026-11-23)
+### 12.3 Decisions taken (2026-11-23, amended 2026-11-25)
 
-1. **Boss model:** **shared** — `bbee_boss_<BossId>`, 3 locations. The character/boss/clear set
-   is 122; with the 30 mind levels and 10 tactics checks V1 is **162**. The per-character
-   alternative (170 + 30 + 10 = 210) is rejected.
+1. **Boss model:** **shared** for the three zone-5/6 bosses — `bbee_boss_<BossId>`, 3 locations.
+   The zone 1–4 bosses are a separate **per-character** family: 17 × 8 = 136 locations
+   (`bbee_<actorId>_zoneboss_<BossId>`). With the 50 mind levels, 10 tactics checks, 136 zone
+   bosses and 42 crystal unlocks V1 is **360** game locations (361 with the bootstrap). The
+   per-character zone-5/6 boss alternative (408) is rejected.
 2. **Newbie clear:** the first-run `1000` clear **counts**. `tag=single` remains a possible
    world option, not the default.
 3. **Special actors:** ICEY and The Prisoner are **included**; the location table stays at 17
@@ -643,19 +725,23 @@ The future crystal mode adds `N` locations (one per PC-pool crystal), so the fut
 6. **Numeric ids / `slot_data`:** the world publishes the key→id map in `slot_data`; the plugin
    validates that every key it can emit is present and never guesses.
 7. **Disconnected checks:** queue and re-send on reconnect; the AP server dedupes.
-8. **Mind upgrades (V1):** 30 shared level locations, one **Progressive Mind Upgrade** item with
-   6 copies (5 levels each). The raw game level can rise to 30; the effective level is
-   `min(rawLevel, 5 × copies)` and gates the attrs/effects/slots. Level locations fire on the
-   effective level.
-9. **Mind crystals (V1 items, future locations):** a crystal unlocked in-game is not usable
-   (equip/effects/score) until its corresponding item is received. The per-crystal unlock
-   **locations** are the future “mind crystal sanity” mode, not V1.
+8. **Mind upgrades (V1):** **50** shared level locations, one **Progressive Mind Upgrade** item
+   with **10 copies** (5 levels each). The raw game level can rise above 50 (live table: 91
+   rows); the effective level is `min(rawLevel, 5 × copies, 50)` and gates the attrs/effects.
+   Level locations fire on the effective level.
+9. **Mind crystals (V1):** 42 crystal items **and** 42 per-crystal unlock locations. The item
+   gates usability; the location fires on first acquisition.
 10. **Crystal gating point:** gate use, not the game's unlock action; the game may show the
     crystal as unlocked but the mod must reject equip/effects until the item is received.
 11. **Tactics collected (V1):** 10 shared thresholds, one every 15 tactics up to 150 — 15, 30, 45,
     60, 75, 90, 105, 120, 135, 150. Count only valid `BlessConf` ids in `blessSelect`; adoption
     sends all thresholds `<= current` once; the bulk `UnlockBless` path is excluded/adopted, not
     fired as N events. No `all` threshold in V1.
+12. **Zone 1–4 boss checks (V1, 2026-11-25 review):** 17 characters × 8 bosses = 136 locations.
+    Each zone has a 50/50 pair: Watcher/Sweeper (1), Sand Serpent/Tree of Origin (2), Defiling
+    Eye/Arakune (3), Nan-Fire Bite/Oread (4). A check fires when that character's run finishes
+    the matching boss room; the game's boss records are global, so the check is live-edge only.
+    The tactic-type family (119 potential checks) was removed from V1 and is documented in §17.
 
 ### 12.4 Acceptance tests
 
@@ -678,10 +764,10 @@ The future crystal mode adds `N` locations (one per PC-pool crystal), so the fut
 14. Game mind level 10 with 1 item: effective 5; checks 1–5 only; attrs level 5; slots with
     `unlockLevel > 5` locked.
 15. Second Progressive Mind Upgrade: effective 10; checks 6–10 catch up once; attrs level 10.
-16. Game mind level 30 with 6 items: all 30 checks; reload adoption sends the 1..30 prefix once.
-17. Future crystal mode: unlock a crystal in-game without its item → not equippable and no
-    effect; receive the item → usable; the unlock location fires once. Pool mismatch
-    (missing/extra crystal) is logged/blocked per §14.3.
+16. Game mind level 50 with 10 items: all 50 checks; reload adoption sends the 1..50 prefix once.
+17. Mind crystal: unlock a crystal in-game without its item → not equippable and no effect;
+    receive the item → usable; the unlock location fires once. Pool mismatch (missing/extra
+    crystal) is logged/blocked per §14.3.
 18. Tactics: a new valid tactic crossing 15 sends `bbee_tactics_15`; a duplicate tactic does
     not change the count.
 19. Tactics adoption: a save with 50 valid tactics sends 15/30/45 once; a new tactic at 51
@@ -690,15 +776,22 @@ The future crystal mode adds `N` locations (one per PC-pool crystal), so the fut
     and invalid `BlessConf` rows do not count.
 21. Bulk `UnlockBless`: a collection filled in bulk is adopted as already-collected (no 298
     individual sends); the 10 thresholds are sent at most once.
-22. Mind clamp: a save with `consciousInfo.level = 32` and 0 copies adopts no mind checks; with
-    6 copies it adopts `1..30` and never `31/32`.
+22. Mind clamp: a save with `consciousInfo.level = 52` and 0 copies adopts no mind checks; with
+    10 copies it adopts `1..50` and never `51/52`.
 23. Live valid set: the tactics count is computed from `BlessConf.All.filter(!invalid)` at
     runtime; a build with 297 valid rows still sends only the fixed thresholds it crosses.
 24. Boss/clear adoption from the save: `bossRecordMap` keys are passed to `SceneStageBase.Get`
     as strings (never `parseInt`), `killedBosses`/`randomedBoss` do not create a check on their
     own, and `actorRecordMap` entries with `finishTimes == 0` do not adopt a clear.
 25. Adoption preview sums: the POC's 2026-11-25 save reports 4 adoptable (tactics) + 3
-    corroborated (1 boss + 2 clears) = 7 candidates, with 0 zones and 0 mind checks.
+    corroborated (1 boss + 2 clears) = 7 of the 162 game candidates that existed then; the
+    expanded zone-boss/crystal/mind checks were not covered by that POC.
+26. Zone boss: a run with character A finishes the zone-1 boss and the resolved `BossId` is
+    Watcher `350601` → `bbee_A_zoneboss_350601` fires once; a second run that rolls Sweeper
+    `355202` fires the other zone-1 check; repeat kills do not re-send.
+27. Zone-boss adoption: restore a run whose current zone-1 boss room is already finished →
+    the check is adopted once; after the run ends, the global `bossRecordMap` cannot prove which
+    character killed it, so no check is derived from the save.
 
 ## 13. Evidence index
 
@@ -715,12 +808,17 @@ The future crystal mode adds `N` locations (one per PC-pool crystal), so the fut
 
 The tactics count comes from a separate local extraction of the game's `data/xlsx/blessconf.ab`
 (335 rows, 298 valid: 37 `invalid`; 198 single-series + 100 dual-series; series 1–8 = 29/28/29/29/
-27/26/29/1). The same extraction of `taskconf.ab` (354 rows) did not expose
-`SelectMdiffrentBless` (type 99) in this build, so the 10 thresholds (every 15 tactics up to
-150) are project-chosen. Neither table dump is committed.
+27/26/29/1 in the offline dump). The live 2026-11-25 build is **336 rows / 39 invalid / 297
+valid**, with series 1–7 = 29/28/29/29/27/26/29 and **no valid Universal (8)** rows; dual-series
+tactics are 100. The 10 thresholds (every 15 tactics up to 150) are project-chosen; `TaskConf`
+(356 live rows) does not expose `SelectMdiffrentBless` (type 99) in this build. Neither table
+dump is committed.
 
-The live build returned **297** valid `BlessConf` rows (§15.7), one fewer than the extraction;
-re-extract before freezing any 298-based assertion.
+For the future tactic-type checks (not V1), `AchievementConf` has 7 live rows of type 91
+(`GetP0SeriesBlessGeP1`), one per series 1–7, with the series' valid count as the second param;
+`XlsxUtils.BlessesBySeries` maps only single-series tactics, while `AllBlessesBySeries` includes
+duals under their first series. The V1 rule counts any used tactic whose `series` array contains
+the type (duals toward both), per the 2026-11-25 owner decision.
 
 ### 13.1b Runtime adoption preview (POC, 2026-11-25)
 
@@ -745,6 +843,8 @@ in §15.7; the user confirmed the reported locations matched the save.
 | `ModelPlayer.ConsciousLevelUp`, `ChangeConsciousCrystal`, `GetTargetConsciousCrystal`, `GetNewConsciousCrystal`, `ModifyCrystalSlot`, `GetConsciousLevelAttr`, `GetConsciousCrystalEffects`, `CheckCrystalStatus`, `InitCrystalTask` | `server/model/player.js` |
 | `ConsciousLevelUp`, `ConsciousEquip`, `ConsciousGroup`, `ConsciousSlot`, `ConsciousUtil` | `window/conscious/*.js` |
 | `ModelPlayer.UpdateBlessRecord`, `GetSelectedBless`, `UnlockBless`, `CheckBlessSeriesAch`; `blessSelect`, `seriesBlessCount`; `BlessConf` | `server/model/player.js`, `gen/pbdef.js` |
+| `BattleBreed.UsedBlesses`, `MarkBlessUsed`, `IsBlessAlreadyUsed`; `blessUseCount`; `XlsxUtils.BlessesBySeries`, `MultiSeriesBlesses`, `AllBlessesBySeries`; `EBlessSeriesType` | `gameplay/battle/battlebase.js`, `server/module/xlsxutils.js`, `gen/pbdef.js` |
+| `AchievementConf` type 91 rows (`GetP0SeriesBlessGeP1`) | `gen/pbdef.js` |
 | `BlessCollection.CurCount`, `BlessTasks`, `validBlesses`, `RefreshProgress` | `window/blesscollection.js` |
 
 ### 13.3 Related discoveries and issues
@@ -767,14 +867,15 @@ in §15.7; the user confirmed the reported locations matched the save.
 
 The game calls this system **Conscious** (“mind” in the UI). It is **save-level, not
 per-character**: `ModelPlayer.consciousInfo.level` is one number for the whole profile, and
-`consciousCrystalPack.dict` is one crystal collection for the profile. The item-side contract
-(progressive item counts, crystal items, gating) was added to issue #23 on 2026-11-23.
+`consciousCrystalPack.dict` is one crystal collection for the profile. **Both** the mind-level
+part and the crystal part are V1 (2026-11-25 review): 50 mind levels, 10 progressive copies, 42
+crystal items and 42 crystal unlock locations.
 
 ### 14.1 The game model
 
 | Piece | Game state | Notes |
 |---|---|---|
-| Mind level | `ModelPlayer.consciousInfo.level`; `ConsciousLevelConf` rows `level`, `attr`, `cost`, `effects` | 30 levels (V1 decision; assert `ConsciousLevelConf.All.length == 30` at runtime); level 1 is the base (`ModelPlayer.Login` sets it when 0). The **saved value can exceed the table** (observed 32 on 2026-11-25), so reads must clamp to 30. `ConsciousLevelUp(target)` requires `target == level + 1`, costs `ConsciousLevelConf.Get(level).cost`, then sets the level. |
+| Mind level | `ModelPlayer.consciousInfo.level`; `ConsciousLevelConf` rows `level`, `attr`, `cost`, `effects` | **91 rows in the live build** (2026-11-25); V1 uses a **50-level policy cap** (`min(raw, 5 × copies, 50)`). Level 1 is the base (`ModelPlayer.Login` sets it when 0). The **saved value can exceed 50** (observed 32 on 2026-11-25), so reads must clamp to 50. `ConsciousLevelUp(target)` requires `target == level + 1`, costs `ConsciousLevelConf.Get(level).cost`, then sets the level. Crystal slots still unlock only at 5/10/15/20/25/30. |
 | Mind attrs | `ModelPlayer.GetConsciousLevelAttr()` returns `ConsciousLevelConf.Get(level).attr` | Applied to the run at `BreedDungeonEnter` / `ModelBreedDungeon` setup via `FesActorUtils.AddAttr`. |
 | Crystal collection | `ModelPlayerNewConsciousCrystalPack.consciousCrystalPack.dict[id]` → `STConsciousCrystal {id, level, timestamp, new}` | A crystal has levels 1..3; `ConsciousCrystalConf` has a row per `(id, level, platform)`. |
 | Crystal unlock | `GetTargetConsciousCrystal(id)` / `GetNewConsciousCrystal()` → `ChangeConsciousCrystal(id)` | `GetTargetConsciousCrystal` checks `ConsciousCrystalConf.Get(id, 1, platform).cost`, the crystal's task state, and the pool; `GetNewConsciousCrystal` spends fragments for a random unowned crystal from the pool. `ChangeConsciousCrystal` inserts the crystal at level 1. |
@@ -789,13 +890,13 @@ The client UI is `window/conscious/*` (`ConsciousLevelUp`, `ConsciousEquip`,
 
 ### 14.2 V1 mind-level locations and the progressive item
 
-**Locations (30, shared):**
+**Locations (50, shared):**
 
 ```
 bbee_mind_level_1
 bbee_mind_level_2
 ...
-bbee_mind_level_30
+bbee_mind_level_50
 ```
 
 Display name: `Mind Upgrade — Level <n>`. Trigger: the **effective** mind level reaches `n`.
@@ -805,24 +906,24 @@ Dedupe: `n`; adoption sends the effective prefix `1..effectiveLevel` once on log
 **Effective level:**
 
 ```
-effectiveMindLevel = min(consciousInfo.level, 5 × progressiveMindUpgradeItemsReceived, 30)
+effectiveMindLevel = min(consciousInfo.level, 5 × progressiveMindUpgradeItemsReceived, 50)
 ```
 
-The `30` clamp is required: the POC (2026-11-25) observed `consciousInfo.level = 32` on a real
-save, above the 30 `ConsciousLevelConf` rows. Without it, adoption would emit
-`bbee_mind_level_31/32`, which are not in the table.
+The `50` clamp is required: the live `ConsciousLevelConf` has **91** rows, but V1 only defines 50
+level locations. Without the clamp, adoption could emit `bbee_mind_level_51+`, which are not in
+the V1 table.
 
 `progressiveMindUpgradeItemsReceived` is the applied count from the #17 `bbee_ap` item ledger
-(the replay-safe count), not the raw `ReceivedItems` length and not a UI event counter. The
-same ledger supplies the crystal-item set for the usability gate.
+(the replay-safe count), not the raw `ReceivedItems` length and not a UI event counter. The same
+ledger supplies the crystal-item set for the usability gate.
 
 * 0 items → effective 0: no mind attrs, no mind effects, no mind-level checks.
 * 1 item → cap 5: levels 1–5 effective.
 * 2 items → cap 10: levels 1–10 effective.
 * …
-* 6 items → cap 30: all levels effective.
+* 10 items → cap 50: all V1 levels effective.
 
-The item is one AP item name, **Progressive Mind Upgrade**, with **6 copies** (one copy is one
+The item is one AP item name, **Progressive Mind Upgrade**, with **10 copies** (one copy is one
 progressive step). It is `useful`/progression-for-the-mind-checks, not required for the V1
 victory (3 character clears) unless #38 makes it a logic requirement. Receiving the item does
 not grant levels by itself: the player still levels the mind in-game; the item raises the
@@ -834,7 +935,8 @@ unless a progressive mind upgrade item is retrieved”.
 * `ModelPlayer.GetConsciousLevelAttr()` must return the attrs for
   `min(level, 5 × items)`; with 0 items it returns an empty list (no mind attrs).
 * `ConsciousCrystalSlotConf.unlockLevel` checks must use the effective level, not the raw
-  `consciousInfo.level`; a slot above the cap stays locked.
+  `consciousInfo.level`; a slot above the cap stays locked. (The six slots unlock at
+  5/10/15/20/25/30; levels 31–50 do not add slots.)
 * The UI should show the effective cap next to the raw level (e.g. `15 / AP cap 10`) so the
   player understands why a level is not applying.
 * The location watcher emits `mind_level_n` when `effectiveMindLevel` crosses `n`, in order.
@@ -844,14 +946,13 @@ unless a progressive mind upgrade item is retrieved”.
 * Adoption: if the save is already at level 20 and the player has 2 items (cap 10), send
   `1..10` once and ignore `11..20`; when a third item arrives, send `11..15` once, etc.
 * The save must be the per-AP-slot save from discovery 06. A shared game save across AP slots
-  would let a high mind level or an owned crystal adopt checks into another slot; save isolation
-  is the guard, not the AP state.
+  would let a high mind level adopt checks into another slot; save isolation is the guard, not
+  the AP state.
 
-### 14.3 Future “mind crystal sanity” mode (documentation only)
+### 14.3 Mind crystals (V1: 42 items + 42 locations)
 
-This mode is **not in V1**. It turns every mind/Conscious **crystal unlock** into its own
-location. The V1 item design still has one crystal item per crystal (to gate usability); the
-mode only adds the unlock checks.
+The 2026-11-25 review brought the crystal system into V1. There is one item and one unlock
+location per PC-pool crystal.
 
 **Location keys and names:**
 
@@ -866,7 +967,7 @@ of `crystalId` (`HasConsciousCrystal(id)` false → true) through
 `CheckCrystalStatus`. A crystal level-up (1→2→3) is **not** a new location; only the unlock is.
 Dedupe: `crystalId`; adoption sends every owned crystal once on login.
 
-**Items and usability (V1 item requirement):** one item per crystal,
+**Items and usability (V1 requirement):** one item per crystal,
 `bbee_item_mind_crystal_<crystalId>`. The game may unlock a crystal in-game (fragments, task,
 quest reward), but the crystal is **not usable** until the item is received:
 
@@ -879,35 +980,35 @@ quest reward), but the crystal is **not usable** until the item is received:
   implementation choice; the user requirement is **usability**, so the recommended gate is
   equip/effects, not the unlock action.
 
-**Pool sanity:** the PC pool is `Misc.consciousMisc.poolId`; the crystal list is
-`ConsciousCrystalPool` rows for that pool joined to `ConsciousCrystalConf` rows with the PC
-`platform`. The world and plugin must use the same frozen list:
+**Pool sanity:** the PC pool is `Misc.consciousMisc.poolId = 2`; the crystal list is 42
+`ConsciousCrystalPool` rows for that pool joined to `ConsciousCrystalConf` rows with
+`platform = 1`. The world and plugin use the same frozen list:
 
 * every pool crystal has exactly one `mind_crystal` location and one crystal item;
 * a save crystal outside the pool is logged and ignored (or blocked in strict mode);
 * a missing pool crystal is a table/version mismatch, not silently skipped;
 * a platform/pool change (mobile/console) is a separate table, not a merge.
 
-**Count:** `N` = size of the PC pool crystal set. It is data-driven and must be dumped from
-`ConsciousCrystalPool`/`ConsciousCrystalConf` before the mode is implemented; this document
-does not freeze `N`. The future total is `162 + N`.
+**Count:** the live PC pool is **42** crystals (`2..56` minus
+`1, 9, 11, 12, 19, 26, 27, 29, 30, 31, 32`); `ConsciousCrystalConf` has 53 PC ids × 3 levels and
+the 11 conf-only ids get no item/location. The 42 locations are included in the 360 game total.
+The data table is `docs/data/23-mind_crystals.csv`.
 
 ### 14.4 Open implementation questions for #23
 
-1. One **Progressive Mind Upgrade** item with 6 copies (recommended) vs six distinct items.
-2. Effective-cap gate (recommended; raw level may rise, effects/slots/locations are capped) vs
+1. One **Progressive Mind Upgrade** item with **10 copies** (recommended) vs ten distinct items.
+2. Effective-cap gate (recommended; raw level may rise, effects/locations are capped) vs
    hard-capping the level-up API at the cap.
-3. The exact PC `ConsciousCrystalPool` crystal list/count `N` and the localized names for the
-   future mode.
+3. The live PC pool is frozen at **42**; the 11 conf-only ids are excluded. The localized crystal
+   names are a runtime UI detail (`ConsciousCrystal_<id>`), not the AP item identity.
 4. Whether mind-level checks require the corresponding progressive item in world logic
    (`useful` vs `progression` for those checks); the victory goal does not require them.
 5. How to display the raw-vs-effective mind level in the AP UI and whether to block the
    in-game level-up at the cap.
-6. How to treat quest-reward crystals (`CheckCrystalStatus` grants them on login) and crystals
-   obtained before the AP item: equip/effects are gated, the unlock location (future mode) is
-   still sent once.
-7. Whether the future crystal mode is `accessibility: full` only or also usable with
-   `minimal`; the crystal checks are optional either way.
+6. Quest-reward crystals (`CheckCrystalStatus` grants them on login) and crystals obtained before
+   the AP item: equip/effects are gated, and the unlock location is still sent once.
+7. The 50 mind-level and 42 crystal checks are optional for the goal under `minimal`; under
+   `full` they are assumed reachable (the 10 mind copies gate the level checks).
 
 ## 15. Tactics collected (V1)
 
@@ -1035,7 +1136,7 @@ wrote the save, mutated a model or connected to a server.
 | `blessSelect` keys / valid collected | 73 / 73 (no invalid or quality-0 keys) |
 | Tactics thresholds crossed | `15`, `30`, `45`, `60` → 4 keys |
 | `bbee_ap` ledger | **absent** |
-| `consciousInfo.level` | **32** (above the 30-row `ConsciousLevelConf`) |
+| `consciousInfo.level` | **32** (above the V1 30 cap; the live table has 91 rows) |
 | Progressive mind copies / effective level | 0 / 0 → 0 mind keys |
 | `bossRecordMap` | 15 stage-key strings, 11 distinct `BossId`s |
 | V1 bosses corroborated | **1** (`503301` Susanoo, via `Stage05/boss_suea` and `Stage05/boss_sueam`) |
@@ -1044,19 +1145,18 @@ wrote the save, mutated a model or connected to a server.
 | `actorRecordMap` | 4 actors: `100301:2`, `100401:0`, `103401:2`, `103501:0` |
 | Clear keys corroborated | 2 (`bbee_100301_clear`, `bbee_103401_clear`) |
 | Zone keys | 0 (no per-zone save record) |
-| Candidates | 4 adoptable + 3 corroborated = 7 of 162 |
+| Candidates | 4 adoptable + 3 corroborated = 7 of the 162 game locations that existed then (before the 2026-11-25 expansions) |
 
 **Findings that change or sharpen the implementation rules:**
 
 1. **Tactics: count the live valid set.** 297 at runtime vs 298 in the dump. Fixed thresholds are
    unaffected, but adoption/watchers must not hard-code 298, and a threshold count check must be
    computed from `BlessConf.All`. The 15-step boundary is confirmed: 73 collected stops at 60.
-2. **Mind: clamp the prefix to 30.** `consciousInfo.level` was **32**, so the raw value can exceed
-   `ConsciousLevelConf` (30 rows). The effective value is
-   `min(raw, 5 × copies, 30)`; without the clamp, adoption would emit
-   `bbee_mind_level_31/32`, which do not exist. The tested save (32, ledger absent, 0 copies)
-   correctly adopted **no** mind checks, which validates the "no items → no mind effect" rule on
-   real data.
+2. **Mind: clamp the prefix to 50 (V1 cap).** `consciousInfo.level` was **32**, so the raw value
+   can exceed the old 30 policy; the live table has 91 rows. The current effective value is
+   `min(raw, 5 × copies, 50)`; without the clamp, adoption could emit levels above the V1 table.
+   The tested save (32, ledger absent, 0 copies) correctly adopted **no** mind checks, which
+   validates the "no items → no mind effect" rule on real data.
 3. **Bosses: the record map key is a stage-key string.** `bossRecordMap` /
    `dungeonBossRecordMap[dungeonId].map` are keyed by `Stage05/boss_suea`, not by an integer.
    `parseInt` + `SceneStageBase.Get` silently yields `NaN`. Pass the raw key and follow
@@ -1076,3 +1176,121 @@ wrote the save, mutated a model or connected to a server.
 `bbee_ap` ledger, a live tactics selection crossing a threshold, the `UnlockBless` path, and the
 Expert phase-6 records (`dungeonBossRecordMap` had 2 dungeon keys but no V1 boss). The POC's
 first run also showed the `NaN` boss-key bug above; the fixed build validated the resolution.
+
+## 16. Zone 1–4 boss locations (V1, 2026-11-25 review)
+
+Each of zones 1–4 has **two possible bosses**, chosen 50/50 per run. A character can therefore
+check up to 8 boss locations (4 zones × 2 bosses); the other 8 need repeat runs. The pair is the
+same content for every character; the location is **per character** because the check is bound to
+the run's `actorId`.
+
+### 16.1 The eight bosses
+
+| Zone | Boss | `BossId` | Stage key(s) | Other boss in the zone |
+|---:|---|---:|---|---|
+| 1 | Watcher | `350601` | `Stage01/boss_mountain` (`m_`/`s_`/`twin` variants) | Sweeper `355202` |
+| 1 | Sweeper | `355202` | `Stage01/boss_drill` (`m_`/`s_`/`twin` variants) | Watcher `350601` |
+| 2 | Sand Serpent | `353101` | `Stage03/boss_gss` / `113_bossgss` (resolves to `boss_gss`) | Tree of Origin `353001` |
+| 2 | Tree of Origin | `353001` | `Stage03/boss_bigtree` (`m_`/`s_`/`twin` variants) | Sand Serpent `353101` |
+| 3 | Defiling Eye | `351601` | `Stage02/boss_ar02` (`m_`/`s_`/`twin` variants) | Arakune `352101` |
+| 3 | Arakune | `352101` | `Stage02/boss_arboss2` (`m_`/`s_`/`twin` variants) | Defiling Eye `351601` |
+| 4 | Nan-Fire Bite | `356801` | `Stage04/boss_nanfire` (`m_`/`s_`/`twin` variants) | Oread `356201` |
+| 4 | Oread | `356201` | `Stage04/boss_ore` (`m_`/`s_`/`twin` variants) | Nan-Fire Bite `356801` |
+
+The pair per phase is in `BreedDungeonRoomConf` (`roomType = Boss`, `stageList` has the two
+candidates). The same content is used across Normal/Master/Expert; the `m_`/`s_` stage variants
+resolve to the same `BossId` through `SceneStageBase.RelatedSceneName` / the shared id. The wiki
+confirms the 50/50 pairs: Stage 1 Watcher/Sweeper, Stage 2 Sand Serpent/Tree of Origin, Stage 3
+Defiling Eye/Arakune, Stage 4 Nan-Fire Bite/Oread. The frozen table is
+[`docs/data/24-zone_bosses.csv`](../data/24-zone_bosses.csv).
+
+### 16.2 Location keys and trigger
+
+| Field | Value |
+|---|---|
+| Canonical key | `bbee_<actorId>_zoneboss_<BossId>` |
+| Display name | `<Character> — Zone <n>: <BossName>` |
+| Character | the run's `actorId` |
+| Trigger | the current room is `finished`, `roomType = Boss (6)`, `phaseIndex` is 1–4, and the resolved `BossId` is in the 8-boss whitelist; the `BossId` determines the zone (cross-check `phaseIndex`) |
+| Persistence | AP state per seed+slot + session set; the game's `bossRecordMap`/`dungeonBossRecordMap` are **global**, not per character |
+| Dedupe | `(actorId, BossId)`; a repeat kill or another difficulty is ignored |
+| Adoption | only while the run still exists: on restore, if the current zone's boss room is already finished, send once. After the run ends there is no per-character boss record, so the location is live-edge only |
+
+The 17 × 8 = **136** keys are included in the 360 game locations. Bosses encountered in the zone-5
+bonus pool (Floating Mind, Nan-01, previous-stage bosses) do **not** count; the trigger requires
+`phaseIndex` 1–4 and the zone's `Boss` room.
+
+### 16.3 Hook and pitfalls
+
+* Primary hook: `BattleBreedRun.prototype.RequestFinishStageData` post-await (and
+  `RequestSelectBlessReward` for the reward-gated last room). Read
+  `curPhaseInfo.rooms[curPhaseInfo.currentStageIndex - 1]`; require `room.finished`,
+  `room.roomType == 6`, and `curPhaseInfo.phaseIndex` 1–4.
+* Resolve `BossId` with `SceneStageBase.Get(room.stageIdx)`; **pass the raw stage-key string**,
+  never `parseInt` (the save maps are keyed by `Stage05/boss_suea`-style strings; discovery 24
+  §4.3 POC).
+* Keep the 8-id whitelist; do not treat every `Boss` room as a location (Reki, Nine, the zone-5
+  bonus pool and the twin/co-op variants are excluded by the mode/phase gate).
+* The game's `bossRecordMap` is global and cannot prove which character killed the boss. Do not
+  adopt per-character checks from it; only the live run's `actorId` + finished room is valid.
+* Repeat kills in later runs are ignored by `(actorId, BossId)`; a different difficulty is the
+  same location.
+* A failed/retried boss does not set `finished`; the successful kill is the first edge.
+
+## 17. Tactic-type checks (documented, not V1)
+
+> **Not part of V1** (owner review 2026-11-25: replaced by the zone-boss family in §16). Kept
+> here because the data and the design are reusable for a future version.
+
+A per-character check for “use 5 different tactics of the same type”. This would be separate from
+the save-level collection thresholds in §15: it is **run-level** and **character-bound**.
+
+### 17.1 The seven types
+
+The live `BlessConf` has 7 valid single-series types. `EBlessSeriesType` also defines
+`Universal = 8` and `Dual = 9`, but `Dual` is a property of dual-series rows, not a type, and the
+live table has **no valid Universal tactics**.
+
+| series | Type | Valid single-series tactics | Valid tactics including duals |
+|---:|---|---:|---:|
+| 1 | Fire | 29 | 56 |
+| 2 | Ice | 28 | 56 |
+| 3 | Electricity | 29 | 62 |
+| 4 | Toxin | 29 | 52 |
+| 5 | Umbra | 27 | 58 |
+| 6 | Light | 26 | 57 |
+| 7 | Blade | 29 | 56 |
+
+`BlessConf` rows have a `series` array: length 1 for single-series, length 2 for dual-series
+(the game's `BlessesBySeries` maps only singles; `AllBlessesBySeries` maps by the first series).
+The proposed rule counts **any** used tactic whose `series` contains the type, so a dual
+Fire/Blade tactic counts toward both Fire and Blade.
+
+### 17.2 Location keys and trigger (if implemented later)
+
+| Field | Value |
+|---|---|
+| Canonical key | `bbee_<actorId>_tactics_<series>`, series = 1..7 |
+| Display name | `<Character> — 5 <Type> Tactics` (Fire, Ice, …, Blade) |
+| Character | the run's `actorId` |
+| Trigger | in a single run, **5 distinct used tactics** whose `BlessConf.series` contains the type; `blessUseCount` (a map `tacticId → 1`) is set from `BattleBreed.UsedBlesses` at each room finish (and persisted in the dungeon's `actorInfo`) |
+| Persistence | AP state per seed+slot + session set; `blessUseCount` is run-state corroboration/adoption only |
+| Dedupe | `(actorId, series)`; a second run is ignored |
+| Adoption | only while the run still exists; after the run ends the per-run map is gone |
+
+The would-be total is 17 × 7 = **119** checks. The trigger is a **used** tactic (the game's
+`MarkBlessUsed`/`UsedBlesses`), not merely a selected reward.
+
+### 17.3 Hook and pitfalls
+
+* Primary hook: `BreedDungeonRoomFinish` / `ModelBreedDungeon.BreedDungeonRoomFinish` after the
+  request carries `blessUseCount`, or the `UpdateBuffInfo` boundary.
+* Fallback: a 1 Hz poll of `run.enterData.dungeon.actorInfo.blessUseCount` while
+  `BattleBreedRun.SilentInstance` exists.
+* The map is a set (`id → 1`); count distinct ids, not activations.
+* Duals count toward each series they contain, if the future mode keeps the owner decision.
+* Only individual Breed counts; team/co-op, Explore, Boss Rush, Challenge and other modes are
+  rejected by the mode gate.
+* The selected reward list (`selectedBlesses`) is **not** the source; use `blessUseCount`.
+* The run's `blessUseCount` is per run and cleared with the dungeon; do not adopt from
+  `dungeonInfo.record.blessSelect` (save-global collection, a different concept).
