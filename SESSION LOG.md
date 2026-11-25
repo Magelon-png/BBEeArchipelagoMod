@@ -11,6 +11,87 @@ Rules:
 
 ---
 
+## 2026-11-25 — Issue #44: measured sphere bands through the real AP generator
+
+### Decision: run Archipelago itself, not a hand-written fill model
+
+The issue asked for a simulation of the #38 region graph, and the owner pointed at the
+upstream Archipelago repository. A look-alike model would have measured the model's assumptions,
+not the generator's real behaviour. The harness therefore installs a *reference* BBEe world into
+a pinned Archipelago 0.6.8 checkout and runs `Generate.main` + `Main.main` with `--skip_output`,
+then reads `MultiWorld.get_spheres()`. The reference world lives in
+`tools/seed_simulation/bbee_world/`; it is not the production apworld, but it is the starting
+shape for it and reads the committed catalogs directly.
+
+### Decision: the measured bands replace the design targets, not the graph
+
+The hard assertions all pass: 1,200/1,200 generations, items == locations, `full` reaches every
+location with no stranded progression, and `minimal` always reaches the goal. The old *timing*
+targets do not: goal sphere 6–8 is reached by only 26% of `full` seeds. The graph/rules are not
+the cause; the goal needs 5 placed progression items out of a 360-location pool, and a solo AP
+fill has no progression balancing. `forced_max` changes zone 5/6 availability but not the goal
+median. The honest response is to publish measured bands (goal p50 11 / p90 16 / p95 18; all
+locations p95 26) and keep the graph. Pulling the goal earlier would need early-items/priority
+pacing, a separate design decision.
+
+### Discovery: `progression_balancing` is a no-op for a solo slot
+
+`Main.main` only calls `balance_multiworld_progression` when `multiworld.players > 1`, and
+`Fill.balance_multiworld_progression` only considers an item when `location.player !=
+item.player`. So PB 50 cannot move BBEe's own items inside its own world. In a real multiworld it
+can pull BBEe items that landed in other worlds earlier; the simulation is the conservative solo
+baseline. This also explains why the measured goal is later than a multiworld player might see.
+
+### Discovery: the catalog's `useful` mind/crystal families must be progression in the world
+
+`CollectionState.collect` only stores items whose classification contains `progression`, and
+`fill_restrictive` only protects advancement items. The Progressive Mind Upgrade and the 42 mind
+crystals gate their own locations, so `accessibility: full` cannot hold if they stay `useful`.
+The reference world classifies them `progression | useful`; the catalog labels do not change.
+This is a world contract for the production apworld, not a catalog rewrite.
+
+### Discovery: `can_reach` in entrance rules needs indirect conditions, or the fill is nondeterministic
+
+The first reference world implemented `post_first_run`/`post_clear`/`victory` as regions whose
+entrance rules called `state.can_reach(...)`. AP only retries blocked entrances for registered
+indirect conditions, so the fill depended on run order and set/object hashing: the same
+seed/config produced different spheres on the first and later generations in one process. Moving
+the milestones to ordinary event items (`Post First Run`, `Post Clear`, fed by every zone 1 /
+zone 4 region) and making victory a completion rule removed all `can_reach` calls from entrance
+rules. With `PYTHONHASHSEED=0` (the runner re-execs itself), two invocations now produce a
+byte-identical CSV. This is a reusable rule for the production world.
+
+### Discovery: the late tail is wide, not linear
+
+The early spheres are small (sphere 1 = 3; median 3–6 through sphere 7), but a single late
+sphere can contain 100+ optional checks once the 42 crystals, 10 mind copies and remaining
+characters are in play. The maximum is 32 check spheres at N=17. That is a #24 collection-tail
+shape, not an access-rule bug; if it becomes a pacing problem, the fix is fewer crystal/mind
+locations or priority placements, not a change to §3.
+
+### Notes on the harness
+
+N=15 excludes Rachel + Naoto (22 potential lines); N=13 excludes all four PC DLC packs. The
+`random` starting character is world-drawn from the entitled set, because AP's built-in
+`Choice` random would pick an unowned DLC actor. The starting character is a precollected event
+(code None) per discovery 37. `trap_percentage=0` + `death_link=false` keeps `full` reachability
+(10/10 spot check); no rule references a trap/filler/DeathLink item. The entitlement option is
+`include_collab_characters` (formerly `include_special_actors`), because ICEY and The Prisoner
+are collab characters, not a generic special bucket.
+
+Not run: multiworld PB/item links, a runtime playtest, the §8.3 mutation suite in AP, and the
+production world itself. The AP world implementation is the next deliverable; the reference
+world is the shape to reuse. The production breakdown is the epic
+[#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) with atomic issues #50–#65
+(skeleton, options, regions, item pool, locations, tests, mutations, difficulty, DLC, UT, docs,
+packaging, multiworld, `slot_data`, pacing, CI).
+
+Deliverables: [`tools/seed_simulation/README.md`](tools/seed_simulation/README.md),
+[`docs/data/38-seed_simulation.csv`](docs/data/38-seed_simulation.csv), and
+[`docs/discovery/38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md) §5.7.
+
+---
+
 ## 2026-11-25 — Issue #16: Co-op Breed verified; Team Breed belongs to V1.1
 
 ### Decision: verify Co-op now, defer Team instead of blocking the issue
@@ -97,7 +178,7 @@ regeneration; **world versions do not**: the installed apworld must match the se
 and UT only warns on a checksum mismatch. That is the honest limit of "universal".
 
 The world must publish every logic-affecting choice: `accessibility`, `difficulty_model`,
-`include_special_actors`, `dlc_owned`, the starting character, the entitled actors, and the
+`include_collab_characters`, `dlc_owned`, the starting character, the entitled actors, and the
 schema/world/catalog versions. The numeric `item_ids`/`location_ids` maps stay for the mod; UT uses
 the AP names from the world's datapackage and ignores the keys.
 
@@ -275,7 +356,7 @@ actually start a normal Breed run. That was the one fact the documentation could
 tables said they were grantable and the location model included them, but their run-entry behaviour
 was untested. A throwaway `BbEeUnlockAllPoc` granted all 17 actors, skipped the tutorial, opened the
 lobby, added all three modes and patched the pedestal gate. **The user tested both: ICEY and The
-Prisoner are usable in a Breed run.** `include_special_actors` therefore stays `true` and N stays
+Prisoner are usable in a Breed run.** `include_collab_characters` therefore stays `true` and N stays
 17 when every DLC pack is owned.
 
 ### Why the POC isolates saves
@@ -301,7 +382,7 @@ entitlement: those would confound the test and the game's DLC/run-entry check mu
 - **`dlc_owned`:** a player-facing YAML option. The player declares the DLC they own; the world
   excludes the rest. The mod still validates at connect (#21).
 - **DeathLink:** world option default `false`; supported, but not logic.
-- **ICEY/Prisoner:** **verified** — both start a normal Breed run. `include_special_actors`
+- **ICEY/Prisoner:** **verified** — both start a normal Breed run. `include_collab_characters`
   stays `true`; N=17 with all DLC.
 
 The POC lived outside the repository (`/tmp/opencode/BbEeUnlockAllPoc`) and was installed as
