@@ -195,6 +195,25 @@ Clearing depth 3 on Normal, Master or Expert is the **same** location. The same 
 newbie dungeon's depths and to the phase-3 theme branches. The difficulty (`EBreedDungeonMode`)
 and theme are metadata for support logs; only the selector `(actorId, phaseIndex)` matters.
 
+### 3.4 Zone-access gate (item-side, affects zone locations)
+
+Zone 1 is always open. Zones 2–6 require the shared progression items `Zone 2 Access` … `Zone 6
+Access` (discovery 23 §3.3). The gate is evaluated at the **phase transition**:
+
+* After finishing zone n, before entering zone n+1, check the AP ledger for the next zone's
+  access item. If present, continue normally; if absent, show a native message/dialog, ensure the
+  finished zone's check (and any boss/clear check already earned) has been emitted, then call
+  `BattleBreedRun.Quit(LoseQuit)` instead of entering the locked phase. The locked phase is never
+  loaded; the run ends with a loss, not a clear, and must not echo a DeathLink.
+* A restored run whose `currentPhase >= 2` has no matching access item ends at the next
+  `breedStageInit` (before the room starts). The save's `currentPhase` never grants a zone.
+* Zone 4 is the final phase on Normal, so a Normal clear does **not** need Zone 5 Access. Master
+  needs Zone 5; Expert needs Zones 5 and 6.
+* The zone location for the **finished** zone is still sent; the locked zone contributes no
+  location, boss or loot.
+* A receipt received during the transition race is resolved by the main-thread order: the gate
+  checks the ledger at the transition, so the item must be applied before the transition event.
+
 ## 4. Boss locations (3 shared, adopted)
 
 ### 4.1 The three V1 bosses
@@ -496,6 +515,7 @@ effect or crystal use solely because the save has it.
 | Reward pending on the last room | send after reward | boss already sent | send after reward | `RequestSelectBlessReward` path |
 | Death mid-phase | no check | boss if its room was finished | no clear | `finished` stays false |
 | Manual quit | no check | boss if its room was finished | no clear | `MenuQuit` is not a clear |
+| Next zone locked | finished zone check sent | boss of finished zone only | forced loss, no clear | missing `Zone N Access`; `Quit(LoseQuit)` at the transition; locked phase never loads |
 | Restore with a finished phase/boss room | adopt once if absent | adopt once if absent | adopt once if final phase finished | baseline + AP state |
 | Alt-F4 after the last room before the reward | possibly lost | already sent | not yet a clear | adoption on next load if the phase is still current and finished |
 | Reconnect after checks | no resend | no resend | no resend | `AllLocationsChecked` + session set |
@@ -572,14 +592,14 @@ the game's localized names or the Chinese config names in keys.
 
 | Location | Minimum difficulty | Notes |
 |---|---|---|
-| Zones 1–4 | Normal | Newbie `1000` or single `1001`; first run is `1000` until `stdTryTimes >= 1` |
-| Zone 5 | Master or Expert | Master `1002` phase 5 theme `255`; Expert `1003` phase 5 theme `256` |
-| Zone 6 | Expert | `1003` phase 6 theme `266` only |
+| Zones 1–4 | Normal | Newbie `1000` or single `1001`; first run is `1000` until `stdTryTimes >= 1`; Zones 2–4 require their access items |
+| Zone 5 | Master or Expert | Master `1002` phase 5 theme `255`; Expert `1003` phase 5 theme `256`; requires Zone 5 Access |
+| Zone 6 | Expert | `1003` phase 6 theme `266` only; requires Zones 5–6 Access |
 | Zone 1–4 bosses | Normal+ | one of the two per zone per run (50/50); per character |
 | Susanoo | Master or Expert | live Master phase-5 final (`boss_sueam`); Expert phase-6 config row (`boss_suea_s`) |
 | Take-Mikazuchi | Expert | `1003` phase 6 `Boss` room |
 | Izanami | Expert | `1003` phase 6 `FinalBoss` room |
-| Clear | any individual Breed | the clear signal does not require a V1 boss |
+| Clear | any individual Breed | Normal clear ends at zone 4 and does not need Zone 5 Access; the clear signal does not require a V1 boss |
 
 A single **Expert** run per character can award zones 1–6, the clear, and the Expert phase-6
 boss rooms that the run's layout actually contains (the table dump has Take-Mikazuchi and
@@ -616,7 +636,9 @@ seed may contain unreachable locations.
   survivability. The location set itself does not depend on them.
 * A run is a **linear phase sequence**, not a free zone select: to reach zone n, the player must
   complete phases 1..n-1 in the same run. The region model should chain the six zones per
-  character rather than offering them independently.
+  character rather than offering them independently, and gate each step on `Zone n Access`.
+* Zones 2–6 require the corresponding **shared zone-access item** (discovery 23 §3.3). If the
+  next zone is locked, the run ends at the transition with a forced loss; it is not a clear.
 * Shared bosses are a global region: any character's Expert run can check them; no per-character
   boss gate is needed.
 * Mind levels are a save-level ladder. One **Progressive Mind Upgrade** item has **10 copies**;
@@ -624,6 +646,8 @@ seed may contain unreachable locations.
   has 91 rows), but only `min(rawLevel, 5 × copies, 50)` is effective. The world should place the
   ten copies before the level checks it wants reachable; the levels themselves still require
   in-game level-ups.
+* Zone 2–6 Access are shared progression items; a receipt unlocks the zone for every character.
+  The run gate is at the phase transition; a locked transition force-ends the run.
 * Tactics collected is a save-level collection of 297–298 valid tactics (298 in the offline
   dump, 297 live on 2026-11-25); the 10 thresholds (every
   15 tactics up to 150) are independent of characters and difficulty. The player collects them
@@ -722,8 +746,9 @@ per-character zone-5/6 boss alternative is rejected; it is shown only as a count
    `boss_suea_s` row is an alternate. Do not require a specific phase.
 5. **Boss semantics:** any whitelisted boss room counts (Take-Mikazuchi is a `Boss` room), not
    only `FinalBoss`.
-6. **Numeric ids / `slot_data`:** the world publishes the key→id map in `slot_data`; the plugin
-   validates that every key it can emit is present and never guesses.
+6. **Numeric ids / `slot_data`:** the world publishes `slot_data.location_ids` (numeric id →
+   key, range 6300000–6400000); the plugin reverses it, validates every key it can emit and
+   never guesses.
 7. **Disconnected checks:** queue and re-send on reconnect; the AP server dedupes.
 8. **Mind upgrades (V1):** **50** shared level locations, one **Progressive Mind Upgrade** item
    with **10 copies** (5 levels each). The raw game level can rise above 50 (live table: 91
@@ -737,7 +762,11 @@ per-character zone-5/6 boss alternative is rejected; it is shown only as a count
     60, 75, 90, 105, 120, 135, 150. Count only valid `BlessConf` ids in `blessSelect`; adoption
     sends all thresholds `<= current` once; the bulk `UnlockBless` path is excluded/adopted, not
     fired as N events. No `all` threshold in V1.
-12. **Zone 1–4 boss checks (V1, 2026-11-25 review):** 17 characters × 8 bosses = 136 locations.
+12. **Zone access (V1, 2026-11-25 review):** 5 shared progression items, `Zone 2 Access` …
+    `Zone 6 Access`. Zone 1 is free. A run that would enter a zone without its item ends at the
+    transition with a forced loss; a restored run in a locked zone ends at the next stage init.
+    A Normal clear needs Zone 2–4 Access; 5–6 are for Master/Expert.
+13. **Zone 1–4 boss checks (V1, 2026-11-25 review):** 17 characters × 8 bosses = 136 locations.
     Each zone has a 50/50 pair: Watcher/Sweeper (1), Sand Serpent/Tree of Origin (2), Defiling
     Eye/Arakune (3), Nan-Fire Bite/Oread (4). A check fires when that character's run finishes
     the matching boss room; the game's boss records are global, so the check is live-edge only.
@@ -745,54 +774,58 @@ per-character zone-5/6 boss alternative is rejected; it is shown only as a count
 
 ### 12.4 Acceptance tests
 
-1. Normal run with character A: zones 1–4 + clear; no V1 boss checks.
-2. Master run with A: zone 5; Susanoo check; no zone 6.
-3. Expert run with A: zones 1–6; the Expert phase-6 boss checks the layout contains
+1. Normal run with character A and Zones 2–4 Access: zones 1–4 + clear; no V1 boss checks.
+2. Master run with A and Zone 5 Access: zone 5; Susanoo check; no zone 6.
+3. Expert run with A and Zones 5–6 Access: zones 1–6; the Expert phase-6 boss checks the layout contains
    (Take-Mikazuchi and Izanami in the table-dump layout); clear; exactly one each.
-4. Re-run any of the above: zero duplicate checks.
-5. Death mid-run: no clear; already-finished zones/bosses still checked.
-6. Manual quit: no clear.
-7. Restore after the final reward: clear adopted once; no duplicate.
-8. Reconnect after checks: `AllLocationsChecked` prevents re-send; queued checks sent.
-9. Different character: shared bosses are not re-sent; that character's zones/clear are new.
-10. Three distinct clears: victory after the third clear, clear location first, no duplicate
+4. Zone access: finish zone 1 without Zone 2 Access → zone-1 check sent, then forced loss at
+   the transition; no zone-2 room, no clear. Receive Zone 2 Access → the next run enters zone 2.
+   Repeat 3–6; a Normal run ends at zone 4 without needing Zone 5.
+5. Zone access restore: restore a run in zone 3 without Zone 3 Access → forced loss at the next
+   stage init; the save does not grant the zone.
+6. Re-run any of the above: zero duplicate checks.
+7. Death mid-run: no clear; already-finished zones/bosses still checked.
+8. Manual quit: no clear.
+9. Restore after the final reward: clear adopted once; no duplicate.
+10. Reconnect after checks: `AllLocationsChecked` prevents re-send; queued checks sent.
+11. Different character: shared bosses are not re-sent; that character's zones/clear are new.
+12. Three distinct clears: victory after the third clear, clear location first, no duplicate
     `SetGoalAchieved`.
-11. Disconnect during a check: queued, sent on reconnect, no duplicate.
-12. Fresh save with 0 Progressive Mind Upgrades: effective mind level 0; no mind attrs/effects,
+13. Disconnect during a check: queued, sent on reconnect, no duplicate.
+14. Fresh save with 0 Progressive Mind Upgrades: effective mind level 0; no mind attrs/effects,
     no mind level checks.
-13. First Progressive Mind Upgrade + game mind level 3: effective 3; checks 1–3; attrs level 3.
-14. Game mind level 10 with 1 item: effective 5; checks 1–5 only; attrs level 5; slots with
+15. First Progressive Mind Upgrade + game mind level 3: effective 3; checks 1–3; attrs level 3.
+16. Game mind level 10 with 1 item: effective 5; checks 1–5 only; attrs level 5; slots with
     `unlockLevel > 5` locked.
-15. Second Progressive Mind Upgrade: effective 10; checks 6–10 catch up once; attrs level 10.
-16. Game mind level 50 with 10 items: all 50 checks; reload adoption sends the 1..50 prefix once.
-17. Mind crystal: unlock a crystal in-game without its item → not equippable and no effect;
+17. Second Progressive Mind Upgrade: effective 10; checks 6–10 catch up once; attrs level 10.
+18. Game mind level 50 with 10 items: all 50 checks; reload adoption sends the 1..50 prefix once.
+19. Mind crystal: unlock a crystal in-game without its item → not equippable and no effect;
     receive the item → usable; the unlock location fires once. Pool mismatch (missing/extra
     crystal) is logged/blocked per §14.3.
-18. Tactics: a new valid tactic crossing 15 sends `bbee_tactics_15`; a duplicate tactic does
+20. Tactics: a new valid tactic crossing 15 sends `bbee_tactics_15`; a duplicate tactic does
     not change the count.
-19. Tactics adoption: a save with 50 valid tactics sends 15/30/45 once; a new tactic at 51
+21. Tactics adoption: a save with 50 valid tactics sends 15/30/45 once; a new tactic at 51
     sends nothing until 60.
-20. Tactics cap: reaching 150 valid tactics sends `bbee_tactics_150`; no check fires above 150
+22. Tactics cap: reaching 150 valid tactics sends `bbee_tactics_150`; no check fires above 150
     and invalid `BlessConf` rows do not count.
-21. Bulk `UnlockBless`: a collection filled in bulk is adopted as already-collected (no 298
+23. Bulk `UnlockBless`: a collection filled in bulk is adopted as already-collected (no 298
     individual sends); the 10 thresholds are sent at most once.
-22. Mind clamp: a save with `consciousInfo.level = 52` and 0 copies adopts no mind checks; with
+24. Mind clamp: a save with `consciousInfo.level = 52` and 0 copies adopts no mind checks; with
     10 copies it adopts `1..50` and never `51/52`.
-23. Live valid set: the tactics count is computed from `BlessConf.All.filter(!invalid)` at
+25. Live valid set: the tactics count is computed from `BlessConf.All.filter(!invalid)` at
     runtime; a build with 297 valid rows still sends only the fixed thresholds it crosses.
-24. Boss/clear adoption from the save: `bossRecordMap` keys are passed to `SceneStageBase.Get`
+26. Boss/clear adoption from the save: `bossRecordMap` keys are passed to `SceneStageBase.Get`
     as strings (never `parseInt`), `killedBosses`/`randomedBoss` do not create a check on their
     own, and `actorRecordMap` entries with `finishTimes == 0` do not adopt a clear.
-25. Adoption preview sums: the POC's 2026-11-25 save reports 4 adoptable (tactics) + 3
+27. Adoption preview sums: the POC's 2026-11-25 save reports 4 adoptable (tactics) + 3
     corroborated (1 boss + 2 clears) = 7 of the 162 game candidates that existed then; the
     expanded zone-boss/crystal/mind checks were not covered by that POC.
-26. Zone boss: a run with character A finishes the zone-1 boss and the resolved `BossId` is
+28. Zone boss: a run with character A finishes the zone-1 boss and the resolved `BossId` is
     Watcher `350601` → `bbee_A_zoneboss_350601` fires once; a second run that rolls Sweeper
     `355202` fires the other zone-1 check; repeat kills do not re-send.
-27. Zone-boss adoption: restore a run whose current zone-1 boss room is already finished →
+29. Zone-boss adoption: restore a run whose current zone-1 boss room is already finished →
     the check is adopted once; after the run ends, the global `bossRecordMap` cannot prove which
     character killed it, so no check is derived from the save.
-
 ## 13. Evidence index
 
 ### 13.1 Local runtime table dump (not committed)
