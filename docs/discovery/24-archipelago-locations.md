@@ -113,8 +113,8 @@ Rachel `100401`, Hazama `101401`, Bullet `102201` and Naoto `103101`; ICEY `1037
 Prisoner `103801` are `special` actors with their own content/mode. DLC ownership is a
 **connect-time gate** (discovery 21), not a reason to drop locations from the seed. The two
 special actors **are included** in the 17-character location set (owner decision,
-2026-11-23); #23 decides whether they are randomized items, but the location table is complete.
-Their zones/clear follow the same pattern.
+2026-11-23) and were **verified to start a normal Breed run** (2026-11-25); #23 keeps them as
+randomized items. Their zones/clear follow the same pattern.
 
 | actorId | Character | Canonical keys (zones + clear) |
 |---|---|---|
@@ -741,8 +741,9 @@ character is configuration (`slot_data.starting_character`), not a location.
    per-character zone-5/6 boss alternative (408) is rejected.
 2. **Newbie clear:** the first-run `1000` clear **counts**. `tag=single` remains a possible
    world option, not the default.
-3. **Special actors:** ICEY and The Prisoner are **included**; the location table stays at 17
-   characters. #23 decides whether they are randomized items.
+3. **Special actors:** ICEY and The Prisoner are **included and verified** to start a normal
+   Breed run (2026-11-25); the location table stays at 17 characters and #23 keeps them as
+   randomized items.
 4. **Susanoo phase:** the Master phase-5 kill is the primary source; the Expert phase-6
    `boss_suea_s` row is an alternate. Do not require a specific phase.
 5. **Boss semantics:** any whitelisted boss room counts (Take-Mikazuchi is a `Boss` room), not

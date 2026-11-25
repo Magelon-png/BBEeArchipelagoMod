@@ -199,10 +199,9 @@ blocked, and the `BaseActor` firewall stays in place.
   starting-character draw**. Otherwise the seed is unplayable. If a DLC actor is
   excluded, its 6-zone + clear locations must be excluded from the location list (or declared
   unreachable); leaving them in a `full`-accessibility seed makes the seed uncompletable.
-* Special actors: they are grantable like any actor (discovery 03 §5.5). Whether ICEY/The
-  Prisoner can actually start a **normal Breed** run is an acceptance test (§13); if they cannot,
-  they must be removed from both the item pool and the location table and V1 drops to 15
-  characters.
+* Special actors: they are grantable like any actor (discovery 03 §5.5). The 2026-11-25
+  `BbEeUnlockAllPoc` test confirmed that ICEY and The Prisoner can start a **normal Breed** run,
+  so both stay in the item pool and the location table; N stays 17 when every DLC pack is owned.
 
 ### 3.2 The starting character (owner decision, 2026-11-25)
 
@@ -223,9 +222,9 @@ the player.
 #### 3.2.1 World: selection, publication, logic
 
 1. **Entitled set.** Start from `BaseActorConf` (17) and drop every actor whose DLC/content tag is
-   not owned (`dlc_owned` in the YAML, checked against `SdkManager.IsDlcInstalled`). Drop the
-   `special` actors if they cannot start a Breed run (§13). Call the result **N**; with every DLC
-   pack and both specials usable, N = 17.
+   not owned (`dlc_owned` in the YAML, checked against `SdkManager.IsDlcInstalled`). **Keep** the
+   `special` actors: ICEY and The Prisoner were verified to start a normal Breed run on
+   2026-11-25. Call the result **N**; with every DLC pack N = 17.
 2. **Selection.** Draw the starting actor from those N with a **per-slot RNG** derived only from
    (seed, player slot) — `multiworld.per_slot_randoms[player]` when available, otherwise
    `random.Random((seed, slot))`. Never use the shared multiworld RNG, a shuffle of the pool, or
@@ -852,8 +851,8 @@ location counts are recorded here and in `docs/V1 milestones.md`.
    50 checks, or mark them out of logic.
 4. **Trap severity caps:** confirm S1–S3 / S1–S2 / S1–S2 for short/zone/run, or expose an option.
 5. **Filler effects:** confirm the EP amount (100) and heal (50% max HP); both are run-scoped and buffered outside a run.
-6. **Special actors in Breed:** verify ICEY/The Prisoner can start a normal Breed run; if not,
-   drop them from items and the location table (15 characters).
+6. **Special actors in Breed:** **verified 2026-11-25** — both ICEY/The Prisoner start a normal
+   Breed run, so they stay in items and the location table.
 7. **DLC ownership:** define the YAML `dlc_owned` list and the exclusion/block rule; the starting
    character must never be an unowned DLC actor.
 8. **`starting_character` option:** `random` (default) or a fixed entitled actor id. Confirm the
@@ -914,9 +913,10 @@ location counts are recorded here and in `docs/V1 milestones.md`.
 
 ### 15.4 Not verified
 
-The per-slot starting-character draw and the precollected-item logic end-to-end, the ICEY/Prisoner
-Breed entry, the trap tier expiry across a real phase transition and run end, the filler grants
-at the room boundary, a live all-171-line potential seed, the zone-access forced-loss gate and
-restore behavior, the per-character zone-boss detection, the 42 crystal unlock locations, and the
-world-side generation with `itempool == locations`. These are implementation/acceptance items
-(§13) or world tasks (§14), not table gaps.
+The per-slot starting-character draw and the precollected-item logic end-to-end, the trap tier
+expiry across a real phase transition and run end, the filler grants at the room boundary, a live
+all-171-line potential seed, the zone-access forced-loss gate and restore behavior, the
+per-character zone-boss detection, the 42 crystal unlock locations, and the world-side generation
+with `itempool == locations`. These are implementation/acceptance items (§13) or world tasks
+(§14), not table gaps. The **ICEY/Prisoner Breed entry was verified on 2026-11-25** (both usable in
+a Normal run).

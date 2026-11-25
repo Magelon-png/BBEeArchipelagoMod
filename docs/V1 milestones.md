@@ -10,7 +10,10 @@ Those are the milestones for the first version of the plugin.
   the guarantee is independence, not uniqueness. The 2026-11-25 Bootstrap Character item /
   `bbee_start` location design was rejected — see discovery 23 §3.2; supersedes discovery 05
 - Character sanity (DLC characters only when the pack is owned; missing
-  packs block the seed at connect — see discovery 21)
+  packs block the seed at connect — see discovery 21). DLC ownership is declared by the player in
+  the YAML `dlc_owned` option.
+- Special actors (ICEY `103701`, The Prisoner `103801`): **included and verified** to start a
+  normal Breed run (2026-11-25). N stays 17 when every DLC pack is owned.
 - Zone access: 5 shared progression items (`Zone 2 Access` … `Zone 6 Access`). Zone 1 is always
   open. Without the matching item, a Breed run ends at the transition into that zone with a
   forced loss; a restored run in a locked zone ends at the next stage init. See discovery 23 §3.3
@@ -26,6 +29,8 @@ Those are the milestones for the first version of the plugin.
 - Tactics collected: 10 shared threshold locations, one every 15 tactics up to 150 (`15`, `30`,
   `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150`; 298 valid in the offline dump, **297 live**,
   no `all` check) — see discovery 24 §15
+- Crystal/mind economy: reachable in practice; currency-granting useful/filler items (a #23
+  follow-up) may help. They never gate a check.
 - Zone bosses: 17 characters × 8 bosses (2 possible bosses in each of zones 1–4: Watcher/
   Sweeper, Sand Serpent/Tree of Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread) = **136
   per-character locations**. Each zone is a 50/50 pair per run; a check fires when that
@@ -36,6 +41,11 @@ Those are the milestones for the first version of the plugin.
   levels + 10 tactics thresholds + 42 crystal unlocks = **360 locations**; the seed total is also
   **360** (no bootstrap location: the starting character is `slot_data`, not a check); see
   discovery 24 and discovery 23 §1
+- Region graph / logic: one region per `(character, zone)` plus shared boss/mind/crystal/tactics
+  regions; the character item gates `Zone 1`, shared `Zone n Access` gates each step, and
+  Master/Expert use the #20 `forced_max` model or the native-heat proxies. Goal: 3 distinct clears
+  with `Zone 2/3/4 Access`. `accessibility` defaults to `minimal` until #20, then `full`; see
+  [`docs/discovery/38-archipelago-regions.md`](discovery/38-archipelago-regions.md)
 - Tactic-type checks (use 5 different tactics of a type) are **documented but not V1**; see
   discovery 24 §17
 - Victory condition (Run clear with 3 characters)
@@ -54,6 +64,6 @@ Those are the milestones for the first version of the plugin.
 - Location ids: every location has a **stable numeric AP location id** in the separate
   `6300000–6400000` range (catalog `docs/data/24-location_catalog.csv`). The world publishes
   `slot_data.location_ids`; the plugin sends the numeric id — see discovery 24 §6.2
-- Deathlink enabled
+- DeathLink supported (world option `death_link` defaults to `false`)
 - Traps enabled
 - UI => in-game
