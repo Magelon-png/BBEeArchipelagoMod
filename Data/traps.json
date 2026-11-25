@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "debuffPool": 1,
+  "source": "BreedDungeonSanBuffLevelConf pool 1 (individual Breed run debuffs)",
+  "notes": "Embedded default. Override with BepInEx/config/BbEeArchipelagoMod/traps.json. The world owns item names/weights; this file owns the game buff ids.",
+  "traps": [
+    {
+      "id": "mp_drought",
+      "display": "MP Recovery Down",
+      "severity": 1,
+      "message": "Trap: MP recovery is reduced for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8002, "rooms": 3 }]
+    },
+    {
+      "id": "enemy_vigor",
+      "display": "Enemy HP Up",
+      "severity": 1,
+      "message": "Trap: standard enemies have more HP for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8003, "rooms": 3 }]
+    },
+    {
+      "id": "afterlife_bomb",
+      "display": "Afterlife Bomb",
+      "severity": 2,
+      "message": "Trap: enemies may explode on death for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8009, "rooms": 2 }]
+    },
+    {
+      "id": "enemy_armor",
+      "display": "Extra Armor",
+      "severity": 2,
+      "message": "Trap: standard enemies gain armor for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8015, "rooms": 2 }]
+    },
+    {
+      "id": "tele_hunter",
+      "display": "Tele-Hunter",
+      "severity": 1,
+      "message": "Trap: enemies teleport to you for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8020, "rooms": 2 }]
+    },
+    {
+      "id": "skill_damage_down",
+      "display": "Skill DMG Down",
+      "severity": 2,
+      "message": "Trap: skill damage is reduced for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8024, "rooms": 2 }]
+    },
+    {
+      "id": "attack_damage_down",
+      "display": "Attack DMG Down",
+      "severity": 2,
+      "message": "Trap: attack damage is reduced for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8025, "rooms": 2 }]
+    },
+    {
+      "id": "glass_frame",
+      "display": "More Damage Taken",
+      "severity": 3,
+      "message": "Trap: you take more damage for {rooms} room.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8027, "rooms": 1 }]
+    },
+    {
+      "id": "legacy_recovery_down",
+      "display": "Legacy Recovery Down",
+      "severity": 1,
+      "message": "Trap: Legacy cooldown is longer for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8031, "rooms": 3 }]
+    },
+    {
+      "id": "chance_high_hp",
+      "display": "Chance High HP",
+      "severity": 1,
+      "message": "Trap: some enemies gain extra HP for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8038, "rooms": 3 }]
+    },
+    {
+      "id": "intermittent_thunder",
+      "display": "Intermittent Thunder",
+      "severity": 2,
+      "message": "Trap: periodic lightning strikes for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8039, "rooms": 2 }]
+    },
+    {
+      "id": "intermittent_butterflies",
+      "display": "Intermittent Butterflies",
+      "severity": 1,
+      "message": "Trap: butterflies attack periodically for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8040, "rooms": 3 }]
+    },
+    {
+      "id": "mixture_less_effective",
+      "display": "Mixture Less Effective",
+      "severity": 2,
+      "message": "Trap: HP mixtures heal less for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8053, "rooms": 2 }]
+    },
+    {
+      "id": "fewer_rewards",
+      "display": "Fewer Rewards",
+      "severity": 1,
+      "message": "Trap: Exchange Points rewards are reduced for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8055, "rooms": 3 }]
+    },
+    {
+      "id": "killstreak_damage_down",
+      "display": "Killstreak DMG Down",
+      "severity": 1,
+      "message": "Trap: low killstreak reduces damage for {rooms} rooms.",
+      "effects": [{ "kind": "san_debuff", "buffId": 8057, "rooms": 2 }]
+    }
+  ]
+}
