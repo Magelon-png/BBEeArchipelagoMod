@@ -46,6 +46,14 @@ Those are the milestones for the first version of the plugin.
   Master/Expert use the #20 `forced_max` model or the native-heat proxies. Goal: 3 distinct clears
   with `Zone 2/3/4 Access`. `accessibility` defaults to `minimal` until #20, then `full`; see
   [`docs/discovery/38-archipelago-regions.md`](discovery/38-archipelago-regions.md)
+- Difficulty: **Normal and Master are complete from the start**; Master uses a fixed 50-heat
+  budget. Heat training is forced to max, the mode defaults to Expert, and Expert uses the
+  progressive Heat Regulator budget. A clear happens at the mode's final phase (Normal zone 4,
+  Master 5, Expert 6); keeping all modes available preserves the 3-clear goal. No difficulty
+  items in the V1 pool; the 10-copy Expert regulator ladder (cap 100→0) is specified for V1.1.
+  Within a budget the player may redistribute the heat across options (total in
+  `[preset, cap]`); it never gates a location — see
+  [`docs/discovery/20-difficulty-model.md`](discovery/20-difficulty-model.md)
 - Tactic-type checks (use 5 different tactics of a type) are **documented but not V1**; see
   discovery 24 §17
 - Victory condition (Run clear with 3 characters)
@@ -54,7 +62,8 @@ Those are the milestones for the first version of the plugin.
   15 pool-1 debuffs, 61 copies by default) and Exchange Points/Repair Kit filler (55 copies by
   default, buffered when received outside a Breed run); the placed pool is exactly 360 items for
   360 locations, plus one precollected starting-character item that is never placed — see
-  discovery 23
+  discovery 23. There are **no difficulty items in V1**; the optional V1.1 Heat Regulator ladder
+  (10 copies, `useful`) is specified in discovery 20
 - Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in
   fixed ranges (6200000+ characters, 6201000+ potential lines, 6202000+ mind items,
   6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access), all inside
