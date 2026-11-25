@@ -55,7 +55,7 @@ Maintenance:
 - `docs/` contains the project documentation.
 - When performing discovery tasks. Discoveries that can be useful in the future should be documented.
 - Do not commit or push any game asset (dlls, extracted javascript, game data files). Such content is copyrighted.
-- The C# code shouldn't contain any inline javascript. If you need to write javascript to override game code, write it in a separate file that will be published with the mod dlls and loaded at runtime.
+- The plugin's C# code shouldn't contain any inline javascript. If you need to write javascript to override game code, write it in a separate file that will be published with the mod dlls. The content of the JS file can be loaded by C# at runtime.
 
 ## Development directives
 
