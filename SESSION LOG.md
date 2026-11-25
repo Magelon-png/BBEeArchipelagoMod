@@ -11,6 +11,113 @@ Rules:
 
 ---
 
+## 2026-11-25 — ICEY/Prisoner test POC and the last #38 decisions
+
+### Why the POC exists
+
+The region graph can only use a dynamic actor set if ICEY `103701` and The Prisoner `103801` can
+actually start a normal Breed run. That was the one fact the documentation could not settle: the
+tables said they were grantable and the location model included them, but their run-entry behaviour
+was untested. A throwaway `BbEeUnlockAllPoc` granted all 17 actors, skipped the tutorial, opened the
+lobby, added all three modes and patched the pedestal gate. **The user tested both: ICEY and The
+Prisoner are usable in a Breed run.** `include_special_actors` therefore stays `true` and N stays
+17 when every DLC pack is owned.
+
+### Why the POC isolates saves
+
+The POC grants characters and writes story state; doing that on a live vanilla save would be
+irreversible. It therefore applies the discovery 06 `Ap/` namespace patch **first**, and disables
+itself if that patch fails. The vanilla `Save/` tree is never touched. The trade-off is that the
+save-select screen shows the empty AP tree; that is the expected test surface, not a bug.
+
+### Why "all features" means lobby + modes, not AP items
+
+The test needs the run entrance, the prep room, the hero select and the difficulty pedestal, not
+Archipelago progression. The POC writes the validated fully-open-lobby sequence (quests 1–8/61 +
+2000 to `Reward`, dialogue 30000 finished, quest refresh), patches `GetTotalBreedTimes`, and adds
+Normal/Master/Expert. It deliberately does not grant `4001/4091/4092`, AP items or DLC
+entitlement: those would confound the test and the game's DLC/run-entry check must still apply.
+
+### Decisions closed
+
+- **Crystal/mind economy:** confirmed reachable in practice; currency-granting useful/filler
+  items are an optional #23 follow-up. The region graph does not change: those items stay
+  `useful`/`filler` and never gate a check.
+- **`dlc_owned`:** a player-facing YAML option. The player declares the DLC they own; the world
+  excludes the rest. The mod still validates at connect (#21).
+- **DeathLink:** world option default `false`; supported, but not logic.
+- **ICEY/Prisoner:** **verified** — both start a normal Breed run. `include_special_actors`
+  stays `true`; N=17 with all DLC.
+
+The POC lived outside the repository (`/tmp/opencode/BbEeUnlockAllPoc`) and was installed as
+`BepInEx/plugins/BbEeUnlockAllPoc.dll`. It was **removed after the test**. The `Ap/` test tree
+remains a separate namespace and can be renamed/deleted; vanilla saves were never touched. The POC
+is not part of the mod and was not committed.
+
+Follow-up issue [#44](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/44) tracks the
+deterministic 100-seed simulation that replaces the #38 design-target sphere bands with measured
+ones.
+
+---
+
+## 2026-11-25 — Issue #38: the region graph is a projection of run structure
+
+### Decision: one region per `(character, zone)`, not per character or per check
+
+The graph is not a new game concept; it mirrors the only real sequential gate. A run is a linear
+phase sequence, so a character's six zones must be a chain. Collapsing them into one region would
+make zones 2–6 reachable as soon as the character item arrives, which is false. Splitting further
+would be false precision: the two zone-boss checks in a zone are a 50/50 pair and repeat runs are
+unlimited, so they share the zone region. That keeps the graph at 6 regions per character instead
+of 14, and avoids 136 regions for checks that have no distinct gate.
+
+The shared boss, mind, crystal and tactics systems are **save-level**, not character-level, so they
+get their own regions. Putting them under a character would wrongly make them depend on that
+character. The goal is an event node with a 3-distinct-clear rule, not a location.
+
+### Decision: conservative gates, because honest reachability makes sphere 1 huge
+
+Crystals and tactics have no AP item gate in the game. Modeled honestly, the starting character's
+first run makes all 42 crystal checks and all 10 tactics thresholds reachable, so sphere 1 contains
+~55 checks and 52 useful items before the first character choice. That is not wrong, but it is bad
+pacing. The owner chose conservative logic: a crystal location requires its crystal item, and the
+tactics thresholds require a post-clear milestone. The player can still check earlier than logic;
+AP accepts early checks. The document marks these as logic-only conservatism so nobody later
+"fixes" them into a runtime restriction.
+
+### Decision: `minimal` until #20, with explicit difficulty proxies
+
+Native Master/Expert are heat-gated, and #20 is still a discovery. Promising `full` without a
+difficulty model would create unreachable zone 5/6 and shared-boss locations. The default is
+therefore `minimal`. To keep the graph from declaring those locations permanently unreachable, the
+`native_heat` model uses two conservative proxies: Master after any run (any zone 1 check) and
+Expert after any clear. `forced_max` (#20) replaces both with "available from the start" and is the
+point where `full` becomes the default. This is a staging decision, not a claim that the heat
+thresholds are modeled.
+
+### Discovery: dynamic N changes the budget, not just the location count
+
+The graph is generated from the entitled actor set, so excluding a DLC or special actor removes
+its 6 zones, 8 zone-boss checks and clear (15 locations). It must also remove that actor's
+character item and **its potential-line items**, otherwise the item pool is larger than the
+location pool. The trap/filler copies absorb the remainder:
+`T + F = 14N − 122 + E`, where `E` is the excluded actors' line count. This arithmetic is easy to
+miss because the character item and the lines are in different families.
+
+### Note: the 3-clear goal repeats zones 1–4
+
+Any single character can clear Normal, and the zone-access items are shared, so the goal is
+starting character + 2 character items + Zones 2–4. The player repeats the same four zones with
+three characters. That is the V1 milestone; the discovery documents it as a repetition risk rather
+than silently changing the goal. A future issue can change the goal if needed.
+
+The stale #38 context (10 zones, 3 per-character bosses, 3 starting characters) is superseded by
+[`docs/discovery/38-archipelago-regions.md`](docs/discovery/38-archipelago-regions.md). No runtime
+POC was run: the AP world does not exist yet. The next step is the world skeleton plus the
+100-seed simulation that tunes the sphere bands.
+
+---
+
 ## 2026-11-25 — The starting character is slot_data, not a bootstrap item
 
 ### Decision: `slot_data.starting_character`, and the bootstrap item/location is dead
