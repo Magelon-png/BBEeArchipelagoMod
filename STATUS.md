@@ -1,8 +1,91 @@
 # STATUS
 
-_Last updated: 2026-11-23 — issue #22 discovery + live POC (AP client stack)_
+_Last updated: 2026-11-25 — location adoption-preview POC (tactics/mind/boss/clear findings)_
 
 ## Now
+
+**Issue #24 — V1 location list: DONE (discovery; shared-boss model adopted; mind upgrades and tactics collected added; mind-crystal mode documented for a future version).**
+
+Deliverable: [`docs/discovery/24-archipelago-locations.md`](docs/discovery/24-archipelago-locations.md)
+
+Key results:
+
+1. **Zones are the same six depths for every character.** `BreedDungeonPhaseConf` is keyed by
+   `(dungeonId, phaseIndex)` with no actor column; the PC single/newbie dungeons are `1000`/`1001`
+   (maxPhase 4), `1002` (5) and `1003` (6). The theme is metadata; the phase-3 branches and the
+   phase-5 New Explore variant are not extra locations.
+2. **Completion is live and per run/phase; the save has no per-zone record.** The AP layer owns
+   `(actorId, phaseIndex)` in AP state; the device is the `curPhaseInfo.finished` edge from
+   discovery 07.
+3. **The three bosses are shared content, not per-character game state.** `UpdateDungeonBossRecord`,
+   `bossRecordMap`, `dungeonBossRecordMap`, `killedBosses` and the kill tasks are global; the
+   detector is the room-finished edge with `roomType ∈ {6,21}` and the `BossId` whitelist
+   `503301`/`503601`/`503401` from discovery 08.
+4. **V1 model (adopted): 162 locations** — 17 × 6 zones + 3 shared bosses + 17 clears + 30
+   shared mind levels + 10 shared tactics thresholds (one every 15 tactics up to 150). The
+   per-character "3 bosses per character" alternative (210 with mind levels and tactics) was
+   rejected; §1.2/§4.4/§12 keep it for
+   reference. The first-run newbie clear counts and the two special actors are included (owner
+   decisions).
+5. **Mind upgrades are locations and a progressive item.** The game's "Conscious" level is
+   save-level and 30 levels; V1 adds 30 `bbee_mind_level_<n>` checks and one **Progressive Mind
+   Upgrade** item with 6 copies. Each copy raises the **effective** cap by 5; the raw level can
+   rise, but only `min(raw, 5 × copies)` is applied. 0 copies = no mind effect, no checks.
+6. **Mind crystals are V1 items, future locations.** One item per PC-pool crystal gates
+   usability (equip/effects/score); the game can unlock a crystal in-game but it stays unusable
+   until the item. The **mind crystal sanity** mode (one location per crystal unlock) is
+   documentation-only for a future version; its count `N` is the PC pool size and is not frozen.
+7. **Clear is winning quit + finished final phase, per character** (discovery 09); it is
+   independent of the V1 bosses. Victory remains a goal, not a location (discovery 10).
+8. **Stable keys are `bbee_<actorId>_zone_<n>`, `bbee_boss_<BossId>` (shared),
+   `bbee_<actorId>_clear`, and `bbee_mind_level_<n>`; the future mode adds
+   `bbee_mind_crystal_<crystalId>`.** The world owns the numeric AP ids and publishes the key→id
+   map in `slot_data`; the plugin never guesses numbers. Append-only versioning.
+9. **Idempotency is AP-server state, not the save.** `session.Locations.AllLocationsChecked` is
+   authoritative; a session set absorbs wrapper+poll double-fire; restore adoption is baseline
+   based. The game's aggregate records and `consciousInfo.level` are corroboration/adoption only.
+10. **Reachability:** zones 1–4 on Normal, zone 5 on Master/Expert, zone 6 on Expert; Susanoo on
+    Master phase 5 (and an Expert phase-6 config variant), Take-Mikazuchi/Izanami on Expert phase 6.
+    The native game gates Master/Expert behind heat; #20's forced-maximum-difficulty design is the
+    dependency that makes all six zones reachable from the start. Mind levels are save-level and
+    need the progressive items to be effective.
+11. **Tactics collected is V1.** The `blessSelect` collection has **298 valid tactics in the
+    dump (297 live)** (335
+    rows, 37 invalid; 198 single + 100 dual). V1 adds **10 shared thresholds, one every 15
+    tactics up to 150**: `15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150`
+    (`bbee_tactics_<n>`; no `all` check). The count is save-global; adoption sends every
+    threshold `<= current` once.
+    `UnlockBless` bulk-fill is excluded/adopted, not fired as N events.
+
+### 2026-11-25 — adoption-preview POC (throwaway, read-only; validated on the user's save)
+
+A temporary plugin read the live save through `ModelPlayer`/`ClientCustomData`/`Xlsx` and printed
+which V1 keys adoption would send: no writes, no model mutations, no network. Results are in
+[`docs/discovery/24-archipelago-locations.md`](docs/discovery/24-archipelago-locations.md) §15.7.
+Rules sharpened by the run:
+
+1. **Tactics: live valid set is 297, not the dump's 298.** Fixed thresholds are unaffected, but
+   the count must come from `BlessConf.All.filter(!invalid)` at runtime. The save had 73
+   collected → `15/30/45/60` (4 checks), confirming the 15-step boundary.
+2. **Mind: clamp to 30.** The save's raw `consciousInfo.level` was **32**, above the 30-row
+   table; adoption must use `min(raw, 5 × copies, 30)`. With no `bbee_ap` ledger it adopted 0
+   checks, which validates "no progressive items → no mind effect" on real data.
+3. **Boss records are keyed by the stage-key string** (`Stage05/boss_suea`), not an integer;
+   `parseInt` reads `SceneStageBase.Get(NaN)` and silently finds nothing. Variants
+   (`boss_suea`/`boss_sueam`) resolve to the same `BossId` (503301) = one location.
+4. **`killedBosses` alone is insufficient**: the save had an empty list but 15
+   `bossRecordMap` entries; only the record maps corroborated Susanoo (`503301`).
+   `randomedBoss` proves an encounter, not a kill.
+5. **Clears: require `finishTimes > 0`**, not key presence: `actorRecordMap` held actors with
+   0 finishes. The save corroborated 2 clears (`100301`, `103401`).
+6. **Zones stay non-adoptable** (no per-zone save record), as designed.
+
+Save summary: 7 owned actors, 73/297 tactics, raw mind 32 (effective 0), 1 V1 boss (Susanoo),
+2 clears, 0 zones → 4 adoptable + 3 corroborated = 7 of 162 candidates. Not covered:
+Take-Mikazuchi/Izanami, a non-empty `bbee_ap` ledger, a live threshold crossing and Expert
+phase-6 records.
+
+### Previously — issue #22: Archipelago client (DONE — discovery + live POC)
 
 **Issue #22 — Archipelago client: DONE (discovery + live POC).**
 
@@ -460,6 +543,16 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#24 — V1 location list** (discovery): [`docs/discovery/24-archipelago-locations.md`](docs/discovery/24-archipelago-locations.md)
+  — six same-for-all zones per character, 3 shared bosses (`BossId` whitelist), winning-quit
+  clear per character, 30 shared mind levels, 10 shared tactics thresholds (one every 15 up to
+  150), AP-server idempotency,
+  world-owned numeric ids via `slot_data`; adopted 162-location model (shared bosses), 210
+  per-character alternative rejected. The future mind-crystal sanity mode (one location per
+  crystal unlock) is documented only. Validated by a read-only adoption-preview POC on the
+  user's save (2026-11-25, §15.7): live valid tactics 297 (not 298), mind raw 32 must clamp to
+  30, boss record keys are stage-key strings, clears need `finishTimes > 0`, zones cannot be
+  adopted.
 - **#22 — Archipelago client** (discovery + live POC): [`docs/discovery/22-archipelago-client.md`](docs/discovery/22-archipelago-client.md)
   — `Archipelago.MultiClient.Net` 6.7.1 embedded in the plugin, explicit ws/wss URI,
   subscribe-before-login, raw `index: 0` replay, main-thread pump, connect/send workers,
@@ -508,57 +601,70 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Create the Archipelago client implementation issue from discovery 22 §10: `ApClient`
+1. Update the stale location context in issue #38 (it still says "10 zones per character" and
+   per-character bosses) to discovery 24's adopted 162-location model, including the 30 mind
+   levels, 10 tactics thresholds (every 15 up to 150) and the future crystal mode. Issue #23 was
+   already updated with
+   the mind items/gating. `docs/V1 milestones.md` is updated; the #24 decisions are in the
+   discovery and session log.
+2. Create the Archipelago client implementation issue from discovery 22 §10: `ApClient`
    facade/state machine, explicit ws/wss URI, subscribe-before-login, raw item stream,
    main-thread pump, connect/send workers, reconnect/backoff, error mapping, config +
    `ap-session.json` + identity validation (coordinate with #14/#17/#12/#10/#21).
-2. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/14/17/19/21/22, then pick the
-   next discovery issue.
-3. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
+3. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/14/17/19/21/22/24, then pick
+   the next discovery issue.
+4. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
    hook, the two receive paths (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in
    rest/reward/boss show), no-echo suppression, AP `DeathLink` service wiring, main-thread
    pump, and the acceptance tests (§8) — including the untested boss/final-reward
    `dungeon.finished` boundary.
-4. Create the boss/clear/victory implementation issue from discoveries 08/09/10: room-finished
-   boss watcher with the 3-boss whitelist, `OnRunCleared` at the winning `Quit`, per-seed+slot
-   clear set, `SetGoalAchieved()` behind `IVictoryReporter`, and the reload guard using the
-   discovery 22 status/DataStorage async API.
-5. Create the zone-location implementation issue from discovery 07 §13: JS wrappers,
-   baseline/adopt, poll fallback, AP-state dedupe (6 zones per character, depth 1–6).
-6. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
+5. Create the boss/clear/victory implementation issue from discovery 24 (location keys and
+   shared-boss decision) and discoveries 08/09/10: room-finished boss watcher with the 3-boss
+   whitelist, `OnRunCleared` at the winning `Quit`, per-seed+slot clear set,
+   `SetGoalAchieved()` behind `IVictoryReporter`, and the reload guard using the discovery 22
+   status/DataStorage async API.
+6. Create the zone-location implementation issue from discovery 24 §6/§7 and discovery 07 §13:
+   JS wrappers, baseline/adopt, poll fallback, AP-state dedupe (6 zones per character, depth
+   1–6).
+7. Create the tutorial-skip implementation issue from discovery 04 §12: postfix on
    `GuideManager.GetStatusFromServer`, mirror `BattleTutorial.SkipTutorial`, grant
    achievement 9101.
-7. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
+8. Create the V1 bootstrap implementation issue from discovery 19 §5.5/§11: choose
    minimal vs fully-open variant, tutorial skip, targeted quest/dialogue writes,
    `GetQuests` refresh, starting character + `RC.UpdateChanges`, pedestal patch,
    `ManualSave`, and fresh-save acceptance (coordinate with #3/#5/#20/#21).
-8. Create the item-receipt implementation issue from discovery 17 §10: packet-level
+9. Create the item-receipt implementation issue from discovery 17 §10: packet-level
    `ReceivedItems` stream, in-save `bbee_ap` ledger with cursor + prefix hash,
    desired-state applier, trap queue, `LoadData`/`UnloadData` wrappers and adoption UI
    (coordinate with #11/#22 and the AP world item design).
-9. Create the character-application implementation issue from discoveries 03 §12 and
-   05 §9: conversion handler block + status patch, `BaseActor` firewall with an AP allow
-   flag, token firewall + login cleanup, starting-character grant, item-receipt grant with
-   `GetChangePack`/`RC.UpdateChanges`, DLC cross-check and existing-save adoption
-   (coordinate with #5/#21/#22).
-10. Create the potential-line implementation issue from discovery 11 §12: server-side
+10. Create the character-application implementation issue from discoveries 03 §12 and
+    05 §9: conversion handler block + status patch, `BaseActor` firewall with an AP allow
+    flag, token firewall + login cleanup, starting-character grant, item-receipt grant with
+    `GetChangePack`/`RC.UpdateChanges`, DLC cross-check and existing-save adoption
+    (coordinate with #5/#21/#22).
+11. Create the potential-line implementation issue from discovery 11 §12: server-side
     `RandomAllOrderPotential` pool filter + `fillDamagePotential` gate, one item per normal
     line, `preLabels`/cross-line policy and `FesActorUtils.Generate` `init` handling
     (coordinate with #23).
-11. Create the traps implementation issue from discovery 13 §9: `traps.json`, the in-save
+12. Create the traps implementation issue from discovery 13 §9: `traps.json`, the in-save
     trap ledger, `breedStageInit` prefix/postfix, identity-safe `sanDebuffsRound` add/remove,
     room budget, safety caps, HUD refresh, pool-1 debuff acceptance and the #17 adoption rule
     (coordinate with #17/#22 and the AP world item names).
-12. Create the in-game UI implementation issue from discovery 14 §10 and
+13. Create the in-game UI implementation issue from discovery 14 §10 and
     [`docs/reference/14-ui-poc-implementation.md`](docs/reference/14-ui-poc-implementation.md):
     reuse `ApUiHost`/`ApUiOverlay`, the white-sprite `Image` recipe, the
     `ScriptRequire | LogView` + `InputGroup` isolation, the item-type log, the autocompleting
     hint search with `HintRequested`, the received-item toast, the Breed chip predicate,
     `ui_strings.json`, BepInEx config and interop references (coordinate with #22/#17/#13/
     #12/#10/#21/#6).
+14. Re-extract `BlessConf` to explain the live 297 vs dump 298 valid-row difference (one row;
+    no key impact). Keep counting the live set; do not hard-code 298.
 
 ## Later
 
+- Additional collection locations (tactic series, hidden potential combos, bestiary, areas,
+  challenge records): [`docs/discovery/24a-additional-location-candidates.md`](docs/discovery/24a-additional-location-candidates.md)
+  — candidate catalog only, not V1 (tactics total is already V1).
 - DLC validation at connect + `slot_data` contract (#21 implementation)
 - Save-isolation implementation from discovery 06 §6
 
@@ -571,6 +677,8 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | V1 scope | `docs/V1 milestones.md` |
 | In-game UI / overlay / toasts / dialogs | `docs/discovery/14-in-game-ui.md` |
 | AP client / session / threading / reconnect | `docs/discovery/22-archipelago-client.md` |
+| V1 location list / mind levels / shared-boss model | `docs/discovery/24-archipelago-locations.md` |
+| Additional location candidates (series/combo/bestiary) | `docs/discovery/24a-additional-location-candidates.md` |
 | Reusable UI POC implementation (config/log/hints, input isolation, pitfalls) | `docs/reference/14-ui-poc-implementation.md` |
 | Breed mode discovery | `docs/discovery/02-breed-mode-detection.md` |
 | Boss defeat / 3-boss whitelist | `docs/discovery/08-boss-defeat.md` |
@@ -620,7 +728,33 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   restore a backup.
 - A Breed run is a sequence of phases ("depth levels"); `phaseIndex` is the depth id and
   `phase.finished` is the zone signal. Older phase objects are scrubbed when the next
-  phase opens.
+  phase opens. The six zones are the **same for every character** (`BreedDungeonPhaseConf`
+  has no actor column); Normal `1001` has 4 phases, Master `1002` 5, Expert `1003` 6.
+- Boss content is **shared**: the same `BossId`s appear for every character and the game's
+  `bossRecordMap`/`killedBosses`/kill tasks are global. Adopted AP model: 3 shared boss
+  locations (`bbee_boss_503301/503601/503401`) + 6 zones + 1 clear per character + 30 shared
+  mind levels + 10 tactics thresholds = 162. The rejected per-character model would be 210 and
+  requires Expert on all 17. Save records are keyed by the **stage-key string**
+  (`Stage05/boss_suea`), not an integer; resolve with `SceneStageBase.Get(rawKey)` and follow
+  `RelatedSceneName`. `killedBosses` can be empty while `bossRecordMap` has kills; use the record
+  maps first, `randomedBoss` is encounter-only. Clears need `finishTimes > 0`, not key presence.
+- Tactics: `dungeonInfo.record.blessSelect` is the save-global collection (`blessId → highest
+  quality`; `>0` = collected). `BlessConf` has 335 rows, 298 valid in the offline dump but
+  **297 in the live build** (2026-11-25 POC); count the live `BlessConf.All.filter(!invalid)`.
+  V1 uses 10 thresholds, one every 15 tactics up to 150
+  (`bbee_tactics_15/30/45/60/75/90/105/120/135/150`; no `all` check).
+  Hook `ModelPlayer.UpdateBlessRecord` or poll the DB; adoption sends thresholds `<= current`
+  once; `UnlockBless` bulk-fills and must be excluded/adopted, not fired as N events.
+- Mind/“Conscious” is save-level: `consciousInfo.level` (1..30, `ConsciousLevelConf`) is applied
+  at run start via `GetConsciousLevelAttr`; V1 adds 30 `bbee_mind_level_<n>` checks and one
+  **Progressive Mind Upgrade** item with 6 copies. Effective level is
+  `min(rawLevel, 5 × copies, 30)`: the raw save value can exceed 30 (observed 32), so the 30
+  clamp is mandatory; 0 copies = no attrs/effects/checks. Level locations fire on the
+  effective level; adoption sends the effective prefix once.
+- Mind crystals are `consciousCrystalPack.dict[id]` (`STConsciousCrystal`, levels 1..3) from
+  `ConsciousCrystalPool`; V1 has one item per crystal to gate usability (`ModifyCrystalSlot` +
+  `GetConsciousCrystalEffects/Score`). The future “mind crystal sanity” mode adds one location per
+  unlock (`bbee_mind_crystal_<id>`); it is documentation-only, and its count is the PC pool size.
 - `BattleBreedRunUtil` is a **named export** (`exports.BattleBreedRunUtil`), not a
   default export; a JS wrapper that resolves `.default` silently does nothing.
 - AP client: embed `Archipelago.MultiClient.Net` 6.7.1 (net6.0) + its `Newtonsoft.Json` next to
