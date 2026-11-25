@@ -11,7 +11,67 @@ Rules:
 
 ---
 
+## 2026-11-25 — The starting character is slot_data, not a bootstrap item
+
+### Decision: `slot_data.starting_character`, and the bootstrap item/location is dead
+
+The first character is the one thing every run depends on, but it is not a shuffled item: it
+cannot be found elsewhere, it can only ever be granted to its own player, and it must be
+reproducible for a seed+slot. That is configuration, not content. The Bootstrap Character item
+locked at a `bbee_start` location was implemented as a POC and then rejected in review because it
+added a fake check and a fake item, and because it coupled "can I open the hero select" to the
+`index: 0` item replay — exactly the ordering discovery 22 measured as unreliable (login returns
+before the replay; an empty stream sends no `ReceivedItems` at all). `slot_data` is already in the
+`Connected` packet, so the grant is local, immediate and offline-repairable.
+
+Consequences of the switch, which are the reason it is worth the churn: the seed is **241 item
+definitions / 360 placed items for 360 locations**, the fake bootstrap ids `6200018` and
+`6307001` are retired, and the world no longer needs a locked-item event.
+
+### Resilience is a one-grant-per-save rule, not a login rule
+
+The dangerous case is not a missing grant, it is a *second* one. Regenerating a seed (or
+reordering the player list) can change the per-slot draw; without a ledger guard, the save would
+receive the old actor plus the new one and be strictly richer than the seed. So the ledger records
+`{starting_character, seed, slot}` per save, and the plugin:
+
+* grants on the first login of a save;
+* re-grants the *same* actor only when the save lost it (backup/restore repair);
+* refuses a *different* actor with a message;
+* uses the ledger offline, and fabricates nothing when the ledger is empty;
+* records adoption of an existing save without revoking anything.
+
+The draw itself must be a per-slot RNG (seed, slot), never the shared pool RNG or the fill order,
+so unrelated options and fill changes do not move the character. It is also **independence, not
+uniqueness**: with 17 actors, two players drawing the same one is normal and must never be
+asserted against. The world precollects the starting actor's item for logic only — that keeps
+`state.has(character) >= 1` at generation and the 3-clear goal correct without putting a
+seventeenth item in the pool.
+
+### Why the session's 6 characters matter
+
+6 = 3 installed-DLC auto-grants + 1 character bought with the quest-1 `Item 4001` token + the
+2 POC grants. The two vanilla leaks reproduce on a retail profile **outside** the AP namespace,
+and on a V1 AP save they would be 4 characters the world never placed — an unearned head start
+that the one-grant rule cannot distinguish from a legitimate grant. The discovery 05 §4 firewall
+(filter `BaseActor`/`PlayerInitialize`, clear `4001/4091/4092`, block `ApiResourceConvert`) is
+therefore a **V1 prerequisite**, not hardening.
+
+### Rule: probes that grant ownership must use a disposable slot
+
+This POC did not install the `Ap/` save namespace from discovery 06, so the grants went into
+whatever save was loaded. The character grant has no in-game undo (the `CheckActor` revoke
+branch only fires for locked content). Future grant probes either redirect saves first or run on
+a throwaway slot; "back up the save" is not a substitute for isolation.
+
+---
+
 ## 2026-11-25 — Issue #23: the item list is a budget problem before it is a content problem
+
+> **Amended the same day:** the bootstrap item/location described below was replaced by
+> `slot_data.starting_character` (entry above). Read every "1 Bootstrap Character" and
+> "361" in this entry as "the starting character, no item" and "360"; the catalog is
+> **241 definitions**. The budget arithmetic and the all-171-lines argument are unaffected.
 
 ### Decision: the per-seed pool is 361 items for 361 locations, and all 171 lines fit
 
@@ -21,11 +81,12 @@ expanded location model (2026-11-25 review) solved the budget problem: 360 game 
 the bootstrap = 361, so the per-seed pool is 361 copies. The item list is therefore two different
 things:
 
-* a **definition catalogue** (236 names) that is stable, data-driven and append-only;
+* a **definition catalogue** (242 names) that is stable, data-driven and append-only;
 * a **per-seed composition** that selects copies to match the locations.
 
-The final V1 default is 17 characters + **all 171 potential lines** + **10 mind copies** + **42
-crystals** + **61 trap copies** + **60 filler** = 361. The 171-line catalog is no longer sampled:
+The final V1 default is **16 randomized character items + 1 Bootstrap Character** + **5
+zone-access items** + **all 171 potential lines** + **10 mind copies** + **42 crystals** +
+**61 trap copies** + **55 filler** = 361. The 171-line catalog is no longer sampled:
 the expanded location set includes every line, so no potential is unobtainable. The alternative
 (progressive per-character line bundles) was rejected because it loses the per-line identity that
 makes the multiworld readable. **Review history:** mind crystals were first removed from V1, then
@@ -36,9 +97,9 @@ set.
 ### Decision: every item definition has a stable numeric AP id
 
 Archipelago items are integers on the wire; a key or name alone is not an item. The catalog now
-carries a numeric `itemId` for all 236 definitions, in fixed category ranges inside 6200000–6300000: 6200000+ characters,
-6201000+ potential lines, 6202000+ mind items, 6203000+ crystals, 6204000+ traps, 6205000+
-filler, 6206000+ reserved. The world owns the ids; the plugin maps `ItemInfo.ItemId` through
+carries a numeric `itemId` for all 242 definitions, in fixed category ranges inside
+6200000–6300000: 6200000+ characters, 6201000+ potential lines, 6202000+ mind items, 6203000+
+crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access, 6207000+ reserved. The world owns the ids; the plugin maps `ItemInfo.ItemId` through
 `slot_data.item_ids` (numeric id → key) and only falls back to `item_keys` for logs/older data.
 The ids are append-only: new content gets the next free id in its range, removed content is
 retired, and ids are never renumbered or reused. Duplicate copies (mind upgrade, traps, filler)
@@ -50,21 +111,43 @@ clears, zone bosses, shared bosses, mind levels, tactics thresholds, crystals an
 The world publishes `slot_data.location_ids` (id → key); the plugin sends the integer and never
 guesses. Item and location ranges do not overlap, which makes wire logs unambiguous.
 
-### Decision: “no pre-collected character” requires a bootstrap location
+### Decision: zones 2–6 need shared access items, and a locked transition ends the run
 
-The owner chose all 17 characters as items with **nothing pre-collected**. This is incompatible
-with the discovery 05 login grant: a fresh save owns zero actors, the hero select hides
-`BtnConfirm`, and no location is playable before a run, so the slot would be unstartable. The
-resolution is one non-game location, `bbee_start` (“AP Session Start”), sent on the first
-validated login; it must hold a **local character item**. The world can only guarantee that with
-`local_items` for the character family plus `priority_locations = ["bbee_start"]` (or a dedicated
-bootstrap item); otherwise the location can hold another player’s item and the slot still has no
-character. The YAML `starting_character` option, if kept, only biases which character is placed
-there. This supersedes discovery 05 §4.6/§5.3 and makes the V1 seed 361 locations.
+The missing progression layer is five shared items: `Zone 2 Access` … `Zone 6 Access`
+(numeric ids 6206001–6206005). Zone 1 is always open, so a fresh slot can start its first run
+without a pre-collected item. One receipt unlocks the zone for **every** character; the AP state
+is a set of unlocked zone numbers.
 
-The bootstrap is deliberately a **location**, not a start-inventory shim: it keeps the “every
-character is an item” rule honest and lets the AP server own the once-only check. The cost is one
-extra location in the world definition and a priority/local rule the world must implement.
+The gate is at the **phase transition**: after finishing zone n, before entering zone n+1, the
+mod checks the ledger. If the next zone's item is missing, it shows a native message/dialog
+(“Zone N locked — find Zone N Access”), sends the finished zone's check, and calls
+`BattleBreedRun.Quit(LoseQuit)` instead of entering the locked phase. The locked phase is never
+loaded; the run ends with a loss, not a clear, and must not echo a DeathLink. A restored/old save
+already inside a locked zone ends at the next `breedStageInit`; the save's `currentPhase` never
+grants a zone. A Normal clear needs Zones 2–4 (zone 4 is the Normal final phase); Zones 5–6 are
+Master/Expert-only and optional for the goal. The world must place Zones 2–4 before the goal and
+must not rely on receiving Zone 4 without Zones 2–3.
+
+### Decision: 16 randomized character items + the Bootstrap Character item
+
+The owner chose no pre-collected character. A fresh save owns zero actors, the hero select hides
+`BtnConfirm`, and no location is playable before a run. The final resolution is a per-slot
+**16-of-17** selection:
+
+* The world picks 16 actors with a deterministic per-slot RNG (world seed + player slot). The
+  selected 16 become the normal `bbee_item_character_<actorId>` items; the excluded actor is the
+  `bootstrap_character`. The same seed/slot produces the same selection (idempotent); different
+  slots/players in the same multiworld get different exclusions. No global RNG state.
+* `bbee_start` holds the **Bootstrap Character** item (`6200018`) locked in place, which
+  grants `slot_data.bootstrap_character` on receipt. The item is local by construction; it cannot
+  be replaced by a zone-access item. The AP server owns the once-only check.
+* The 16 normal character items are in the random pool; the excluded actor has no normal item, so
+  the bootstrap grant cannot duplicate. The 16 + 1 = 17 character grants.
+* The YAML `starting_character`, if kept, biases the **excluded** actor (player-chosen start);
+  otherwise the exclusion is random per slot. It is not a login grant and does not bypass the
+  Bootstrap Character item.
+* This supersedes discovery 05 §4.6/§5.3. No `start_inventory` character and no
+  `priority_locations` random draw are needed.
 
 ### Discovery: the live tables correct three assumptions
 
@@ -130,8 +213,9 @@ Exchange Points”); the game field stays `EBreedDungeonResType.Coin = 5`.
 
 The mod receives **names** and maps them through `slot_data.item_keys`; it never guesses a numeric
 id or a key. Characters, lines and crystals are desired-state sets in the #17 ledger; the mind
-upgrade is a 0..10 counter; traps and filler are one-shot queues; the 136 zone-boss checks are
-run-level, per character and live-edge only (the game's boss records are global). A save’s
+upgrade is a 0..10 counter; zone access is a set of unlocked zones; traps and filler are
+one-shot queues; the 136 zone-boss checks are run-level, per character and live-edge only (the
+game's boss records are global). A save’s
 progression is never converted into items on adoption (no adoption of potential history or
 unlocked crystals). The bootstrap character is the only non-game location; the game table has
 360 locations.
@@ -140,8 +224,9 @@ unlocked crystals). The bootstrap character is the only non-game location; the g
 
 The bootstrap end-to-end, the ICEY/Prisoner Breed entry (both are included as items, owner
 decision), the trap zone/run expiry on a live phase transition, the filler grants, an all-171-line
-potential seed, the zone 1–4 boss 50/50 rolls and per-character detection, the 42 crystal unlock
-locations, and the world-side `local_items`/`priority_locations` behavior. The crystal localized
+potential seed, the zone-access forced-loss gate and restore behavior, the zone 1–4 boss 50/50
+rolls and per-character detection, the 42 crystal unlock locations, and the world-side
+`local_items`/`priority_locations` behavior. The crystal localized
 names were not resolved offline, so the AP names are `Mind Crystal <id>`.
 
 ---
