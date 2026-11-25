@@ -1,0 +1,362 @@
+locationId,key,locationName,family,character
+6300001,bbee_100101_zone_1,Ragna the Bloodedge — Zone 1,zone,100101
+6300002,bbee_100101_zone_2,Ragna the Bloodedge — Zone 2,zone,100101
+6300003,bbee_100101_zone_3,Ragna the Bloodedge — Zone 3,zone,100101
+6300004,bbee_100101_zone_4,Ragna the Bloodedge — Zone 4,zone,100101
+6300005,bbee_100101_zone_5,Ragna the Bloodedge — Zone 5,zone,100101
+6300006,bbee_100101_zone_6,Ragna the Bloodedge — Zone 6,zone,100101
+6300007,bbee_100201_zone_1,Jin Kisaragi — Zone 1,zone,100201
+6300008,bbee_100201_zone_2,Jin Kisaragi — Zone 2,zone,100201
+6300009,bbee_100201_zone_3,Jin Kisaragi — Zone 3,zone,100201
+6300010,bbee_100201_zone_4,Jin Kisaragi — Zone 4,zone,100201
+6300011,bbee_100201_zone_5,Jin Kisaragi — Zone 5,zone,100201
+6300012,bbee_100201_zone_6,Jin Kisaragi — Zone 6,zone,100201
+6300013,bbee_100301_zone_1,Noel Vermillion — Zone 1,zone,100301
+6300014,bbee_100301_zone_2,Noel Vermillion — Zone 2,zone,100301
+6300015,bbee_100301_zone_3,Noel Vermillion — Zone 3,zone,100301
+6300016,bbee_100301_zone_4,Noel Vermillion — Zone 4,zone,100301
+6300017,bbee_100301_zone_5,Noel Vermillion — Zone 5,zone,100301
+6300018,bbee_100301_zone_6,Noel Vermillion — Zone 6,zone,100301
+6300019,bbee_100401_zone_1,Rachel Alucard — Zone 1,zone,100401
+6300020,bbee_100401_zone_2,Rachel Alucard — Zone 2,zone,100401
+6300021,bbee_100401_zone_3,Rachel Alucard — Zone 3,zone,100401
+6300022,bbee_100401_zone_4,Rachel Alucard — Zone 4,zone,100401
+6300023,bbee_100401_zone_5,Rachel Alucard — Zone 5,zone,100401
+6300024,bbee_100401_zone_6,Rachel Alucard — Zone 6,zone,100401
+6300025,bbee_100501_zone_1,Taokaka — Zone 1,zone,100501
+6300026,bbee_100501_zone_2,Taokaka — Zone 2,zone,100501
+6300027,bbee_100501_zone_3,Taokaka — Zone 3,zone,100501
+6300028,bbee_100501_zone_4,Taokaka — Zone 4,zone,100501
+6300029,bbee_100501_zone_5,Taokaka — Zone 5,zone,100501
+6300030,bbee_100501_zone_6,Taokaka — Zone 6,zone,100501
+6300031,bbee_101101_zone_1,Hakumen — Zone 1,zone,101101
+6300032,bbee_101101_zone_2,Hakumen — Zone 2,zone,101101
+6300033,bbee_101101_zone_3,Hakumen — Zone 3,zone,101101
+6300034,bbee_101101_zone_4,Hakumen — Zone 4,zone,101101
+6300035,bbee_101101_zone_5,Hakumen — Zone 5,zone,101101
+6300036,bbee_101101_zone_6,Hakumen — Zone 6,zone,101101
+6300037,bbee_101401_zone_1,Hazama — Zone 1,zone,101401
+6300038,bbee_101401_zone_2,Hazama — Zone 2,zone,101401
+6300039,bbee_101401_zone_3,Hazama — Zone 3,zone,101401
+6300040,bbee_101401_zone_4,Hazama — Zone 4,zone,101401
+6300041,bbee_101401_zone_5,Hazama — Zone 5,zone,101401
+6300042,bbee_101401_zone_6,Hazama — Zone 6,zone,101401
+6300043,bbee_101801_zone_1,Platinum the Trinity — Zone 1,zone,101801
+6300044,bbee_101801_zone_2,Platinum the Trinity — Zone 2,zone,101801
+6300045,bbee_101801_zone_3,Platinum the Trinity — Zone 3,zone,101801
+6300046,bbee_101801_zone_4,Platinum the Trinity — Zone 4,zone,101801
+6300047,bbee_101801_zone_5,Platinum the Trinity — Zone 5,zone,101801
+6300048,bbee_101801_zone_6,Platinum the Trinity — Zone 6,zone,101801
+6300049,bbee_102201_zone_1,Bullet — Zone 1,zone,102201
+6300050,bbee_102201_zone_2,Bullet — Zone 2,zone,102201
+6300051,bbee_102201_zone_3,Bullet — Zone 3,zone,102201
+6300052,bbee_102201_zone_4,Bullet — Zone 4,zone,102201
+6300053,bbee_102201_zone_5,Bullet — Zone 5,zone,102201
+6300054,bbee_102201_zone_6,Bullet — Zone 6,zone,102201
+6300055,bbee_102501_zone_1,Kokonoe — Zone 1,zone,102501
+6300056,bbee_102501_zone_2,Kokonoe — Zone 2,zone,102501
+6300057,bbee_102501_zone_3,Kokonoe — Zone 3,zone,102501
+6300058,bbee_102501_zone_4,Kokonoe — Zone 4,zone,102501
+6300059,bbee_102501_zone_5,Kokonoe — Zone 5,zone,102501
+6300060,bbee_102501_zone_6,Kokonoe — Zone 6,zone,102501
+6300061,bbee_102801_zone_1,Λ-No.11- — Zone 1,zone,102801
+6300062,bbee_102801_zone_2,Λ-No.11- — Zone 2,zone,102801
+6300063,bbee_102801_zone_3,Λ-No.11- — Zone 3,zone,102801
+6300064,bbee_102801_zone_4,Λ-No.11- — Zone 4,zone,102801
+6300065,bbee_102801_zone_5,Λ-No.11- — Zone 5,zone,102801
+6300066,bbee_102801_zone_6,Λ-No.11- — Zone 6,zone,102801
+6300067,bbee_102901_zone_1,Hibiki Kohaku — Zone 1,zone,102901
+6300068,bbee_102901_zone_2,Hibiki Kohaku — Zone 2,zone,102901
+6300069,bbee_102901_zone_3,Hibiki Kohaku — Zone 3,zone,102901
+6300070,bbee_102901_zone_4,Hibiki Kohaku — Zone 4,zone,102901
+6300071,bbee_102901_zone_5,Hibiki Kohaku — Zone 5,zone,102901
+6300072,bbee_102901_zone_6,Hibiki Kohaku — Zone 6,zone,102901
+6300073,bbee_103101_zone_1,Naoto Kurogane — Zone 1,zone,103101
+6300074,bbee_103101_zone_2,Naoto Kurogane — Zone 2,zone,103101
+6300075,bbee_103101_zone_3,Naoto Kurogane — Zone 3,zone,103101
+6300076,bbee_103101_zone_4,Naoto Kurogane — Zone 4,zone,103101
+6300077,bbee_103101_zone_5,Naoto Kurogane — Zone 5,zone,103101
+6300078,bbee_103101_zone_6,Naoto Kurogane — Zone 6,zone,103101
+6300079,bbee_103401_zone_1,Es — Zone 1,zone,103401
+6300080,bbee_103401_zone_2,Es — Zone 2,zone,103401
+6300081,bbee_103401_zone_3,Es — Zone 3,zone,103401
+6300082,bbee_103401_zone_4,Es — Zone 4,zone,103401
+6300083,bbee_103401_zone_5,Es — Zone 5,zone,103401
+6300084,bbee_103401_zone_6,Es — Zone 6,zone,103401
+6300085,bbee_103501_zone_1,Mai Natsume — Zone 1,zone,103501
+6300086,bbee_103501_zone_2,Mai Natsume — Zone 2,zone,103501
+6300087,bbee_103501_zone_3,Mai Natsume — Zone 3,zone,103501
+6300088,bbee_103501_zone_4,Mai Natsume — Zone 4,zone,103501
+6300089,bbee_103501_zone_5,Mai Natsume — Zone 5,zone,103501
+6300090,bbee_103501_zone_6,Mai Natsume — Zone 6,zone,103501
+6300091,bbee_103701_zone_1,ICEY — Zone 1,zone,103701
+6300092,bbee_103701_zone_2,ICEY — Zone 2,zone,103701
+6300093,bbee_103701_zone_3,ICEY — Zone 3,zone,103701
+6300094,bbee_103701_zone_4,ICEY — Zone 4,zone,103701
+6300095,bbee_103701_zone_5,ICEY — Zone 5,zone,103701
+6300096,bbee_103701_zone_6,ICEY — Zone 6,zone,103701
+6300097,bbee_103801_zone_1,The Prisoner — Zone 1,zone,103801
+6300098,bbee_103801_zone_2,The Prisoner — Zone 2,zone,103801
+6300099,bbee_103801_zone_3,The Prisoner — Zone 3,zone,103801
+6300100,bbee_103801_zone_4,The Prisoner — Zone 4,zone,103801
+6300101,bbee_103801_zone_5,The Prisoner — Zone 5,zone,103801
+6300102,bbee_103801_zone_6,The Prisoner — Zone 6,zone,103801
+6301001,bbee_100101_clear,Ragna the Bloodedge — Clear,clear,100101
+6301002,bbee_100201_clear,Jin Kisaragi — Clear,clear,100201
+6301003,bbee_100301_clear,Noel Vermillion — Clear,clear,100301
+6301004,bbee_100401_clear,Rachel Alucard — Clear,clear,100401
+6301005,bbee_100501_clear,Taokaka — Clear,clear,100501
+6301006,bbee_101101_clear,Hakumen — Clear,clear,101101
+6301007,bbee_101401_clear,Hazama — Clear,clear,101401
+6301008,bbee_101801_clear,Platinum the Trinity — Clear,clear,101801
+6301009,bbee_102201_clear,Bullet — Clear,clear,102201
+6301010,bbee_102501_clear,Kokonoe — Clear,clear,102501
+6301011,bbee_102801_clear,Λ-No.11- — Clear,clear,102801
+6301012,bbee_102901_clear,Hibiki Kohaku — Clear,clear,102901
+6301013,bbee_103101_clear,Naoto Kurogane — Clear,clear,103101
+6301014,bbee_103401_clear,Es — Clear,clear,103401
+6301015,bbee_103501_clear,Mai Natsume — Clear,clear,103501
+6301016,bbee_103701_clear,ICEY — Clear,clear,103701
+6301017,bbee_103801_clear,The Prisoner — Clear,clear,103801
+6302001,bbee_100101_zoneboss_350601,Ragna the Bloodedge — Zone 1: Watcher,zone_boss,100101
+6302002,bbee_100101_zoneboss_355202,Ragna the Bloodedge — Zone 1: Sweeper,zone_boss,100101
+6302003,bbee_100101_zoneboss_353001,Ragna the Bloodedge — Zone 2: Tree of Origin,zone_boss,100101
+6302004,bbee_100101_zoneboss_353101,Ragna the Bloodedge — Zone 2: Sand Serpent,zone_boss,100101
+6302005,bbee_100101_zoneboss_351601,Ragna the Bloodedge — Zone 3: Defiling Eye,zone_boss,100101
+6302006,bbee_100101_zoneboss_352101,Ragna the Bloodedge — Zone 3: Arakune,zone_boss,100101
+6302007,bbee_100101_zoneboss_356201,Ragna the Bloodedge — Zone 4: Oread,zone_boss,100101
+6302008,bbee_100101_zoneboss_356801,Ragna the Bloodedge — Zone 4: Nan-Fire Bite,zone_boss,100101
+6302009,bbee_100201_zoneboss_350601,Jin Kisaragi — Zone 1: Watcher,zone_boss,100201
+6302010,bbee_100201_zoneboss_355202,Jin Kisaragi — Zone 1: Sweeper,zone_boss,100201
+6302011,bbee_100201_zoneboss_353001,Jin Kisaragi — Zone 2: Tree of Origin,zone_boss,100201
+6302012,bbee_100201_zoneboss_353101,Jin Kisaragi — Zone 2: Sand Serpent,zone_boss,100201
+6302013,bbee_100201_zoneboss_351601,Jin Kisaragi — Zone 3: Defiling Eye,zone_boss,100201
+6302014,bbee_100201_zoneboss_352101,Jin Kisaragi — Zone 3: Arakune,zone_boss,100201
+6302015,bbee_100201_zoneboss_356201,Jin Kisaragi — Zone 4: Oread,zone_boss,100201
+6302016,bbee_100201_zoneboss_356801,Jin Kisaragi — Zone 4: Nan-Fire Bite,zone_boss,100201
+6302017,bbee_100301_zoneboss_350601,Noel Vermillion — Zone 1: Watcher,zone_boss,100301
+6302018,bbee_100301_zoneboss_355202,Noel Vermillion — Zone 1: Sweeper,zone_boss,100301
+6302019,bbee_100301_zoneboss_353001,Noel Vermillion — Zone 2: Tree of Origin,zone_boss,100301
+6302020,bbee_100301_zoneboss_353101,Noel Vermillion — Zone 2: Sand Serpent,zone_boss,100301
+6302021,bbee_100301_zoneboss_351601,Noel Vermillion — Zone 3: Defiling Eye,zone_boss,100301
+6302022,bbee_100301_zoneboss_352101,Noel Vermillion — Zone 3: Arakune,zone_boss,100301
+6302023,bbee_100301_zoneboss_356201,Noel Vermillion — Zone 4: Oread,zone_boss,100301
+6302024,bbee_100301_zoneboss_356801,Noel Vermillion — Zone 4: Nan-Fire Bite,zone_boss,100301
+6302025,bbee_100401_zoneboss_350601,Rachel Alucard — Zone 1: Watcher,zone_boss,100401
+6302026,bbee_100401_zoneboss_355202,Rachel Alucard — Zone 1: Sweeper,zone_boss,100401
+6302027,bbee_100401_zoneboss_353001,Rachel Alucard — Zone 2: Tree of Origin,zone_boss,100401
+6302028,bbee_100401_zoneboss_353101,Rachel Alucard — Zone 2: Sand Serpent,zone_boss,100401
+6302029,bbee_100401_zoneboss_351601,Rachel Alucard — Zone 3: Defiling Eye,zone_boss,100401
+6302030,bbee_100401_zoneboss_352101,Rachel Alucard — Zone 3: Arakune,zone_boss,100401
+6302031,bbee_100401_zoneboss_356201,Rachel Alucard — Zone 4: Oread,zone_boss,100401
+6302032,bbee_100401_zoneboss_356801,Rachel Alucard — Zone 4: Nan-Fire Bite,zone_boss,100401
+6302033,bbee_100501_zoneboss_350601,Taokaka — Zone 1: Watcher,zone_boss,100501
+6302034,bbee_100501_zoneboss_355202,Taokaka — Zone 1: Sweeper,zone_boss,100501
+6302035,bbee_100501_zoneboss_353001,Taokaka — Zone 2: Tree of Origin,zone_boss,100501
+6302036,bbee_100501_zoneboss_353101,Taokaka — Zone 2: Sand Serpent,zone_boss,100501
+6302037,bbee_100501_zoneboss_351601,Taokaka — Zone 3: Defiling Eye,zone_boss,100501
+6302038,bbee_100501_zoneboss_352101,Taokaka — Zone 3: Arakune,zone_boss,100501
+6302039,bbee_100501_zoneboss_356201,Taokaka — Zone 4: Oread,zone_boss,100501
+6302040,bbee_100501_zoneboss_356801,Taokaka — Zone 4: Nan-Fire Bite,zone_boss,100501
+6302041,bbee_101101_zoneboss_350601,Hakumen — Zone 1: Watcher,zone_boss,101101
+6302042,bbee_101101_zoneboss_355202,Hakumen — Zone 1: Sweeper,zone_boss,101101
+6302043,bbee_101101_zoneboss_353001,Hakumen — Zone 2: Tree of Origin,zone_boss,101101
+6302044,bbee_101101_zoneboss_353101,Hakumen — Zone 2: Sand Serpent,zone_boss,101101
+6302045,bbee_101101_zoneboss_351601,Hakumen — Zone 3: Defiling Eye,zone_boss,101101
+6302046,bbee_101101_zoneboss_352101,Hakumen — Zone 3: Arakune,zone_boss,101101
+6302047,bbee_101101_zoneboss_356201,Hakumen — Zone 4: Oread,zone_boss,101101
+6302048,bbee_101101_zoneboss_356801,Hakumen — Zone 4: Nan-Fire Bite,zone_boss,101101
+6302049,bbee_101401_zoneboss_350601,Hazama — Zone 1: Watcher,zone_boss,101401
+6302050,bbee_101401_zoneboss_355202,Hazama — Zone 1: Sweeper,zone_boss,101401
+6302051,bbee_101401_zoneboss_353001,Hazama — Zone 2: Tree of Origin,zone_boss,101401
+6302052,bbee_101401_zoneboss_353101,Hazama — Zone 2: Sand Serpent,zone_boss,101401
+6302053,bbee_101401_zoneboss_351601,Hazama — Zone 3: Defiling Eye,zone_boss,101401
+6302054,bbee_101401_zoneboss_352101,Hazama — Zone 3: Arakune,zone_boss,101401
+6302055,bbee_101401_zoneboss_356201,Hazama — Zone 4: Oread,zone_boss,101401
+6302056,bbee_101401_zoneboss_356801,Hazama — Zone 4: Nan-Fire Bite,zone_boss,101401
+6302057,bbee_101801_zoneboss_350601,Platinum the Trinity — Zone 1: Watcher,zone_boss,101801
+6302058,bbee_101801_zoneboss_355202,Platinum the Trinity — Zone 1: Sweeper,zone_boss,101801
+6302059,bbee_101801_zoneboss_353001,Platinum the Trinity — Zone 2: Tree of Origin,zone_boss,101801
+6302060,bbee_101801_zoneboss_353101,Platinum the Trinity — Zone 2: Sand Serpent,zone_boss,101801
+6302061,bbee_101801_zoneboss_351601,Platinum the Trinity — Zone 3: Defiling Eye,zone_boss,101801
+6302062,bbee_101801_zoneboss_352101,Platinum the Trinity — Zone 3: Arakune,zone_boss,101801
+6302063,bbee_101801_zoneboss_356201,Platinum the Trinity — Zone 4: Oread,zone_boss,101801
+6302064,bbee_101801_zoneboss_356801,Platinum the Trinity — Zone 4: Nan-Fire Bite,zone_boss,101801
+6302065,bbee_102201_zoneboss_350601,Bullet — Zone 1: Watcher,zone_boss,102201
+6302066,bbee_102201_zoneboss_355202,Bullet — Zone 1: Sweeper,zone_boss,102201
+6302067,bbee_102201_zoneboss_353001,Bullet — Zone 2: Tree of Origin,zone_boss,102201
+6302068,bbee_102201_zoneboss_353101,Bullet — Zone 2: Sand Serpent,zone_boss,102201
+6302069,bbee_102201_zoneboss_351601,Bullet — Zone 3: Defiling Eye,zone_boss,102201
+6302070,bbee_102201_zoneboss_352101,Bullet — Zone 3: Arakune,zone_boss,102201
+6302071,bbee_102201_zoneboss_356201,Bullet — Zone 4: Oread,zone_boss,102201
+6302072,bbee_102201_zoneboss_356801,Bullet — Zone 4: Nan-Fire Bite,zone_boss,102201
+6302073,bbee_102501_zoneboss_350601,Kokonoe — Zone 1: Watcher,zone_boss,102501
+6302074,bbee_102501_zoneboss_355202,Kokonoe — Zone 1: Sweeper,zone_boss,102501
+6302075,bbee_102501_zoneboss_353001,Kokonoe — Zone 2: Tree of Origin,zone_boss,102501
+6302076,bbee_102501_zoneboss_353101,Kokonoe — Zone 2: Sand Serpent,zone_boss,102501
+6302077,bbee_102501_zoneboss_351601,Kokonoe — Zone 3: Defiling Eye,zone_boss,102501
+6302078,bbee_102501_zoneboss_352101,Kokonoe — Zone 3: Arakune,zone_boss,102501
+6302079,bbee_102501_zoneboss_356201,Kokonoe — Zone 4: Oread,zone_boss,102501
+6302080,bbee_102501_zoneboss_356801,Kokonoe — Zone 4: Nan-Fire Bite,zone_boss,102501
+6302081,bbee_102801_zoneboss_350601,Λ-No.11- — Zone 1: Watcher,zone_boss,102801
+6302082,bbee_102801_zoneboss_355202,Λ-No.11- — Zone 1: Sweeper,zone_boss,102801
+6302083,bbee_102801_zoneboss_353001,Λ-No.11- — Zone 2: Tree of Origin,zone_boss,102801
+6302084,bbee_102801_zoneboss_353101,Λ-No.11- — Zone 2: Sand Serpent,zone_boss,102801
+6302085,bbee_102801_zoneboss_351601,Λ-No.11- — Zone 3: Defiling Eye,zone_boss,102801
+6302086,bbee_102801_zoneboss_352101,Λ-No.11- — Zone 3: Arakune,zone_boss,102801
+6302087,bbee_102801_zoneboss_356201,Λ-No.11- — Zone 4: Oread,zone_boss,102801
+6302088,bbee_102801_zoneboss_356801,Λ-No.11- — Zone 4: Nan-Fire Bite,zone_boss,102801
+6302089,bbee_102901_zoneboss_350601,Hibiki Kohaku — Zone 1: Watcher,zone_boss,102901
+6302090,bbee_102901_zoneboss_355202,Hibiki Kohaku — Zone 1: Sweeper,zone_boss,102901
+6302091,bbee_102901_zoneboss_353001,Hibiki Kohaku — Zone 2: Tree of Origin,zone_boss,102901
+6302092,bbee_102901_zoneboss_353101,Hibiki Kohaku — Zone 2: Sand Serpent,zone_boss,102901
+6302093,bbee_102901_zoneboss_351601,Hibiki Kohaku — Zone 3: Defiling Eye,zone_boss,102901
+6302094,bbee_102901_zoneboss_352101,Hibiki Kohaku — Zone 3: Arakune,zone_boss,102901
+6302095,bbee_102901_zoneboss_356201,Hibiki Kohaku — Zone 4: Oread,zone_boss,102901
+6302096,bbee_102901_zoneboss_356801,Hibiki Kohaku — Zone 4: Nan-Fire Bite,zone_boss,102901
+6302097,bbee_103101_zoneboss_350601,Naoto Kurogane — Zone 1: Watcher,zone_boss,103101
+6302098,bbee_103101_zoneboss_355202,Naoto Kurogane — Zone 1: Sweeper,zone_boss,103101
+6302099,bbee_103101_zoneboss_353001,Naoto Kurogane — Zone 2: Tree of Origin,zone_boss,103101
+6302100,bbee_103101_zoneboss_353101,Naoto Kurogane — Zone 2: Sand Serpent,zone_boss,103101
+6302101,bbee_103101_zoneboss_351601,Naoto Kurogane — Zone 3: Defiling Eye,zone_boss,103101
+6302102,bbee_103101_zoneboss_352101,Naoto Kurogane — Zone 3: Arakune,zone_boss,103101
+6302103,bbee_103101_zoneboss_356201,Naoto Kurogane — Zone 4: Oread,zone_boss,103101
+6302104,bbee_103101_zoneboss_356801,Naoto Kurogane — Zone 4: Nan-Fire Bite,zone_boss,103101
+6302105,bbee_103401_zoneboss_350601,Es — Zone 1: Watcher,zone_boss,103401
+6302106,bbee_103401_zoneboss_355202,Es — Zone 1: Sweeper,zone_boss,103401
+6302107,bbee_103401_zoneboss_353001,Es — Zone 2: Tree of Origin,zone_boss,103401
+6302108,bbee_103401_zoneboss_353101,Es — Zone 2: Sand Serpent,zone_boss,103401
+6302109,bbee_103401_zoneboss_351601,Es — Zone 3: Defiling Eye,zone_boss,103401
+6302110,bbee_103401_zoneboss_352101,Es — Zone 3: Arakune,zone_boss,103401
+6302111,bbee_103401_zoneboss_356201,Es — Zone 4: Oread,zone_boss,103401
+6302112,bbee_103401_zoneboss_356801,Es — Zone 4: Nan-Fire Bite,zone_boss,103401
+6302113,bbee_103501_zoneboss_350601,Mai Natsume — Zone 1: Watcher,zone_boss,103501
+6302114,bbee_103501_zoneboss_355202,Mai Natsume — Zone 1: Sweeper,zone_boss,103501
+6302115,bbee_103501_zoneboss_353001,Mai Natsume — Zone 2: Tree of Origin,zone_boss,103501
+6302116,bbee_103501_zoneboss_353101,Mai Natsume — Zone 2: Sand Serpent,zone_boss,103501
+6302117,bbee_103501_zoneboss_351601,Mai Natsume — Zone 3: Defiling Eye,zone_boss,103501
+6302118,bbee_103501_zoneboss_352101,Mai Natsume — Zone 3: Arakune,zone_boss,103501
+6302119,bbee_103501_zoneboss_356201,Mai Natsume — Zone 4: Oread,zone_boss,103501
+6302120,bbee_103501_zoneboss_356801,Mai Natsume — Zone 4: Nan-Fire Bite,zone_boss,103501
+6302121,bbee_103701_zoneboss_350601,ICEY — Zone 1: Watcher,zone_boss,103701
+6302122,bbee_103701_zoneboss_355202,ICEY — Zone 1: Sweeper,zone_boss,103701
+6302123,bbee_103701_zoneboss_353001,ICEY — Zone 2: Tree of Origin,zone_boss,103701
+6302124,bbee_103701_zoneboss_353101,ICEY — Zone 2: Sand Serpent,zone_boss,103701
+6302125,bbee_103701_zoneboss_351601,ICEY — Zone 3: Defiling Eye,zone_boss,103701
+6302126,bbee_103701_zoneboss_352101,ICEY — Zone 3: Arakune,zone_boss,103701
+6302127,bbee_103701_zoneboss_356201,ICEY — Zone 4: Oread,zone_boss,103701
+6302128,bbee_103701_zoneboss_356801,ICEY — Zone 4: Nan-Fire Bite,zone_boss,103701
+6302129,bbee_103801_zoneboss_350601,The Prisoner — Zone 1: Watcher,zone_boss,103801
+6302130,bbee_103801_zoneboss_355202,The Prisoner — Zone 1: Sweeper,zone_boss,103801
+6302131,bbee_103801_zoneboss_353001,The Prisoner — Zone 2: Tree of Origin,zone_boss,103801
+6302132,bbee_103801_zoneboss_353101,The Prisoner — Zone 2: Sand Serpent,zone_boss,103801
+6302133,bbee_103801_zoneboss_351601,The Prisoner — Zone 3: Defiling Eye,zone_boss,103801
+6302134,bbee_103801_zoneboss_352101,The Prisoner — Zone 3: Arakune,zone_boss,103801
+6302135,bbee_103801_zoneboss_356201,The Prisoner — Zone 4: Oread,zone_boss,103801
+6302136,bbee_103801_zoneboss_356801,The Prisoner — Zone 4: Nan-Fire Bite,zone_boss,103801
+6303001,bbee_boss_503301,Susanoo,shared_boss,
+6303002,bbee_boss_503601,Take-Mikazuchi,shared_boss,
+6303003,bbee_boss_503401,Izanami,shared_boss,
+6304001,bbee_mind_level_1,Mind Upgrade — Level 1,mind_level,
+6304002,bbee_mind_level_2,Mind Upgrade — Level 2,mind_level,
+6304003,bbee_mind_level_3,Mind Upgrade — Level 3,mind_level,
+6304004,bbee_mind_level_4,Mind Upgrade — Level 4,mind_level,
+6304005,bbee_mind_level_5,Mind Upgrade — Level 5,mind_level,
+6304006,bbee_mind_level_6,Mind Upgrade — Level 6,mind_level,
+6304007,bbee_mind_level_7,Mind Upgrade — Level 7,mind_level,
+6304008,bbee_mind_level_8,Mind Upgrade — Level 8,mind_level,
+6304009,bbee_mind_level_9,Mind Upgrade — Level 9,mind_level,
+6304010,bbee_mind_level_10,Mind Upgrade — Level 10,mind_level,
+6304011,bbee_mind_level_11,Mind Upgrade — Level 11,mind_level,
+6304012,bbee_mind_level_12,Mind Upgrade — Level 12,mind_level,
+6304013,bbee_mind_level_13,Mind Upgrade — Level 13,mind_level,
+6304014,bbee_mind_level_14,Mind Upgrade — Level 14,mind_level,
+6304015,bbee_mind_level_15,Mind Upgrade — Level 15,mind_level,
+6304016,bbee_mind_level_16,Mind Upgrade — Level 16,mind_level,
+6304017,bbee_mind_level_17,Mind Upgrade — Level 17,mind_level,
+6304018,bbee_mind_level_18,Mind Upgrade — Level 18,mind_level,
+6304019,bbee_mind_level_19,Mind Upgrade — Level 19,mind_level,
+6304020,bbee_mind_level_20,Mind Upgrade — Level 20,mind_level,
+6304021,bbee_mind_level_21,Mind Upgrade — Level 21,mind_level,
+6304022,bbee_mind_level_22,Mind Upgrade — Level 22,mind_level,
+6304023,bbee_mind_level_23,Mind Upgrade — Level 23,mind_level,
+6304024,bbee_mind_level_24,Mind Upgrade — Level 24,mind_level,
+6304025,bbee_mind_level_25,Mind Upgrade — Level 25,mind_level,
+6304026,bbee_mind_level_26,Mind Upgrade — Level 26,mind_level,
+6304027,bbee_mind_level_27,Mind Upgrade — Level 27,mind_level,
+6304028,bbee_mind_level_28,Mind Upgrade — Level 28,mind_level,
+6304029,bbee_mind_level_29,Mind Upgrade — Level 29,mind_level,
+6304030,bbee_mind_level_30,Mind Upgrade — Level 30,mind_level,
+6304031,bbee_mind_level_31,Mind Upgrade — Level 31,mind_level,
+6304032,bbee_mind_level_32,Mind Upgrade — Level 32,mind_level,
+6304033,bbee_mind_level_33,Mind Upgrade — Level 33,mind_level,
+6304034,bbee_mind_level_34,Mind Upgrade — Level 34,mind_level,
+6304035,bbee_mind_level_35,Mind Upgrade — Level 35,mind_level,
+6304036,bbee_mind_level_36,Mind Upgrade — Level 36,mind_level,
+6304037,bbee_mind_level_37,Mind Upgrade — Level 37,mind_level,
+6304038,bbee_mind_level_38,Mind Upgrade — Level 38,mind_level,
+6304039,bbee_mind_level_39,Mind Upgrade — Level 39,mind_level,
+6304040,bbee_mind_level_40,Mind Upgrade — Level 40,mind_level,
+6304041,bbee_mind_level_41,Mind Upgrade — Level 41,mind_level,
+6304042,bbee_mind_level_42,Mind Upgrade — Level 42,mind_level,
+6304043,bbee_mind_level_43,Mind Upgrade — Level 43,mind_level,
+6304044,bbee_mind_level_44,Mind Upgrade — Level 44,mind_level,
+6304045,bbee_mind_level_45,Mind Upgrade — Level 45,mind_level,
+6304046,bbee_mind_level_46,Mind Upgrade — Level 46,mind_level,
+6304047,bbee_mind_level_47,Mind Upgrade — Level 47,mind_level,
+6304048,bbee_mind_level_48,Mind Upgrade — Level 48,mind_level,
+6304049,bbee_mind_level_49,Mind Upgrade — Level 49,mind_level,
+6304050,bbee_mind_level_50,Mind Upgrade — Level 50,mind_level,
+6305001,bbee_tactics_15,Tactics Collected — 15,tactics,
+6305002,bbee_tactics_30,Tactics Collected — 30,tactics,
+6305003,bbee_tactics_45,Tactics Collected — 45,tactics,
+6305004,bbee_tactics_60,Tactics Collected — 60,tactics,
+6305005,bbee_tactics_75,Tactics Collected — 75,tactics,
+6305006,bbee_tactics_90,Tactics Collected — 90,tactics,
+6305007,bbee_tactics_105,Tactics Collected — 105,tactics,
+6305008,bbee_tactics_120,Tactics Collected — 120,tactics,
+6305009,bbee_tactics_135,Tactics Collected — 135,tactics,
+6305010,bbee_tactics_150,Tactics Collected — 150,tactics,
+6306001,bbee_mind_crystal_2,Mind Crystal — 2,mind_crystal,
+6306002,bbee_mind_crystal_3,Mind Crystal — 3,mind_crystal,
+6306003,bbee_mind_crystal_4,Mind Crystal — 4,mind_crystal,
+6306004,bbee_mind_crystal_5,Mind Crystal — 5,mind_crystal,
+6306005,bbee_mind_crystal_6,Mind Crystal — 6,mind_crystal,
+6306006,bbee_mind_crystal_7,Mind Crystal — 7,mind_crystal,
+6306007,bbee_mind_crystal_8,Mind Crystal — 8,mind_crystal,
+6306008,bbee_mind_crystal_10,Mind Crystal — 10,mind_crystal,
+6306009,bbee_mind_crystal_13,Mind Crystal — 13,mind_crystal,
+6306010,bbee_mind_crystal_14,Mind Crystal — 14,mind_crystal,
+6306011,bbee_mind_crystal_15,Mind Crystal — 15,mind_crystal,
+6306012,bbee_mind_crystal_16,Mind Crystal — 16,mind_crystal,
+6306013,bbee_mind_crystal_17,Mind Crystal — 17,mind_crystal,
+6306014,bbee_mind_crystal_18,Mind Crystal — 18,mind_crystal,
+6306015,bbee_mind_crystal_20,Mind Crystal — 20,mind_crystal,
+6306016,bbee_mind_crystal_21,Mind Crystal — 21,mind_crystal,
+6306017,bbee_mind_crystal_22,Mind Crystal — 22,mind_crystal,
+6306018,bbee_mind_crystal_23,Mind Crystal — 23,mind_crystal,
+6306019,bbee_mind_crystal_24,Mind Crystal — 24,mind_crystal,
+6306020,bbee_mind_crystal_25,Mind Crystal — 25,mind_crystal,
+6306021,bbee_mind_crystal_28,Mind Crystal — 28,mind_crystal,
+6306022,bbee_mind_crystal_33,Mind Crystal — 33,mind_crystal,
+6306023,bbee_mind_crystal_34,Mind Crystal — 34,mind_crystal,
+6306024,bbee_mind_crystal_35,Mind Crystal — 35,mind_crystal,
+6306025,bbee_mind_crystal_36,Mind Crystal — 36,mind_crystal,
+6306026,bbee_mind_crystal_37,Mind Crystal — 37,mind_crystal,
+6306027,bbee_mind_crystal_38,Mind Crystal — 38,mind_crystal,
+6306028,bbee_mind_crystal_39,Mind Crystal — 39,mind_crystal,
+6306029,bbee_mind_crystal_40,Mind Crystal — 40,mind_crystal,
+6306030,bbee_mind_crystal_41,Mind Crystal — 41,mind_crystal,
+6306031,bbee_mind_crystal_42,Mind Crystal — 42,mind_crystal,
+6306032,bbee_mind_crystal_43,Mind Crystal — 43,mind_crystal,
+6306033,bbee_mind_crystal_45,Mind Crystal — 45,mind_crystal,
+6306034,bbee_mind_crystal_46,Mind Crystal — 46,mind_crystal,
+6306035,bbee_mind_crystal_47,Mind Crystal — 47,mind_crystal,
+6306036,bbee_mind_crystal_48,Mind Crystal — 48,mind_crystal,
+6306037,bbee_mind_crystal_51,Mind Crystal — 51,mind_crystal,
+6306038,bbee_mind_crystal_52,Mind Crystal — 52,mind_crystal,
+6306039,bbee_mind_crystal_53,Mind Crystal — 53,mind_crystal,
+6306040,bbee_mind_crystal_54,Mind Crystal — 54,mind_crystal,
+6306041,bbee_mind_crystal_55,Mind Crystal — 55,mind_crystal,
+6306042,bbee_mind_crystal_56,Mind Crystal — 56,mind_crystal,
+6307001,bbee_start,AP Session Start,bootstrap,
