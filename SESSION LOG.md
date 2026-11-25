@@ -11,6 +11,249 @@ Rules:
 
 ---
 
+## 2026-11-25 — Tactics checks: one location every 15 tactics up to 150
+
+### Decision: replace the 8 ad-hoc thresholds with a uniform 15-step ladder, drop `all`
+
+The earlier tactics set (`10, 25, 50, 100, 150, 200, 250, all`) was project-chosen and uneven:
+the first checks arrived quickly, then the gaps grew, and the `all` check was effectively "collect
+the entire 298-tactic table". The owner asked for a predictable pacing: **one check every 15
+tactics, up to 150**. V1 therefore uses exactly `15, 30, 45, 60, 75, 90, 105, 120, 135, 150`
+(10 shared checks). The `all` key is dropped, so V1 is now **162 locations**
+(122 character/boss/clear + 30 mind + 10 tactics); the rejected per-character model becomes 210.
+
+### Why the 150 cap
+
+The collection has 298 valid tactics, so a 15-step ladder could run to 285. The request caps it
+at 150, so the region has 10 checks and the last third of the table (150–298) adds none. The
+uniform step also makes the region graph and the player-facing progress trivial
+(`floor(count / 15)` checks), and the fixed integer keys stay valid if the table grows or changes.
+
+### Consequences
+
+* The keys are frozen as `bbee_tactics_15/30/45/60/75/90/105/120/135/150`; the removed keys
+  (`10/25/50/100/200/250/all`) are not reused. This is a table version bump, not a renumber,
+  because no V1 world has shipped yet.
+* Adoption is unchanged: send every threshold `<= current valid count` once. A save with 50
+  tactics sends 15/30/45; a save with 160 sends all 10.
+* The remaining open question from the previous entry is unchanged: whether a later `TaskConf`
+  dump exposes the game's `SelectMdiffrentBless` thresholds that should replace this ladder.
+
+---
+
+## 2026-11-23 — Issue #24 follow-up: tactics collected is a save-global collection
+
+### Decision: add 8 shared tactics thresholds to V1, not per character or per tactic
+
+The game’s “tactics” are the in-run blesses/strategies. The collection is
+`dungeonInfo.record.blessSelect` (`blessId → highest quality`; a value `> 0` means collected),
+already persisted and already shown by the `BlessCollection` window (`CurCount`,
+`TotalProgress`, per-series tabs). It is **save-global**: the map has no actor key and
+`UpdateBlessRecord` receives the actor only as metadata. So the location family is one shared
+ladder, not 17 character ladders and not 298 per-tactic checks.
+
+The local `BlessConf` dump resolved the current PC table: **335 rows, 298 valid** (37 `invalid`;
+198 single-series + 100 dual-series; `pvpInvalid=245` is a PvP flag, not a collection exclusion).
+Series distribution is roughly 26–29 per series for 1–7, with series 8 a single tactic. The
+adopted thresholds are `10`, `25`, `50`, `100`, `150`, `200`, `250`, `all` (8 checks; `all` =
+298). V1 is now **160 locations** (122 character/boss/clear + 30 mind + 8 tactics).
+
+### Discovery: the count is not the raw key count
+
+`BlessCollection.CurCount` uses `Object.keys(blessSelect).length`, but the robust selector is
+`validIds.filter(id => blessSelect[id] > 0).length`: `invalid` rows must not count, and a legacy
+key with quality 0 is not collected. The current `TaskConf` dump did not expose rows of type
+`SelectMdiffrentBless` (99), so the game’s own collection tasks cannot be used as thresholds yet;
+the 8 thresholds are project-chosen and must be versioned.
+
+### Decision: adoption is a prefix, not a replay of N events
+
+`UpdateBlessRecord` only inserts a tactic id when it is absent at that quality; the count is
+monotonic. On login the mod sends every threshold `<= current valid count` once. A save with 120
+tactics sends 10/25/50/100; a new tactic at 121 sends nothing until 150. This is the same AP-state
++ session-set model as the other collection checks, not a new in-save ledger. The game save is the
+adoption source; AP state is the check authority.
+
+### Pitfall: `UnlockBless()` bulk-fills the collection
+
+The server method `UnlockBless()` fills **every** missing `BlessConf` key (including invalid
+rows) with a random 3/4 and is a bulk/GM/story path. If it is reachable, it completes the
+collection instantly. The AP layer must either exclude it or treat the result as adoption (send
+the 8 thresholds once), never as 298 individual tactic events. The normal path is
+`UpdateBlessRecord`; the 1 Hz DB poll is the fallback.
+
+### Not verified
+
+`UnlockBless` call sites on PC, whether the `DB.Player.BreedDungeon` mirror updates at the
+selection edge or only after the change pack, a live 298-tactic adoption, and a later game table
+that exposes the real `SelectMdiffrentBless` task thresholds. The dump/validation steps are in
+discovery 24 §15.6 and 24a §13.
+
+---
+
+## 2026-11-23 — Issues #23/#24: mind upgrades are a cap, not a grant
+
+### Decision: the mind level is a shared 30-step ladder, and the AP item raises the cap
+
+The game calls the system **Conscious** (“mind”): `consciousInfo.level` is one save-level
+number, `ConsciousLevelConf` is a table of 30 rows (`level`, `attr`, `cost`, `effects`), and
+`ConsciousLevelUp(target)` only accepts `target == level + 1`. The attributes are applied to the
+run at `BreedDungeonEnter`/`ModelBreedDungeon` setup through `GetConsciousLevelAttr`; the level
+itself has no per-character state. The AP model is therefore **30 shared locations**
+(`bbee_mind_level_1..30`), not 30 × 17, and one **Progressive Mind Upgrade** item with **6
+copies** (5 effective levels per copy; 6 × 5 = 30).
+
+The item is deliberately a **cap**, not a grant. The player may still level the mind to 30 with
+the game's own resources, but the mod applies only
+`min(consciousInfo.level, 5 × copies)`: 0 copies means no attrs, no effects and no level checks;
+the first copy makes levels 1–5 effective, the second 6–10, and so on. This matches the
+requirement “mind upgrades have no effect unless a progressive item is retrieved” without
+rewriting the save or blocking the level-up UI. The level locations fire on the **effective**
+level, and adoption sends the effective prefix once (a save at level 20 with 2 copies sends
+1–10, not 1–20). The open alternative is a hard cap on the level-up API; the effective-cap gate
+is less invasive and is the recommendation in #23.
+
+### Discovery: the crystal system is a pool, a collection and a slot map
+
+A mind crystal is `STConsciousCrystal {id, level, timestamp, new}` in
+`ModelPlayerNewConsciousCrystalPack.consciousCrystalPack.dict`. The PC pool is
+`Misc.consciousMisc.poolId` + `ConsciousCrystalPool` rows; `ConsciousCrystalConf` has a row per
+`(id, level, platform)` and each crystal has levels 1..3. Unlocking is
+`GetTargetConsciousCrystal(id)` (cost + crystal task) or `GetNewConsciousCrystal()` (random
+unowned pool crystal for fragments), both ending in `ChangeConsciousCrystal`, which inserts the
+crystal at level 1. Equipping is `ModifyCrystalSlot`, which rejects an unowned crystal and a
+slot whose `unlockLevel > consciousInfo.level`; effects and score are read from the equipped
+`ConsciousCrystalConf` rows.
+
+### Decision: crystal items gate use, not the game's unlock action
+
+The user requirement is “unlocked mind crystals are not useable until the corresponding item is
+retrieved”. The game may therefore still unlock a crystal (fragments, task, quest reward), but
+the mod must reject it in `ModifyCrystalSlot` and skip it in
+`GetConsciousCrystalEffects`/`GetConsciousCrystalScore` until `bbee_item_mind_crystal_<id>` is
+received. Blocking `GetTargetConsciousCrystal`/`GetNewConsciousCrystal` is an open option, not
+the requirement; gating use keeps the game's UI and quest-reward flow intact. The crystal
+level-up (1→3) is not a location; only the first acquisition is.
+
+### Decision: the crystal **locations** are a future mode, not V1
+
+V1 has crystal **items** but not crystal **locations**. The future “mind crystal sanity” mode
+adds `bbee_mind_crystal_<crystalId>` per first acquisition, plus a pool sanity check: every PC
+pool crystal has exactly one location and one item; a save crystal outside the pool is logged
+and ignored (or blocked in strict mode); a missing pool crystal is a version mismatch. The pool
+is platform-specific and data-driven; the exact count `N` must be dumped from
+`ConsciousCrystalPool`/`ConsciousCrystalConf` before implementation, so the future total is
+**160 + N** and is not frozen in discovery 24.
+
+### Decision: mind state follows the same location/effect split as the rest of the mod
+
+Locations are AP-server state (`AllLocationsChecked` + session set), not a new in-save ledger.
+The game save (`consciousInfo.level`, `consciousCrystalPack.dict`) is only the adoption source;
+the AP item set is the source for what is effective/usable. Receiving an item never re-grants an
+effect the save already has, and a save with a high mind level does not bypass the item cap.
+Adoption sends the effective level prefix and owned-crystal locations once; a later progressive
+item sends only the newly effective levels. Quest-reward crystals granted by
+`CheckCrystalStatus` on login are treated as unlocked-but-AP-locked until their item arrives.
+
+### Not verified
+
+The exact PC crystal pool size `N`/names, a live mind level-up with 0 copies, the quest-reward
+crystal path, the UI display of the raw-vs-effective cap, the hard-cap alternative, and the
+future crystal mode's pool validation. Acceptance tests 12–17 in discovery 24 §12.4 cover the
+intended behavior.
+
+---
+
+## 2026-11-23 — Issue #24: a zone is a depth, a boss is shared, a clear is per character
+
+### Decision: the zone location is `(actorId, phaseIndex)`, never a theme or a dungeon
+
+The first temptation was to build the location from the dungeon template or the area theme.
+Both are wrong: `BreedDungeonConf` is shared by every character and `theme` is the area variant
+for that depth in that run. `BreedDungeonPhaseConf` is keyed by `(breedDungeonId, phaseIndex)`
+and has no actor column, so the six depths are the same six zones for all characters. The
+phase-3 theme branches (`232`/`2312`, `236`/`2316`) and the phase-5 New Explore variant
+(`255`/`256`) are not extra locations; clearing either branch completes the same depth. The
+save has no per-zone record, so the AP layer is the only place that can remember
+"character X cleared depth N". That is why discovery 07's live `curPhaseInfo.finished` edge is
+the right signal and why the AP state, not the save, is the durable source.
+
+### Discovery: the game records boss kills globally, not per character
+
+`UpdateDungeonBossRecord(stageIdx, ...)` writes `bossRecordMap[stageIdx]` and
+`dungeonBossRecordMap[dungeonId]`; `RecordKilledBosses(theme)` writes a single
+`dungeonInfo.killedBosses` list; the kill tasks are `ETaskScope.All`. None of these are keyed by
+actor. The three V1 bosses (`503301`, `503601`, `503401`) are the same content for every
+character. The per-character boss location was a pre-discovery design assumption, not a game
+constraint.
+
+### Decision: 3 shared boss locations (122 character/boss/clear; 160 with mind and tactics), not 3 per character
+
+The milestone's "3 bosses per character" would require every one of the 17 characters to reach
+Expert phase 6 (and Susanoo's phase) to complete its sheet. The game itself never tracks that
+combination, and it turns 3 content checks into 51 grind checks. The shared model keeps the
+per-character parts that the game does track (six zones and one clear per character) and makes
+the three bosses a single global set: 17 × 6 zones + 3 bosses + 17 clears = **122**
+character/boss/clear locations. The 30 shared mind levels and 8 tactics thresholds added later
+make the V1 total **160**. It also gives one Expert run the chance to check all three bosses
+instead of requiring
+an Expert run on every character. The per-character alternative is kept in §4.4/§12 only for
+reference. The owner adopted the shared model on 2026-11-23 and `docs/V1 milestones.md` now
+records it; issue #38's stale location context still needs the same update.
+
+### Decision: the world owns the numeric location ids; the plugin owns the keys
+
+AP wire locations are integers, but the human-readable key is the contract:
+`bbee_<actorId>_zone_<n>`, `bbee_boss_<BossId>` (shared) and `bbee_<actorId>_clear`. The world
+assigns the numbers from a frozen, append-only table and publishes the key→id map in
+`slot_data`; the plugin validates that every key it can emit exists and never hashes or guesses
+an id. The key uses stable game data (`actorId`, `BossId`, `phaseIndex`), never a localized name,
+a theme or a `stageIdx`, so a stage rename or a new variant does not move the location. A new
+character, boss or depth appends new keys with new ids; a shared↔per-character switch is a
+breaking table version, not a silent remap.
+
+### Decision: location idempotency is AP-server state, not the save
+
+Discovery 17's in-save `bbee_ap` ledger exists because the item stream is a replay with no
+acknowledgement. Locations are different: the AP server already knows which locations are
+checked for the seed+slot, and `session.Locations.AllLocationsChecked` is the authoritative set
+after login. A per-session `HashSet` absorbs the wrapper+poll double-fire, restore adoption is
+baseline-based, and a disconnected check is queued and re-sent (the server dedupes). Writing
+location state into the save would duplicate the server and could be ahead of it; the game's
+`actorRecordMap`/`bossRecordMap` are aggregate/global and not seed-bound, so they are
+corroboration only.
+
+### Discovery: Expert is natively gated by heat, and #20 changes that
+
+`ModelPlayer.InitDungeonMode` adds Normal, Master only when the heat level is above 0 and Expert
+only when the maximum per-actor heat reaches `Misc.heatMisc.expertUnlockHeat`; a Master win at
+that heat unlocks Expert. That means zones 5/6 and the Expert phase-6 bosses are not reachable
+on a fresh save under vanilla rules. Issue #20's "start at maximum difficulty and lower it with
+progressive items" is the dependency that makes them reachable from the start. The location doc
+states both cases: the world can assume Expert when #20's forced-maximum behavior is installed,
+and must account for the heat gate otherwise; otherwise the seed can contain unreachable
+locations.
+
+### What is deliberately outside the location set
+
+Themes, difficulties and dungeon templates as separate locations; ordinary phase bosses
+(Sweeper, NAN-FIRE BITE, Reki, Nine the Phantom); boss families and perfect/timeout finishes;
+repeat kills; Boss Rush, Challenge, story bosses, PvP, team/co-op, Explore, Dead Cell, the ICEY
+mode and the tutorial; achievements/tasks, music, skins, currency, potential lines, character
+unlocks, traps and DeathLink. Victory is a goal (3 distinct clears), not a location. The newbie
+dungeon `1000` uses the same depth keys and gets no separate locations; its clear is a normal
+first-run clear unless the world opts to require `tag=single`.
+
+### Not verified
+
+The exact Expert phase-6 room layout was read from the table dump (`boss_ta` as a `Boss` room
+and `boss_mi` as a `FinalBoss` room, with a `boss_suea_s` `FinalBoss` config row), not from a
+live Expert run: unlike Susanoo on Master phase 5, Take-Mikazuchi and Izanami have not been
+killed at runtime in this project. The shared-boss model, the first-run newbie clear and the
+17-character roster (ICEY/Prisoner included) were adopted by the owner on 2026-11-23.
+
+---
+
 ## 2026-11-23 — Issue #22: the official AP library is the client, but it must be supervised
 
 ### Decision: embed `Archipelago.MultiClient.Net` 6.7.1, do not hand-roll the protocol
