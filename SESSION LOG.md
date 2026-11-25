@@ -11,6 +11,141 @@ Rules:
 
 ---
 
+## 2026-11-25 — Issue #23: the item list is a budget problem before it is a content problem
+
+### Decision: the per-seed pool is 361 items for 361 locations, and all 171 lines fit
+
+The first attempt was a pure catalog: 17 characters + 171 potential lines + 6 mind copies = 194
+item copies before traps or filler, while the world then had only 162 game locations. The
+expanded location model (2026-11-25 review) solved the budget problem: 360 game locations plus
+the bootstrap = 361, so the per-seed pool is 361 copies. The item list is therefore two different
+things:
+
+* a **definition catalogue** (236 names) that is stable, data-driven and append-only;
+* a **per-seed composition** that selects copies to match the locations.
+
+The final V1 default is 17 characters + **all 171 potential lines** + **10 mind copies** + **42
+crystals** + **61 trap copies** + **60 filler** = 361. The 171-line catalog is no longer sampled:
+the expanded location set includes every line, so no potential is unobtainable. The alternative
+(progressive per-character line bundles) was rejected because it loses the per-line identity that
+makes the multiworld readable. **Review history:** mind crystals were first removed from V1, then
+brought back (items + 42 unlock locations); the mind cap moved 30→50; the tactic-type idea was
+replaced by per-character zone-boss kills; the freed slots were absorbed by the expanded location
+set.
+
+### Decision: every item definition has a stable numeric AP id
+
+Archipelago items are integers on the wire; a key or name alone is not an item. The catalog now
+carries a numeric `itemId` for all 236 definitions, in fixed category ranges inside 6200000–6300000: 6200000+ characters,
+6201000+ potential lines, 6202000+ mind items, 6203000+ crystals, 6204000+ traps, 6205000+
+filler, 6206000+ reserved. The world owns the ids; the plugin maps `ItemInfo.ItemId` through
+`slot_data.item_ids` (numeric id → key) and only falls back to `item_keys` for logs/older data.
+The ids are append-only: new content gets the next free id in its range, removed content is
+retired, and ids are never renumbered or reused. Duplicate copies (mind upgrade, traps, filler)
+share one id; the copy count lives in the item pool.
+
+Locations need the same treatment but a **separate namespace**: all 361 locations have a numeric
+`locationId` in `6300000–6400000` (`docs/data/24-location_catalog.csv`), split into zones,
+clears, zone bosses, shared bosses, mind levels, tactics thresholds, crystals and the bootstrap.
+The world publishes `slot_data.location_ids` (id → key); the plugin sends the integer and never
+guesses. Item and location ranges do not overlap, which makes wire logs unambiguous.
+
+### Decision: “no pre-collected character” requires a bootstrap location
+
+The owner chose all 17 characters as items with **nothing pre-collected**. This is incompatible
+with the discovery 05 login grant: a fresh save owns zero actors, the hero select hides
+`BtnConfirm`, and no location is playable before a run, so the slot would be unstartable. The
+resolution is one non-game location, `bbee_start` (“AP Session Start”), sent on the first
+validated login; it must hold a **local character item**. The world can only guarantee that with
+`local_items` for the character family plus `priority_locations = ["bbee_start"]` (or a dedicated
+bootstrap item); otherwise the location can hold another player’s item and the slot still has no
+character. The YAML `starting_character` option, if kept, only biases which character is placed
+there. This supersedes discovery 05 §4.6/§5.3 and makes the V1 seed 361 locations.
+
+The bootstrap is deliberately a **location**, not a start-inventory shim: it keeps the “every
+character is an item” rule honest and lets the AP server own the once-only check. The cost is one
+extra location in the world definition and a priority/local rule the world must implement.
+
+### Discovery: the live tables correct three assumptions
+
+A read-only UnityPy dump of the installed build (same method as the earlier xlsx dumps; no assets
+committed) produced the authoritative counts:
+
+1. **`ConsciousLevelConf` has 91 rows, not 30.** The V1 cap moved to **50** (10 copies × 5), which
+   is still within the table. The POC’s raw level 32 is normal; `min(raw, 5 × copies, 50)` stays,
+   but the old “assert 30 rows / cap 30” rule is gone. The six crystal slots still unlock only at
+   5/10/15/20/25/30; levels 31–50 give attrs/effects but no new slot.
+2. **`BlessConf` live is 336 rows / 39 invalid / 297 valid.** The offline dump was 335/37/298.
+   This closes the open “why 297 vs 298” question: the live `invalid` filter is authoritative and
+   the 10 fixed thresholds are unaffected. The offline `potential_dump.txt` itself is row-complete:
+   562 rows, 545 normal + 17 damage; the icon-group count is 187 because Hazama orders 2/3 share
+   a row/icon, while the line count from `orderId` is 188.
+3. **The PC crystal pool is 42, and crystals are V1.** `Misc.consciousMisc.poolId = 2`; pool 2
+   has 42 ids (`2..56` minus 11). `ConsciousCrystalConf` has 53 PC ids × 3 levels; the 11
+   conf-only ids (`1, 9, 11, 12, 19, 26, 27, 29, 30, 31, 32`) are outside both pools. V1 has 42
+   crystal items and 42 unlock locations; a first acquisition fires the location and the item
+   gates usability.
+4. **Zone 1–4 has a 50/50 boss pair per run.** `BreedDungeonRoomConf` for the zone 1–4 themes
+   lists two `Boss` candidates; `SceneStageBase` resolves them to **Watcher 350601 / Sweeper
+   355202** (zone 1), **Sand Serpent 353101 / Tree of Origin 353001** (zone 2), **Defiling Eye
+   351601 / Arakune 352101** (zone 3) and **Nan-Fire Bite 356801 / Oread 356201** (zone 4).
+   The wiki confirms the pairs. This replaced the tactic-type idea with **136 per-character
+   checks** (17 × 8). The game's `bossRecordMap` is global, so these checks are per-character
+   live-edge only; the save cannot adopt which character killed a boss.
+5. **The tactic-type idea stays documented but is not V1.** The live data has 7 valid types
+   (Fire..Blade; `Universal` has no live valid tactics), and the run's `blessUseCount`
+   (`BattleBreed.UsedBlesses`) could detect 5 used tactics of a type, but the owner replaced it
+   with the zone-boss family. The design is in discovery 24 §17 for a future version.
+
+### Decision: traps are 3 duration tiers over one 15-effect pool
+
+Discovery 13 catalogued 15 individual debuffs. Fifteen separate trap items would bloat the pool
+and make the AP names repetitive. The owner chose to merge the 15 effects into **one “curse”**
+effect pool with three duration tiers: **5 rooms**, **rest of the zone**, **whole run**. Each trap
+receipt picks one random pool-1 debuff. The 15 effects are not items; the three tiers are. The AP
+layer owns expiry because every pool-1 entry is run-persistent (`effectRound = 999`), and the
+room budget must be a monotonic counter, not a decrementing one. Severity caps per tier
+(S1–S3 short, S1–S2 zone/run) are a balance recommendation, not a game constraint.
+
+The live table also confirms `debuffPool = 1` for the individual dungeons (1000–1003, 3000–3004)
+and 11 for team, so the catalog’s pool-1 assumption is now verified on the installed build.
+
+### Decision: filler is Exchange Points/heal, and it buffers outside a run
+
+The owner wanted currency/heal filler. The character currency (`Item 4001/4091/4092`) is
+firewalled and would be inert or dangerous, so filler uses the **in-run Exchange Points (EP)**
+(`EBreedDungeonResType.Coin = 5`; 100 EP) and a 50% HP Repair Kit. The in-game name is
+“Exchange Point / EP”, not “coin”; the internal `Coin` enum is only the game's field name.
+Both are one-shot effects and follow the trap replay rule (queue by stream index; never replay).
+Default 30 + 30 copies; traps (61) and filler (60) are the remaining 121 of the 361-item budget.
+
+The owner also required buffering: if EP or a Repair Kit is received outside a Breed run, it is
+stored in the `bbee_ap` ledger and applied at the first safe boundary of the next run (EP at the
+next room boundary, a repair at the next room start only if HP is below max). It is never dropped,
+never applied from the socket callback, never re-buffered by an `index: 0` replay, and a run end
+does not clear the buffer. The internal item key is `bbee_item_filler_ep` (display “Filler:
+Exchange Points”); the game field stays `EBreedDungeonResType.Coin = 5`.
+
+### Consequence for implementation
+
+The mod receives **names** and maps them through `slot_data.item_keys`; it never guesses a numeric
+id or a key. Characters, lines and crystals are desired-state sets in the #17 ledger; the mind
+upgrade is a 0..10 counter; traps and filler are one-shot queues; the 136 zone-boss checks are
+run-level, per character and live-edge only (the game's boss records are global). A save’s
+progression is never converted into items on adoption (no adoption of potential history or
+unlocked crystals). The bootstrap character is the only non-game location; the game table has
+360 locations.
+
+### Not verified
+
+The bootstrap end-to-end, the ICEY/Prisoner Breed entry (both are included as items, owner
+decision), the trap zone/run expiry on a live phase transition, the filler grants, an all-171-line
+potential seed, the zone 1–4 boss 50/50 rolls and per-character detection, the 42 crystal unlock
+locations, and the world-side `local_items`/`priority_locations` behavior. The crystal localized
+names were not resolved offline, so the AP names are `Mind Crystal <id>`.
+
+---
+
 ## 2026-11-25 — Adoption-preview POC: what a real save can prove
 
 ### Decision: validate adoption from the save before writing the location watchers
