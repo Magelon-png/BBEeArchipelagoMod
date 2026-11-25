@@ -1,10 +1,42 @@
 # STATUS
 
-_Last updated: 2026-11-25 — #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-25 — #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Issue #37 — YAML-less Universal Tracker support: DONE (discovery).**
+**Issue #16 — Breed gate: Co-op VERIFIED at runtime; Team deferred to #48.**
+
+Deliverable: [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-breed-mode-detection.md)
+§7.1 (Co-op) and §7.2 (Team); the rest of the document is unchanged.
+
+Key results:
+
+1. **Co-op Breed is excluded by the recommended gate.** A Co-op battle produced
+   `SceneFight.CreateBattleBase class=GamePlay/Battle/BattleCoopBreed` (hero `100301`,
+   stage `Stage01/2111079`); `BattleJsClass == "GamePlay/Battle/BattleBreed"` was
+   `false`.
+2. **`BattleBreedRun.SilentInstance` is individual-only in practice.** It stayed
+   `null` for the whole Co-op run while `BattleBreedRunBase.SilentInstance` was present
+   with `modeId=2` (`Master`). Both were present in the lobby before the battle, so the
+   run-scope object still starts earlier than the battle.
+3. **No leak across Co-op → individual.** Quitting the Co-op run cleared both getters;
+   the next individual run reported `breed=true`, `coop=false`, `cls=BattleBreed` and
+   `CreateBattleBase class=GamePlay/Battle/BattleBreed`.
+4. **`DungeonUtil.GetSelfPlayerDungeon()` is not a Breed discriminator.** It returned
+   the Co-op dungeon (`STBreedDungeon`) in and before the battle; use the subclass
+   getter or `BattleJsClass`.
+5. **Entry gate detail:** `GameFuncExclude` row `Open_PveTeamMatch` hides
+   `BtnTeamPve`/`BtnCoopPve` until quest `6` reaches state `4` (`Reward`) on platforms
+   `1` and `2`; the tested save already satisfied it.
+6. **Team Breed is static-only and now tracked by
+   [#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48) for V1.1** (it
+   needs online PvE matchmaking with a second player). The same probe logs
+   `BattleTeamBreedRun.SilentInstance`, so the check is cheap later.
+7. The probe was **throwaway** (owner decision, not committed) and ran on a disposable
+   vanilla save. It offered an F6 entry-gate bypass and an F7 state dump; the gate was
+   already open on the tested profile, so no bypass was needed.
+
+### Previously — issue #37 — YAML-less Universal Tracker support: DONE (discovery).
 
 Deliverable: [`docs/discovery/37-universal-tracker.md`](docs/discovery/37-universal-tracker.md)
 
@@ -824,6 +856,21 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Done recently
 
+- **#16 — Breed gate: Co-op verified** (discovery update):
+  [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-breed-mode-detection.md)
+  §7.1 — Co-op `BattleJsClass` is `GamePlay/Battle/BattleCoopBreed`,
+  `BattleBreedRun.SilentInstance` stays `null` while the base getter is present, no leak
+  into a following individual run, and the `Open_PveTeamMatch` quest-6 `Reward` entry
+  gate. Team Breed is deferred to
+  [#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48) (V1.1); the probe
+  was throwaway and is not committed.
+- **#37 — Universal Tracker support** (discovery):
+  [`docs/discovery/37-universal-tracker.md`](docs/discovery/37-universal-tracker.md)
+  — the tracker is UT, not a mod UI; YAML-less = `ut_can_gen_without_yaml` +
+  `re_gen_passthrough`; the starting character must be a precollected `code is None`
+  event; `slot_data` additions and the `forced_max`/`native_heat` split; drift checks
+  and the validation plan.
+
 - **#20 — difficulty model** (discovery): [`docs/discovery/20-difficulty-model.md`](docs/discovery/20-difficulty-model.md)
   — two axes (mode + heat); max = Expert + heat level 10 + all punish levels; model override
   (`heatRecord`/`SetHeatLevelAndEffectRecord`), read-only `HeatMenu`, next-run-only application;
@@ -906,7 +953,11 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
-1. Create the #20 implementation issue from discovery 20 §3/§6/§9: login/run-start heat force
+1. [#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48) — Team Breed
+   runtime exclusion (V1.1): requires online PvE matchmaking with a second player;
+   append the Team rows to discovery 02 §7.2 and remove the remaining static-only
+   caveat. The #16 probe shape already logs `BattleTeamBreedRun.SilentInstance`.
+2. Create the #20 implementation issue from discovery 20 §3/§6/§9: login/run-start heat force
    (`heatRecord.currentLevel`, `SetHeatLevelAndEffectRecord`), mode availability + default Expert,
    read-only `HeatMenu`/`HeatChooseDifficulty` flow, save interception, `ManualSave`, and the
    runtime acceptance list (max-heat run, mid-run receipt, Normal clear, restore, heat-reward
@@ -1049,7 +1100,11 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   metadata, no method bodies. They are enough to find types and hook targets, **not**
   behaviour.
 - `BattleJsClass` (`GamePlay.BattleContextBase`) is the game's own string enum of
-  battle modes and is the cheapest reliable mode signal.
+  battle modes and is the cheapest reliable mode signal. Co-op Breed is runtime-verified
+  to use `GamePlay/Battle/BattleCoopBreed` and only `BattleBreedRunBase.SilentInstance`
+  (never `BattleBreedRun.SilentInstance`); Team Breed is static-only until #48. The
+  Co-op/Team entry buttons are hidden until quest 6 reaches `Reward`
+  (`GameFuncExclude.Open_PveTeamMatch`).
 - Puerts may run several environments (`JsEnv.jsEnvs`). In the verification sessions
   only one of them exposed the game modules, so a JS probe must iterate all of them.
 - Save slot files have **no version field**; a corrupt/missing slot is treated as a new
