@@ -1,0 +1,43 @@
+itemId,crystalId,priority,scoreL1,scoreL2,scoreL3,effectsL1,effectsL2,effectsL3,type,itemKey,itemName
+6203001,2,1,20,30,40,15011321,15011322,15011323,123,bbee_item_mind_crystal_2,Mind Crystal 2
+6203002,3,2,20,30,40,15021471,15021472,15021473,133,bbee_item_mind_crystal_3,Mind Crystal 3
+6203003,4,3,20,30,40,15021481,15021482,15021483,138,bbee_item_mind_crystal_4,Mind Crystal 4
+6203004,5,4,20,30,40,15022431,15022432,15022433,133,bbee_item_mind_crystal_5,Mind Crystal 5
+6203005,6,5,20,30,40,15912511,15912521,15912531,133,bbee_item_mind_crystal_6,Mind Crystal 6
+6203006,7,6,20,30,40,15024391,15024392,15024393,137,bbee_item_mind_crystal_7,Mind Crystal 7
+6203007,8,7,20,30,40,15032381,15032382,15032383,134,bbee_item_mind_crystal_8,Mind Crystal 8
+6203008,10,8,20,30,40,15033281,15033282,15033283,133,bbee_item_mind_crystal_10,Mind Crystal 10
+6203009,13,9,20,30,40,15034311,15034312,15034313,124,bbee_item_mind_crystal_13,Mind Crystal 13
+6203010,14,10,20,30,40,641,642,643,135,bbee_item_mind_crystal_14,Mind Crystal 14
+6203011,15,11,20,30,40,15912611,15912621,15912631,139,bbee_item_mind_crystal_15,Mind Crystal 15
+6203012,16,12,20,30,40,15041171,15041172,15041173,133,bbee_item_mind_crystal_16,Mind Crystal 16
+6203013,17,13,20,30,40,15041181,15041182,15041183,132,bbee_item_mind_crystal_17,Mind Crystal 17
+6203014,18,14,20,30,40,950,951,952,132,bbee_item_mind_crystal_18,Mind Crystal 18
+6203015,20,15,20,30,40,1350,1351,1352,133,bbee_item_mind_crystal_20,Mind Crystal 20
+6203016,21,16,20,30,40,1850,1851,1852,133,bbee_item_mind_crystal_21,Mind Crystal 21
+6203017,22,17,20,30,40,3150,3151,3152,133,bbee_item_mind_crystal_22,Mind Crystal 22
+6203018,23,18,20,30,40,15082051,15082052,15082053,139,bbee_item_mind_crystal_23,Mind Crystal 23
+6203019,24,19,20,30,40,15082061,15082062,15082063,139,bbee_item_mind_crystal_24,Mind Crystal 24
+6203020,25,20,20,30,40,15082031,15082032,15082033,133,bbee_item_mind_crystal_25,Mind Crystal 25
+6203021,28,21,20,30,40,15051151,15051152,15051153,132,bbee_item_mind_crystal_28,Mind Crystal 28
+6203022,33,22,20,30,40,5203 6301,5204 6301,5205 6301,139,bbee_item_mind_crystal_33,Mind Crystal 33
+6203023,34,23,20,30,40,601,602,603,139,bbee_item_mind_crystal_34,Mind Crystal 34
+6203024,35,24,20,30,40,651,652,653,122,bbee_item_mind_crystal_35,Mind Crystal 35
+6203025,36,25,20,30,40,5416,5417,5418,25,bbee_item_mind_crystal_36,Mind Crystal 36
+6203026,37,26,20,30,40,5404,5405,5406,25,bbee_item_mind_crystal_37,Mind Crystal 37
+6203027,38,27,20,30,40,5401,5402,5403,25,bbee_item_mind_crystal_38,Mind Crystal 38
+6203028,39,28,20,30,40,5407,5408,5409,25,bbee_item_mind_crystal_39,Mind Crystal 39
+6203029,40,29,20,30,40,5413,5414,5415,25,bbee_item_mind_crystal_40,Mind Crystal 40
+6203030,41,30,20,30,40,5410,5411,5412,25,bbee_item_mind_crystal_41,Mind Crystal 41
+6203031,42,31,20,30,40,5419,5420,5421,25,bbee_item_mind_crystal_42,Mind Crystal 42
+6203032,43,32,20,30,40,681,682,683,139,bbee_item_mind_crystal_43,Mind Crystal 43
+6203033,45,33,20,30,40,661,662,663,139,bbee_item_mind_crystal_45,Mind Crystal 45
+6203034,46,34,20,30,40,15912011,15912021,15912031,136,bbee_item_mind_crystal_46,Mind Crystal 46
+6203035,47,35,20,30,40,15821211,15821212,15821213,133,bbee_item_mind_crystal_47,Mind Crystal 47
+6203036,48,36,20,30,40,161,162,163,51,bbee_item_mind_crystal_48,Mind Crystal 48
+6203037,51,37,20,30,40,5305 5315,5306 5316,5307 5317,133,bbee_item_mind_crystal_51,Mind Crystal 51
+6203038,52,38,20,30,40,5302,5303,5304,132,bbee_item_mind_crystal_52,Mind Crystal 52
+6203039,53,39,20,30,40,15912111,15912121,15912131,167,bbee_item_mind_crystal_53,Mind Crystal 53
+6203040,54,40,20,30,40,5005 5008,5006 5009,5007 5010,168,bbee_item_mind_crystal_54,Mind Crystal 54
+6203041,55,41,20,30,40,7201,7202,7203,169,bbee_item_mind_crystal_55,Mind Crystal 55
+6203042,56,42,20,30,40,15912411,15912421,15912431,170,bbee_item_mind_crystal_56,Mind Crystal 56
