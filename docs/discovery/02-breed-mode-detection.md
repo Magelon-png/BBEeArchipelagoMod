@@ -6,7 +6,9 @@
 > **Breed** mode (individual runs), and document where the check belongs in the mod
 > lifecycle.
 >
-> Status: **done** — verified in-game (see §7).
+> Status: **done** — individual and Co-op Breed verified in-game; Team Breed is
+> static-only and deferred to
+> [#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48) (see §7).
 
 ## 0. Answers at a glance
 
@@ -15,7 +17,7 @@
 | Which global/singleton/manager holds the current game mode, and how is it set? | There is no game-mode singleton. Each mode's JS sets a mode-specific string on `GamePlay.BattleContextBase.BattleJsClass` before `SceneFight.CreateBattleBase(...)` creates the battle. Breed = `"GamePlay/Battle/BattleBreed"`. |
 | Is there a scene name, state machine, or event fired on entering/leaving Breed? | No scene-name signal (all fights share `SceneFight`). There is a clear call boundary: `SceneFight.CreateBattleBase` on entry, `SceneFight.Exit` / `SceneFight.OnDestroy` on leave. JS-side: `BattleBreedRun.CreateInstance()` / `DestroyInstance()`. |
 | Can it be detected at load time (save loaded directly into a run) as well as from a menu? | Yes. Restoring a run goes through the same `BreedPrepareUI` → `ClientApiBreedDungeonEnter` → `BattleBreedRun.StartPrepareData` → `SceneFight.CreateBattleBase` path; observed identical `BattleJsClass` (see §7 row 7). |
-| How does it behave for individual vs. team/other variants? | `BattleJsClass` differs per variant (`BattleBreed` / `BattleTeamBreed` / `BattleCoopBreed` / `BattleExplore` / ...). `BattleBreedRunBase.SilentInstance` is shared with Team/Coop; `BattleBreedRun.SilentInstance` is individual-only. Team/Co-op were not runtime-verified (not unlocked). |
+| How does it behave for individual vs. team/other variants? | `BattleJsClass` differs per variant (`BattleBreed` / `BattleTeamBreed` / `BattleCoopBreed` / `BattleExplore` / ...). `BattleBreedRunBase.SilentInstance` is shared with Team/Coop; `BattleBreedRun.SilentInstance` is individual-only. **Co-op Breed is runtime-verified** (2026-11-25, §7.1): only the base getter is set. Team Breed remains static-only (§7.2, #48). |
 
 ## 1. Summary
 
@@ -40,7 +42,8 @@ in-game: the hook fires exactly once per Breed battle and the string is always e
 
 `BattleBreedRun.SilentInstance` is the recommended **fallback / run-scope signal**: it
 is reachable through Puerts and, unlike `BattleBreedRunBase.SilentInstance`, it is
-*not* shared with Team Breed or Co-op Breed.
+*not* shared with Team Breed or Co-op Breed. Co-op Breed was verified at runtime on
+2026-11-25 (§7.1); Team Breed remains source-only (§7.2).
 
 ## 2. The mode model
 
@@ -152,7 +155,8 @@ require('GamePlay/Battle/BattleJs').default.Instance?.BattleClassName === 'Battl
   cleared by `BattleBreedRun.DestroyInstance()`.
 - `BattleBreedRunBase.SilentInstance` is **shared** with `BattleTeamBreedRun` and
   `BattleCoopBreedRun` (they assign the same `s_instanceBase`), so do **not** use the
-  base class getter to mean "individual Breed".
+  base class getter to mean "individual Breed". Runtime-verified for Co-op (§7.1);
+  Team is static-only (§7.2).
 - Lifetime starts earlier than `BattleJsClass`: `CreateInstance()` runs when the
   enter-dungeon request is handled (`BreedPrepareUI` →
   `BattleBreedRun.StartPrepareData`). Verified: the run object already existed while
@@ -337,15 +341,79 @@ repository and installed into `BepInEx/plugins`) that logs:
    so the JS signal stays documented as the fallback — but the multi-environment case
    was **not** exercised here.
 
+### 7.1 Co-op Breed (runtime verified 2026-11-25)
+
+**Method.** The same throwaway probe shape was rebuilt for
+[#16](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/16)
+(`BbEeBreedProbe.dll`, built outside this repository and installed into
+`BepInEx/plugins`; the owner chose a throwaway probe and a disposable vanilla save).
+It logged the same C# hooks and JS signals, plus
+`BattleCoopBreedRun.SilentInstance`, `BattleTeamBreedRun.SilentInstance`,
+`BattleBreedRun.modeId`, `DungeonUtil.GetSelfPlayerDungeon()` and the
+`Xlsx.GameFuncExclude` entry.
+
+The Co-op / Team buttons are gated by
+`QuestUtil.CheckExlcudeByAssignQuest("Open_PveTeamMatch")`: the live
+`GameFuncExclude` row requires quest `6` to reach state `4` (`Reward`) on platforms
+`1` and `2`, and hides both `BtnTeamPve` and `BtnCoopPve` until then. The tested save
+already had quest `6` at `Reward` (`gate=false`, 12 finished quests), so the Co-op
+button was visible without the probe's F6 bypass. The probe's `SupportDualMode` read
+failed (`csharp` is not a global in that JS environment; use `require("csharp")`),
+but the two-controller dual-input bind succeeded and the run started.
+
+**Observed timeline** (one session, Co-op on Master; `modeId` is difficulty):
+
+| # | Scenario | Active scene | `BattleJsClass` | `BattleBreedRun.SilentInstance` | `BattleBreedRunBase.SilentInstance` | `BattleCoopBreedRun.SilentInstance` | `DungeonUtil` |
+|---|---|---|---|---|---|---|---|
+| C1 | Co-op prep resolved, still in the lobby | `SceneLobby` | `GamePlay/Battle/BattleLobby` | `null` | **present** (`modeId=2`) | **present** | present (`STBreedDungeon`) |
+| C2 | Co-op run, first battle | `SceneFight` | `GamePlay/Battle/BattleCoopBreed` | **`null`** | present (`modeId=2`) | present | present |
+| C3 | Quit Co-op to the lobby | `SceneLobby` | `GamePlay/Battle/BattleLobby` | `null` | `null` | `null` | `null` |
+| C4 | Individual run, next battle | `SceneFight` | `GamePlay/Battle/BattleBreed` | **present** (`modeId=2`) | present | `null` | present |
+
+**Confirmed.**
+
+1. **The C# gate is exact in Co-op.** `CreateBattleBase` fired with
+   `class=GamePlay/Battle/BattleCoopBreed`, `hero=100301`, `stage=Stage01/2111079`,
+   `result=GamePlay.BattleBase`. The recommended gate
+   (`BattleJsClass == "GamePlay/Battle/BattleBreed"`) is therefore `false` in a
+   Co-op battle.
+2. **`BattleBreedRun.SilentInstance` is individual-only in practice.** Throughout the
+   Co-op run it was `null`, while `BattleBreedRunBase.SilentInstance` was present and
+   reported the same `modeId=2`.
+3. **The run-scope signal started before the battle.** C1 (still in the lobby) already
+   had the base and Co-op instances; the individual timeline behaves the same way
+   (§7 row 2).
+4. **No leak across Co-op → individual.** Quitting the Co-op run cleared the base and
+   Co-op instances (C3). The subsequent individual run then reported
+   `breed=true`, `coop=false`, `cls=BattleBreed` and
+   `CreateBattleBase class=GamePlay/Battle/BattleBreed` (C4), so the Co-op signal did
+   not survive into the individual run.
+5. **`DungeonUtil.GetSelfPlayerDungeon()` is mode-agnostic.** It returned the Co-op
+   dungeon (`STBreedDungeon`) in both C1 and C2; use the subclass getters or
+   `BattleJsClass`, not this helper alone.
+6. **`modeId` is still difficulty.** Co-op ran on `Master` (`2`), the same values as
+   the individual session; do not gate the mod on it.
+7. **Leaving is edge-triggered in Co-op too.** `SceneFight.Exit` and
+   `SceneFight.OnDestroy` fired on quit, before the lobby was active.
+
+Not covered: a Co-op clear/result path, save-restore inside Co-op, and the boss/final
+room.
+
+### 7.2 Team Breed (static-only; V1.1)
+
+Team Breed needs online PvE matchmaking with a second player/account, so it could not
+be exercised in this session. Its exclusion rests on the same static evidence:
+`BattleTeamBreedRun` assigns `BattleBreedRunBase.s_instanceBase` (so the *base* getter
+sees it) but keeps its own `s_instance` (so `BattleBreedRun.SilentInstance` does not),
+and it uses `BattleJsClass == "GamePlay/Battle/BattleTeamBreed"`. The same probe logs
+`BattleTeamBreedRun.SilentInstance` and `BattleBreedRunBase.SilentInstance`, so the
+runtime check is cheap once a teammate is available; the verification is tracked by
+[#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48) for V1.1.
+
 ### Not verified at runtime
 
-- **Team / Co-op Breed** were not available in this session (not unlocked). Their
-  exclusion rests on static evidence only: `BattleTeamBreedRun` and
-  `BattleCoopBreedRun` assign `BattleBreedRunBase.s_instanceBase` (so the *base*
-  getter sees them) but keep their own `s_instance` (so `BattleBreedRun.SilentInstance`
-  does not), and they use `BattleJsClass` values
-  `GamePlay/Battle/BattleTeamBreed` / `GamePlay/Battle/BattleCoopBreed`.
-- **`BattlePrepare`** (set by `BattlePrepareRun`) was never created in this session;
+- **Team Breed** (online matchmaking) — see §7.2 and #48.
+- **`BattlePrepare`** (set by `BattlePrepareRun`) was never created in either session;
   entering from the main menu went straight to `SceneFight`. The "preparation room" in
   this flow is the lobby's `BattleLobby`, not `BattlePrepare`.
 
@@ -353,7 +421,8 @@ repository and installed into `BepInEx/plugins`) that logs:
 
 1. **`BattleBreedRunBase.SilentInstance` is not individual-only.** Team and Co-op
    Breed assign the same `s_instanceBase`. Use `BattleBreedRun.SilentInstance`
-   (subclass static) or `BattleJsClass`.
+   (subclass static) or `BattleJsClass`. Co-op was verified at runtime (§7.1); Team is
+   static-only (§7.2).
 2. **`EBreedDungeonMode` is not the game mode.** It is the run's difficulty
    (`None/Normal/Master/Easy/Expert`). The verified session ran on `Master` (`2`), so
    any check like `modeId == Easy` would silently disable the mod. Never gate on it.
@@ -396,6 +465,11 @@ JS (from the decrypted `js_dump`):
 |---|---|
 | `BattleBreedRun`, `CreateInstance`, `DestroyInstance`, `Start`, `StartPrepareData`, `StartEnter`, `EnterPhaseStage`, `CreateBattle`, `Quit` | `gameplay/battlebreedrun/battlebreedrun.js` |
 | `BattleBreedRunBase.SilentInstance`, `modeId`, `dungeon`, `currentPhase`, `currentStageIndex` | `gameplay/battlebreedrun/battlebreedrunbase.js` |
+| `BattleCoopBreedRun.s_instance` (own static; base `s_instanceBase` shared) | `gameplay/battlecoopbreedrun/battlecoopbreedrun.js` |
+| `BattleTeamBreedRun.s_instance` (own static; base `s_instanceBase` shared) | `gameplay/battleteambreedrun/battleteambreedrun.js` |
+| `QuestUtil.CheckExlcudeByAssignQuest`, `Xlsx.GameFuncExclude` (`Open_PveTeamMatch` → quest 6 / `Reward`) | `gameplay/quest/questutil.js`, `gen/xlsx.js` |
+| `BattleModule/ModuleEnterPrepare` (`BtnTeamPve` / `BtnCoopPve` visibility) | `gameplay/battle/battlemodule/moduleenterprepare.js` |
+| `PveTeamMatchPrepareUI.debugMode` (solo-team debug flow) | `window/pvp/pveteammatchprepareui.js` |
 | `BattlePrepareRun.Start` / `CreateBattle` (`BattlePrepare`) | `gameplay/battlebreedprepare/battlepreparerun.js` |
 | `BattlePreloader.LoadBattleEx` → `SceneFight.CreateBattleBase` | `gameplay/battle/battlepreloader.js` |
 | `BreedPrepareUI` → `ApiBreedDungeonEnter` → `StartPrepareData` | `window/breedprepareui.js` |
