@@ -11,6 +11,57 @@ Rules:
 
 ---
 
+## 2026-11-25 — Mod implementation plan: epic #68 and the `Ap/<seed>` namespace
+
+### Decision: split the C# runtime into atomic deliverables, not one mega-issue
+
+The discovery phase produced a complete design but no production runtime. A single "implement
+the mod" issue would hide the dependency chain and make partial progress unverifiable. The
+epic therefore follows the actual seams: foundation/runtime, save isolation, client, `slot_data`
+contract, item ledger, each item family, each location watcher, each game feature, UX, adoption
+and acceptance. The order is dependency-driven: nothing can apply items before the ledger, and
+nothing can check locations before the client and watcher framework. The Python AP world remains
+epic #66 / #50–#65; the mod consumes its `slot_data` but does not duplicate world work.
+
+### Decision: `Ap/<seed>/`, and the seed must exist at boot
+
+The owner asked for one folder per seed rather than a single `Ap/`. That is stronger isolation:
+two seeds cannot share slots, `ActiveArchive`, backups or a sidecar, and "back up this seed" is
+one directory copy. The constraint is timing: the game resolves `PlayerData` and save paths at
+`TsConfigDataManager.Start`, before login, while the authoritative seed only arrives in the
+`Connected` packet. The seed therefore has to be an explicit persisted connection setting, read
+at `Plugin.Load` and validated against `Connected.seed`; a missing/invalid seed refuses AP mode
+instead of falling back to vanilla or a shared tree. The in-game settings screen (#89) is the
+supported editor, and a seed change requires a restart. Discovery 06 was updated to match.
+
+### Decision: keep adoption and location watching separate from the item applier
+
+The item ledger (#74) is a transport/idempotency core; adoption (#90) is a save-reading and
+user-consent flow; the watchers (#81–#84) are game-edge detectors. Merging them would make one
+issue own five independent failure modes. The dependency chain is explicit: watchers emit,
+client sends, ledger applies, adoption rebuilds. This also keeps the "locations are AP-server
+state; only items/traps/filler live in `bbee_ap`" rule visible in the code layout.
+
+### Decision: in-game connection settings are part of V1
+
+The POC validated a pre-menu configuration screen, and the `Ap/<seed>` requirement makes the
+seed a boot-time input. Requiring players to hand-edit the BepInEx config would make the first
+run fragile and hard to support. The screen is therefore a separate atomic issue (#89), not a
+POC extension: it writes the same BepInEx config the client reads, never stores the password,
+and cannot rewrite the current save tree mid-session.
+
+### Note: V1 has no difficulty items
+
+The difficulty issue (#87) implements max heat, the shared live preset floor, all three modes
+available from the start, Expert as the default and the save-and-exit guards. The 10-copy Heat
+Regulator ladder remains V1.1, as does Team Breed (#48) and the tactic-type checks.
+
+Deliverables: epic [#68](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/68) and
+issues #69–#91; [`docs/discovery/06-save-isolation.md`](docs/discovery/06-save-isolation.md)
+updated for `Ap/<seed>/`.
+
+---
+
 ## 2026-11-25 — Issue #44: measured sphere bands through the real AP generator
 
 ### Decision: run Archipelago itself, not a hand-written fill model
