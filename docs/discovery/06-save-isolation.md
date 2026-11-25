@@ -15,16 +15,16 @@
 | Issue question | Answer |
 |---|---|
 | Where and how are saves stored (path, slot naming, format, encryption)? | `<persistentDataPath>/<platform>/<accountId>/Save/<slot>`, slots `1..10` with **no extension**. Each file is an **LZ4 frame** whose payload is a protobuf `DataSave` (`gen/pbdef.js`). No encryption on slot files; the auxiliary JSON files (`PlayerData`, `CloudData`, `GameData`) are NOAH-obfuscated, not encrypted. |
-| Can the mod force a distinct save slot/profile for Archipelago without touching vanilla slots? | **Yes, with a separate path namespace.** All save IO goes through two C# statics, `NOAH.Asset.AssetManagerBase.TryGetAccountWritablePath` / `TryMakeAccountWritablePath`. Rewriting their *relative key* (`Save/…` → `Ap/Save/…`) moves every slot file, backup, cold backup and the active-slot marker under `<account>/Ap/`, while vanilla keeps using `Save/`. Verified in-game (§7). |
+| Can the mod force a distinct save slot/profile for Archipelago without touching vanilla slots? | **Yes, with a separate path namespace.** All save IO goes through two C# statics, `NOAH.Asset.AssetManagerBase.TryGetAccountWritablePath` / `TryMakeAccountWritablePath`. Rewriting their *relative key* (`Save/…` → `Ap/<seed>/Save/…`) moves every slot file, backup, cold backup and the active-slot marker under `<account>/Ap/<seed>/`, while vanilla keeps using `Save/`. Verified in-game (§7). The per-seed folder is the V1 requirement (2026-11-25 owner decision), so different seeds never share slots or `ActiveArchive`. |
 | Is the save path influenced by anything the mod can override at runtime? | Yes: the two statics above are the single choke point (two small Harmony prefixes). The slot index is `ArchiveEnv.ActiveSlot` (JS static), persisted as `ActiveArchive` in the account's `PlayerData`. Both are overridable, but only the path hook is needed. |
 | How are save metadata displayed in the save select UI — can AP saves be labeled? | `WidgetArchive.SetData(summary)` renders: local date/time, duration, challenge `id/total`, Breed try count, best actor (highest score), max score. There is **no free-text field** and no per-slot name. With a namespace, the whole save-select screen is AP, so a screen-level label (the V1 mod UI overlay; see #14) is sufficient; a per-slot label would need a JS patch of `WidgetArchive`. |
 | What happens on version mismatch or a save created without the mod? | The save format has **no version field**. Compatibility relies on protobuf merge + `Initialize()` for missing models, so additive changes are tolerated. An unreadable save is treated as "no save" by `ServerModel.Load` (the game would start a fresh one), but `ArchiveStrategy.ValidateArchive()` repairs from `Save/Backup`/`.bak` and offers cold-backup recovery at login first. A save created without the mod simply lives in the other namespace and is never seen. |
 
-**Recommendation:** decide AP mode at boot from the plugin config, then prepend `Ap/`
-to the relative save keys in a Harmony **prefix** on
+**Recommendation:** decide AP mode and the AP seed at boot from the connection settings, then
+prepend `Ap/<seed>/` to the relative save keys in a Harmony **prefix** on
 `TryGetAccountWritablePath`/`TryMakeAccountWritablePath`. Do not hardcode slot numbers,
 do not touch the save payload, and keep the AP session identity in a sidecar file inside
-`Ap/`.
+`Ap/<seed>/`.
 
 ## 1. Summary
 
@@ -45,13 +45,18 @@ vanilla:  <account>/Save/1                            (slot 1)
           <account>/ColdBackup/1/1771153358           (history)
           <account>/PlayerData                        (ActiveArchive, misc flags)
 
-AP mode:  <account>/Ap/Save/1
-          <account>/Ap/Backup/1
-          <account>/Ap/Save/Backup/1
-          <account>/Ap/ColdBackup/1/1771153358
-          <account>/Ap/PlayerData
-          <account>/Ap/ap-session.json                (mod-owned sidecar)
+AP mode:  <account>/Ap/<seed>/Save/1
+          <account>/Ap/<seed>/Backup/1
+          <account>/Ap/<seed>/Save/Backup/1
+          <account>/Ap/<seed>/ColdBackup/1/1771153358
+          <account>/Ap/<seed>/PlayerData
+          <account>/Ap/<seed>/ap-session.json           (mod-owned sidecar)
 ```
+
+`<seed>` is the Archipelago room seed. It must be known **before** the game resolves
+`PlayerData`/save paths (see §4.1), so it is an explicit connection setting, not something
+discovered after login. One seed = one isolated save tree with its own ten slots;
+different seeds are fully separate and can coexist on the same account.
 
 The vanilla tree is never opened while AP mode is on, and the AP tree is never opened
 while it is off. That is stronger than reserving a vanilla slot: a reserved slot is
@@ -275,7 +280,16 @@ first `Settings/` call) and works for both real keys and not-yet-existing paths.
 ```csharp
 internal static class ApPaths
 {
-    private const string Prefix = "Ap/";
+    // Set once at Plugin.Load, before TsConfigDataManager.Start. Empty = AP mode off/blocked.
+    private static string Prefix = "";
+
+    public static bool Configure(string seed)
+    {
+        if (string.IsNullOrWhiteSpace(seed) || !IsSafePathSegment(seed))
+            return false;
+        Prefix = $"Ap/{seed}/";
+        return true;
+    }
 
     // Keys that belong to the save tree. Everything else (Settings/, future keys)
     // stays untouched.
@@ -283,7 +297,7 @@ internal static class ApPaths
 
     public static string Rewrite(string relative)
     {
-        if (string.IsNullOrEmpty(relative))
+        if (Prefix.Length == 0 || string.IsNullOrEmpty(relative))
             return relative;
 
         if (relative == "PlayerData")
@@ -314,23 +328,33 @@ internal static class TryMakePathPatch
 
 `Save/Backup/…` is covered by the `Save/` rule; `ColdBackup/<n>/…` by `ColdBackup/`.
 Both `TryGet` and `TryMake` must be patched; patching only `TryGet` would leave
-`PlayerData` and `Save/CloudData` in vanilla.
+`PlayerData` and `Save/CloudData` in vanilla. `IsSafePathSegment` rejects separators,
+`.`/`..`, control characters and an empty seed so the rewrite cannot escape `Ap/`.
 
 ## 4. Recommended isolation strategy
 
 ### 4.1 Mode selection
 
-* One constant namespace, `Ap/`, chosen at **plugin load** from a BepInEx config value
-  (e.g. `EnableArchipelago = true`).
+* The namespace is `Ap/<seed>/`, chosen at **plugin load** from the connection settings
+  (`EnableArchipelago = true` + the AP `seed`), before `TsConfigDataManager.Start`.
+* The seed must be explicit: it is the AP room seed the player is about to join, not a
+  value discovered after login. The wiring may be a BepInEx config value or the in-game
+  connection screen, but it must be persisted before the process starts. The mod validates
+  `Connected.seed` against it at login and blocks on a mismatch.
+* If AP mode is enabled but the seed is missing/invalid, **do not rewrite any path and do
+  not load a save**. Log and show a blocking message (native dialog or the pre-menu
+  settings screen); falling back to the vanilla tree would mix AP and vanilla saves.
 * The mode must be fixed before `TsConfigDataManager.Start` runs (it loads `PlayerData`
   and `Save/CloudData`). `BasePlugin.Load()` is early enough — verified: patches were
   active before the first `Settings/` lookup.
-* No mid-session toggle. Switching mode requires a game restart; a runtime switch would
-  make the in-memory `DB.PlayerData` and the loaded models belong to different
+* No mid-session toggle. Switching mode or seed requires a game restart; a runtime switch
+  would make the in-memory `DB.PlayerData` and the loaded models belong to different
   namespaces. If a toggle is ever wanted, `TsConfigDataManager.ReloadAccountScopedCaches()`
   exists but reloading the *save* is not safe while a run is loaded.
-* Keep the AP identity (seed/slot) next to the mode in the plugin config, and refuse to
-  start AP mode if they are missing.
+* Multiple seeds coexist as sibling folders. A slot identity (seed/team/slot name) is
+  recorded per save in the #17 ledger; the per-seed sidecar records the room/slot it was
+  used with. A different slot name inside the same seed is allowed and still shares the
+  ten-slot save tree; the ledger catches a slot mismatch before items are applied.
 
 ### 4.2 Namespace bootstrap
 
@@ -347,9 +371,10 @@ For the AP tree, make the bootstrap explicit once the account is ready
 // account root resolved by the game (no path composition in the mod)
 if (AssetManagerBase.TryGetAccountWritablePath("", out var accountRoot))
 {
-    Directory.CreateDirectory(Path.Combine(accountRoot, "Ap", "Save"));
-    Directory.CreateDirectory(Path.Combine(accountRoot, "Ap", "Backup"));
-    Directory.CreateDirectory(Path.Combine(accountRoot, "Ap", "ColdBackup"));
+    var apRoot = Path.Combine(accountRoot, "Ap", seed);
+    Directory.CreateDirectory(Path.Combine(apRoot, "Save"));
+    Directory.CreateDirectory(Path.Combine(apRoot, "Backup"));
+    Directory.CreateDirectory(Path.Combine(apRoot, "ColdBackup"));
 }
 ```
 
@@ -358,16 +383,17 @@ these roots explicit costs nothing and removes the dependency on game internals.
 
 ### 4.3 Session sidecar
 
-The namespace is self-contained but says nothing about *which* Archipelago game it
-belongs to. Store that next to the saves, not inside them:
+The namespace is self-contained but says nothing about *which* Archipelago room/slot it
+was played with. Store that next to the saves, not inside them:
 
 ```
-<account>/Ap/ap-session.json
+<account>/Ap/<seed>/ap-session.json
 {
   "schemaVersion": 1,
   "seed": "1234567890",
-  "slotName": "PlayerName",
-  "slotStateFile": "BBEEArchipelago/slot_<seed>_<slotName>.json",
+  "slots": {
+    "1": { "slotName": "PlayerName", "team": 0, "lastSeen": "2026-11-25T20:14:00Z" }
+  },
   "gameVersion": "<AssetManager.FullVersion at creation>",
   "createdAt": "2026-11-21T22:39:00Z"
 }
@@ -375,26 +401,27 @@ belongs to. Store that next to the saves, not inside them:
 
 Rules:
 
-* Write it atomically (temp + rename) when the AP save namespace is first used.
-* On boot with AP mode on: if the file exists and `seed`/`slotName` differ from the
-  current connection, **do not touch the save tree**; show the mismatch in the mod UI
-  (see #14) and let the player choose another AP session or move/rename `Ap/`.* If the file is missing but `Ap/Save/*` exists, treat the namespace as foreign (the
-  player imported a save with the game's own import feature, §4.6); require explicit
+* Write it atomically (temp + rename) when the AP save namespace is first used and on
+  each successful login (update the slot entry/lastSeen).
+* On boot with AP mode on: the seed is already the folder name, so a sidecar seed mismatch
+  means a corrupted/moved folder; **do not touch the save tree** and show the mismatch.
+  At login, if the connected seed differs from the configured seed, block before applying
+  items/checks.
+* If the file is missing but `Ap/<seed>/Save/*` exists, treat the namespace as foreign
+  (the player imported a save with the game's own import feature, §4.6); require explicit
   adoption before applying items/checks.
-* The mod's own progress state (checked locations, received items) stays in
-  `BepInEx/config` as designed in the reference spec, keyed by seed+slot; the sidecar is
-  the link between that state and this save tree.
+* The mod's own progress state (checked locations, received items) stays in the save's
+  `bbee_ap` ledger (#17); the sidecar is only namespace/session provenance.
 
-A per-slug name (e.g. `Ap/<seed>/`) is a valid future extension; for V1 one namespace
-plus the seed check is simpler and enough for a single active AP game. If multi-session
-support is wanted later, the rewrite becomes `Ap/<seed>/…` and the sidecar check becomes
-a directory listing.
+A per-seed folder is now the V1 design, not a future extension: it gives independent
+save trees and `ActiveArchive` per seed, and makes "back up this seed" a single directory
+copy.
 
 ### 4.4 Save-select UI
 
 With the namespace active, the vanilla save-select window (`GameArchive_Standalone`)
 is showing **only AP slots**; its 10 slots, copy/paste, inherit, delete, recover and
-import/export all operate on `Ap/`.
+import/export all operate on `Ap/<seed>/`.
 
 * Show the AP session (seed / slot / connection state) in the V1 mod UI overlay
   (see #14) while the login or save-select screen is open. That is enough labeling:
@@ -403,7 +430,7 @@ import/export all operate on `Ap/`.
   to `TextId`/`TextLastSaveTime`; it is presentation only. Do not rely on it for
   correctness.
 * The "Open archive dir" button (Windows) resolves through the same hook, so it opens
-  the AP folder — convenient for users, and a good manual backup path.
+  the per-seed AP folder — convenient for users, and a good manual backup path.
 
 ### 4.5 What still belongs to vanilla
 
@@ -437,13 +464,15 @@ import/export all operate on `Ap/`.
 | Scenario | Result / handling |
 |---|---|
 | AP mode off, AP tree present | Vanilla never opens `Ap/`; files stay untouched and invisible. Nothing to migrate. |
-| AP mode on, empty AP tree | Login shows 10 empty slots; starting one creates a fresh save inside `Ap/`. The sidecar is written on first use. |
+| AP mode on, empty seed tree | Login shows 10 empty slots; starting one creates a fresh save inside `Ap/<seed>/`. The sidecar is written on first use. |
+| AP mode on, no seed configured | No path rewrite and no AP save; blocking message. Never fall back to the vanilla tree silently. |
 | Mod removed / plugin disabled | `Ap/` is orphaned but intact. Vanilla is unaffected. Re-enable to see it again. |
-| Save created without the mod, imported into `Ap/` | Namespace sidecar is unchanged, so a per-slot fingerprint map is the only detector; warn and require adoption before applying AP state. Never merge silently. |
-| Different AP seed/slot | Sidecar mismatch → refuse; the save tree stays as-is. |
+| Save created without the mod, imported into `Ap/<seed>/` | Namespace sidecar is unchanged, so a per-slot fingerprint map is the only detector; warn and require adoption before applying AP state. Never merge silently. |
+| Different AP seed | Different folder (`Ap/<other-seed>/`); no shared slots, no collision. The configured seed is validated against `Connected.seed`. |
+| Same seed, different slot/team | Same save tree; the in-save ledger records seed/slot/team and blocks a mismatched save before applying items. |
 | Corrupt AP slot file | `ValidateArchive` repairs from `Save/Backup` / `Backup` (`.bak` fallback in `SafeRead`) and the login path offers cold-backup recovery; otherwise `LoadFromFile` returns null and the game would start a fresh save — hence the mod's own snapshot. |
 | Game update changes the save format | No version field in `DataSave`; additive protobuf changes are tolerated, model renames silently drop data. Record `gameVersion` in the sidecar and warn (do not block) when it differs; keep a pre-update copy. |
-| Steam Cloud | AP saves are **probably not** synced (Auto-Cloud only shows metadata for `Save/`); verify and document manual backup of `Ap/`. |
+| Steam Cloud | AP saves are **probably not** synced (Auto-Cloud only shows metadata for `Save/`); verify and document manual backup of `Ap/<seed>/`. |
 | Multiple Steam accounts | `Ap/` lives inside the per-account root, so isolation is automatically per user. |
 | Team/Co-op Breed or PvP | Not in V1 scope; if ever enabled, they use the same `Save/` tree and would follow the mode flag. |
 
@@ -457,17 +486,22 @@ the repository, so the implementation issue starts from a clean tree. The remain
 are the production hardening.
 
 1. `Hooks/SavePaths.cs`: Harmony prefixes on both account-writable-path statics, using
-   the allowlist in §3.3; no-op when AP mode is off.
-2. `ApMode.cs`: mode read at `Plugin.Load`; expose `IsApMode`; log the decision once.
-3. Bootstrap the `Ap/` roots at `GameGlobal.IsReady` (§4.2), before the login screen.
-4. Sidecar read/validate/write (§4.3), atomic, with `schemaVersion` + `gameVersion`.
-5. Expose the resolved AP directory in the mod UI (F1 panel, see #14) and log the first
-   save path once per session (useful for support).
+   the allowlist in §3.3 and the configured `Ap/<seed>/` prefix; no-op when AP mode is off
+   or the seed is missing/invalid.
+2. `ApMode.cs`: mode + seed read at `Plugin.Load`; expose `IsApMode` and `Seed`; log the
+   decision once. Refuse AP mode without a safe seed.
+3. Bootstrap the `Ap/<seed>/` roots at `GameGlobal.IsReady` (§4.2), before the login screen.
+4. Sidecar read/validate/write (§4.3), atomic, with `schemaVersion` + `gameVersion` + the
+   per-slot `{slotName, team, lastSeen}` map.
+5. Expose the resolved per-seed AP directory in the mod UI (F1 panel, see #14) and log the
+   first save path once per session (useful for support).
 6. Keep a "last known good" copy of the AP slot before the first save after a game
    version change.
-7. Tests to run manually: AP mode on (write, quit, reload), AP mode off (vanilla tree
-   untouched), fresh AP namespace, corrupted AP slot, imported foreign save. Each mode
-   switch is a separate launch.
+7. Validate `Connected.seed` against the configured seed and the ledger identity before
+   applying any item/check; block on mismatch.
+8. Tests to run manually: AP mode on (write, quit, reload), AP mode off (vanilla tree
+   untouched), fresh seed namespace, two seeds side by side, missing seed, corrupted AP
+   slot, imported foreign save. Each mode/seed switch is a separate launch.
 
 ## 7. Runtime verification
 
@@ -532,9 +566,12 @@ implementation issue is a matter of those two pieces.
 
 **Observations for the implementation issue.**
 
+* The MVP used the legacy single `Ap/` namespace. **Superseded 2026-11-25:** the
+  production namespace is `Ap/<seed>/`; the path hook, bootstrap and sidecar take the seed
+  from the connection settings. Re-run the MVP acceptance against a seed folder.
 * `Ap/Save/Backup/1` was not present after the session although the directory was
   created; the hot `Ap/Backup/1` was. The cloud copy is async, so this is most likely an
-  exit-before-flush artifact, but it should be re-checked.
+  exit-before-flush artifact, but it should be re-checked as `Ap/<seed>/Save/Backup/1`.
 * No sidecar/session binding exists yet (§4.3); the MVP only proves path isolation.
 * The MVP writes nothing to the vanilla tree, including `PlayerData`, so `ActiveArchive`
   is per namespace as designed.
@@ -543,10 +580,11 @@ implementation issue is a matter of those two pieces.
 
 **Not verified at runtime**
 
-* A full AP-mode session writing, quitting and reloading a save inside `Ap/`. The MVP
-  validated writing and reading a fresh AP save (§7.1) but did not reload it in a second
-  launch.
-* `TryMake` directory creation inside a fresh `Ap/` tree (the mod creates the roots
+* A full AP-mode session writing, quitting and reloading a save inside `Ap/<seed>/`. The
+  MVP validated writing and reading a fresh AP save (§7.1) but did not reload it in a
+  second launch.
+* Two seeds side by side; missing/invalid seed refusal.
+* `TryMake` directory creation inside a fresh `Ap/<seed>/` tree (the mod creates the roots
   explicitly, §4.2; the MVP did not exercise the game-only path).
 * Behaviour of the game's export/import service when pointed at an AP save (no network
   session was exercised).
@@ -569,18 +607,24 @@ implementation issue is a matter of those two pieces.
 5. **The mode must be decided before the game loads `PlayerData`.** That happens at
    `TsConfigDataManager.Start`, right after plugin load. A mid-session toggle mixes
    in-memory state from two namespaces.
-6. **`TryGet` resolves missing paths but does not create them.** Create the `Ap/` roots
-   yourself; do not assume the first save will create the tree.
-7. **A missing or corrupt slot is "a new save" to `ServerModel.Load`.** The only
+6. **The seed must be known at boot.** `Connected.seed` arrives too late. Take it from the
+   persisted connection settings; a missing/invalid seed disables AP mode instead of
+   falling back to vanilla or a shared `Ap/` folder.
+7. **Sanitize the seed path segment.** Reject separators, `.`/`..` and control characters;
+   the seed is used in a filesystem path.
+8. **`TryGet` resolves missing paths but does not create them.** Create the `Ap/<seed>/`
+   roots yourself; do not assume the first save will create the tree.
+9. **A missing or corrupt slot is "a new save" to `ServerModel.Load`.** The only
    protection is the game's `ValidateArchive` pass; keep an independent copy before
    version changes.
-8. **`PlayerData` is not per-slot.** Redirecting it gives AP its own `ActiveArchive`
-   (and a separate agreement/update-log state) — that is intended, but it means the
-   player may see the agreement/update dialog once in AP mode.
-9. **Steam Cloud will probably not cover `Ap/`.** Do not promise cloud backups for AP saves.
-10. **The save payload has no version and no free-text field.** Do not attempt to mark AP
+10. **`PlayerData` is not per-slot.** Redirecting it gives each seed its own
+    `ActiveArchive` (and a separate agreement/update-log state) — that is intended, but it
+    means the player may see the agreement/update dialog once per seed.
+11. **Steam Cloud will probably not cover `Ap/`.** Do not promise cloud backups for AP
+    saves.
+12. **The save payload has no version and no free-text field.** Do not attempt to mark AP
     saves by editing `DataSave`; use the sidecar.
-11. **`ArchiveCount` is a hardcoded JS static (10).** Do not change it to "hide" slots;
+13. **`ArchiveCount` is a hardcoded JS static (10).** Do not change it to "hide" slots;
     the namespace already hides everything from vanilla.
 
 ## 9. Evidence index

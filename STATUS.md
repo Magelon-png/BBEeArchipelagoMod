@@ -1,10 +1,29 @@
 # STATUS
 
-_Last updated: 2026-11-25 — #44 100-seed simulation DONE through the real Archipelago 0.6.8 generator; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-25 — mod implementation plan created as epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/` (seed is an explicit boot-time setting validated against `Connected.seed`); §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Issue #44 — 100-seed simulation and measured sphere bands: DONE.**
+**Mod implementation plan — epic #68 created (2026-11-25).**
+
+Deliverable: the V1 mod breakdown, not code yet.
+
+- Epic [#68](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/68) with 23 atomic issues
+  [#69](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/69)–[#91](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/91):
+  plugin foundation/runtime, `Ap/<seed>/` isolation, AP client, `slot_data`/DLC/drift, item
+  ledger, characters/potentials/mind/crystals/zone access/traps/filler, zone/boss/clear/tactics
+  watchers, DeathLink, tutorial+lobby+pedestal, difficulty lock, UI/settings, adoption and
+  acceptance/release.
+- The Python AP world stays in epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66)
+  / #50–#65; no world issue was duplicated.
+- **Save isolation changed to `Ap/<seed>/`** (owner adjustment): the seed is the folder name,
+  read from the persisted connection settings at `Plugin.Load`, validated against
+  `Connected.seed`, and required for AP mode. Missing/invalid seed refuses AP mode instead of
+  touching vanilla or a shared tree. Discovery 06 is updated (§3.3, §4.1–4.4, §5, §6, §8).
+- Suggested start: #69 → #70 → #71 → #72 → #73 → #74, then the item/location families in
+  parallel where dependencies allow.
+
+### Previously — issue #44 — 100-seed simulation and measured sphere bands: DONE.
 
 Deliverables:
 
@@ -1094,6 +1113,8 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Machine-specific paths | `CONFIG.md` (**never commit**) |
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
+| Mod implementation plan (V1) | [#68](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/68) + issues #69–#91 |
+| AP world implementation plan (V1) | [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) + issues #50–#65 |
 | V1 item list / pool budget / traps / starting character | `docs/discovery/23-archipelago-items.md` |
 | Item definitions (241) | `docs/data/23-item_catalog.csv` |
 | Potential line items (171) | `docs/data/23-potential_items.csv` |
