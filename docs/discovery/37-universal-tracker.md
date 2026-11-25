@@ -265,7 +265,7 @@ class BbEeWorld(World):
             "options": self.options.as_dict(
                 "accessibility",
                 "difficulty_model",
-                "include_special_actors",
+                "include_collab_characters",
                 "dlc_owned",
                 # plus any world option that changes regions, locations or rules
             ),
@@ -312,7 +312,7 @@ Design rules:
 |---|---|---|---|
 | `starting_character` | per-slot RNG (#23 §3.2) | Which character's `Zone 1` is free; must be precollected | **Yes** |
 | `characters` | entitled actors minus the starting one (#23 §3.2) | Which character items exist | **Yes** |
-| `dlc_characters` / `options.include_special_actors` / `options.dlc_owned` | #21, #38 | Which actor regions/locations exist (dynamic N) | **Yes** |
+| `dlc_characters` / `options.include_collab_characters` / `options.dlc_owned` | #21, #38 | Which actor regions/locations exist (dynamic N) | **Yes** |
 | `options.accessibility` | #38 §6 | The seed's reachability guarantee; the world may branch on it | **Yes (if used in rules)** |
 | `options.difficulty_model` | #20, #38 | `forced_max` vs `native_heat` changes the zone 5/6 rules | **Yes** |
 | `options.exclude_locations` | AP common option | UT must apply the same exclusion rules; otherwise it shows excluded locations as in logic | **Yes (filtering)** |
@@ -335,7 +335,7 @@ are its equivalent. Do not create a second tracker-specific table.
   "options": {
     "accessibility": "full",
     "difficulty_model": "forced_max",
-    "include_special_actors": true,
+    "include_collab_characters": true,
     "dlc_owned": ["<pack-id>"]
   },
   "starting_character": 100101,
@@ -586,7 +586,7 @@ installed `.apworld` and UT's datapackage cache.
 | #23/#24 items and locations | The world's `item_ids`/`location_ids` and the mod's handlers stay. UT consumes the AP names, not the keys. The #23 uniqueness/append-only rules are now also UT's correctness rules. |
 | #38 region graph | UT runs it. The graph must be reconstructible from `slot_data` (entitled actors, starting character, difficulty model, accessibility). |
 | #20 difficulty | `forced_max` is UT-trackable; `native_heat` is a documented gap for zones 5/6. |
-| #21 DLC | The entitled actor set comes from `slot_data` (`characters`, `dlc_characters`, `options.dlc_owned`, `include_special_actors`). The UT graph matches the real graph; the mod still performs the runtime entitlement check. |
+| #21 DLC | The entitled actor set comes from `slot_data` (`characters`, `dlc_characters`, `options.dlc_owned`, `include_collab_characters`). The UT graph matches the real graph; the mod still performs the runtime entitlement check. |
 
 ## 9. Validation plan
 
