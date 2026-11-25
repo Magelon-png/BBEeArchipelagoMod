@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-25 — V1 item/location model (#23/#24 review): 236 definitions, 361-item seed pool, 360 game locations + bootstrap_
+_Last updated: 2026-11-25 — V1 item/location model (#23/#24 review): 242 definitions, 361-item seed pool, 360 game locations + bootstrap_
 
 ## Now
 
@@ -13,72 +13,80 @@ Deliverables:
 
 - [`docs/discovery/23-archipelago-items.md`](docs/discovery/23-archipelago-items.md)
 - [`docs/discovery/24-archipelago-locations.md`](docs/discovery/24-archipelago-locations.md)
-- [`docs/data/23-item_catalog.csv`](docs/data/23-item_catalog.csv) — 236 definitions
+- [`docs/data/23-item_catalog.csv`](docs/data/23-item_catalog.csv) — 242 definitions
 - [`docs/data/23-potential_items.csv`](docs/data/23-potential_items.csv) — 171 normal lines
 - [`docs/data/23-mind_crystals.csv`](docs/data/23-mind_crystals.csv) — 42 PC-pool crystals
 
 Key results:
 
-1. **The catalog is 236 item definitions; a V1 seed uses 361 copies for 361 locations**
-   (360 game + 1 bootstrap). Family counts: 17 characters, 171 normal potential lines, 1
-   Progressive Mind Upgrade (10 copies), 42 mind crystals, 3 trap tiers and 2 filler kinds.
-   Default composition: 17 + 171 + 10 + 42 + 61 traps + 60 filler = **361**. All 171 potential
-   lines are included; no line is excluded.
+1. **The catalog is 242 item definitions; a V1 seed uses 361 copies for 361 locations**
+   (360 game + 1 bootstrap). Family counts: 17 character definitions (16 sampled per seed) + 1 Bootstrap Character, 5 zone-access items, 171 normal
+   potential lines, 1 Progressive Mind Upgrade (10 copies), 42 mind crystals, 3 trap tiers and
+   2 filler kinds. Default composition:
+   16 characters + 1 bootstrap + 5 zone access + 171 + 10 + 42 + 61 traps + 55 filler = **361**. All 171 potential lines are
+   included; no line is excluded.
 2. **Locations: 360 game + 1 bootstrap = 361.** Breakdown: 102 zones + 3 shared zone-5/6
    bosses + 17 clears + **50** mind levels + 10 tactics thresholds + **136 per-character
    zone-boss checks** (17 × 8) + **42** mind-crystal unlock locations. Every location has a
    numeric AP location id in `6300000–6400000` (`docs/data/24-location_catalog.csv`).
-3. **All 17 characters are items and none is pre-collected (owner decision).** A fresh slot
-   would own zero actors and no location is playable, so V1 adds one non-game **bootstrap
-   location** (`bbee_start`, sent on first login) that must hold a **local character item**
-   (`local_items` + `priority_locations` in the world, or a dedicated bootstrap item). This
-   supersedes the discovery 05 login grant of `slot_data.starting_character`; the YAML option
-   can only bias which character is placed there.
-4. **Mind: 50 levels / 10 progressive copies.** Live `ConsciousLevelConf` has **91 rows**;
+3. **Zone access is progression:** 5 shared items, `Zone 2 Access` … `Zone 6 Access`
+   (`6206001–6206005`). Zone 1 is free. Without the next zone's item, a run ends at the phase
+   transition with a forced loss (no clear); a restored run in a locked zone ends at the next
+   stage init. A Normal clear needs Zones 2–4; Zones 5–6 are Master/Expert-only. One receipt
+   unlocks the zone for every character.
+4. **16 randomized character items + Bootstrap Character (no pre-collected character).** The
+   world selects 16 of the 17 actors with a deterministic per-slot RNG and excludes one;
+   `bbee_start` holds the **Bootstrap Character** item (`6200018`) locked in place, which
+   grants the excluded actor from `slot_data.bootstrap_character`. The 16 normal character items
+   are in the pool. The selection is idempotent per seed+slot and different across slots; this
+   supersedes discovery 05's `slot_data.starting_character` login grant.
+5. **Mind: 50 levels / 10 progressive copies.** Live `ConsciousLevelConf` has **91 rows**;
    V1 caps the effective level at **50** (`min(raw, 5 × copies, 50)`). The six crystal slots
    still unlock at 5/10/15/20/25/30; levels 31–50 give attrs/effects but no new slot.
-5. **Mind crystals are V1:** 42 items (usability gate) + 42 unlock locations. The PC pool is
+6. **Mind crystals are V1:** 42 items (usability gate) + 42 unlock locations. The PC pool is
    `Misc.consciousMisc.poolId = 2`, 42 crystals; 11 conf-only ids are excluded. First
    acquisition fires the location; a crystal level-up does not.
-6. **Zone 1–4 bosses: 17 characters × 8 bosses = 136.** Each of zones 1–4 has a 50/50 pair:
+7. **Zone 1–4 bosses: 17 characters × 8 bosses = 136.** Each of zones 1–4 has a 50/50 pair:
    Watcher/Sweeper (350601/355202), Sand Serpent/Tree of Origin (353101/353001), Defiling
    Eye/Arakune (351601/352101), Nan-Fire Bite/Oread (356801/356201). A check fires when that
    character's run finishes the matching boss room; the game's boss records are global, so the
    checks are per-character live-edge only. The tactic-type family is documented but not V1.
-7. **Potential lines: 171 normal `(actorId, orderId)` items; 17 order-99 damage lines stay
+8. **Potential lines: 171 normal `(actorId, orderId)` items; 17 order-99 damage lines stay
    unconditional.** Live `BaseActorPotentialConf` is 562 rows / 188 lines. Hazama orders 2 and
    3 share row `6606` and the icon (two items, one shared row), which is why the icon-group
    count is 187. Cross-line `preLabels` are expanded transitively by the mod.
-8. **Traps: 3 tiers over the 15 pool-1 debuffs (owner decision).** `debuffPool = 1` is confirmed
+9. **Traps: 3 tiers over the 15 pool-1 debuffs (owner decision).** `debuffPool = 1` is confirmed
    for individual dungeons 1000–1003/3000–3004. A trap receipt picks one of the 15 curses and
    applies it for **5 rooms**, **the rest of the zone**, or **the entire run**; default 61 copies
    (27/20/14). The AP layer owns expiry; replay never re-applies.
-9. **Filler: Exchange Points and Repair Kit**, default 60 copies (30/30). The EP item grants
-   +100 **Exchange Points (EP)** (`EBreedDungeonResType.Coin = 5`); the Repair Kit restores 50%
-   max HP. Both are buffered in the `bbee_ap` ledger when received outside a Breed run and
-   consumed at the next run boundary; a run end does not clear the buffer. Traps and filler
-   absorb the remainder of the 361-item budget and can be reweighted by world options.
-10. **Classification:** characters `progression`; potential lines, mind copies and crystals
-    `useful`; traps `trap`; filler `filler`. The 3-clear goal is reachable on Normal (4 phases)
-    without bosses, mind, crystals, zone-boss checks, tactics thresholds, potential lines or
-    Expert; characters are the only hard progression family.
-11. **Idempotency:** characters/lines/crystals are desired-state sets; the mind upgrade is a
-    0..10 counter; traps and filler are one-shot effects queued by stream index and never
-    replayed from an `index: 0` stream. A save's progression is never converted into items on
-    adoption.
-12. **Stable keys and numeric ids:** every item has a numeric AP id in the catalog
-    (`itemId`), in fixed ranges inside 6200000–6300000: 6200000+ characters, 6201000+
-    potential lines, 6202000+ mind items, 6203000+ crystals, 6204000+ traps, 6205000+ filler. Keys are `bbee_item_character_<actorId>`,
+10. **Filler: Exchange Points and Repair Kit**, default 55 copies (28/27). The EP item grants
+    +100 **Exchange Points (EP)** (`EBreedDungeonResType.Coin = 5`); the Repair Kit restores 50%
+    max HP. Both are buffered in the `bbee_ap` ledger when received outside a Breed run and
+    consumed at the next run boundary; a run end does not clear the buffer. Traps and filler
+    absorb the remainder of the 361-item budget and can be reweighted by world options.
+11. **Classification:** characters and zone-access items are `progression`; potential lines,
+    mind copies and crystals are `useful`; traps `trap`; filler `filler`. The 3-clear goal needs
+    3 characters and Zones 2–4 Access; it does not need bosses, mind, crystals, zone-boss checks,
+    tactics thresholds, potential lines or Expert.
+12. **Idempotency:** characters/lines/crystals/zone access are desired-state sets; the mind
+    upgrade is a 0..10 counter; traps and filler are one-shot effects queued by stream index and
+    never replayed from an `index: 0` stream. A save's progression is never converted into items
+    on adoption.
+13. **Stable keys and numeric ids:** every item has a numeric AP id in the catalog (`itemId`),
+    in fixed ranges inside 6200000–6300000: 6200000+ characters, 6200018 Bootstrap Character, 6201000+ potential lines,
+    6202000+ mind items, 6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone
+    access. Keys are `bbee_item_character_<actorId>`,
     `bbee_item_potential_<actorId>_<orderId>`, `bbee_item_mind_upgrade`,
-    `bbee_item_mind_crystal_<crystalId>`, `bbee_item_trap_<tier>`, `bbee_item_filler_ep|_heal`;
-    locations add `bbee_mind_level_1..50`, `bbee_mind_crystal_<crystalId>` and
-    `bbee_<actorId>_zoneboss_<BossId>`. The world owns the ids and publishes
-    `slot_data.item_ids` (numeric id → key); append-only, never renumber/reuse.
-13. **Live-table corrections:** `ConsciousLevelConf` is **91** rows (V1 cap 50);
+    `bbee_item_mind_crystal_<crystalId>`, `bbee_item_trap_<tier>`, `bbee_item_filler_ep|_heal`,
+    `bbee_item_zone_access_<n>`; locations add `bbee_mind_level_1..50`,
+    `bbee_mind_crystal_<crystalId>` and `bbee_<actorId>_zoneboss_<BossId>`. The world owns the
+    ids and publishes `slot_data.item_ids` / `slot_data.location_ids`; append-only, never
+    renumber/reuse.
+14. **Live-table corrections:** `ConsciousLevelConf` is **91** rows (V1 cap 50);
     `BlessConf` is **336 rows / 39 invalid / 297 valid** (live series 1–7; no valid Universal).
     The `potential_dump.txt` is row-complete (562 rows, 17 damage rows, 545 normal rows).
-14. **Open for the world:** bootstrap mechanics (`local_items`/priority), 5-used tactic
-    detection/dual-credit confirmation, mind/crystal logic under `accessibility: full`, trap
+15. **Open for the world:** the 16-of-17 per-slot selection and Bootstrap Character event, zone-access forced-loss
+    presentation and transition gate, mind/crystal logic under `accessibility: full`, trap
     severity caps, DLC `dlc_owned` exclusion (the bootstrap must never be an unowned DLC
     character), and the ICEY/Prisoner Breed acceptance test.
 
@@ -626,11 +634,13 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 ## Done recently
 
 - **#23 — V1 item list** (discovery + live table dump): [`docs/discovery/23-archipelago-items.md`](docs/discovery/23-archipelago-items.md)
-  — 236 definitions, 361-item seed pool, 361 locations (360 game + bootstrap), 17 characters,
-  all 171 potential lines, 10 mind copies (cap 50), 42 mind crystals, 3 trap tiers (61 copies),
-  2 filler kinds (60 copies); bootstrap character, classification, beatability, idempotency,
-  stable numeric AP item ids (6200001–6205002) and location ids (6300001–6307001), and the
-  `ConsciousLevelConf` 91-row / `BlessConf` 297-valid corrections. Mind
+  — 242 definitions, 361-item seed pool, 361 locations (360 game + bootstrap), 16 randomized
+  character items + Bootstrap Character, 5 zone-access items, all 171 potential lines, 10 mind
+  copies (cap 50), 42 mind crystals,
+  3 trap tiers (61 copies), 2 filler kinds (55 copies); bootstrap character, zone-access lock,
+  classification, beatability, idempotency, stable numeric AP item ids (6200001–6206005) and
+  location ids (6300001–6307001), and the `ConsciousLevelConf` 91-row / `BlessConf` 297-valid
+  corrections. Mind
   crystals are V1 (items + locations). V1 derived tables in `docs/data/23-*.csv`.
 - **#24 — V1 location list** (discovery): [`docs/discovery/24-archipelago-locations.md`](docs/discovery/24-archipelago-locations.md)
   — six same-for-all zones per character, 3 shared bosses (`BossId` whitelist), winning-quit
@@ -692,8 +702,8 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
    per-character bosses) to discovery 24's adopted **360 game + 1 bootstrap = 361** model,
    including 50 mind levels, 10 tactics thresholds (every 15 up to 150), 136 zone-boss checks
    (17 × 8), 42 crystal unlocks and the 1 bootstrap location. Fold in discovery 23's item model:
-   361-item seed pool, all 171 potential lines, 10 mind copies, 42 crystals, bootstrap character
-   (no pre-collected character), trap tiers and filler.
+   361-item seed pool, **5 zone-access items**, all 171 potential lines, 10 mind copies, 42
+   crystals, bootstrap character (no pre-collected character), trap tiers and filler.
    `docs/V1 milestones.md` is updated; the #24/#23 decisions are in the discoveries and session
    log.
 2. Create the Archipelago client implementation issue from discovery 22 §10: `ApClient`
@@ -748,12 +758,13 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
     hint search with `HintRequested`, the received-item toast, the Breed chip predicate,
     `ui_strings.json`, BepInEx config and interop references (coordinate with #22/#17/#13/
     #12/#10/#21/#6).
-14. Create the AP world definition issue from discovery 23: 236 item definitions with the
-    361-copy seed pool (171 lines, 10 mind copies, 42 crystals, 61 traps, 60 filler), numeric
-    item ids from `docs/data/23-item_catalog.csv` (`itemId`, ranges 6200001–6205002), the
-    `bbee_start` bootstrap (`local_items` + `priority_locations`), `dlc_owned` exclusion,
-    `slot_data.item_ids` / `item_keys` / `trap_items`, item classification, and the 3-character
-    goal logic.
+14. Create the AP world definition issue from discovery 23: 242 item definitions with the
+    361-copy seed pool (16 characters + Bootstrap Character, 5 zone access, 171 lines, 10 mind
+    copies, 42 crystals, 61 traps, 55 filler), numeric item ids from `docs/data/23-item_catalog.csv`
+    (`itemId`, ranges 6200001–6206005), the `bbee_start` Bootstrap Character event,
+    `slot_data.bootstrap_character` / `item_ids` / `item_keys` / `location_ids` / `trap_items` /
+    `zone_access_items`, `dlc_owned` exclusion, item classification, and the 3-character goal
+    logic (Zones 2–4 required).
     Include the 360 game locations (50 mind, 136 zone-boss, 42 crystal). Keep counting the
     live `BlessConf` set (297); the re-extraction already explained the dump's 298 (no key
     impact).
@@ -774,7 +785,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
 | V1 item list / pool budget / traps / bootstrap | `docs/discovery/23-archipelago-items.md` |
-| Item definitions (236) | `docs/data/23-item_catalog.csv` |
+| Item definitions (242) | `docs/data/23-item_catalog.csv` |
 | Potential line items (171) | `docs/data/23-potential_items.csv` |
 | Mind crystals (42) | `docs/data/23-mind_crystals.csv` |
 | Zone 1–4 boss table (8) | `docs/data/24-zone_bosses.csv` |
@@ -942,11 +953,12 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   server-side character grant needs `ResourceChange.RC.UpdateChanges(list)` for
   `DB.BaseActor`; the mode pedestal needs the `GuideUtils.GetTotalBreedTimes` gate patch.
 - V1 item budget: **361 locations = 361 item copies** (360 game + `bbee_start`). The catalog is
-  236 definitions; all 171 potential lines are items, plus 10 mind copies, 42 crystals, 61 traps
-  and 60 filler. Every item has a numeric AP id (`itemId`, 6200001–6205002; `slot_data.item_ids`)
-  and every location a numeric AP location id (`locationId`, 6300001–6307001;
-  `slot_data.location_ids`). No character is pre-collected; `bbee_start` must hold a local
-  character item (`local_items` + `priority_locations`) or a fresh slot cannot start.
+  242 definitions; 16 randomized character items + the Bootstrap Character item, all 171
+  potential lines, plus 5 zone-access, 10 mind copies, 42 crystals, 61 traps and 55 filler. Every
+  item has a numeric AP id (`itemId`, 6200001–6206005; `slot_data.item_ids`) and every location a
+  numeric AP location id (`locationId`, 6300001–6307001; `slot_data.location_ids`). No character
+  is pre-collected; `bbee_start` holds the Bootstrap Character item and grants
+  `slot_data.bootstrap_character` (16 other characters are in the pool).
 - The live `ConsciousLevelConf` has **91 rows**; the V1 **50-level** cap is a design cap
   (`min(raw, 5 × mind copies, 50)`), not a table limit. `BlessConf` live is 336 rows / 39
   invalid / 297 valid; never hard-code 298. The 136 zone-boss checks are per character, live-edge

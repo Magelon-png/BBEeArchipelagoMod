@@ -1,21 +1,22 @@
 itemId,key,itemName,category,maxCopies,poolRole,effect,source
-6200001,bbee_item_character_100101,Character: Ragna the Bloodedge,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200002,bbee_item_character_100201,Character: Jin Kisaragi,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200003,bbee_item_character_100301,Character: Noel Vermillion,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200004,bbee_item_character_100401,Character: Rachel Alucard,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200005,bbee_item_character_100501,Character: Taokaka,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200006,bbee_item_character_101101,Character: Hakumen,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200007,bbee_item_character_101401,Character: Hazama,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200008,bbee_item_character_101801,Character: Platinum the Trinity,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200009,bbee_item_character_102201,Character: Bullet,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200010,bbee_item_character_102501,Character: Kokonoe,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200011,bbee_item_character_102801,Character: Λ-No.11-,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200012,bbee_item_character_102901,Character: Hibiki Kohaku,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200013,bbee_item_character_103101,Character: Naoto Kurogane,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200014,bbee_item_character_103401,Character: Es,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200015,bbee_item_character_103501,Character: Mai Natsume,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200016,bbee_item_character_103701,Character: ICEY,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
-6200017,bbee_item_character_103801,Character: The Prisoner,progression,1,mandatory,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200001,bbee_item_character_100101,Character: Ragna the Bloodedge,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200002,bbee_item_character_100201,Character: Jin Kisaragi,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200003,bbee_item_character_100301,Character: Noel Vermillion,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200004,bbee_item_character_100401,Character: Rachel Alucard,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200005,bbee_item_character_100501,Character: Taokaka,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200006,bbee_item_character_101101,Character: Hakumen,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200007,bbee_item_character_101401,Character: Hazama,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200008,bbee_item_character_101801,Character: Platinum the Trinity,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200009,bbee_item_character_102201,Character: Bullet,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200010,bbee_item_character_102501,Character: Kokonoe,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200011,bbee_item_character_102801,Character: Λ-No.11-,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200012,bbee_item_character_102901,Character: Hibiki Kohaku,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200013,bbee_item_character_103101,Character: Naoto Kurogane,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200014,bbee_item_character_103401,Character: Es,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200015,bbee_item_character_103501,Character: Mai Natsume,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200016,bbee_item_character_103701,Character: ICEY,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200017,bbee_item_character_103801,Character: The Prisoner,progression,1,sampled,Unlocks and owns the character on receipt.,BaseActorConf.actorId
+6200018,bbee_item_bootstrap_character,Bootstrap Character,progression,1,mandatory,Grants the character excluded from the 16 randomized character items (slot_data.bootstrap_character).,V1 bootstrap (locked at bbee_start)
 6201001,bbee_item_potential_100101_1,Ragna the Bloodedge — Attack,useful,1,mandatory,Unlocks potential line 1 for Ragna the Bloodedge (rows 5300 5301 5333).,BaseActorPotentialConf(orderId != 99)
 6201002,bbee_item_potential_100101_2,Ragna the Bloodedge — Inferno Divider,useful,1,mandatory,Unlocks potential line 2 for Ragna the Bloodedge (rows 5303 5304 5305 5306 5334).,BaseActorPotentialConf(orderId != 99)
 6201003,bbee_item_potential_100101_4,Ragna the Bloodedge — Heavy Strike,useful,1,mandatory,Unlocks potential line 4 for Ragna the Bloodedge (rows 5307 5308).,BaseActorPotentialConf(orderId != 99)
@@ -233,5 +234,10 @@ itemId,key,itemName,category,maxCopies,poolRole,effect,source
 6204001,bbee_item_trap_short,Trap: Short Curse,trap,27,weighted,Random pool-1 debuff for 5 rooms.,BreedDungeonConf.debuffPool=1 / BreedDungeonSanBuffPoolConf.poolId=1
 6204002,bbee_item_trap_zone,Trap: Zone Curse,trap,20,weighted,Random pool-1 debuff for the rest of the current zone.,BreedDungeonConf.debuffPool=1 / BreedDungeonSanBuffPoolConf.poolId=1
 6204003,bbee_item_trap_run,Trap: Run Curse,trap,14,weighted,Random pool-1 debuff for the whole Breed run.,BreedDungeonConf.debuffPool=1 / BreedDungeonSanBuffPoolConf.poolId=1
-6205001,bbee_item_filler_ep,Filler: Exchange Points,filler,30,weighted,Grants 100 Exchange Points (EP) at the next safe boundary; buffered in the AP ledger if received outside a Breed run.,EBreedDungeonResType.Coin=5 (in-game: Exchange Points / EP)
-6205002,bbee_item_filler_heal,Filler: Repair Kit,filler,30,weighted,Restores 50% of max HP at the next room start if HP is below max; buffered in the AP ledger if received outside a Breed run.,ActorAttrMgr (run player HP)
+6205001,bbee_item_filler_ep,Filler: Exchange Points,filler,28,weighted,Grants 100 Exchange Points (EP) at the next safe boundary; buffered in the AP ledger if received outside a Breed run.,EBreedDungeonResType.Coin=5 (in-game: Exchange Points / EP)
+6205002,bbee_item_filler_heal,Filler: Repair Kit,filler,27,weighted,Restores 50% of max HP at the next room start if HP is below max; buffered in the AP ledger if received outside a Breed run.,ActorAttrMgr (run player HP)
+6206001,bbee_item_zone_access_2,Zone 2 Access,progression,1,mandatory,"Unlocks zone 2 for all characters. Without it, a Breed run ends when it would enter zone 2.",V1 progression policy (shared zone gate)
+6206002,bbee_item_zone_access_3,Zone 3 Access,progression,1,mandatory,"Unlocks zone 3 for all characters. Without it, a Breed run ends when it would enter zone 3.",V1 progression policy (shared zone gate)
+6206003,bbee_item_zone_access_4,Zone 4 Access,progression,1,mandatory,"Unlocks zone 4 for all characters. Without it, a Breed run ends when it would enter zone 4.",V1 progression policy (shared zone gate)
+6206004,bbee_item_zone_access_5,Zone 5 Access,progression,1,mandatory,"Unlocks zone 5 for all characters. Without it, a Breed run ends when it would enter zone 5.",V1 progression policy (shared zone gate)
+6206005,bbee_item_zone_access_6,Zone 6 Access,progression,1,mandatory,"Unlocks zone 6 for all characters. Without it, a Breed run ends when it would enter zone 6.",V1 progression policy (shared zone gate)

@@ -1,11 +1,15 @@
 Those are the milestones for the first version of the plugin.
 
 - Game mode supported: Breed (Individual runs)
-- Starting character: no pre-collected character. All 17 characters are items; the first one
-  comes from a dedicated bootstrap location (`bbee_start`, sent on first login) that must hold a
-  local character item (see discovery 23 §3.2; supersedes the discovery 05 login grant)
+- Starting character: no pre-collected character. The world selects 16 of the 17 actors for the
+  normal character pool with a deterministic per-slot RNG; the excluded actor is granted by the
+  **Bootstrap Character** item at `bbee_start` (sent on first login). The selection is idempotent
+  per seed/slot and different across players — see discovery 23 §3.2; supersedes discovery 05
 - Character sanity (DLC characters only when the pack is owned; missing
   packs block the seed at connect — see discovery 21)
+- Zone access: 5 shared progression items (`Zone 2 Access` … `Zone 6 Access`). Zone 1 is always
+  open. Without the matching item, a Breed run ends at the transition into that zone with a
+  forced loss; a restored run in a locked zone ends at the next stage init. See discovery 23 §3.3
 - Potential as items: one item per normal `(actorId, orderId)` line; all 171 lines are included
   in every seed (no sampling; see discovery 23 §4)
 - Mind upgrades: 50 shared level locations (`bbee_mind_level_1..50`); one Progressive Mind Upgrade
@@ -30,13 +34,16 @@ Those are the milestones for the first version of the plugin.
 - Tactic-type checks (use 5 different tactics of a type) are **documented but not V1**; see
   discovery 24 §17
 - Victory condition (Run clear with 3 characters)
-- Randomized items: characters (17), potential lines (171), progressive mind upgrades (10
-  copies), mind crystals (42), traps (3 tiers over the 15 pool-1 debuffs, 61 copies by default)
-  and Exchange Points/Repair Kit filler (60 copies by default, buffered when received outside a
-  Breed run); the per-seed pool is exactly 361 items for 361 locations — see discovery 23
+- Randomized items: characters (17 definitions, 16 per seed) + Bootstrap Character (1), zone
+  access (5), potential lines (171), progressive mind
+  upgrades (10 copies), mind crystals (42), traps (3 tiers over the 15 pool-1 debuffs, 61 copies
+  by default) and Exchange Points/Repair Kit filler (55 copies by default, buffered when
+  received outside a Breed run); the per-seed pool is exactly 361 items for 361 locations — see
+  discovery 23
 - Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in
-  fixed ranges (6200000+ characters, 6201000+ potential lines, 6202000+ mind items,
-  6203000+ crystals, 6204000+ traps, 6205000+ filler), all inside 6200000–6300000. The world owns the ids; the mod maps `ItemInfo.ItemId` through
+  fixed ranges (6200000+ characters, 6200018 Bootstrap Character, 6201000+ potential lines, 6202000+ mind items,
+  6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access), all inside
+  6200000–6300000. The world owns the ids; the mod maps `ItemInfo.ItemId` through
   `slot_data.item_ids` and never guesses — see discovery 23 §2.2
 - Location ids: every location has a **stable numeric AP location id** in the separate
   `6300000–6400000` range (catalog `docs/data/24-location_catalog.csv`). The world publishes
