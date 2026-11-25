@@ -11,6 +11,65 @@ Rules:
 
 ---
 
+## 2026-11-25 — Issue #16: Co-op Breed verified; Team Breed belongs to V1.1
+
+### Decision: verify Co-op now, defer Team instead of blocking the issue
+
+The issue was blocked on unlocking both Team and Co-op. They are not equivalent to test:
+Co-op is local dual-input and only needs two controllers, while Team needs online PvE
+matchmaking with a second player/account. Blocking the whole verification on Team would
+have left the more accessible half unverified indefinitely. The owner chose to test
+Co-op and open a separate V1.1 issue for Team
+([#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48)). This is consistent
+with V1 shipping only individual Breed: the Co-op check is the strongest evidence the
+gate is not silently accepting another run mode, and Team's code path is the same one
+(`BattleBreedRunBase.s_instanceBase` shared, own `s_instance` not set).
+
+### Discovery: the gate is exact in Co-op, and the base getter is the only shared signal
+
+The Co-op battle went through `SceneFight.CreateBattleBase` with
+`BattleJsClass == "GamePlay/Battle/BattleCoopBreed"` (hero `100301`, stage
+`Stage01/2111079`), so the recommended gate is `false`. For the whole run
+`BattleBreedRun.SilentInstance` stayed `null` while
+`BattleBreedRunBase.SilentInstance` was present and reported `modeId=2` (`Master`).
+The run-scope object already existed in the lobby before the battle, exactly like the
+individual timeline. Quitting the Co-op run cleared both getters, and the following
+individual run then reported `breed=true`, `coop=false` and
+`CreateBattleBase class=GamePlay/Battle/BattleBreed`: no Co-op signal leaked into the
+individual run. That closes both the `BattleJsClass` and the run-scope halves of the
+issue for Co-op.
+
+`DungeonUtil.GetSelfPlayerDungeon()` returned the Co-op dungeon (`STBreedDungeon`) in
+and before the battle, which confirms it is a mode-agnostic "any dungeon" helper and
+must not be used as a Breed discriminator.
+
+### Discovery: the Team/Co-op buttons have their own quest gate
+
+Both buttons are hidden by
+`QuestUtil.CheckExlcudeByAssignQuest("Open_PveTeamMatch")`. The live
+`Xlsx.GameFuncExclude` row requires quest `6` to reach state `4` (`Reward`) on
+platforms `1` and `2`. The tested save already had quest 6 at `Reward` (12 finished
+quests), so the Co-op button was visible without any bypass; the probe's F6 patch was
+therefore not needed. This detail matters for future test instructions and for
+misdiagnosing "the mode is not unlocked" as a bug: it is a quest-6 campaign gate, not a
+platform/DLC gate.
+
+### Note: the probe was throwaway and the save was vanilla
+
+Per the owner's decision the probe (`BbEeBreedProbe`) stays outside the repository. It
+was installed as a DLL, ran on a **disposable vanilla save slot** (no `Ap/` namespace,
+no save-isolation patch, no probe writes), and was removed from `BepInEx/plugins` after
+the session. It logged `SceneFight` postfixes plus a `JsEnv.jsEnvs` poll and a dedicated
+log file; the shape is reproducible from discovery 02 §7.1. One probe bug is worth
+recording: `csharp` is not a global inside the JS environment — modules resolve it with
+`require("csharp")`, so a probe that reads `csharp.NOAH.Criteria` directly reports
+`ERR:csharp is not defined`.
+
+Deliverable: [`docs/discovery/02-breed-mode-detection.md`](docs/discovery/02-breed-mode-detection.md)
+§7.1 (Co-op, verified) and §7.2 (Team, static-only; #48).
+
+---
+
 ## 2026-11-25 — Issue #37: the tracker is Universal Tracker; a datapackage-only tracker cannot see logic
 
 ### Decision: support UT, do not build a second tracker
