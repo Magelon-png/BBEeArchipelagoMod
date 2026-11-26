@@ -1,0 +1,53 @@
+# Lexicon — internal names and user-facing names
+
+This file is the terminology contract for **player-facing text**. It exists because the
+game's code and data use internal names that are not the names shown in the English UI.
+
+## How to use it
+
+- **Player-facing surfaces** use the user-facing name: the player YAML/template, option
+  descriptions, in-game UI strings, dialogs/toasts, README/user guides, error messages
+  shown to players, and issue/PR summaries aimed at players.
+- **Internal-only surfaces** may keep the internal name: code identifiers, AP numeric
+  ids and keys, data-table columns, debug logs, historical discovery documents.
+- If both names must appear, put the user-facing name first and the internal name in
+  parentheses, for example: **Advanced** (internal `Master`).
+- If a term is missing from the confirmed table, **do not invent a translation**. Ask the
+  owner or check the game's English UI and add it here.
+
+## Confirmed mappings
+
+| Internal / design name | User-facing English | Notes |
+|---|---|---|
+| `Master` (`EBreedDungeonMode.Master`, `modeId=2`) | **Advanced** | The game's English UI name. |
+| `Expert` (`EBreedDungeonMode.Expert`, `modeId=4`) | **Extreme** | The game's English UI name. Extreme is unlocked by clearing an Advanced run with at least 30 heat. |
+| `Normal` (`EBreedDungeonMode.Normal`, `modeId=1`) | **Normal** | Same name in the UI. |
+
+Do **not** use `Master` or `Expert` in the player template or user-facing docs. The
+generated-template test rejects them.
+
+## Project terms without a verified English UI mapping
+
+These are safe in internal/reference documentation. Check the game's English UI before
+using them in a player-facing surface, and update this table with the verified name.
+
+| Project / internal term | Current usage | Status |
+|---|---|---|
+| `zone` / `phaseIndex` (run depth 1..6) | zones 1–6, `Zone N Access` | project/AP term; game UI name not verified |
+| `consciousInfo.level` / "Conscious" | Mind, mind levels, Progressive Mind Upgrade | mod/project term; game UI name not verified |
+| `ConsciousCrystalPool` / mind crystal | Mind Crystal | project term; game UI name not verified |
+| `blessSelect` / `BlessConf` | Tactics, tactics thresholds | project term; game UI name not verified |
+| `BaseActorPotentialConf` / potential line | Potential | project term; game UI name not verified |
+| individual Breed mode / `BattleBreed` | Breed run | project/game-mode term; confirm capitalization in UI |
+| `EBreedDungeonResType.Coin` | Exchange Points (EP) | confirmed in discovery 23 |
+| `debuffPool 1` / `BreedDungeonSanBuff` | Trap / curse effect | project term; UI effect names come from the game's localization |
+
+## Rules for this repository
+
+1. New player-facing option docstrings and template comments must use the confirmed
+   user-facing names.
+2. New user-facing docs should link to this file rather than restating a private mapping.
+3. Historical discovery documents may keep internal names; do not rewrite them just to
+   change terminology.
+4. AP ids, keys and data-table names are stable contracts; never rename them for a
+   localization change.

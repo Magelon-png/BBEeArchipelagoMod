@@ -1,0 +1,136 @@
+# AP world region graph and access rules (#52)
+
+> Issue: [#52](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/52).
+> Status: implemented and verified against Archipelago **0.6.8**.
+>
+> Sibling documents: [skeleton/catalog](50-apworld-skeleton.md),
+> [options/starting character](51-apworld-options.md),
+> [item pool](53-apworld-items.md), [locations](54-apworld-locations.md),
+> [`slot_data`](63-slot-data.md), [packaging](61-apworld-packaging.md).
+>
+> Design references: [discovery 38 §3/§4/§7.1](../discovery/38-archipelago-regions.md),
+> [discovery 44 measured bands](../discovery/38-archipelago-regions.md#57-measured-sphere-distribution-2026-11-25).
+
+## Regions
+
+`Menu` plus six regions per entitled actor, `Susanoo`, `Extreme Bosses`, ten mind bands,
+42 crystal regions, `Tactics`, and the two milestone event regions.
+
+| Region | Count at N=17 | Contents |
+|---|---:|---|
+| `Menu` | 1 | no locations |
+| `<Actor> Zone 1..6` | 6N = 102 | zone check; zones 1–4 also two zone-boss checks; zone 4 also the clear |
+| `Susanoo` | 1 | `bbee_boss_503301` |
+| `Extreme Bosses` | 1 | `bbee_boss_503601`, `bbee_boss_503401` |
+| `Mind Band 1..10` | 10 | five mind levels each |
+| `Mind Crystal <id>` | 42 (9 bands of 5) | one crystal unlock each; the entrance uses the crystal's 5-crystal band |
+| `Tactics` | 1 | ten tactics thresholds |
+| `Post First Run` | 1 | event only |
+| `Post Clear` | 1 | event only |
+
+Total: `58 + 6N` = **160 / 148 / 136** for N=17/15/13. Discovery 38 §3.2 counts 161 at
+N=17 because it also lists a `victory` region. Here victory is the completion rule,
+not a region: it owns no locations and no items, so the empty region would be noise.
+The topology is otherwise the §3.3 graph.
+
+## Access rules
+
+| Edge / region | Rule |
+|---|---|
+| `Menu -> char_A_zone_1` | `has(character_item(A))` |
+| `char_A_zone_n -> char_A_zone_n+1` | `has(Zone <n+1> Access)`; target zones 2–5 also require `5 × (target zone − 1)` crystals and effective mind levels; zone 5 also `can_use_advanced`; zone 6 also `can_use_extreme` |
+| any `zone_1 -> Post First Run` | no rule; event item |
+| any `zone_4 -> Post Clear` | no rule; event item |
+| any `zone_5 -> Susanoo` | no additional rule |
+| any `zone_6 -> Extreme Bosses` | no additional rule |
+| `Menu -> mind_band_1` | 1 Progressive Mind Upgrade + `Post First Run` |
+| `mind_band_k-1 -> mind_band_k` | `has(Progressive Mind Upgrade, k)` |
+| `Menu -> crystal_<id>` | band 1: `Post First Run`; bands 2–5: the matching zone entry rule; bands 6–9: `Post Clear` (no individual crystal item gate) |
+| `Menu -> Tactics` | `Post Clear` |
+
+`can_use_advanced` is `forced_max or Post First Run`; `can_use_extreme` is
+`forced_max or Post Clear`. In plain terms, `native_heat` assumes Advanced opens after
+the first finished run and Extreme after clearing an Advanced run with at least 30
+heat. The generator cannot read heat or the chosen difficulty, so it treats any clear
+as the Extreme milestone. `forced_max` makes both available from the start. The
+zone-access chain is chained, not just checked at the zone: receiving `Zone 4 Access`
+without `Zone 2/3` does not bypass the missing zone.
+
+## Completion
+
+The goal is an **event**, not a location:
+
+```text
+victory_reachable(state) =
+    count(A in entitled) where state.can_reach(clear(A)) >= 3
+```
+
+Any single character can clear Normal (zones 1–4), so the goal is equivalent to
+3 characters + `Zone 2/3/4 Access` + **15 mind crystals + 15 effective mind levels**
+(the zone 4 pacing), or 3 Progressive Mind Upgrade copies. It never needs a boss,
+tactic, potential line, `Zone 5/6` or Extreme.
+
+
+## Mind and crystal pacing (five per zone)
+
+The early game is paced by mind resources, not by a specific crystal id. Zone access
+items are placed as **early items**, and zones 2–5 require five crystals and five
+effective mind levels for every preceding zone:
+
+| Target zone | Crystals required | Effective mind levels | Progressive copies |
+|---:|---:|---:|---:|
+| 2 | 5 | 5 | 1 |
+| 3 | 10 | 10 | 2 |
+| 4 | 15 | 15 | 3 |
+| 5 | 20 | 20 | 4 |
+| 6 | — | — | — (Extreme gate only) |
+
+Crystal locations are independent of the crystal items: the 42 crystals are grouped
+into nine priority-ordered bands of five, and the band's entrance rule follows the
+zone pacing. Band 1 needs the first-run milestone, bands 2–5 reuse the matching zone
+entry rule, and bands 6–9 are post-clear completion content. This prevents a single
+high-priority crystal such as `Mind Crystal 42` from becoming a zone-2 bottleneck.
+The crystal items still count for the zone budget and remain in the pool.
+
+## Reading the spoiler: "Unreachable Progression Items"
+
+Under `accessibility: minimal` (the world's default), Archipelago only guarantees that
+the **goal** is reachable. Its spoiler can therefore contain an "Unreachable
+Progression Items" section. This is expected AP behavior, not a broken seed: optional
+advancement items (extra characters, mind crystals, Progressive Mind Upgrades,
+`Zone 5/6 Access`) may be placed in locations outside the goal path.
+
+A minimal seed is valid when the playthrough contains the goal items — at least three
+characters plus `Zone 2/3/4 Access` — and the completion rule is reachable. The
+unreachable list may contain extra characters and optional content; it must not
+contain the `Zone 2/3/4 Access` items needed for the 3-clear goal.
+
+For a completionist seed, use `accessibility: full` (preferably with
+`difficulty_model: forced_max`). The 100-seed matrix has zero unreachable locations and
+zero unreachable progression items under `full`.
+
+## Why no `can_reach` in entrance rules
+
+Discovery 44 proved that `state.can_reach(...)` inside an entrance rule without AP
+indirect conditions makes the fill run-order dependent. Milestones are therefore
+ordinary event items (`Post First Run`, `Post Clear`). `can_reach` appears only in the
+completion rule, where it is evaluated after a sweep and cannot gate an entrance.
+
+## Verification
+
+Rule unit tests cover the character gate, every zone edge, both difficulty rules,
+mind bands, crystals, tactics, shared bosses and victory. The independence test removes
+every trap/filler item from `get_all_state()` and asserts the reachable set is
+unchanged, so no rule references trap/filler items.
+
+The acceptance matrix (`tools/apworld/run_generation_tests.py --seeds 100`) ran
+**1,200/1,200** generations (N=17/15/13 × full/minimal × native_heat/forced_max):
+
+- sphere 1 is exactly **3 checks** in every seed;
+- `full`: **0** unreachable locations and **0** unreachable progression items;
+- `minimal`: the goal is reachable in every seed;
+- measured goal spheres: full p50/p90/p95/max = **10 / 12 / 13 / 16**, minimal
+  **10 / 12 / 12 / 16**, within the discovery 38 §5.7 bands.
+
+The old §5.2 bands (goal by sphere 8, all locations by 15) are superseded; the script
+reports them and fails only on graph regressions.

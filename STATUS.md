@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED and runtime-validated against a local AP 0.6.8 ChecksFinder room for connect/login, full `index:0` replay, live item tail, forced disconnect/backoff, reconnect replay and queued checks (Debug/Release 0 warnings / 0 errors). The frozen-server probe exposed that the library's send task can stay pending without `Wait(timeout)` returning in this runtime; a main-thread send watchdog now invalidates the session instead. The 2 MB timeout probe was inconclusive because the OS socket buffers absorbed it. Terminal error mapping and the sidecar identity mismatch are still to run. Previous: #88 in-game UI and native messaging DONE (runtime validated on title, lobby and Breed run); #70 runtime integration DONE; #71 save isolation DONE; #69 plugin foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
+_Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED and runtime-validated against a local AP 0.6.8 ChecksFinder room for connect/login, full `index:0` replay, live item tail, forced disconnect/backoff, reconnect replay and queued checks (Debug/Release 0 warnings / 0 errors). The production AP world (#50–#54, #63, #61) is IMPLEMENTED and tested against AP 0.6.8: 149 tests / 6,251 subtests, 1,200/1,200 generations, `.apworld` packaging, a Docker MultiServer test room and the `LEXICON.md` terminology contract. Previous: #88 in-game UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 plugin foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
 
 ## Now
 
@@ -37,6 +37,63 @@ _Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED
   `docs/reference/72-ap-client.md` §9.
 - Next: #73 (`slot_data`/DLC/drift) and #74 (item ledger) consume this facade; #89
   owns the settings screen/input isolation and the restart-to-reconnect path.
+
+**Issues [#50](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/50)–[#54](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/54), [#63](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/63), [#61](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/61) — production AP world: DONE (tested against AP 0.6.8, 2026-11-26).**
+
+- `worlds/bbee/` is the production apworld: `world.py`, `options.py`, `data.py`,
+  `regions.py`, `items.py`, `locations.py`, `rules.py`, `slot_data.py`,
+  `version.py`, `archipelago.json`, `README.md`, `CHANGELOG.md` and `test/`.
+- **#50** — generated static catalog from the committed CSV: 241 item definitions,
+  360 locations, append-only ids, retired-id guard, unique names, template YAML and
+  the drift check (`tools/apworld/generate_world_data.py --check`).
+- **#51** — `dlc_owned`, `include_collab_characters`, `difficulty_model`,
+  `starting_character`, `trap_percentage`, DeathLink and the standard common options.
+  N=17/15/13; the starting actor is drawn from the entitled set (never an unowned DLC
+  actor) and precollected as a `code is None` event, never placed or `start_inventory`.
+- **#52** — six-zone chain per actor, shared `Zone 2..6 Access`, Advanced/Extreme
+  milestone rules, ten mind bands, tactics gate, shared bosses and the 3-distinct-clear
+  completion rule. Zones 2–5 require five crystals + five effective mind levels per
+  preceding zone; the 42 crystal locations are nine priority-ordered 5-crystal bands and
+  zone access items are early items. No `can_reach` in entrance rules; `58 + 6N`
+  regions (victory is the completion rule, not the empty victory region in §3.2).
+- **#53** — dynamic-N pool `(N−1) characters + 5 zone access + entitled potential
+  lines + 10 mind copies + 42 crystals + traps/filler = 14N − 122 + E`; default
+  traps/filler is **50/50** (58/58 at N=17); item count equals the location count
+  (360/330/300 at N=17/15/13). Mind/crystals are `progression | useful`.
+- **#54** — all 360 catalog locations assigned to exactly one region; excluded actors
+  leave no location or region; `Post First Run` / `Post Clear` are address-`None`
+  event locations.
+- **#63** — `slot_data` v1: `schema_version`, `world_version`, `catalog_version`,
+  `starting_character`, `characters` (N−1 placed), `dlc_characters`, `options`
+  (`accessibility`, `difficulty_model`, `include_collab_characters`, `dlc_owned`,
+  `trap_percentage`), complete/reversible `item_ids`/`location_ids`, name fallbacks,
+  `trap_items` and `zone_access_items`. Strict validator + UT restore; unknown items
+  are recorded mapping failures, unknown locations are caught at connect.
+- **#61** — `tools/apworld/build_apworld.py` emits a deterministic
+  `bbee.apworld` (`.apworld` extension enforced, top-level `bbee/`,
+  `compatible_version: 7`, no assets/DLL/JS/CSV); `validate_apworld.py` installs
+  only the artifact, runs the real `Generate.py`, starts a real `MultiServer` and
+  connects a real AP client (slot_data, 360 missing locations, one accepted
+  location check). CI builds, tests, validates and uploads the artifact.
+- Local test server: `docs/guides/local-test-server.md`,
+  `tools/apworld/generate_test_world.py` and `tools/apworld/docker/` start a real Docker
+  `MultiServer` room; `validate_apworld.py --address` probes a running room. Validated
+  healthy with room seed `99839687692885328572`, 360 missing, location `6300001`
+  accepted. `LEXICON.md` is the internal→user-facing terminology contract and is read
+  from `AGENTS.md`.
+- Verification: `149 passed, 6,251 subtests`; `run_generation_tests.py --seeds 100`
+  = 1,200/1,200, sphere 1 exactly 3, zero unreachable locations/progression under
+  `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 10/12/13/16 (`full`)
+  and 10/12/12/16 (`minimal`). References:
+  [`docs/reference/50-apworld-skeleton.md`](docs/reference/50-apworld-skeleton.md),
+  [`docs/reference/51-apworld-options.md`](docs/reference/51-apworld-options.md),
+  [`docs/reference/52-apworld-regions.md`](docs/reference/52-apworld-regions.md),
+  [`docs/reference/53-apworld-items.md`](docs/reference/53-apworld-items.md),
+  [`docs/reference/54-apworld-locations.md`](docs/reference/54-apworld-locations.md),
+  [`docs/reference/63-slot-data.md`](docs/reference/63-slot-data.md),
+  [`docs/reference/61-apworld-packaging.md`](docs/reference/61-apworld-packaging.md).
+- Next: consume `slot_data`/id maps in the mod (#73/#74), run the real connect test,
+  and exercise UT regeneration against a generated seed.
 
 ### Previously — issue [#88](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/88) — in-game UI and native messaging: DONE (runtime validated on title, lobby and Breed run, 2026-11-26).
 

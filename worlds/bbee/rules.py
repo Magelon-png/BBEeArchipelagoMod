@@ -1,0 +1,187 @@
+"""Access rules and region connections (discovery 38 §4/§7.1).
+
+No entrance rule calls ``state.can_reach(...)``.  The discovery 44 simulation
+proved that unregistered ``can_reach`` inside an entrance rule makes the fill
+run-order dependent.  Milestones are ordinary event items instead: every zone 1
+region reaches ``Post First Run`` and every zone 4 region reaches ``Post Clear``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from BaseClasses import CollectionState
+
+from . import data
+from .options import DifficultyModel
+
+Rule = Callable[[CollectionState], bool]
+
+
+def has_item(world: Any, item_name: str, count: int = 1) -> Rule:
+    player = world.player
+    return lambda state: state.has(item_name, player, count)
+
+
+def character_rule(world: Any, actor: int) -> Rule:
+    return has_item(world, data.CHARACTER_ITEM_BY_ACTOR[actor].name)
+
+
+def can_use_advanced(world: Any, state: CollectionState) -> bool:
+    if world.options.difficulty_model.value == DifficultyModel.option_forced_max:
+        return True
+    return state.has(data.POST_FIRST_RUN_EVENT, world.player)
+
+
+def can_use_extreme(world: Any, state: CollectionState) -> bool:
+    if world.options.difficulty_model.value == DifficultyModel.option_forced_max:
+        return True
+    return state.has(data.POST_CLEAR_EVENT, world.player)
+
+
+def crystal_count(state: CollectionState, player: int) -> int:
+    """Number of distinct mind crystals collected (0..42)."""
+
+    return sum(
+        1
+        for item in data.CRYSTAL_ITEM_BY_ID.values()
+        if state.has(item.name, player)
+    )
+
+
+def mind_level_count(state: CollectionState, player: int) -> int:
+    """Effective mind levels from Progressive Mind Upgrade copies (0..50)."""
+
+    copies = state.count(data.MIND_UPGRADE_ITEM.name, player)
+    return min(copies * data.MIND_LEVELS_PER_BAND, data.MIND_LEVEL_CAP)
+
+
+def zone_entry_rule(world: Any, zone: int) -> Rule:
+    zone_access = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
+    player = world.player
+    if zone == 6:
+        # The 5-crystals/5-levels assumption stops once zone 5 is unlocked.
+        return lambda state: state.has(zone_access, player) and can_use_extreme(
+            world, state
+        )
+
+    # Zones 2..5 assume five crystals and five mind levels per preceding zone.
+    required = data.MIND_LEVELS_PER_BAND * (zone - 1)
+    if zone == 5:
+        return lambda state: (
+            state.has(zone_access, player)
+            and crystal_count(state, player) >= required
+            and mind_level_count(state, player) >= required
+            and can_use_advanced(world, state)
+        )
+    return lambda state: (
+        state.has(zone_access, player)
+        and crystal_count(state, player) >= required
+        and mind_level_count(state, player) >= required
+    )
+
+
+def mind_band_rule(world: Any, band: int) -> Rule:
+    upgrade = data.MIND_UPGRADE_ITEM.name
+    player = world.player
+    if band == 1:
+        return lambda state: state.has(upgrade, player, 1) and state.has(
+            data.POST_FIRST_RUN_EVENT, player
+        )
+    return has_item(world, upgrade, band)
+
+
+def crystal_band_rule(world: Any, band: int) -> Rule:
+    """One five-crystal band per zone; the crystal item no longer gates it.
+
+    Band 1 follows the first run, bands 2..5 reuse the matching zone entry rule
+    (including the five-crystals/five-levels pacing), and the remaining bands are
+    post-clear completion content.
+    """
+
+    if band == 1:
+        return has_item(world, data.POST_FIRST_RUN_EVENT)
+    if band <= 5:
+        return zone_entry_rule(world, band)
+    return has_item(world, data.POST_CLEAR_EVENT)
+
+
+def tactics_rule(world: Any) -> Rule:
+    return has_item(world, data.POST_CLEAR_EVENT)
+
+
+def connect_all_regions(world: Any) -> None:
+    """Connect the region graph; one chain per entitled actor."""
+
+    menu = world.get_region("Menu")
+
+    for actor in world.entitled_actors:
+        zone_one = world.zone_regions[(actor, 1)]
+        menu.connect(
+            zone_one,
+            f"Menu -> {data.region_zone_name(actor, 1)}",
+            rule=character_rule(world, actor),
+        )
+        for zone in range(2, 7):
+            previous = world.zone_regions[(actor, zone - 1)]
+            current = world.zone_regions[(actor, zone)]
+            previous.connect(
+                current,
+                f"{data.region_zone_name(actor, zone - 1)} -> "
+                f"{data.region_zone_name(actor, zone)}",
+                rule=zone_entry_rule(world, zone),
+            )
+
+        zone_one.connect(
+            world.post_first_run_region,
+            f"{data.region_zone_name(actor, 1)} -> Post First Run",
+        )
+        world.zone_regions[(actor, 4)].connect(
+            world.post_clear_region,
+            f"{data.region_zone_name(actor, 4)} -> Post Clear",
+        )
+        world.zone_regions[(actor, 5)].connect(
+            world.susanoo_region,
+            f"{data.region_zone_name(actor, 5)} -> Susanoo",
+        )
+        world.zone_regions[(actor, 6)].connect(
+            world.extreme_boss_region,
+            f"{data.region_zone_name(actor, 6)} -> Extreme Bosses",
+        )
+
+    for band, region in enumerate(world.mind_band_regions, start=1):
+        if band == 1:
+            menu.connect(region, "Menu -> Mind Band 1", rule=mind_band_rule(world, 1))
+        else:
+            world.mind_band_regions[band - 2].connect(
+                region,
+                f"Mind Band {band - 1} -> Mind Band {band}",
+                rule=mind_band_rule(world, band),
+            )
+
+    for crystal_id, region in world.crystal_regions.items():
+        menu.connect(
+            region,
+            f"Menu -> {data.region_crystal_name(crystal_id)}",
+            rule=crystal_band_rule(world, data.CRYSTAL_BAND_BY_ID[crystal_id]),
+        )
+
+    menu.connect(world.tactics_region, "Menu -> Tactics", rule=tactics_rule(world))
+
+
+def set_all_rules(world: Any) -> None:
+    """Connect the graph and set the 3-distinct-clear completion rule.
+
+    Victory is a goal, not a location or a region: it adds no AP location and no
+    item.  ``can_reach`` is safe here because this is the completion rule, not an
+    entrance rule (discovery 38 §4.2, discovery 44).
+    """
+
+    connect_all_regions(world)
+    world.set_completion_rule(
+        lambda state: sum(
+            1 for location in world.clear_locations if state.can_reach(location)
+        )
+        >= 3
+    )

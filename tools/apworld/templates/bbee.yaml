@@ -1,0 +1,186 @@
+# Q. What is this file?
+# A. This file contains options which allow you to configure your multiworld experience while allowing
+#    others to play how they want as well.
+#
+# Q. How do I use it?
+# A. The options in this file are weighted. This means the higher number you assign to a value, the
+#    more chances you have for that option to be chosen. For example, an option like this:
+#
+#    map_shuffle:
+#      on: 5
+#      off: 15
+#
+#    Means you have 5 chances for map shuffle to occur, and 15 chances for map shuffle to be turned
+#    off.
+#
+# Q. I've never seen a file like this before. What characters am I allowed to use?
+# A. This is a .yaml file. You are allowed to use most characters.
+#    To test if your yaml is valid or not, you can use this website:
+#        http://www.yamllint.com/
+#    You can also verify that your Archipelago options are valid at this site:
+#        https://archipelago.gg/check
+
+# Your name in-game, limited to 16 characters.
+#     {player} will be replaced with the player's slot number.
+#     {PLAYER} will be replaced with the player's slot number, if that slot number is greater than 1.
+#     {number} will be replaced with the counter value of the name.
+#     {NUMBER} will be replaced with the counter value of the name, if the counter value is greater than 1.
+name: Player{number}
+
+# Used to describe your yaml. Useful if you have multiple files.
+description: Default BlazBlue Entropy Effect Template
+
+game: BlazBlue Entropy Effect
+requires:
+  version: 0.6.8 # Version of Archipelago required for this yaml to work as expected.
+  game:
+    BlazBlue Entropy Effect: 1.0.0 # Version of the world required for this yaml to work as expected.
+
+BlazBlue Entropy Effect:
+  ################
+  # Game Options #
+  ################
+  death_link:
+    # When you die, everyone who enabled death link dies. Of course, the reverse is true too.
+    'false': 50
+    'true': 0
+
+  progression_balancing:
+    # A system that can move progression earlier, to try and prevent the player from getting stuck and bored early.
+    #
+    # A lower setting means more getting stuck. A higher setting means less getting stuck.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 99
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-99: 0 # random value between 0 and 99
+    disabled: 0 # equivalent to 0
+    normal: 50 # equivalent to 50
+    extreme: 0 # equivalent to 99
+
+  accessibility:
+    # The standard accessibility option, defaulting to ``minimal`` for V1.
+    full: 0
+    minimal: 50
+
+  dlc_owned:
+    # The PC DLC character packs the player owns.
+    #
+    # Valid values: Rachel, Hazama, Bullet, Naoto.
+    #
+    # An empty list means no DLC, so the four DLC actors and their 15 locations
+    # each are excluded.  This is the player-declared half of discovery 21; the
+    # mod still validates the actual install at connect.
+    []
+
+  include_collab_characters:
+    # Include the collab characters ICEY (103701) and The Prisoner (103801).
+    #
+    # Both were verified to start a normal Breed run on 2026-11-25.  They are
+    # unlockType=6 collab characters, not DLC packs.
+    'false': 0
+    'true': 50
+
+  difficulty_model:
+    # How Advanced and Extreme difficulty are made available in logic.
+    #
+    # ``native_heat``: the game unlocks Advanced after your first finished run,
+    # and Extreme after clearing an Advanced run with at least 30 heat. The
+    # generator cannot read the heat level, so the world approximates this with
+    # two milestones: zone 5 requires a finished run, and zone 6 requires a
+    # clear.
+    #
+    # ``forced_max``: Advanced and Extreme are available from the start (the V1
+    # soft maximum). Zones 5 and 6 then only need their Zone Access items.
+    native_heat: 50
+    forced_max: 0
+
+  starting_character:
+    # The per-slot starting character granted from ``slot_data``.
+    #
+    # ``random`` draws from the entitled actor set: a DLC actor is only eligible
+    # when its name is also listed in ``dlc_owned``, and the two collab actors are
+    # only eligible when ``include_collab_characters`` is on.
+    #
+    # Choosing a DLC actor explicitly without its ``dlc_owned`` entry stops
+    # generation with an error; the world never substitutes another actor.
+    ragna: 0
+    jin: 0
+    noel: 0
+    rachel: 0
+    taokaka: 0
+    hakumen: 0
+    hazama: 0
+    platinum: 0
+    bullet: 0
+    kokonoe: 0
+    lambda: 0
+    hibiki: 0
+    naoto: 0
+    es: 0
+    mai: 0
+    icey: 0
+    prisoner: 0
+    random: 50
+
+  trap_percentage:
+    # Share of the remaining item slots that become traps.
+    #
+    # After characters, zone access, potential lines, mind upgrades and crystals
+    # are placed, the rest of the pool is traps and filler. This option sets the
+    # trap share; the rest becomes filler.
+    #
+    # The default is 50%, i.e. 58 traps and 58 filler at N=17. 0 turns every trap
+    # into filler; 100 turns every filler slot into a trap. Logic is identical
+    # either way.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 100
+    50: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-100: 0 # random value between 0 and 100
+
+  ###########################
+  # Item & Location Options #
+  ###########################
+  local_items:
+    # Forces these items to be in their native world.
+    []
+
+  non_local_items:
+    # Forces these items to be outside their native world.
+    []
+
+  start_inventory:
+    # Start with the specified amount of these items. Example: {Bomb: 1, Arrow: 3}
+    {}
+
+  start_hints:
+    # Start with these item's locations prefilled into the ``!hint`` command.
+    []
+
+  start_location_hints:
+    # Start with these locations and their item prefilled into the ``!hint`` command.
+    []
+
+  exclude_locations:
+    # Prevent these locations from having an important item.
+    []
+
+  priority_locations:
+    # Prevent these locations from having an unimportant item.
+    []
+
+  item_links:
+    # Share part of your item pool with other players.
+    []
+
+  plando_items:
+    # Generic items plando.
+    []
