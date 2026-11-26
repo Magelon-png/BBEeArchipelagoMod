@@ -1,10 +1,39 @@
 # STATUS
 
-_Last updated: 2026-11-25 — issue #69 plugin foundation DONE (runtime validated: host created, startup block logged, F1 `reason=hotkey` at `SceneLogin`, external JS path/hash logged); `dotnet build` 0 warnings/errors in Debug and Release; next issues #70/#71. Previous state: epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/` (seed is an explicit boot-time setting validated against `Connected.seed`); §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum (heat floor + editable composition, mode defaults to Expert, Normal/Master complete from start); shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-26 — issue #71 save isolation DONE (runtime validated: `Ap/test71` and `Ap/test71b` trees, per-seed `PlayerData`, foreign and newer-schema blocks, game-version last-known-good copy; vanilla saves untouched; connected-seed validation deferred to #72); next issues #70/#72. Previous state: issue #69 plugin foundation DONE (runtime validated); epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/`; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum; shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Issue [#69](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/69) — plugin foundation, build and packaging: DONE (runtime validated).**
+**Issue [#71](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/71) — save isolation under `Ap/<seed>/`: DONE (runtime validated 2026-11-26).**
+
+- `Hooks/SavePaths.cs`: Harmony prefixes on `AssetManagerBase.TryGetAccountWritablePath`
+  and `TryMakeAccountWritablePath`, installed at `Plugin.Load` before
+  `TsConfigDataManager.Start`. Allowlist: `Save/`, `Backup/`, `ColdBackup/`, `Debug/`,
+  `PlayerData`; `Settings/` stays vanilla.
+- `Saves/ApSavePaths.cs`: single safe path-segment validation, fixed boot-time
+  `Ap/<seed>/` prefix, idempotent rewrite, account-root resolution through the game.
+- `Saves/ApSessionSidecar.cs`: `ap-session.json` v1 (`schemaVersion`, `seed`,
+  `slots{slotName,team,lastSeen}`, `gameVersion`, `createdAt`, last-known-good fields),
+  atomic temp+rename, newer-schema/seed-mismatch/corruption are blocking.
+- `Saves/ApSaveIsolation.cs`: `Disabled/Pending/Ready/Foreign/Blocked`;
+  `GameGlobal.IsReady` bootstrap of `Save`/`Backup`/`ColdBackup`;
+  `Ap/<seed>/Save/<slot>` without a sidecar is `Foreign` (adoption required);
+  connected-seed validation, session recording and a game-version last-known-good copy
+  under `LastKnownGood/<utc>/`.
+- `ApMode.IsSeedChanged` for #89's restart warning; F1/startup summary now logs
+  `save=`, `apDir=`, `saveBlock=`; `ui_strings.json` gains `dialog.save_blocked`.
+- Build: Debug/Release 0 warnings/0 errors; the packaging target now also rejects a
+  copied `NOAH.*.dll`.
+- Reference: [`docs/reference/71-save-isolation.md`](docs/reference/71-save-isolation.md).
+- Runtime evidence (2026-11-26, `LogOutput-test*-apsave.log`): `Ap/test71` and
+  `Ap/test71b` trees created with their own `Save/1` + `PlayerData` + sidecar;
+  vanilla `Save/1`, `Backup/1`, `Save/Backup/1` untouched; foreign (sidecar deleted)
+  and newer-schema (`99`) launches blocked; `0.0.0 -> 1.1.2.147452.0` created
+  `LastKnownGood/20261126T082400Z`; missing seed produced `save=Blocked apDir=<unset>`.
+  Not covered: connected-seed mismatch (needs #72), corrupt-slot repair, AP-off baseline.
+- Next: #70 (runtime integration, JS bridge, Breed gate) and #72 (AP client facade).
+
+### Previously — issue [#69](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/69) — plugin foundation, build and packaging: DONE (runtime validated).
 
 - Production `Plugin.cs`: config + static `ApMode` snapshot before account paths, `ApRuntimeHost`
   via `AddComponent` + explicit `DontDestroyOnLoad`, unload/shutdown path.
@@ -1040,6 +1069,9 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 
 ## Next
 
+0. [#70](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/70) — runtime integration
+   framework (JS bridge/lifecycle/event bus/Breed gate) and #72 — AP client facade. They are
+   the next foundation issues after #69/#71.
 1. [#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48) — Team Breed
    runtime exclusion (V1.1): requires online PvE matchmaking with a second player;
    append the Team rows to discovery 02 §7.2 and remove the remaining static-only
@@ -1125,7 +1157,6 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   challenge records): [`docs/discovery/24a-additional-location-candidates.md`](docs/discovery/24a-additional-location-candidates.md)
   — candidate catalog only, not V1 (tactics total is already V1).
 - DLC validation at connect + `slot_data` contract (#21 implementation)
-- Save-isolation implementation from discovery 06 §6
 
 ## Fast context retrieval
 
@@ -1143,6 +1174,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Zone 1–4 boss table (8) | `docs/data/24-zone_bosses.csv` |
 | Location catalog (360, with ids) | `docs/data/24-location_catalog.csv` |
 | In-game UI / overlay / toasts / dialogs | `docs/discovery/14-in-game-ui.md` |
+| Save isolation / `Ap/<seed>` / sidecar | `docs/reference/71-save-isolation.md` |
 | AP client / session / threading / reconnect | `docs/discovery/22-archipelago-client.md` |
 | V1 location list / mind levels / shared-boss model | `docs/discovery/24-archipelago-locations.md` |
 | Region graph / access rules / sphere targets | `docs/discovery/38-archipelago-regions.md` |
