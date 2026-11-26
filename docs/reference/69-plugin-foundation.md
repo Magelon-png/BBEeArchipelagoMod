@@ -33,7 +33,13 @@ a background callback.
 dotnet build -c Release
 # or, without the local dlls/ reference copy:
 dotnet build -c Release -p:BbeeInteropDir=/path/to/game/BepInEx/interop
+
+# Pure contract tests (no game DLLs, no Archipelago import):
+dotnet test tests/BbEeArchipelagoMod.Tests/BbEeArchipelagoMod.Tests.csproj
 ```
+
+The test project is in `BbEeArchipelagoMod.slnx`, so a solution build also compiles
+it. The plugin project excludes `tests/**` from its own compile.
 
 The output folder (`bin/Release/net6.0/`) contains:
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Dlc;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
 using UnityEngine;
@@ -137,6 +138,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
 
         try
         {
+            // Parse the DLC table at boot so a bad override fails loudly in the log
+            // instead of only at the first login (#73).
+            ApDlcEntitlement.EnsureCatalog();
             ApClient.Initialize(ApClientConfig.From(config));
             ApClientSelfTest.Register(config);
         }

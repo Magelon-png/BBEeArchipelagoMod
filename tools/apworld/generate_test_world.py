@@ -52,6 +52,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="NAME",
         help="add another player slot with the same options (repeatable)",
     )
+    parser.add_argument(
+        "--dlc",
+        nargs="*",
+        default=list(validator.DEFAULT_DLC),
+        help=(
+            "DLC tags declared to the world (default: all four PC packs). Use "
+            "`--dlc Rachel Hazama Bullet` for a room without one pack, or `--dlc` for none."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -95,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             args.slot_name,
             death_link=args.death_link,
             extra_slots=args.extra_slot,
+            dlc_owned=args.dlc,
         )
     finally:
         installed.unlink(missing_ok=True)

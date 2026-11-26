@@ -310,13 +310,19 @@ function uiDialog(args) {
 
         // The game calls the callback after RecycleWindow, and that path has been
         // unreliable in this build. Poll the window instead: windowResult is set by
-        // SetWindowResult before the close animation; the default is true for an OK
-        // dialog and false for a Yes/No dialog.
+        // SetWindowResult at the start of the click, before the 600 ms close animation,
+        // so read it on every tick. Reading only after the window is gone loses the
+        // result when RecycleWindow resets the wrapper or the C# safety net fires first.
         var ticks = 0;
         timer = setInterval(function () {
             ticks += 1;
             try {
                 if (settled) {
+                    return;
+                }
+
+                if (box && typeof box.windowResult === "boolean") {
+                    finish(box.windowResult);
                     return;
                 }
 
@@ -332,10 +338,8 @@ function uiDialog(args) {
                     return;
                 }
 
-                var result = box && typeof box.windowResult === "boolean"
-                    ? box.windowResult
-                    : !yesNo;
-                finish(result);
+                // Closed by a path that did not set a result (scene unload/back).
+                finish(!yesNo);
             } catch (error) {
                 recordError("ui.dialog.poll", error);
                 finish(false);

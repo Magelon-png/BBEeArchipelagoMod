@@ -72,7 +72,15 @@ def _wait_for_port(port: int, process: subprocess.Popen, timeout: float) -> None
     raise ValidationError(f"MultiServer did not open port {port} within {timeout}s")
 
 
-def _write_player_yaml(path: Path, slot_name: str, death_link: bool = False) -> None:
+DEFAULT_DLC = ("Rachel", "Hazama", "Bullet", "Naoto")
+
+
+def _write_player_yaml(
+    path: Path,
+    slot_name: str,
+    death_link: bool = False,
+    dlc_owned: Sequence[str] = DEFAULT_DLC,
+) -> None:
     path.write_text(
         "name: {name}\n"
         "game: {game}\n"
@@ -80,13 +88,14 @@ def _write_player_yaml(path: Path, slot_name: str, death_link: bool = False) -> 
         "  accessibility: full\n"
         "  progression_balancing: 50\n"
         "  difficulty_model: forced_max\n"
-        "  dlc_owned: [Rachel, Hazama, Bullet, Naoto]\n"
+        "  dlc_owned: [{dlc_owned}]\n"
         "  include_collab_characters: true\n"
         "  trap_percentage: 50\n"
         "  death_link: {death_link}\n"
         "  starting_character: random\n".format(
             name=slot_name,
             game=GAME,
+            dlc_owned=", ".join(dlc_owned),
             death_link="true" if death_link else "false",
         ),
         encoding="utf-8",
@@ -101,14 +110,15 @@ def _run_generation(
     slot_name: str,
     death_link: bool = False,
     extra_slots: Sequence[str] = (),
+    dlc_owned: Sequence[str] = DEFAULT_DLC,
 ) -> Path:
     player_dir = temp_root / "players"
     output_dir = temp_root / "output"
     player_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
-    _write_player_yaml(player_dir / "bbee.yaml", slot_name, death_link)
+    _write_player_yaml(player_dir / "bbee.yaml", slot_name, death_link, dlc_owned)
     for index, extra in enumerate(extra_slots, start=1):
-        _write_player_yaml(player_dir / f"bbee-{index}.yaml", extra, death_link)
+        _write_player_yaml(player_dir / f"bbee-{index}.yaml", extra, death_link, dlc_owned)
 
     env = os.environ.copy()
     env["SKIP_REQUIREMENTS_UPDATE"] = "1"
@@ -306,9 +316,19 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
         raise ValidationError(
             f"location_ids has {len(slot_data['location_ids'])} entries, expected 360"
         )
-    if len(slot_data["characters"]) != 16:
+    options = slot_data["options"]
+    dlc_owned = options.get("dlc_owned")
+    include_collab = options.get("include_collab_characters")
+    if not isinstance(dlc_owned, list) or not all(isinstance(tag, str) for tag in dlc_owned):
+        raise ValidationError("options.dlc_owned is not a string list")
+    if not isinstance(include_collab, bool):
+        raise ValidationError("options.include_collab_characters is not a boolean")
+    # Four PC character packs and two collab actors (discovery 21/38).
+    expected_n = 17 - (4 - len(set(dlc_owned))) - (0 if include_collab else 2)
+    if len(slot_data["characters"]) != expected_n - 1:
         raise ValidationError(
-            f"characters has {len(slot_data['characters'])} entries, expected 16 for N=17"
+            f"characters has {len(slot_data['characters'])} entries, "
+            f"expected {expected_n - 1} for N={expected_n}"
         )
     if not isinstance(slot_data["starting_character"], int):
         raise ValidationError("starting_character is not an integer")
@@ -318,10 +338,29 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
     checked = set(connected.get("checked_locations", ()))
     missing_locations = set(connected.get("missing_locations", ()))
     declared = {int(key) for key in slot_data["location_ids"]}
-    if checked | missing_locations != declared:
+
+    # The published maps are the full 17-actor catalog. A seed with excluded actors
+    # places only the entitled actors' zone/zone-boss/clear locations, so remove the
+    # excluded actors' keys before comparing with the server set (N=17 keeps the old
+    # exact equality).
+    entitled = {int(slot_data["starting_character"]), *slot_data["characters"]}
+    zone_actors = {
+        int(key.split("_")[1])
+        for key in slot_data["location_ids"].values()
+        if key.startswith("bbee_") and "_zone_" in key
+    }
+    excluded = zone_actors - entitled
+    absent = {
+        int(location_id)
+        for location_id, key in slot_data["location_ids"].items()
+        if any(key.startswith(f"bbee_{actor}_") for actor in excluded)
+    }
+    expected = declared - absent
+    if checked | missing_locations != expected:
         raise ValidationError(
-            "server checked ∪ missing does not equal slot_data.location_ids "
-            f"({len(checked | missing_locations)} != {len(declared)})"
+            "server checked ∪ missing does not equal the placed slot_data.location_ids "
+            f"({len(checked | missing_locations)} != {len(expected)}; "
+            f"excluded actors={sorted(excluded)})"
         )
     if not missing_locations:
         raise ValidationError("all locations are already checked; nothing to test")
@@ -374,6 +413,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--slot-name", default=PLAYER_NAME)
     parser.add_argument("--game", default=GAME)
+    parser.add_argument(
+        "--dlc",
+        nargs="*",
+        default=list(DEFAULT_DLC),
+        help=(
+            "DLC tags declared to the world when generating a fresh seed (default: "
+            "all four PC packs). `--address` ignores this flag."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -472,7 +520,12 @@ def main(argv: list[str] | None = None) -> int:
         shutil.copyfile(apworld, installed)
         try:
             multidata = _run_generation(
-                ap_path, apworld.name, temp_root, args.seed, args.slot_name
+                ap_path,
+                apworld.name,
+                temp_root,
+                args.seed,
+                args.slot_name,
+                dlc_owned=args.dlc,
             )
 
             port = _free_port()

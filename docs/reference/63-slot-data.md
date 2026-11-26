@@ -148,6 +148,13 @@ location set, and Universal Tracker is silent about ids it did not create. The m
 connect-time set comparison is the required safety net; unknown **items** are recorded
 and skipped.
 
+The mod side is implemented by issue #73: `ApClient/ApSlotData.cs` (typed parser and
+strict validator), `Dlc/ApDlcCatalog.cs` + `Dlc/ApDlcEntitlement.cs` (DLC table and
+store check) and `ApClient/ApDrift.cs` (the comparison above). The contract
+constants in `ApSlotDataContract` mirror this document and block on a schema,
+catalog or major world-version mismatch. See
+[`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md).
+
 ## What may change safely
 
 | Change | Handling |

@@ -119,7 +119,15 @@ public sealed class ApSettingsScreen : IDisposable
                 return false;
 
             ApUiBlocking.Refresh();
-            if (ApUiBlocking.Blocking || ApUiBlocking.Transitioning || ApUiHost.HasOpenDialog)
+            if (ApUiBlocking.Transitioning)
+                return false;
+
+            // UpdateLog/MessageTipWithAudio/NewbieAudioSettings can hold an input lock
+            // on the title without being a modal DialogBox; F9 must still work there.
+            if (ApUiBlocking.Blocking && !ApUiBlocking.IsTitleInfoNonBlocking)
+                return false;
+
+            if (ApUiHost.HasOpenDialog)
                 return false;
 
             return true;

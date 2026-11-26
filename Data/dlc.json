@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "source": "BaseActorConf.steamDlcId/wegameDlcId and ContentUnlockConf Taptap PC ids (discovery 21 §3.1)",
+  "notes": "Embedded default. Override with BepInEx/config/BbEeArchipelagoMod/dlc.json. The AP world carries only the tag; this file owns the actor and the store product ids. PlayStation/Switch/Xbox ids are not present in the PC build and are not guessed.",
+  "packs": [
+    {
+      "tag": "Rachel",
+      "actorId": 100401,
+      "character": "Rachel Alucard",
+      "pack": "BlazBlue Entropy Effect - Rachel Character Pack",
+      "storeIds": { "steam": 3085820, "wegame": 2002208, "taptapPc": 552 }
+    },
+    {
+      "tag": "Hazama",
+      "actorId": 101401,
+      "character": "Hazama",
+      "pack": "BlazBlue Entropy Effect - Hazama Character Pack",
+      "storeIds": { "steam": 3422870, "wegame": 2002374, "taptapPc": 555 }
+    },
+    {
+      "tag": "Bullet",
+      "actorId": 102201,
+      "character": "Bullet",
+      "pack": "BlazBlue Entropy Effect - Bullet Character Pack",
+      "storeIds": { "steam": 3681910, "wegame": 2002474, "taptapPc": 556 }
+    },
+    {
+      "tag": "Naoto",
+      "actorId": 103101,
+      "character": "Naoto Kurogane",
+      "pack": "BlazBlue Entropy Effect - Naoto Character Pack",
+      "storeIds": { "steam": 4212180, "wegame": 2002667, "taptapPc": 557 }
+    }
+  ]
+}
