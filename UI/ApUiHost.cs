@@ -39,6 +39,8 @@ public sealed class ApUiHost : MonoBehaviour
     private ApUiStrings? _strings;
     private ApUiOverlay? _overlay;
     private ApSettingsScreen? _settingsScreen;
+    private ApUiLogPanel? _logPanel;
+    private ApUiChat? _chatPanel;
     private ApUiDialogRequest? _activeDialog;
 
     private bool _built;
@@ -77,6 +79,12 @@ public sealed class ApUiHost : MonoBehaviour
 
     /// <summary>True while the #89 connection-settings screen owns the input.</summary>
     public static bool IsSettingsOpen => _instance?._settingsScreen is { IsOpen: true };
+
+    /// <summary>True while the AP log panel (#101/#102) owns the input.</summary>
+    public static bool IsLogOpen => _instance?._logPanel is { IsOpen: true };
+
+    /// <summary>True while the chat panel (#103) owns the input.</summary>
+    public static bool IsChatOpen => _instance?._chatPanel is { IsOpen: true };
 
     public bool IsBuilt => _built;
 
@@ -165,6 +173,7 @@ public sealed class ApUiHost : MonoBehaviour
             }
 
             MaybeAutoOpenLogin(now);
+            TickLogAndChat(now);
 
             if (!config.UiEnabled.Value)
             {
@@ -365,6 +374,7 @@ public sealed class ApUiHost : MonoBehaviour
         if (!_built && _overlay == null)
             return;
 
+        CloseLogAndChat("ui disabled");
         _overlay?.Dispose();
         _overlay = null;
         _built = false;
@@ -780,6 +790,7 @@ public sealed class ApUiHost : MonoBehaviour
             ToggleDetails,
             () => _activeDialog == null
                   && !_externalModal
+                  && !AnyPanelOpen
                   && !ApUiBlocking.Blocking
                   && !ApUiBlocking.Transitioning);
 
@@ -793,10 +804,209 @@ public sealed class ApUiHost : MonoBehaviour
             "ui.settings",
             settingsKey,
             ToggleSettings,
-            () => IsSettingsOpen || (!_externalModal && ApSettingsScreen.CanOpen()));
+            () => IsSettingsOpen || (!_externalModal && !AnyPanelOpen && ApSettingsScreen.CanOpen()));
+
+        var logKey = ParseHotkey(config.LogHotkey.Value, KeyCode.F3, "UI/LogHotkey");
+        ApHotkeys.Register("ui.log", logKey, ToggleLog, CanOpenLog);
+
+        var tabKey = ParseHotkey(config.LogTabHotkey.Value, KeyCode.F11, "UI/LogTabHotkey");
+        ApHotkeys.Register(
+            "ui.logtab",
+            tabKey,
+            CycleLogTab,
+            () => IsLogOpen);
+
+        var chatKey = ParseHotkey(config.ChatHotkey.Value, KeyCode.F4, "UI/ChatHotkey");
+        ApHotkeys.Register("ui.chat", chatKey, ToggleChat, CanOpenChat);
 
         if (config.UiEnabled.Value)
             ApUiSelfTest.Register(config);
+    }
+
+    private static KeyCode ParseHotkey(string? value, KeyCode fallback, string label)
+    {
+        if (ApHotkeys.TryParse(value, out var key))
+            return key;
+
+        ApLog.Warn("UI", $"invalid {label} '{value}'; falling back to {fallback}.");
+        return fallback;
+    }
+
+    private bool AnyPanelOpen
+        => _logPanel is { IsOpen: true } || _chatPanel is { IsOpen: true };
+
+    /// <summary>True when a modal AP panel may take the input right now.</summary>
+    private bool CanOpenPanel()
+        => _built
+           && _strings != null
+           && !_externalModal
+           && !AnyPanelOpen
+           && _settingsScreen == null
+           && _activeDialog == null
+           && !ApUiBlocking.Transitioning
+           && !(ApUiBlocking.Blocking && !ApUiBlocking.IsTitleInfoNonBlocking);
+
+    private static bool CanOpenLog()
+    {
+        var instance = _instance;
+        if (instance == null)
+            return false;
+
+        return instance._logPanel is { IsOpen: true } || instance.CanOpenPanel();
+    }
+
+    private static bool CanOpenChat()
+    {
+        var instance = _instance;
+        if (instance == null)
+            return false;
+
+        return instance._chatPanel is { IsOpen: true } || instance.CanOpenPanel();
+    }
+
+    private static void ToggleLog()
+    {
+        var instance = _instance;
+        if (instance == null || instance._strings == null)
+            return;
+
+        if (instance._logPanel is { IsOpen: true })
+        {
+            instance._logPanel.Close("hotkey");
+            return;
+        }
+
+        if (!instance.CanOpenPanel())
+            return;
+
+        try
+        {
+            instance._logPanel ??= new ApUiLogPanel(instance._strings, Plugin.Configuration);
+            SetExternalModal(true);
+            instance._logPanel.Open();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("UI", "log panel could not be opened", exception);
+            instance._logPanel?.Dispose();
+            instance._logPanel = null;
+            SetExternalModal(false);
+        }
+    }
+
+    private static void ToggleChat()
+    {
+        var instance = _instance;
+        if (instance == null || instance._strings == null)
+            return;
+
+        if (instance._chatPanel is { IsOpen: true })
+        {
+            instance._chatPanel.Close("hotkey");
+            return;
+        }
+
+        if (!instance.CanOpenPanel())
+            return;
+
+        try
+        {
+            instance._chatPanel ??= new ApUiChat(instance._strings, Plugin.Configuration);
+            SetExternalModal(true);
+            instance._chatPanel.Open();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("UI", "chat panel could not be opened", exception);
+            instance._chatPanel?.Dispose();
+            instance._chatPanel = null;
+            SetExternalModal(false);
+        }
+    }
+
+    private static void CycleLogTab()
+    {
+        var instance = _instance;
+        if (instance?._logPanel is not { IsOpen: true })
+            return;
+
+        instance._logPanel.CycleTab();
+    }
+
+    /// <summary>
+    /// Keeps the log/chat panels alive while open and closes them when a native dialog,
+    /// a loading/movie transition or a real blocking window takes over. Closing always
+    /// releases the input isolation and the raycaster.
+    /// </summary>
+    private void TickLogAndChat(double now)
+    {
+        if (_logPanel != null)
+        {
+            if (!_logPanel.IsOpen)
+            {
+                _logPanel.Dispose();
+                _logPanel = null;
+                SetExternalModal(false);
+            }
+            else if (PanelsBlocked())
+            {
+                _logPanel.Close("blocked");
+            }
+            else
+            {
+                _logPanel.Tick(now);
+            }
+        }
+
+        if (_chatPanel != null)
+        {
+            if (!_chatPanel.IsOpen)
+            {
+                _chatPanel.Dispose();
+                _chatPanel = null;
+                SetExternalModal(false);
+            }
+            else if (PanelsBlocked())
+            {
+                _chatPanel.Close("blocked");
+            }
+            else
+            {
+                _chatPanel.Tick(now);
+            }
+        }
+    }
+
+    private bool PanelsBlocked()
+        => ApUiBlocking.Transitioning
+           || (ApUiBlocking.Blocking && !ApUiBlocking.IsTitleInfoNonBlocking)
+           || _activeDialog != null;
+
+    private void CloseLogAndChat(string reason)
+    {
+        if (_logPanel is { IsOpen: true })
+            _logPanel.Close(reason);
+
+        if (_chatPanel is { IsOpen: true })
+            _chatPanel.Close(reason);
+    }
+
+    private void DisposeLogAndChat()
+    {
+        try
+        {
+            _logPanel?.Dispose();
+            _chatPanel?.Dispose();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("UI", "log/chat dispose failed", exception);
+        }
+        finally
+        {
+            _logPanel = null;
+            _chatPanel = null;
+        }
     }
 
     private static void ToggleSettings()
@@ -822,7 +1032,7 @@ public sealed class ApUiHost : MonoBehaviour
     /// </summary>
     private void MaybeAutoOpenLogin(double now)
     {
-        if (_autoOpenDone || _settingsScreen is { IsOpen: true })
+        if (_autoOpenDone || _settingsScreen is { IsOpen: true } || AnyPanelOpen)
             return;
 
         var config = Plugin.Configuration;
@@ -864,7 +1074,7 @@ public sealed class ApUiHost : MonoBehaviour
         if (instance._settingsScreen is { IsOpen: true })
             return true;
 
-        if (instance._externalModal || instance._activeDialog != null)
+        if (instance._externalModal || instance._activeDialog != null || instance.AnyPanelOpen)
             return false;
 
         if (!(autoOpened ? ApSettingsScreen.CanAutoOpen() : ApSettingsScreen.CanOpen()))
@@ -1004,6 +1214,7 @@ public sealed class ApUiHost : MonoBehaviour
         if (instance._settingsScreen is { IsOpen: true })
             return;
 
+        instance.CloseLogAndChat("login requested");
         instance._loginOpenRequested = true;
         instance._loginOpenReason = reason ?? string.Empty;
         instance._autoOpenDone = false;
@@ -1172,7 +1383,7 @@ public sealed class ApUiHost : MonoBehaviour
                 _externalModal = false;
             }
 
-            if (_settingsScreen is { IsOpen: true })
+            if (_settingsScreen is { IsOpen: true } || AnyPanelOpen)
                 ApUiInputIsolation.OnSceneChanged();
 
             ApUiBlocking.Refresh();
@@ -1198,6 +1409,7 @@ public sealed class ApUiHost : MonoBehaviour
         try
         {
             AbandonActiveDialog("scene unload");
+            CloseLogAndChat("scene-unload");
 
             // The first-run login is built before SceneLogin exists and must survive
             // the SceneEntry -> SceneLogin transition; the POC re-applied the input
@@ -1239,7 +1451,11 @@ public sealed class ApUiHost : MonoBehaviour
             UnsubscribeScenes();
             ApHotkeys.Unregister("ui.details");
             ApHotkeys.Unregister("ui.settings");
+            ApHotkeys.Unregister("ui.log");
+            ApHotkeys.Unregister("ui.logtab");
+            ApHotkeys.Unregister("ui.chat");
             ApUiSelfTest.Unregister();
+            DisposeLogAndChat();
             _settingsScreen?.Dispose();
             _settingsScreen = null;
             ApUiInputIsolation.End();

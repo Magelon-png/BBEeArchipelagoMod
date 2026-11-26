@@ -31,6 +31,7 @@ public sealed class ApUiOverlay : IDisposable
     private GameObject? _chipRoot;
     private Image? _chipDot;
     private TextMeshProUGUI? _chipText;
+    private TextMeshProUGUI? _chipHotkeys;
 
     private GameObject? _dotRoot;
     private Image? _dotImage;
@@ -47,6 +48,7 @@ public sealed class ApUiOverlay : IDisposable
     private bool _dialogOpen;
     private bool _built;
     private bool _disposed;
+    private bool _chipHotkeysLogged;
 
     private int _lastChipVersion = -1;
     private int _lastPanelVersion = -1;
@@ -244,6 +246,7 @@ public sealed class ApUiOverlay : IDisposable
         _chipRoot = null;
         _chipDot = null;
         _chipText = null;
+        _chipHotkeys = null;
         _dotRoot = null;
         _dotImage = null;
         _panelRoot = null;
@@ -283,7 +286,24 @@ public sealed class ApUiOverlay : IDisposable
             wrap: false,
             overflow: TextOverflowModes.Ellipsis,
             lineSpacing: 2f);
-        ApUiTheme.Stretch(textGo.GetComponent<RectTransform>(), 38f, 10f, 12f, 10f);
+        ApUiTheme.Stretch(textGo.GetComponent<RectTransform>(), 38f, 30f, 12f, 10f);
+
+        // The shortcut bar is a separate label at the bottom so a third text line plus
+        // a fourth shortcut line can never compete for the same clipped text area.
+        var hotkeysGo = _theme.CreateUi("StatusHotkeys", _chipRoot.transform);
+        _chipHotkeys = _theme.AddText(
+            hotkeysGo,
+            13f,
+            TextAlignmentOptions.MidlineLeft,
+            wrap: false,
+            overflow: TextOverflowModes.Ellipsis);
+        _chipHotkeys.color = new Color(0.60f, 0.64f, 0.72f, 1f);
+        var hotkeysRect = hotkeysGo.GetComponent<RectTransform>();
+        hotkeysRect.anchorMin = new Vector2(0f, 0f);
+        hotkeysRect.anchorMax = new Vector2(1f, 0f);
+        hotkeysRect.pivot = new Vector2(0.5f, 0f);
+        hotkeysRect.anchoredPosition = new Vector2(0f, 8f);
+        hotkeysRect.sizeDelta = new Vector2(-26f, 18f);
     }
 
     private void BuildRunDot()
@@ -398,6 +418,17 @@ public sealed class ApUiOverlay : IDisposable
                 ("items", state.ItemsReceived),
                 ("checks", state.LocationsChecked));
 
+        if (_chipHotkeys != null)
+        {
+            _chipHotkeys.text = HotkeyBarText();
+
+            if (!_chipHotkeysLogged)
+            {
+                _chipHotkeysLogged = true;
+                ApLog.Info("UI", $"chip shortcuts '{_chipHotkeys.text}'");
+            }
+        }
+
         ApLog.Js($"chip status='{StatusText(state)}' seed='{seed}' slot='{slot}' items={state.ItemsReceived} checks={state.LocationsChecked}");
     }
 
@@ -487,6 +518,10 @@ public sealed class ApUiOverlay : IDisposable
 
         _panelText.Append('\n');
         _panelText.Append(ApUiTheme.Escape(_strings.Get("panel.tracker_hint")));
+        _panelText.Append('\n');
+        _panelText.Append("<color=#9AA3B2>")
+            .Append(ApUiTheme.Escape(HotkeyBarText()))
+            .Append("</color>");
 
         _panelBody.text = _panelText.ToString();
 
@@ -506,6 +541,15 @@ public sealed class ApUiOverlay : IDisposable
             .Append(value)
             .Append('\n');
     }
+
+    /// <summary>Active shortcuts shown on the chip and in the F1 details panel.</summary>
+    private string HotkeyBarText()
+        => _strings.Format(
+            "hotkey.bar",
+            ("details", ApUiTheme.Escape(_config.Hotkey.Value)),
+            ("log", ApUiTheme.Escape(_config.LogHotkey.Value)),
+            ("chat", ApUiTheme.Escape(_config.ChatHotkey.Value)),
+            ("login", ApUiTheme.Escape(_config.SettingsHotkey.Value)));
 
     private static bool RestartRequired() => ApMode.RestartRequired;
 
@@ -621,7 +665,7 @@ public sealed class ApUiOverlay : IDisposable
                 anchorMax,
                 pivot,
                 position,
-                new Vector2(460f, 96f));
+                new Vector2(460f, 124f));
         }
 
         if (_dotRoot != null)
