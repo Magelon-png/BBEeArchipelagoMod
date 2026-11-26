@@ -28,7 +28,8 @@ public enum ApEventType
     Clear,
     SaveLoaded,
     SaveUnloaded,
-    SceneChanged
+    SceneChanged,
+    PrintJson
 }
 
 /// <summary>

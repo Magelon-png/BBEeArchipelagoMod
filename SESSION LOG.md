@@ -11,7 +11,102 @@ Rules:
 
 ---
 
-## 2026-11-26 — Issue #88: one UI consumer on the existing event bus
+## 2026-11-26 — Issue #72: one transport facade, two threads, one ordered stream
+
+### Decision: the session object never leaves `ApClient`
+
+The UI and every later feature need seed/slot/state/counters, not the socket. Exposing
+`ArchipelagoSession` would let a feature call a blocking `CompleteLocationChecks` or
+`SendPacket` from `Update`, which discovery 22 §4.4 proved can hang the game on a dead
+socket. The public surface is therefore `IApClient` + an immutable `ISessionInfo`
+snapshot; `ApClient` is the only type that sees the library session, and even the
+sender gets it on a dedicated worker.
+
+### Decision: state transitions are generation-guarded, not lock-guarded
+
+The library has no reconnect API, `SocketClosed` can fire twice, and the outer watchdog
+cannot abort a blocking login. A monotonic generation on every attempt makes all three
+safe: a stale close is ignored, a late login is closed instead of installed, and the
+double close produces one `Backoff` transition and one new worker. The main thread owns
+all state; socket/worker threads only enqueue copied values.
+
+### Decision: buffer the login burst instead of waiting for a replay
+
+The login task can return before the socket thread has copied `Connected` and the
+`index:0` replay (observed in the #22 POC). The client therefore buffers packet entries
+while `Connecting` and processes them after identity validation, preserving wire order.
+It does not wait for a replay that will never arrive: AP 0.6.8 sends no
+`ReceivedItems` for an empty stream. The first `index:0` packet is the replay; later
+packets are live. This is a heuristic on a server protocol that has no replay marker,
+and it deliberately favors never toasting a reconnect replay over toasting one live
+first item.
+
+### Decision: checks are client state, not sender-queue state
+
+The sender queue is per-session and is dropped on a disconnect. Pending location checks
+must survive, so `_pendingChecks` lives in the facade, `Connected.checked_locations`
+replaces the server mirror, and only ids the server does not know are re-sent. A
+per-session `_sentChecks` set prevents a per-frame retry from duplicating a packet. This
+also means a timeout invalidates the session without losing the player's checks.
+
+### Decision: identity is validated at login, and the sidecar schema stays 1
+
+Discovery 22 §2.3 already defined `game/slotName/team/slot` on `ap-session.json`; #71
+had simply not written them. Adding them without bumping the schema keeps a #71 file
+readable by both sides, while a different game/slot/team is still a blocking identity
+mismatch rather than a reconnect. Only a `Ready` namespace is written; a `Foreign` tree
+can connect for diagnostics but its identity is left to adoption (#90), and item/check
+application stays refused by the #71 gate.
+
+### Decision: the UI reads `ISessionInfo`, not only events
+
+The UI strings are configured after the runtime host's first frame. A fast local connect
+could publish `Connecting`/`Connected` before `ApUiEvents` has its string table, and the
+event would be dropped. `ApUiEvents.SyncEnvironment` now merges the client snapshot once
+per second, so the chip recovers the authoritative state without adding a second event
+stream or a client-owned UI hook.
+
+### Decision: the sender uses raw packets and its own timeout
+
+`CompleteLocationChecks*`, `SetGoalAchieved`, `CreateHints` and `DeathLinkService` all
+end in the library's unbounded blocking send. The facade builds `LocationChecksPacket`,
+`StatusUpdatePacket`, `CreateHintsPacket`, `SayPacket` and `BouncePacket` directly and
+runs `SendPacketAsync(...).Wait(timeout)` on the sender worker. A timeout reports
+`SendFailed`, which invalidates the session and reconnects; DeathLink is refused while
+disconnected instead of being queued for a later, stale kill.
+
+### Verification and limits
+
+Debug and Release build with 0 warnings / 0 errors. The local AP 0.6.8 ChecksFinder pass
+(2026-11-26) validated:
+
+- connect/login and the full `index:0` replay (`replay=True`, no toast);
+- a live tail from a real location check (`index=N replay=False`, item toast in the lobby);
+- a forced server stop: one backoff (the double `SocketClosed`/error pair is
+  generation-guarded), jittered retries, then reconnect and the full replay;
+- queued checks across the disconnect: three F9 checks stayed pending and were sent once
+  after reconnect (`queued checks=3 pending=3`);
+- `/save` + server restart preserved state (`Loaded save file ...`).
+
+Two setup traps were found. `General/Seed` must be the server-reported `seed_name`
+(`Connected.seed`), not the `ArchipelagoGenerate --seed` value; the first test used
+`424242` and correctly blocked. A second “no toast” report was not a client failure:
+the F9 ids were already checked (`accepted=False`) or a blocking game window
+(`Login`/`PlotDialogue`/`BattleUI`) had deferred the toast; the lobby produced toasts.
+
+The frozen-server probe exposed a real defect: the library's `SendPacketAsync` task can
+stay pending while `Task.Wait(timeout)` does not return in this IL2CPP runtime, leaving
+the client `Connected` with a stuck sender. `ApClient` now runs a main-thread send
+watchdog (`SendTimeoutSeconds + 2`) that invalidates the session and enters `Backoff`
+even if the library task never completes. The 2 MB F8 probe still completed into the OS
+socket buffers, so the watchdog was not forced in-game; a true black hole or a much
+larger payload is needed for a runtime proof. Terminal slot/game/password/version mapping
+and the sidecar identity mismatch remain to run. Item application, `slot_data`/DLC,
+traps/DeathLink effects, victory and adoption remain with #73/#74/#81–#85/#90.
+
+Reference: [`docs/reference/72-ap-client.md`](docs/reference/72-ap-client.md).
+
+---
 
 ### Decision: the UI is a consumer of #70's bus, not a second bridge/queue
 
