@@ -1,5 +1,6 @@
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
 using UnityEngine.SceneManagement;
@@ -35,6 +36,7 @@ public static class ApDiagnostics
             $"jsBlock={(string.IsNullOrEmpty(ApJsBridge.BlockingError) ? "none" : ApJsBridge.BlockingError)} " +
             $"lateInstall={ApJsBridge.LateInstall} events={ApEventBus.PendingCount} " +
             $"client={ApClient.Describe()} " +
+            $"ledger={ApItemApplier.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BbEeArchipelagoMod.Items;
 
 namespace BbEeArchipelagoMod.Client;
 
@@ -153,6 +154,19 @@ public interface IApClient
 {
     /// <summary>Read-only session snapshot.</summary>
     ISessionInfo Session { get; }
+
+    /// <summary>
+    /// Ordered in-memory <c>ReceivedItems</c> stream for #74. It is a live view owned
+    /// by the client's Unity-thread pump; consumers must not mutate it.
+    /// </summary>
+    ApItemStream ItemStream { get; }
+
+    /// <summary>
+    /// True once this connection delivered a valid <c>ReceivedItems</c> packet. The
+    /// applier must not treat an empty stream as a shorter stream before that replay
+    /// has had a chance to arrive (#74).
+    /// </summary>
+    bool ItemStreamReady { get; }
 
     /// <summary>Forces a reconnect after a manual disconnect or a terminal block.</summary>
     bool Reconnect();

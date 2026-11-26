@@ -360,6 +360,39 @@ public static class ApSaveIsolation
         return true;
     }
 
+    /// <summary>
+    /// Diagnostic mirror of the save-resident item ledger (#74). It is written after a
+    /// committed ledger batch only; the ledger remains the sole authority.
+    /// </summary>
+    public static bool RecordLedgerMirror(
+        string? gameSaveSlot,
+        int lastAppliedIndex,
+        string? appliedHash,
+        bool adopted)
+    {
+        if (State != ApSaveState.Ready || string.IsNullOrEmpty(ApRoot))
+            return false;
+
+        var load = ApSessionSidecar.Load(ApRoot, ApSavePaths.Seed);
+        if (load.Status != ApSidecarStatus.Ok || load.File == null)
+            return false;
+
+        ApSessionSidecar.RecordLedgerMirror(
+            load.File,
+            gameSaveSlot,
+            lastAppliedIndex,
+            appliedHash,
+            adopted);
+
+        if (!ApSessionSidecar.Write(ApRoot, load.File))
+        {
+            ApLog.Warn("Save", "ledger mirror could not be written to ap-session.json.");
+            return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Called when the save-path hook cannot be installed.</summary>
     public static void NotifyHookUnavailable(string reason) => Block(reason);
 

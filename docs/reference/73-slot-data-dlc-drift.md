@@ -130,9 +130,10 @@ defensive fallback only.
 
 Unknown **items** are the safe failure: the item id is looked up in `item_ids`; a
 miss is recorded once in `ApDrift` (`ItemId`, display name, first stream index,
-count), the stream cursor still advances, and the `ItemReceived` event carries
-`itemKey=""`/`unmapped=true`. The item ledger (#74) consumes that record; nothing is
-guessed and the session is not stopped.
+count), and the `ItemReceived` event carries `itemKey=""`/`unmapped=true`. The item
+ledger (#74) consumes that record: it stops the cursor before the item, records it in
+`bbee_ap.unmappedItems` for a later mod version, and never guesses the id. The
+session itself is not stopped.
 
 ## Fixture and tests
 

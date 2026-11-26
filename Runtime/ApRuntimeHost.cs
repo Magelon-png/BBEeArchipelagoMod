@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Dlc;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
 using UnityEngine;
@@ -143,6 +144,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApDlcEntitlement.EnsureCatalog();
             ApClient.Initialize(ApClientConfig.From(config));
             ApClientSelfTest.Register(config);
+            ApClobberProbe.Register(config);
         }
         catch (Exception exception)
         {
@@ -165,6 +167,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
         try
         {
             ApClientSelfTest.Unregister();
+            ApClobberProbe.Unregister();
+            ApItemApplier.Reset();
             ApClient.Shutdown();
             InitializeClient();
         }
@@ -193,6 +197,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApWatchers.Tick(Time.unscaledTimeAsDouble);
             ApHotkeys.Poll();
             ApClient.Tick();
+            ApItemApplier.Tick();
             ApEventBus.Drain(HandleApEvent);
             DrainMainThreadQueue();
         }
@@ -242,6 +247,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
     {
         try
         {
+            ApItemApplier.Shutdown();
+            ApClobberProbe.Unregister();
             ApClient.Shutdown();
             ApJsBridge.Shutdown();
             GameGate.Shutdown();

@@ -12,6 +12,7 @@ using Archipelago.MultiClient.Net.Models;
 using Archipelago.MultiClient.Net.Packets;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Dlc;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
@@ -38,6 +39,7 @@ public sealed class ApClient : IApClient
     public static IApClient? Current => _instance;
 
     private readonly ApClientConfig _config;
+    private readonly ApItemStream _itemStream = new();
     private readonly ConcurrentQueue<ApInboxEntry> _inbox = new();
     private readonly List<ApInboxEntry> _buffered = new();
     private readonly HashSet<long> _pendingChecks = new();
@@ -61,6 +63,7 @@ public sealed class ApClient : IApClient
     private bool _forceConnectOnce;
     private volatile bool _shutdown;
     private bool _streamReplayOpen;
+    private bool _itemStreamReady;
     private bool _seedSwitchPending;
     private bool _everConnected;
     private bool _startupLoginPrompted;
@@ -135,7 +138,8 @@ public sealed class ApClient : IApClient
 
         return $"state={client._state} generation={client._generation} " +
                $"backoff={client._backoffSeconds}s attempt={client._backoffAttempt} " +
-               $"items={client._itemsReceived} checks={client._locationsChecked} " +
+               $"items={client._itemsReceived} stream={client._itemStream.Count} " +
+               $"checks={client._locationsChecked} " +
                $"pendingChecks={client._pendingChecks.Count} " +
                $"inbox={client._inboxCount} dropped={client._droppedInbox} " +
                $"slotData={(client._slotDataModel == null ? "none" : "ok")} " +
@@ -143,6 +147,9 @@ public sealed class ApClient : IApClient
                $"unmappedItems={ApDrift.UnmappedItemCount} " +
                $"error={(string.IsNullOrEmpty(client._lastError) ? "none" : client._lastError)}";
     }
+
+    public ApItemStream ItemStream => _itemStream;
+    public bool ItemStreamReady => _itemStreamReady;
 
     public ISessionInfo Session
         => new ApSessionInfo(
@@ -202,6 +209,8 @@ public sealed class ApClient : IApClient
             _slotData = null;
             _slotDataModel = null;
             ClearBuffered();
+            _itemStream.Reset();
+            _itemStreamReady = false;
             _connectedAt = null;
             _streamReplayOpen = false;
         }
@@ -226,6 +235,8 @@ public sealed class ApClient : IApClient
         _slotData = null;
         _slotDataModel = null;
         ClearBuffered();
+        _itemStream.Reset();
+        _itemStreamReady = false;
         _connectedAt = null;
         _streamReplayOpen = false;
         _state = ApClientState.Idle;
@@ -488,6 +499,8 @@ public sealed class ApClient : IApClient
         _backoffSeconds = -1;
         _connectStartedTicks = Environment.TickCount64;
         ClearBuffered();
+        _itemStream.Reset();
+        _itemStreamReady = false;
 
         ApLog.Info(
             "Client",
@@ -983,15 +996,75 @@ public sealed class ApClient : IApClient
         var replay = _streamReplayOpen && received.Index == 0;
         _streamReplayOpen = false;
 
-        _itemsReceived = Math.Max(_itemsReceived, received.Index + received.Items.Length);
-
+        var records = new ApItemRecord[received.Items.Length];
         for (var index = 0; index < received.Items.Length; index++)
         {
-            var streamIndex = received.Index + index;
             var item = received.Items[index];
-            _lastItemIndex = Math.Max(_lastItemIndex, streamIndex);
-            PublishItemReceived(item, streamIndex, replay);
+            records[index] = new ApItemRecord(item.ItemId, item.LocationId, item.PlayerId, item.Flags);
         }
+
+        var previousCount = _itemStream.Count;
+        var update = _itemStream.Accept(received.Index, records);
+
+        switch (update)
+        {
+            case ApItemStreamUpdate.Gap:
+                ApLog.Warn(
+                    "Client",
+                    $"item stream gap: packet index={received.Index} stream={previousCount}; " +
+                    "requesting a full Sync replay and ignoring this packet.");
+                RequestSync();
+                return;
+
+            case ApItemStreamUpdate.Overlap:
+                _itemStreamReady = true;
+                ApLog.Info(
+                    "Client",
+                    $"item stream duplicate: packet index={received.Index} stream={previousCount}; ignored.");
+                return;
+
+            case ApItemStreamUpdate.Ignored:
+                return;
+        }
+
+        _itemStreamReady = true;
+        _itemsReceived = _itemStream.Count;
+        if (_itemStream.Count > 0)
+            _lastItemIndex = _itemStream.Count - 1;
+
+        // A replay/replace publishes every item again, but the ledger cursor makes
+        // that a no-op for applied positions. An overlap-extended append publishes
+        // only the tail that was not already in the stream.
+        var publishStart = update == ApItemStreamUpdate.Replaced
+            ? 0
+            : Math.Max(0, previousCount - received.Index);
+
+        for (var index = publishStart; index < received.Items.Length; index++)
+        {
+            var streamIndex = received.Index + index;
+            PublishItemReceived(received.Items[index], streamIndex, replay);
+        }
+
+        ApItemApplier.NotifyItemsAvailable();
+    }
+
+    /// <summary>Requests the full <c>index: 0</c> replay after a gap/overlap mismatch.</summary>
+    private void RequestSync()
+    {
+        if (_state != ApClientState.Connected || _session == null)
+            return;
+
+        // The server answers a Sync with index 0. Flag it as a replay before sending so
+        // the UI suppresses toasts for items that the ledger already owns (#17/#74).
+        _streamReplayOpen = true;
+        if (!EnqueueSend("sync", new SyncPacket()))
+        {
+            _streamReplayOpen = false;
+            ApLog.Warn("Client", "could not request an item stream Sync replay.");
+            return;
+        }
+
+        ApLog.Info("Client", "requested an item stream Sync replay; the next index 0 is a replay.");
     }
 
     private void PublishItemReceived(ApItemData item, int streamIndex, bool replay)
@@ -1010,8 +1083,8 @@ public sealed class ApClient : IApClient
             ApDrift.RecordUnmappedItem(item.ItemId, name, streamIndex);
             ApLog.Warn(
                 "Client",
-                $"unmapped item id {item.ItemId} ('{name}') at index {streamIndex}; the cursor " +
-                "advances and the id is recorded for a later mod version.");
+                $"unmapped item id {item.ItemId} ('{name}') at index {streamIndex}; the item " +
+                "ledger stops before it and records it for a later mod version.");
         }
 
         ApLog.ItemStream(
@@ -1110,6 +1183,8 @@ public sealed class ApClient : IApClient
         _slotData = null;
         _slotDataModel = null;
         ClearBuffered();
+        _itemStream.Reset();
+        _itemStreamReady = false;
         _connectedAt = null;
         _streamReplayOpen = false;
         _state = ApClientState.Backoff;
@@ -1146,6 +1221,8 @@ public sealed class ApClient : IApClient
         _slotData = null;
         _slotDataModel = null;
         ClearBuffered();
+        _itemStream.Reset();
+        _itemStreamReady = false;
         _connectedAt = null;
         _streamReplayOpen = false;
         _state = ApClientState.Blocked;

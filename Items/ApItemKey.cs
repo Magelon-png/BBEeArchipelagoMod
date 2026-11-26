@@ -1,0 +1,142 @@
+using System;
+using System.Globalization;
+
+namespace BbEeArchipelagoMod.Items;
+
+/// <summary>V1 item families routed by the item applier (#74).</summary>
+public enum ApItemFamily
+{
+    Unknown,
+    Character,
+    Potential,
+    MindUpgrade,
+    MindCrystal,
+    Trap,
+    Filler,
+    ZoneAccess
+}
+
+/// <summary>
+/// Parsed form of one canonical <c>slot_data.item_ids</c> key. The key is the stable
+/// contract (discovery 23 §10.1); numeric ids are looked up first and the key is never
+/// guessed. Keeping the parser in one pure type lets #75–#80 register one handler per
+/// family without re-implementing the prefix rules.
+/// </summary>
+public readonly record struct ApItemKey(
+    string Key,
+    ApItemFamily Family,
+    int ActorId,
+    int OrderId,
+    int CrystalId,
+    int Zone,
+    string TrapTier,
+    string FillerKind)
+{
+    public const string CharacterPrefix = "bbee_item_character_";
+    public const string PotentialPrefix = "bbee_item_potential_";
+    public const string MindUpgradeKey = "bbee_item_mind_upgrade";
+    public const string MindCrystalPrefix = "bbee_item_mind_crystal_";
+    public const string TrapPrefix = "bbee_item_trap_";
+    public const string FillerPrefix = "bbee_item_filler_";
+    public const string ZoneAccessPrefix = "bbee_item_zone_access_";
+
+    public static ApItemKey Unknown(string? key = null)
+        => new(key ?? string.Empty, ApItemFamily.Unknown, 0, 0, 0, 0, string.Empty, string.Empty);
+
+    public static bool TryParse(string? key, out ApItemKey parsed)
+    {
+        parsed = Unknown(key);
+        if (string.IsNullOrEmpty(key))
+            return false;
+
+        if (TryParseSuffix(key, CharacterPrefix, out var actor) && actor > 0)
+        {
+            parsed = parsed with { Family = ApItemFamily.Character, ActorId = actor };
+            return true;
+        }
+
+        if (key.StartsWith(PotentialPrefix, StringComparison.Ordinal))
+        {
+            var suffix = key[PotentialPrefix.Length..].Split('_');
+            if (suffix.Length == 2
+                && int.TryParse(suffix[0], NumberStyles.None, CultureInfo.InvariantCulture, out actor)
+                && int.TryParse(suffix[1], NumberStyles.None, CultureInfo.InvariantCulture, out var order)
+                && actor > 0
+                && order > 0)
+            {
+                parsed = parsed with
+                {
+                    Family = ApItemFamily.Potential,
+                    ActorId = actor,
+                    OrderId = order
+                };
+                return true;
+            }
+
+            return false;
+        }
+
+        if (string.Equals(key, MindUpgradeKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.MindUpgrade };
+            return true;
+        }
+
+        if (TryParseSuffix(key, MindCrystalPrefix, out var crystal) && crystal > 0)
+        {
+            parsed = parsed with { Family = ApItemFamily.MindCrystal, CrystalId = crystal };
+            return true;
+        }
+
+        if (key.StartsWith(TrapPrefix, StringComparison.Ordinal))
+        {
+            var tier = key[TrapPrefix.Length..];
+            if (tier is "short" or "zone" or "run")
+            {
+                parsed = parsed with { Family = ApItemFamily.Trap, TrapTier = tier };
+                return true;
+            }
+
+            return false;
+        }
+
+        if (key.StartsWith(FillerPrefix, StringComparison.Ordinal))
+        {
+            var kind = key[FillerPrefix.Length..];
+            if (kind is "ep" or "heal")
+            {
+                parsed = parsed with { Family = ApItemFamily.Filler, FillerKind = kind };
+                return true;
+            }
+
+            return false;
+        }
+
+        if (TryParseSuffix(key, ZoneAccessPrefix, out var zone) && zone is >= 2 and <= 6)
+        {
+            parsed = parsed with { Family = ApItemFamily.ZoneAccess, Zone = zone };
+            return true;
+        }
+
+        return false;
+    }
+
+    public static ApItemFamily FamilyOf(string? key)
+        => TryParse(key, out var parsed) ? parsed.Family : ApItemFamily.Unknown;
+
+    private static bool TryParseSuffix(string key, string prefix, out int value)
+    {
+        value = 0;
+        if (!key.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+
+        return int.TryParse(
+            key[prefix.Length..],
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out value);
+    }
+
+    public override string ToString()
+        => $"{Family}:{Key}";
+}

@@ -248,6 +248,18 @@ public sealed class ApConfig
             6300001L,
             "First numeric AP location id sent by the diagnostics-only client hotkey; each press increments by one. The ChecksFinder test room uses 81000+, for example 81002 for Tile 3.");
 
+        ClobberProbe = file.Bind(
+            "Diagnostics",
+            "ClobberProbe",
+            false,
+            "Diagnostics only: enable a hotkey that writes a harmless ClientCustomData field and calls ManualSave, to verify that the item ledger survives a later U.SetClientData whole-object write.");
+
+        ClobberProbeKey = file.Bind(
+            "Diagnostics",
+            "ClobberProbeKey",
+            "F7",
+            "Hotkey for the diagnostics-only ledger clobber probe (UnityEngine.KeyCode name).");
+
         ApplyLoggingFlags();
         MigrateClientSelfTestKey();
         RemoveLegacyEntries();
@@ -296,6 +308,8 @@ public sealed class ApConfig
     public ConfigEntry<string> ClientSelfTestKey { get; }
     public ConfigEntry<string> ClientSelfTestTimeoutKey { get; }
     public ConfigEntry<long> ClientSelfTestLocationId { get; }
+    public ConfigEntry<bool> ClobberProbe { get; }
+    public ConfigEntry<string> ClobberProbeKey { get; }
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns

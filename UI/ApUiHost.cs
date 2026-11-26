@@ -137,7 +137,8 @@ public sealed class ApUiHost : MonoBehaviour
                     ApLog.Info(
                         "UI",
                         $"blocking probe blocking={_lastBlocking} transitioning={_lastTransitioning} " +
-                        $"top={(string.IsNullOrEmpty(ApUiBlocking.TopWindowName) ? "none" : ApUiBlocking.TopWindowName)}");
+                        $"top={(string.IsNullOrEmpty(ApUiBlocking.TopWindowName) ? "none" : ApUiBlocking.TopWindowName)} " +
+                        $"reason={(string.IsNullOrEmpty(ApUiBlocking.BlockingReason) ? "none" : ApUiBlocking.BlockingReason)}");
                 }
             }
 
@@ -467,9 +468,11 @@ public sealed class ApUiHost : MonoBehaviour
         if (Plugin.Configuration.NativeToasts.Value
             && ApUiBridge.TryShowToast(text, duration, force))
         {
+            ApLog.Info("UI", $"toast native '{ApUiTheme.Truncate(text, 80)}'");
             return;
         }
 
+        ApLog.Info("UI", $"toast fallback '{ApUiTheme.Truncate(text, 80)}'");
         _overlay?.ShowFallbackToast(text, duration);
     }
 

@@ -1,0 +1,608 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace BbEeArchipelagoMod.Items;
+
+/// <summary>
+/// The save-resident item ledger (discovery 17 §3.4, issue #74). It lives inside
+/// <c>ModelClientCustomData.customData["bbee_ap"]</c>, so it rolls back with the save
+/// and can never get ahead of the game state. Only the cursor, the prefix hash and the
+/// AP-owned desired state are persisted; the item list itself is rebuilt from the
+/// server replay.
+/// </summary>
+public sealed class ApItemLedger
+{
+    public const int CurrentSchemaVersion = 1;
+    public const string CustomDataKey = "bbee_ap";
+    public const int MindUpgradeCap = 10;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        WriteIndented = false
+    };
+
+    [JsonPropertyName("schemaVersion")]
+    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+    [JsonPropertyName("seed")]
+    public string Seed { get; set; } = string.Empty;
+
+    [JsonPropertyName("team")]
+    public int Team { get; set; }
+
+    [JsonPropertyName("slot")]
+    public int Slot { get; set; }
+
+    [JsonPropertyName("slotName")]
+    public string SlotName { get; set; } = string.Empty;
+
+    /// <summary>The one-time character grant identity (#75); never an item id.</summary>
+    [JsonPropertyName("startingCharacter")]
+    public int StartingCharacter { get; set; }
+
+    /// <summary>Number of stream items whose effects are applied in this save.</summary>
+    [JsonPropertyName("lastAppliedIndex")]
+    public int LastAppliedIndex { get; set; }
+
+    /// <summary><c>fnv1a64:...</c> hash of the applied prefix.</summary>
+    [JsonPropertyName("appliedHash")]
+    public string AppliedHash { get; set; } = ApItemHash.EmptyHashText;
+
+    [JsonPropertyName("characters")]
+    public List<int> Characters { get; set; } = new();
+
+    [JsonPropertyName("potentialLines")]
+    public List<ApLedgerPotentialLine> PotentialLines { get; set; } = new();
+
+    [JsonPropertyName("mindCrystals")]
+    public List<int> MindCrystals { get; set; } = new();
+
+    [JsonPropertyName("zoneAccess")]
+    public List<int> ZoneAccess { get; set; } = new();
+
+    [JsonPropertyName("mindUpgradeCopies")]
+    public int MindUpgradeCopies { get; set; }
+
+    [JsonPropertyName("fillerBalances")]
+    public ApLedgerFillerBalances FillerBalances { get; set; } = new();
+
+    [JsonPropertyName("pendingTraps")]
+    public List<ApLedgerTrap> PendingTraps { get; set; } = new();
+
+    [JsonPropertyName("activeTraps")]
+    public List<ApLedgerTrap> ActiveTraps { get; set; } = new();
+
+    [JsonPropertyName("bufferedFillers")]
+    public List<ApLedgerFiller> BufferedFillers { get; set; } = new();
+
+    [JsonPropertyName("unmappedItems")]
+    public List<ApLedgerUnmappedItem> UnmappedItems { get; set; } = new();
+
+    [JsonPropertyName("adopted")]
+    public bool Adopted { get; set; }
+
+    [JsonPropertyName("updatedAt")]
+    public string UpdatedAt { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public ApItemLedgerIdentity Identity
+        => new(Seed, Team, Slot, SlotName, StartingCharacter);
+
+    /// <summary>Creates a brand-new ledger with no applied item and an empty prefix hash.</summary>
+    public static ApItemLedger Create(
+        string seed,
+        int team,
+        int slot,
+        string slotName,
+        int startingCharacter)
+        => new()
+        {
+            SchemaVersion = CurrentSchemaVersion,
+            Seed = seed ?? string.Empty,
+            Team = team,
+            Slot = slot,
+            SlotName = slotName ?? string.Empty,
+            StartingCharacter = startingCharacter,
+            LastAppliedIndex = 0,
+            AppliedHash = ApItemHash.EmptyHashText,
+            UpdatedAt = UtcNow()
+        };
+
+    /// <summary>
+    /// Parses a persisted ledger. Both <c>schemaVersion</c> (current) and the
+    /// POC-era <c>schema</c> field are accepted, but the value must be exactly 1.
+    /// </summary>
+    public static bool TryParse(string? json, out ApItemLedger ledger, out string error)
+    {
+        ledger = null!;
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            error = "the ledger is empty";
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                error = "the ledger is not a JSON object";
+                return false;
+            }
+
+            var schema = ReadSchema(document.RootElement);
+            if (schema != CurrentSchemaVersion)
+            {
+                error = schema <= 0
+                    ? "the ledger has no schemaVersion"
+                    : $"ledger schema {schema} is not supported (expected {CurrentSchemaVersion})";
+                return false;
+            }
+
+            var parsed = JsonSerializer.Deserialize<ApItemLedger>(json, JsonOptions);
+            if (parsed == null)
+            {
+                error = "the ledger could not be deserialized";
+                return false;
+            }
+
+            parsed.SchemaVersion = CurrentSchemaVersion;
+            parsed.Normalize();
+
+            if (!parsed.Validate(out error))
+                return false;
+
+            ledger = parsed;
+            return true;
+        }
+        catch (JsonException exception)
+        {
+            error = $"the ledger is not valid JSON: {exception.Message}";
+            return false;
+        }
+    }
+
+    public string Serialize()
+    {
+        Normalize();
+        return JsonSerializer.Serialize(this, JsonOptions);
+    }
+
+    /// <summary>Returns true when the identity was written for the first time.</summary>
+    public bool TryFillIdentity(ApItemLedgerIdentity current)
+    {
+        if (!string.IsNullOrEmpty(Seed) || !string.IsNullOrEmpty(SlotName))
+            return false;
+
+        Seed = current.Seed;
+        Team = current.Team;
+        Slot = current.Slot;
+        SlotName = current.SlotName;
+        StartingCharacter = current.StartingCharacter;
+        Touch();
+        return true;
+    }
+
+    public bool TryValidateIdentity(ApItemLedgerIdentity current, out string reason)
+    {
+        reason = string.Empty;
+
+        if (!string.Equals(Seed, current.Seed, StringComparison.Ordinal))
+        {
+            reason =
+                $"the save ledger belongs to seed '{Seed}', but the server seed is '{current.Seed}'";
+            return false;
+        }
+
+        if (Team != current.Team || Slot != current.Slot)
+        {
+            reason =
+                $"the save ledger belongs to team {Team} slot {Slot}, but the server identity is " +
+                $"team {current.Team} slot {current.Slot}";
+            return false;
+        }
+
+        if (!string.Equals(SlotName, current.SlotName, StringComparison.Ordinal))
+        {
+            reason =
+                $"the save ledger belongs to slot '{SlotName}', but the server slot is " +
+                $"'{current.SlotName}'";
+            return false;
+        }
+
+        if (StartingCharacter != 0
+            && current.StartingCharacter != 0
+            && StartingCharacter != current.StartingCharacter)
+        {
+            reason =
+                $"the save ledger was created for starting character {StartingCharacter}, but " +
+                $"this seed uses {current.StartingCharacter}";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Records one unmapped item id once and returns true when the list changed. The
+    /// applier stops the cursor before the item (issue #74 acceptance), so the entry is
+    /// also the repair queue for a later mod version.
+    /// </summary>
+    public bool RecordUnmapped(long itemId, string? name, int streamIndex)
+    {
+        UnmappedItems ??= new List<ApLedgerUnmappedItem>();
+
+        var existing = UnmappedItems.FirstOrDefault(entry => entry.ItemId == itemId);
+        if (existing != null)
+        {
+            // The cursor stops before an unmapped item, so the same stream position is
+            // offered on every retry. Only a later, different occurrence is a new copy.
+            if (existing.FirstStreamIndex == streamIndex)
+                return false;
+
+            existing.Count++;
+            Touch();
+            return true;
+        }
+
+        UnmappedItems.Add(new ApLedgerUnmappedItem
+        {
+            ItemId = itemId,
+            Name = string.IsNullOrWhiteSpace(name) ? $"Item {itemId}" : name.Trim(),
+            FirstStreamIndex = streamIndex,
+            Count = 1
+        });
+        Touch();
+        return true;
+    }
+
+    public void SetCursor(int lastAppliedIndex, string appliedHash)
+    {
+        LastAppliedIndex = Math.Max(0, lastAppliedIndex);
+        AppliedHash = string.IsNullOrEmpty(appliedHash) ? ApItemHash.EmptyHashText : appliedHash;
+        Touch();
+    }
+
+    /// <summary>
+    /// Applies the AP-owned desired state for one item. This is deliberately
+    /// independent of the game effect handler: sets/counters are idempotent, and the
+    /// one-shot queues are keyed by the stream index (so a replay is a no-op). Returns
+    /// true when the ledger changed.
+    /// </summary>
+    public bool ApplyDesiredState(ApItemKey key, int streamIndex)
+    {
+        switch (key.Family)
+        {
+            case ApItemFamily.Character:
+                if (key.ActorId <= 0 || Characters.Contains(key.ActorId))
+                    return false;
+                Characters.Add(key.ActorId);
+                break;
+
+            case ApItemFamily.Potential:
+                if (key.ActorId <= 0 || key.OrderId <= 0)
+                    return false;
+                var line = new ApLedgerPotentialLine { ActorId = key.ActorId, OrderId = key.OrderId };
+                if (PotentialLines.Contains(line))
+                    return false;
+                PotentialLines.Add(line);
+                break;
+
+            case ApItemFamily.MindUpgrade:
+                if (MindUpgradeCopies >= MindUpgradeCap)
+                    return false;
+                MindUpgradeCopies++;
+                break;
+
+            case ApItemFamily.MindCrystal:
+                if (key.CrystalId <= 0 || MindCrystals.Contains(key.CrystalId))
+                    return false;
+                MindCrystals.Add(key.CrystalId);
+                break;
+
+            case ApItemFamily.ZoneAccess:
+                if (key.Zone is < 2 or > 6 || ZoneAccess.Contains(key.Zone))
+                    return false;
+                ZoneAccess.Add(key.Zone);
+                break;
+
+            case ApItemFamily.Trap:
+                if (PendingTraps.Any(trap => trap.StreamIndex == streamIndex))
+                    return false;
+                PendingTraps.Add(new ApLedgerTrap
+                {
+                    StreamIndex = streamIndex,
+                    TrapId = key.Key,
+                    Tier = key.TrapTier,
+                    State = "pending"
+                });
+                break;
+
+            case ApItemFamily.Filler:
+                if (BufferedFillers.Any(filler => filler.StreamIndex == streamIndex))
+                    return false;
+
+                BufferedFillers.Add(new ApLedgerFiller
+                {
+                    StreamIndex = streamIndex,
+                    Kind = key.FillerKind,
+                    Amount = 1,
+                    State = "buffered"
+                });
+
+                if (key.FillerKind == "ep")
+                    FillerBalances.ExchangePoints++;
+                else if (key.FillerKind == "heal")
+                    FillerBalances.RepairKits++;
+                break;
+
+            default:
+                return false;
+        }
+
+        Touch();
+        return true;
+    }
+
+    public void Touch() => UpdatedAt = UtcNow();
+
+    public string Describe()
+        => $"schema={SchemaVersion} seed={(string.IsNullOrEmpty(Seed) ? "<unset>" : Seed)} " +
+           $"team={Team} slot={Slot} cursor={LastAppliedIndex} hash={AppliedHash} " +
+           $"chars={Characters.Count} potentials={PotentialLines.Count} " +
+           $"crystals={MindCrystals.Count} zones={ZoneAccess.Count} " +
+           $"mindCopies={MindUpgradeCopies} " +
+           $"traps={PendingTraps.Count}/{ActiveTraps.Count} " +
+           $"fillers={BufferedFillers.Count} unmapped={UnmappedItems.Count} " +
+           $"adopted={Adopted}";
+
+    private static int ReadSchema(JsonElement root)
+    {
+        if (root.TryGetProperty("schemaVersion", out var current)
+            && current.ValueKind == JsonValueKind.Number
+            && current.TryGetInt32(out var value))
+        {
+            return value;
+        }
+
+        if (root.TryGetProperty("schema", out var legacy)
+            && legacy.ValueKind == JsonValueKind.Number
+            && legacy.TryGetInt32(out value))
+        {
+            return value;
+        }
+
+        return 0;
+    }
+
+    private void Normalize()
+    {
+        Seed ??= string.Empty;
+        SlotName ??= string.Empty;
+        AppliedHash = string.IsNullOrEmpty(AppliedHash) ? ApItemHash.EmptyHashText : AppliedHash;
+        Characters ??= new List<int>();
+        PotentialLines ??= new List<ApLedgerPotentialLine>();
+        MindCrystals ??= new List<int>();
+        ZoneAccess ??= new List<int>();
+        FillerBalances ??= new ApLedgerFillerBalances();
+        PendingTraps ??= new List<ApLedgerTrap>();
+        ActiveTraps ??= new List<ApLedgerTrap>();
+        BufferedFillers ??= new List<ApLedgerFiller>();
+        UnmappedItems ??= new List<ApLedgerUnmappedItem>();
+
+        PotentialLines.RemoveAll(line => line == null);
+        foreach (var line in PotentialLines)
+            line.Normalize();
+
+        PendingTraps.RemoveAll(trap => trap == null);
+        ActiveTraps.RemoveAll(trap => trap == null);
+        foreach (var trap in PendingTraps)
+            trap.Normalize();
+        foreach (var trap in ActiveTraps)
+            trap.Normalize();
+
+        BufferedFillers.RemoveAll(filler => filler == null);
+        foreach (var filler in BufferedFillers)
+            filler.Normalize();
+
+        UnmappedItems.RemoveAll(unmapped => unmapped == null);
+        foreach (var unmapped in UnmappedItems)
+            unmapped.Normalize();
+
+        MindUpgradeCopies = Math.Clamp(MindUpgradeCopies, 0, MindUpgradeCap);
+        FillerBalances.Normalize();
+    }
+
+    private bool Validate(out string error)
+    {
+        error = string.Empty;
+
+        if (LastAppliedIndex < 0)
+        {
+            error = "lastAppliedIndex must not be negative";
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(Seed))
+        {
+            error = "the ledger seed is empty";
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(SlotName))
+        {
+            error = "the ledger slotName is empty";
+            return false;
+        }
+
+        if (Team < 0 || Slot < 0)
+        {
+            error = "the ledger team/slot is invalid";
+            return false;
+        }
+
+        if (!ApItemHash.TryParse(AppliedHash, out _))
+        {
+            error = $"the appliedHash '{AppliedHash}' is not a valid fnv1a64 value";
+            return false;
+        }
+
+        if (StartingCharacter < 0)
+        {
+            error = "startingCharacter must not be negative";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string UtcNow()
+        => DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+}
+
+/// <summary>Identity fields copied from the login and stored in the save ledger.</summary>
+public readonly record struct ApItemLedgerIdentity(
+    string Seed,
+    int Team,
+    int Slot,
+    string SlotName,
+    int StartingCharacter)
+{
+    public override string ToString()
+        => $"seed={Seed} team={Team} slot={Slot} name={SlotName} starting={StartingCharacter}";
+}
+
+public sealed class ApLedgerPotentialLine
+{
+    [JsonPropertyName("actorId")]
+    public int ActorId { get; set; }
+
+    [JsonPropertyName("orderId")]
+    public int OrderId { get; set; }
+
+    internal void Normalize()
+    {
+    }
+
+    public override bool Equals(object? obj)
+        => obj is ApLedgerPotentialLine other
+           && ActorId == other.ActorId
+           && OrderId == other.OrderId;
+
+    public override int GetHashCode()
+        => HashCode.Combine(ActorId, OrderId);
+
+    public override string ToString() => $"{ActorId}:{OrderId}";
+}
+
+/// <summary>One queued or active trap. The stream index is the one-shot identity.</summary>
+public sealed class ApLedgerTrap
+{
+    [JsonPropertyName("streamIndex")]
+    public int StreamIndex { get; set; }
+
+    [JsonPropertyName("trapId")]
+    public string TrapId { get; set; } = string.Empty;
+
+    [JsonPropertyName("tier")]
+    public string Tier { get; set; } = string.Empty;
+
+    [JsonPropertyName("state")]
+    public string State { get; set; } = "pending";
+
+    /// <summary>Game debuff id once #79 applies the trap.</summary>
+    [JsonPropertyName("buffId")]
+    public int? BuffId { get; set; }
+
+    /// <summary>Remaining-rooms/run-scoped expiry owned by #79.</summary>
+    [JsonPropertyName("expiresAt")]
+    public int? ExpiresAt { get; set; }
+
+    [JsonPropertyName("severity")]
+    public int? Severity { get; set; }
+
+    internal void Normalize()
+    {
+        TrapId ??= string.Empty;
+        Tier ??= string.Empty;
+        State ??= "pending";
+    }
+
+    public override string ToString() => $"{TrapId}@{StreamIndex}({State})";
+}
+
+/// <summary>One queued filler receipt. It is consumed at a run boundary by #80.</summary>
+public sealed class ApLedgerFiller
+{
+    [JsonPropertyName("streamIndex")]
+    public int StreamIndex { get; set; }
+
+    /// <summary><c>ep</c> or <c>heal</c>.</summary>
+    [JsonPropertyName("kind")]
+    public string Kind { get; set; } = string.Empty;
+
+    [JsonPropertyName("amount")]
+    public int Amount { get; set; } = 1;
+
+    [JsonPropertyName("state")]
+    public string State { get; set; } = "buffered";
+
+    internal void Normalize()
+    {
+        Kind ??= string.Empty;
+        State ??= "buffered";
+        if (Amount < 1)
+            Amount = 1;
+    }
+
+    public override string ToString() => $"{Kind}@{StreamIndex}({Amount})";
+}
+
+/// <summary>Grant-once totals. They are AP ledgers, not the live game balance (#80).</summary>
+public sealed class ApLedgerFillerBalances
+{
+    [JsonPropertyName("ep")]
+    public int ExchangePoints { get; set; }
+
+    [JsonPropertyName("heal")]
+    public int RepairKits { get; set; }
+
+    internal void Normalize()
+    {
+        ExchangePoints = Math.Max(0, ExchangePoints);
+        RepairKits = Math.Max(0, RepairKits);
+    }
+}
+
+/// <summary>One item id the catalog could not map; the cursor stops before it (#74).</summary>
+public sealed class ApLedgerUnmappedItem
+{
+    [JsonPropertyName("itemId")]
+    public long ItemId { get; set; }
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("firstIndex")]
+    public int FirstStreamIndex { get; set; }
+
+    [JsonPropertyName("count")]
+    public int Count { get; set; } = 1;
+
+    internal void Normalize()
+    {
+        Name ??= string.Empty;
+        if (Count < 1)
+            Count = 1;
+    }
+
+    public override string ToString() => $"{ItemId}@{FirstStreamIndex}x{Count}";
+}
