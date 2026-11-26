@@ -4,6 +4,7 @@ using BbEeArchipelagoMod.Data;
 using BbEeArchipelagoMod.Hooks;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.UI;
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
@@ -23,6 +24,7 @@ public class Plugin : BasePlugin
     public static Plugin Instance { get; private set; } = null!;
     public static ApConfig Configuration { get; private set; } = null!;
     public static ApRuntimeHost? Host { get; private set; }
+    public static ApUiHost? UiHost { get; private set; }
 
     public override void Load()
     {
@@ -74,6 +76,37 @@ public class Plugin : BasePlugin
         {
             ApLog.Exception("Core", "ApRuntimeHost creation failed; the mod is inert", exception);
         }
+
+        // The display-only UI is a separate persistent component. It waits for
+        // GameGlobal/UIManager/TMP before building, so it is safe to add here.
+        try
+        {
+            UiHost = AddComponent<ApUiHost>();
+            if (UiHost == null)
+            {
+                ApLog.Error("UI", "ApUiHost creation returned null; the in-game UI is unavailable.");
+            }
+            else
+            {
+                UnityEngine.Object.DontDestroyOnLoad(UiHost.gameObject);
+                ApLog.Info("Core", $"UI host created ({UiHost.GetInstanceID()}).");
+            }
+        }
+        catch (Exception exception)
+        {
+            UiHost = null;
+            ApLog.Exception("UI", "ApUiHost creation failed; the in-game UI is unavailable", exception);
+        }
+
+        // Preserve the #69 diagnostics fallback if the UI host could not be created.
+        if (UiHost == null && ApHotkeys.TryParse(Configuration.Hotkey.Value, out var fallbackKey))
+        {
+            ApHotkeys.Register(
+                "core.diagnostics",
+                fallbackKey,
+                () => ApDiagnostics.LogSummary("hotkey"),
+                ApGuards.NotBlockedByModal);
+        }
     }
 
     public override bool Unload()
@@ -81,8 +114,10 @@ public class Plugin : BasePlugin
         ApLog.Info("Core", "unloading plugin");
         SavePaths.Uninstall();
         ApSaveIsolation.Shutdown();
+        ApUiHost.Shutdown();
         ApRuntimeHost.Shutdown();
         Host = null;
+        UiHost = null;
         return true;
     }
 

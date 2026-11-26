@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using BbEeArchipelagoMod.UI;
 using Il2CppInterop.Runtime.Injection;
 using Puerts;
 
@@ -827,4 +828,11 @@ public sealed class ApJsBridgeResult : Il2CppSystem.Object
 
     /// <summary>Bridge logger; routes through <see cref="ApLog"/> categories.</summary>
     public static void Log(string level, string message) => ApJsBridge.OnJsLog(level, message);
+
+    /// <summary>
+    /// Fallback dialog result channel used when the dedicated UI bridge type is not
+    /// visible to Puerts. Keeps a native dialog from waiting for its C# timeout.
+    /// </summary>
+    public static void DialogResult(string requestId, bool ok)
+        => ApUiBridge.OnDialogResult(requestId, ok);
 }

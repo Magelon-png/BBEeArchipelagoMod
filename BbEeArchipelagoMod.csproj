@@ -109,6 +109,10 @@
             <HintPath>$(BbeeInteropDir)NOAH.Core.Runtime.dll</HintPath>
             <Private>false</Private>
         </Reference>
+        <Reference Include="NOAH.Input">
+            <HintPath>$(BbeeInteropDir)NOAH.Input.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
     </ItemGroup>
 
     <ItemGroup>

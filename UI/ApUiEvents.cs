@@ -1,0 +1,1146 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Runtime;
+using BbEeArchipelagoMod.Saves;
+
+namespace BbEeArchipelagoMod.UI;
+
+/// <summary>Connection state shown by the status chip and the F1 details panel.</summary>
+public enum ApUiConnectionState
+{
+    Disabled,
+    Idle,
+    Connecting,
+    Connected,
+    Backoff,
+    Blocked
+}
+
+/// <summary>Archipelago item classification used for the item colours in the panel.</summary>
+public enum ApUiItemType
+{
+    Unknown,
+    Progression,
+    Useful,
+    Filler,
+    Trap
+}
+
+/// <summary>One queued UI instruction; the host renders it on the Unity thread.</summary>
+public enum ApUiNoticeKind
+{
+    Toast,
+    DialogOk,
+    DialogYesNo
+}
+
+/// <summary>Consecutive notices in one group are collapsed into a single toast.</summary>
+public enum ApUiBatchGroup
+{
+    None,
+    Item,
+    Location
+}
+
+public sealed class ApUiRecentItem
+{
+    public ApUiRecentItem(string name, ApUiItemType type, string detail)
+    {
+        Name = name;
+        Type = type;
+        Detail = detail;
+    }
+
+    public string Name { get; }
+    public ApUiItemType Type { get; }
+    public string Detail { get; }
+}
+
+public sealed class ApUiRecentCheck
+{
+    public ApUiRecentCheck(string name, string detail)
+    {
+        Name = name;
+        Detail = detail;
+    }
+
+    public string Name { get; }
+    public string Detail { get; }
+}
+
+public sealed class ApUiTrap
+{
+    public ApUiTrap(string name, string status, int rooms)
+    {
+        Name = name;
+        Status = status;
+        Rooms = rooms;
+    }
+
+    public string Name { get; }
+    public string Status { get; set; }
+    public int Rooms { get; set; }
+}
+
+/// <summary>
+/// Mutable UI snapshot. It is written and read on the Unity main thread; producers
+/// publish <see cref="ApEvent"/>s through <see cref="ApEventBus"/> instead of touching
+/// this object directly. <see cref="Version"/> changes on every mutation so the
+/// overlay can repaint only on state changes.
+/// </summary>
+public sealed class ApUiState
+{
+    public ApUiConnectionState Connection { get; internal set; } = ApUiConnectionState.Idle;
+    public string Seed { get; internal set; } = string.Empty;
+    public string Slot { get; internal set; } = string.Empty;
+    public int Team { get; internal set; }
+    public string Host { get; internal set; } = string.Empty;
+    public int Port { get; internal set; }
+    public bool Tls { get; internal set; }
+    public string Game { get; internal set; } = string.Empty;
+    public int BackoffSeconds { get; internal set; } = -1;
+    public int ItemsReceived { get; internal set; }
+    public int LocationsChecked { get; internal set; }
+    public bool SaveLoaded { get; internal set; }
+    public string SaveSlot { get; internal set; } = string.Empty;
+    public ApSaveState SaveState { get; internal set; } = ApSaveState.Disabled;
+    public string SaveBlockReason { get; internal set; } = string.Empty;
+    public string ApPath { get; internal set; } = string.Empty;
+    public string LastError { get; internal set; } = string.Empty;
+    public bool Replay { get; internal set; }
+    public string FillerBuffer { get; internal set; } = string.Empty;
+    public List<ApUiRecentItem> RecentItems { get; } = new();
+    public List<ApUiRecentCheck> RecentChecks { get; } = new();
+    public List<ApUiTrap> Traps { get; } = new();
+
+    /// <summary>Increments on every visible state change.</summary>
+    public int Version { get; private set; }
+
+    internal void Touch() => Version++;
+}
+
+/// <summary>One formatted UI instruction queued by the event processor.</summary>
+public sealed class ApUiNotice
+{
+    private ApUiNotice(
+        ApUiNoticeKind kind,
+        string text,
+        string subject,
+        string detail,
+        float duration,
+        bool force,
+        ApUiBatchGroup group,
+        ApUiItemType itemType,
+        string key,
+        bool fatal,
+        bool persistent,
+        Action<bool>? onDialogResult)
+    {
+        Kind = kind;
+        Text = text ?? string.Empty;
+        Subject = subject ?? string.Empty;
+        Detail = detail ?? string.Empty;
+        Duration = duration;
+        Force = force;
+        Group = group;
+        ItemType = itemType;
+        Key = key ?? string.Empty;
+        Fatal = fatal;
+        Persistent = persistent;
+        OnDialogResult = onDialogResult;
+    }
+
+    public ApUiNoticeKind Kind { get; }
+    public string Text { get; }
+    public string Subject { get; }
+    public string Detail { get; }
+    public float Duration { get; }
+    public bool Force { get; }
+    public ApUiBatchGroup Group { get; }
+    public ApUiItemType ItemType { get; }
+    public string Key { get; }
+    public bool Fatal { get; }
+
+    /// <summary>True when the dialog should be re-queued after a scene unload.</summary>
+    public bool Persistent { get; }
+    public Action<bool>? OnDialogResult { get; }
+
+    public static ApUiNotice Toast(
+        string text,
+        float duration,
+        bool force = false,
+        ApUiBatchGroup group = ApUiBatchGroup.None,
+        string? subject = null,
+        string? detail = null,
+        ApUiItemType itemType = ApUiItemType.Unknown,
+        string? key = null)
+        => new(
+            ApUiNoticeKind.Toast,
+            text,
+            subject ?? string.Empty,
+            detail ?? string.Empty,
+            duration,
+            force,
+            group,
+            itemType,
+            key ?? string.Empty,
+            false,
+            false,
+            null);
+
+    public static ApUiNotice Dialog(
+        string text,
+        bool yesNo,
+        Action<bool>? onResult = null,
+        string? key = null,
+        bool fatal = false,
+        bool persistent = false)
+        => new(
+            yesNo ? ApUiNoticeKind.DialogYesNo : ApUiNoticeKind.DialogOk,
+            text,
+            string.Empty,
+            string.Empty,
+            0f,
+            false,
+            ApUiBatchGroup.None,
+            ApUiItemType.Unknown,
+            key ?? string.Empty,
+            fatal,
+            persistent,
+            onResult);
+}
+
+/// <summary>
+/// Unity-thread event processor and UI notice queue (#88). The runtime host drains
+/// <see cref="ApEventBus"/> and forwards each event here. The processor owns the
+/// display rules (replay suppression, batching groups, dedupe keys, adoption/error
+/// prompts) so later feature issues only publish events; they never touch uGUI.
+/// </summary>
+public static class ApUiEvents
+{
+    private static readonly object Sync = new();
+    private static readonly Queue<ApUiNotice> Notices = new();
+
+    private static ApConfig? _config;
+    private static ApUiStrings? _strings;
+    private static bool _replay;
+    private static bool _adoptionPrompted;
+    private static bool _saveBlockDialogShown;
+    private static bool _connectionExplicit;
+    private static bool _reconnecting;
+
+    /// <summary>Current UI snapshot. Read on the Unity main thread only.</summary>
+    public static ApUiState State { get; private set; } = new();
+
+    public static void Configure(ApConfig config, ApUiStrings strings)
+    {
+        _config = config;
+        _strings = strings;
+    }
+
+    /// <summary>Enables or disables replay mode for the live item stream (#74).</summary>
+    public static void SetReplay(bool replay)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => SetReplay(replay));
+            return;
+        }
+
+        if (_replay == replay)
+            return;
+
+        _replay = replay;
+        State.Replay = replay;
+        State.Touch();
+    }
+
+    /// <summary>Sets the filler buffer text shown in F1 (#78/#79).</summary>
+    public static void SetFillerBuffer(string? text)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => SetFillerBuffer(text));
+            return;
+        }
+
+        var value = text ?? string.Empty;
+        if (string.Equals(State.FillerBuffer, value, StringComparison.Ordinal))
+            return;
+
+        State.FillerBuffer = value;
+        State.Touch();
+    }
+
+    /// <summary>
+    /// Applies one event. Safe to call from any thread: an off-thread call is queued
+    /// to the Unity main thread, matching the #70 bus contract.
+    /// </summary>
+    public static void Apply(ApEvent apEvent)
+    {
+        if (apEvent == null)
+            return;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => Apply(apEvent));
+            return;
+        }
+
+        try
+        {
+            using var document = Parse(apEvent);
+            if (document == null)
+                ApplyCore(apEvent, default, false);
+            else
+                ApplyCore(apEvent, document.RootElement, true);
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("UI", $"event handling failed for {apEvent.Type}", exception);
+        }
+    }
+
+    /// <summary>
+    /// Merges the boot/config environment into the snapshot and raises the one-time
+    /// save-isolation/adoption prompts. Called at build time and once per second.
+    /// </summary>
+    public static void SyncEnvironment()
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(SyncEnvironment);
+            return;
+        }
+
+        var config = _config;
+        if (config == null)
+            return;
+
+        var state = State;
+        var changed = false;
+
+        if (string.IsNullOrEmpty(state.Seed) && !string.IsNullOrEmpty(ApMode.Seed))
+        {
+            state.Seed = ApMode.Seed;
+            changed = true;
+        }
+
+        if (!_connectionExplicit
+            && !string.Equals(state.Slot, config.SlotName.Value ?? string.Empty, StringComparison.Ordinal))
+        {
+            state.Slot = config.SlotName.Value ?? string.Empty;
+            changed = true;
+        }
+
+        if (!string.Equals(state.Host, config.Host.Value, StringComparison.Ordinal))
+        {
+            state.Host = config.Host.Value;
+            changed = true;
+        }
+
+        if (state.Port != config.Port.Value)
+        {
+            state.Port = config.Port.Value;
+            changed = true;
+        }
+
+        if (state.Tls != config.UseTls.Value)
+        {
+            state.Tls = config.UseTls.Value;
+            changed = true;
+        }
+
+        if (!string.Equals(state.Game, config.Game.Value, StringComparison.Ordinal))
+        {
+            state.Game = config.Game.Value;
+            changed = true;
+        }
+
+        if (state.SaveState != ApSaveIsolation.State)
+        {
+            state.SaveState = ApSaveIsolation.State;
+            changed = true;
+        }
+
+        var apPath = ApSaveIsolation.ApRoot ?? string.Empty;
+        if (!string.Equals(state.ApPath, apPath, StringComparison.Ordinal))
+        {
+            state.ApPath = apPath;
+            changed = true;
+        }
+
+        var saveLoaded = GameGate.IsSaveLoaded;
+        if (state.SaveLoaded != saveLoaded)
+        {
+            state.SaveLoaded = saveLoaded;
+            changed = true;
+        }
+
+        var saveSlot = saveLoaded ? GameGate.SaveSlot ?? string.Empty : string.Empty;
+        if (!string.Equals(state.SaveSlot, saveSlot, StringComparison.Ordinal))
+        {
+            state.SaveSlot = saveSlot;
+            changed = true;
+        }
+
+        if (!_connectionExplicit)
+        {
+            var desired = !ApMode.Enabled
+                ? ApUiConnectionState.Disabled
+                : ApSaveIsolation.State == ApSaveState.Blocked
+                    ? ApUiConnectionState.Blocked
+                    : ApUiConnectionState.Idle;
+
+            if (state.Connection != desired)
+            {
+                state.Connection = desired;
+                changed = true;
+            }
+        }
+
+        if (ApSaveIsolation.State == ApSaveState.Blocked)
+        {
+            var reason = ApSaveIsolation.BlockReason ?? string.Empty;
+            if (!string.Equals(state.SaveBlockReason, reason, StringComparison.Ordinal))
+            {
+                state.SaveBlockReason = reason;
+                changed = true;
+            }
+
+            if (!string.IsNullOrEmpty(reason)
+                && !string.Equals(state.LastError, reason, StringComparison.Ordinal))
+            {
+                state.LastError = reason;
+                changed = true;
+            }
+
+            if (!_saveBlockDialogShown && _strings != null)
+            {
+                _saveBlockDialogShown = true;
+                Enqueue(ApUiNotice.Dialog(
+                    _strings.Format("dialog.save_blocked", ("reason", reason)),
+                    yesNo: false,
+                    key: "save-blocked",
+                    fatal: true,
+                    persistent: true));
+            }
+        }
+        else if (!string.IsNullOrEmpty(state.SaveBlockReason))
+        {
+            if (string.Equals(state.LastError, state.SaveBlockReason, StringComparison.Ordinal))
+                state.LastError = string.Empty;
+
+            state.SaveBlockReason = string.Empty;
+            changed = true;
+        }
+
+        if (ApSaveIsolation.State == ApSaveState.Foreign && !_adoptionPrompted && _strings != null)
+        {
+            _adoptionPrompted = true;
+            Enqueue(ApUiNotice.Dialog(
+                _strings.Get("dialog.adopt"),
+                yesNo: true,
+                key: "adopt-save",
+                fatal: true,
+                persistent: true,
+                onResult: OnAdoptionDecision));
+        }
+
+        if (changed)
+            state.Touch();
+    }
+
+    public static bool TryDequeue(out ApUiNotice? notice)
+    {
+        lock (Sync)
+            return Notices.TryDequeue(out notice);
+    }
+
+    public static int PendingCount
+    {
+        get
+        {
+            lock (Sync)
+                return Notices.Count;
+        }
+    }
+
+    /// <summary>DLC entitlement failure: a blocking native dialog (#21).</summary>
+    public static void ShowDlcMissing(string packs)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowDlcMissing(packs));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        Enqueue(ApUiNotice.Dialog(
+            _strings.Format("dialog.dlc", ("packs", packs)),
+            yesNo: false,
+            key: "dlc:" + packs,
+            fatal: true,
+            persistent: true));
+    }
+
+    /// <summary>Fatal connection/identity error: a blocking native dialog.</summary>
+    public static void ShowFatalError(string message)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowFatalError(message));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        _connectionExplicit = true;
+        State.Connection = ApUiConnectionState.Blocked;
+        State.LastError = message ?? string.Empty;
+        State.Touch();
+
+        Enqueue(ApUiNotice.Dialog(
+            _strings.Format("dialog.error", ("message", message ?? string.Empty)),
+            yesNo: false,
+            key: "error:" + message,
+            fatal: true,
+            persistent: true));
+    }
+
+    /// <summary>Session identity mismatch dialog (#72).</summary>
+    public static void ShowIdentityMismatch(string saveSeed, string saveSlot, string seed, string slot)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowIdentityMismatch(saveSeed, saveSlot, seed, slot));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        var text = _strings.Format(
+            "dialog.identity_mismatch",
+            ("save_seed", saveSeed),
+            ("save_slot", saveSlot),
+            ("seed", seed),
+            ("slot", slot));
+
+        _connectionExplicit = true;
+        State.Connection = ApUiConnectionState.Blocked;
+        State.LastError = text;
+        State.Touch();
+
+        Enqueue(ApUiNotice.Dialog(
+            text,
+            yesNo: false,
+            key: "identity-mismatch",
+            fatal: true,
+            persistent: true));
+    }
+
+    /// <summary>Generic informational dialog for a future feature owner.</summary>
+    public static void ShowInfo(string text, string? key = null)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowInfo(text, key));
+            return;
+        }
+
+        Enqueue(ApUiNotice.Dialog(text, yesNo: false, key: key ?? "info:" + text));
+    }
+
+    /// <summary>Generic yes/no dialog; the callback runs on the Unity thread.</summary>
+    public static void ShowDecision(string text, Action<bool>? onResult, string? key = null)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowDecision(text, onResult, key));
+            return;
+        }
+
+        Enqueue(ApUiNotice.Dialog(
+            text,
+            yesNo: true,
+            onResult: onResult,
+            key: key ?? "decision:" + text));
+    }
+
+    /// <summary>Generic toast; the normal batching/dedupe/lifetime rules apply.</summary>
+    public static void ShowToast(string text, bool force = false)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowToast(text, force));
+            return;
+        }
+
+        Enqueue(ApUiNotice.Toast(text, EventDuration(), force));
+    }
+
+    /// <summary>Victory dialog (#83).</summary>
+    public static void ShowVictory(int count)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowVictory(count));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        Enqueue(ApUiNotice.Dialog(
+            _strings.Format("dialog.victory", ("count", count)),
+            yesNo: false,
+            key: "victory",
+            fatal: true,
+            persistent: true));
+    }
+
+    /// <summary>Adoption summary dialog (#90).</summary>
+    public static void ShowAdoptionSummary(int locations, int effects)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowAdoptionSummary(locations, effects));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        Enqueue(ApUiNotice.Dialog(
+            _strings.Format(
+                "dialog.adopt_summary",
+                ("locations", locations),
+                ("effects", effects)),
+            yesNo: false,
+            key: "adopted",
+            persistent: true));
+    }
+
+    /// <summary>Zone lock feedback (#80).</summary>
+    public static void ShowZoneLocked(int zone)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowZoneLocked(zone));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        Enqueue(ApUiNotice.Toast(
+            _strings.Format("toast.zone_locked", ("zone", zone)),
+            EventDuration(),
+            key: "zone-locked:" + zone));
+    }
+
+    public static void Reset()
+    {
+        lock (Sync)
+            Notices.Clear();
+
+        State = new ApUiState();
+        _replay = false;
+        _adoptionPrompted = false;
+        _saveBlockDialogShown = false;
+        _connectionExplicit = false;
+        _reconnecting = false;
+    }
+
+    private static void ApplyCore(ApEvent apEvent, JsonElement root, bool hasRoot)
+    {
+        var state = State;
+        var strings = _strings;
+        if (strings == null)
+            return;
+
+        switch (apEvent.Type)
+        {
+            case ApEventType.Connecting:
+            {
+                _connectionExplicit = true;
+                state.Connection = ApUiConnectionState.Connecting;
+                state.BackoffSeconds = -1;
+                ApplySessionFields(state, root, hasRoot);
+                state.Touch();
+                break;
+            }
+
+            case ApEventType.Connected:
+            {
+                var wasBackoff = state.Connection == ApUiConnectionState.Backoff || _reconnecting;
+                _reconnecting = false;
+                _connectionExplicit = true;
+                state.Connection = ApUiConnectionState.Connected;
+                state.BackoffSeconds = -1;
+                state.LastError = string.Empty;
+                ApplySessionFields(state, root, hasRoot);
+                state.Touch();
+
+                var text = wasBackoff
+                    ? strings.Get("toast.reconnected")
+                    : strings.Format(
+                        "toast.connected",
+                        ("seed", Value(state.Seed)),
+                        ("slot", Value(state.Slot)));
+
+                Enqueue(ApUiNotice.Toast(
+                    text,
+                    EventDuration(),
+                    key: "connection"));
+                break;
+            }
+
+            case ApEventType.Disconnected:
+            {
+                _connectionExplicit = true;
+                var connection = ParseConnection(root, hasRoot) ?? ApUiConnectionState.Backoff;
+                var reason = String(root, hasRoot, "reason") ?? apEvent.Message;
+                state.Connection = connection;
+                state.BackoffSeconds = Int(root, hasRoot, "seconds") ?? -1;
+                state.LastError = reason ?? string.Empty;
+                _reconnecting = connection == ApUiConnectionState.Backoff;
+                state.Touch();
+
+                Enqueue(ApUiNotice.Toast(
+                    strings.Format("toast.disconnected", ("reason", Value(reason))),
+                    EventDuration(),
+                    force: true,
+                    key: "disconnected"));
+
+                if (Bool(root, hasRoot, "fatal") == true)
+                {
+                    Enqueue(ApUiNotice.Dialog(
+                        strings.Format("dialog.error", ("message", Value(reason))),
+                        yesNo: false,
+                        key: "disconnected-fatal",
+                        fatal: true));
+                }
+
+                break;
+            }
+
+            case ApEventType.ItemReceived:
+            {
+                var replayFlag = Bool(root, hasRoot, "replay");
+                var index = Int(root, hasRoot, "index");
+                var replay = replayFlag == true
+                             || _replay
+                             || (index == 0 && replayFlag == null);
+                var item = String(root, hasRoot, "item") ?? apEvent.Message;
+                var player = String(root, hasRoot, "player") ?? string.Empty;
+                var type = ParseItemType(String(root, hasRoot, "classification"));
+                state.Replay = replay;
+
+                var total = Int(root, hasRoot, "total");
+                if (total.HasValue)
+                    state.ItemsReceived = total.Value;
+                else if (!replay)
+                    state.ItemsReceived++;
+
+                AddRecentItem(state, item, type, player);
+
+                if (!replay)
+                {
+                    var text = string.IsNullOrEmpty(player)
+                        ? strings.Format("toast.item", ("item", Value(item)))
+                        : strings.Format("toast.item_from", ("item", Value(item)), ("player", Value(player)));
+
+                    Enqueue(ApUiNotice.Toast(
+                        text,
+                        ItemDuration(),
+                        group: ApUiBatchGroup.Item,
+                        subject: item,
+                        detail: player,
+                        itemType: type,
+                        key: "item:" + item));
+                }
+
+                state.Touch();
+                break;
+            }
+
+            case ApEventType.LocationChecked:
+            {
+                var location = String(root, hasRoot, "location") ?? apEvent.Message;
+                var detail = String(root, hasRoot, "item") ?? string.Empty;
+                var local = Bool(root, hasRoot, "local") ?? true;
+                var count = Int(root, hasRoot, "count");
+                if (count.HasValue)
+                    state.LocationsChecked = count.Value;
+                else
+                    state.LocationsChecked++;
+
+                AddRecentCheck(state, location, detail);
+
+                if (local && (_config?.ShowLocationToasts.Value ?? false))
+                {
+                    Enqueue(ApUiNotice.Toast(
+                        strings.Format("toast.location", ("location", Value(location))),
+                        EventDuration(),
+                        group: ApUiBatchGroup.Location,
+                        subject: location,
+                        detail: detail,
+                        key: "location:" + location));
+                }
+
+                state.Touch();
+                break;
+            }
+
+            case ApEventType.TrapQueued:
+            {
+                var trap = String(root, hasRoot, "trap") ?? apEvent.Message;
+                var rooms = Int(root, hasRoot, "rooms") ?? 0;
+                UpsertTrap(state, trap, "queued", rooms);
+                state.Touch();
+
+                Enqueue(ApUiNotice.Toast(
+                    strings.Format("toast.trap_queued", ("trap", Value(trap))),
+                    EventDuration(),
+                    key: "trap-queued:" + trap));
+                break;
+            }
+
+            case ApEventType.TrapApplied:
+            {
+                var trap = String(root, hasRoot, "trap") ?? apEvent.Message;
+                var rooms = Int(root, hasRoot, "rooms") ?? 0;
+                var expired = Bool(root, hasRoot, "expired") == true;
+
+                if (expired)
+                {
+                    state.Traps.RemoveAll(item => string.Equals(item.Name, trap, StringComparison.Ordinal));
+                    state.Touch();
+                    Enqueue(ApUiNotice.Toast(
+                        strings.Format("toast.trap_expired", ("trap", Value(trap))),
+                        EventDuration(),
+                        key: "trap-expired:" + trap));
+                }
+                else
+                {
+                    UpsertTrap(state, trap, "applied", rooms);
+                    state.Touch();
+                    var text = rooms > 0
+                        ? strings.Format("toast.trap", ("trap", Value(trap)), ("rooms", rooms))
+                        : strings.Format("toast.trap_active", ("trap", Value(trap)));
+                    Enqueue(ApUiNotice.Toast(text, EventDuration(), key: "trap:" + trap));
+                }
+
+                break;
+            }
+
+            case ApEventType.DeathLink:
+            {
+                var source = String(root, hasRoot, "source")
+                             ?? String(root, hasRoot, "player")
+                             ?? apEvent.Message;
+                Enqueue(ApUiNotice.Toast(
+                    strings.Format("toast.deathlink", ("source", Value(source))),
+                    EventDuration(),
+                    force: true,
+                    key: "deathlink"));
+                break;
+            }
+
+            case ApEventType.Victory:
+            {
+                var count = Int(root, hasRoot, "count") ?? Int(root, hasRoot, "characters") ?? 0;
+                Enqueue(ApUiNotice.Dialog(
+                    strings.Format("dialog.victory", ("count", count)),
+                    yesNo: false,
+                    key: "victory",
+                    fatal: true,
+                    persistent: !IsSelfTest(apEvent)));
+                break;
+            }
+
+            case ApEventType.Error:
+            {
+                var message = String(root, hasRoot, "message") ?? apEvent.Message;
+                var fatal = Bool(root, hasRoot, "fatal") == true;
+                _connectionExplicit = true;
+                state.LastError = message ?? string.Empty;
+                if (fatal)
+                    state.Connection = ApUiConnectionState.Blocked;
+                state.Touch();
+
+                if (fatal)
+                {
+                    Enqueue(ApUiNotice.Dialog(
+                        strings.Format("dialog.error", ("message", Value(message))),
+                        yesNo: false,
+                        key: "error:" + message,
+                        fatal: true,
+                        persistent: !IsSelfTest(apEvent)));
+                }
+                else
+                {
+                    Enqueue(ApUiNotice.Toast(
+                        strings.Format("toast.error", ("message", Value(message))),
+                        EventDuration(),
+                        force: true,
+                        key: "error:" + message));
+                }
+
+                break;
+            }
+
+            case ApEventType.Adopted:
+            {
+                var locations = Int(root, hasRoot, "locations");
+                var effects = Int(root, hasRoot, "effects");
+
+                if (!locations.HasValue && !effects.HasValue)
+                {
+                    // The JS runtime uses Adopted for "late install, adoption is
+                    // required"; it is not a completed adoption summary.
+                    state.LastError = apEvent.Message;
+                    state.Touch();
+                    Enqueue(ApUiNotice.Toast(
+                        strings.Get("toast.adoption_required"),
+                        EventDuration(),
+                        force: true,
+                        key: "adoption-required"));
+                    break;
+                }
+
+                Enqueue(ApUiNotice.Dialog(
+                    strings.Format(
+                        "dialog.adopt_summary",
+                        ("locations", locations ?? 0),
+                        ("effects", effects ?? 0)),
+                    yesNo: false,
+                    key: "adopted",
+                    persistent: !IsSelfTest(apEvent)));
+                break;
+            }
+
+            case ApEventType.SaveLoaded:
+            {
+                _replay = false;
+                state.SaveLoaded = true;
+                state.SaveSlot = String(root, hasRoot, "slot") ?? state.SaveSlot;
+                state.Replay = false;
+                state.Touch();
+                break;
+            }
+
+            case ApEventType.SaveUnloaded:
+            {
+                _replay = false;
+                state.SaveLoaded = false;
+                state.SaveSlot = string.Empty;
+                state.Replay = false;
+                state.Touch();
+                break;
+            }
+        }
+    }
+
+    private static void ApplySessionFields(ApUiState state, JsonElement root, bool hasRoot)
+    {
+        state.Seed = String(root, hasRoot, "seed") ?? state.Seed;
+        state.Slot = String(root, hasRoot, "slot") ?? state.Slot;
+        state.Team = Int(root, hasRoot, "team") ?? state.Team;
+        state.ItemsReceived = Int(root, hasRoot, "items") ?? state.ItemsReceived;
+        state.LocationsChecked = Int(root, hasRoot, "checks") ?? state.LocationsChecked;
+        state.Host = String(root, hasRoot, "host") ?? state.Host;
+        state.Port = Int(root, hasRoot, "port") ?? state.Port;
+        state.Tls = Bool(root, hasRoot, "tls") ?? state.Tls;
+        state.Game = String(root, hasRoot, "game") ?? state.Game;
+    }
+
+    private static void AddRecentItem(ApUiState state, string name, ApUiItemType type, string detail)
+    {
+        state.RecentItems.Insert(0, new ApUiRecentItem(name, type, detail));
+        if (state.RecentItems.Count > 8)
+            state.RecentItems.RemoveAt(state.RecentItems.Count - 1);
+    }
+
+    private static void AddRecentCheck(ApUiState state, string name, string detail)
+    {
+        state.RecentChecks.Insert(0, new ApUiRecentCheck(name, detail));
+        if (state.RecentChecks.Count > 8)
+            state.RecentChecks.RemoveAt(state.RecentChecks.Count - 1);
+    }
+
+    private static void UpsertTrap(ApUiState state, string name, string status, int rooms)
+    {
+        foreach (var trap in state.Traps)
+        {
+            if (!string.Equals(trap.Name, name, StringComparison.Ordinal))
+                continue;
+
+            trap.Status = status;
+            trap.Rooms = rooms;
+            return;
+        }
+
+        state.Traps.Insert(0, new ApUiTrap(name, status, rooms));
+        if (state.Traps.Count > 8)
+            state.Traps.RemoveAt(state.Traps.Count - 1);
+    }
+
+    private static void OnAdoptionDecision(bool accepted)
+    {
+        var config = _config;
+        var strings = _strings;
+        if (config == null || strings == null)
+            return;
+
+        if (!accepted)
+        {
+            Enqueue(ApUiNotice.Toast(
+                strings.Get("toast.adopt_declined"),
+                EventDuration(),
+                force: true,
+                key: "adopt-declined"));
+            return;
+        }
+
+        // #88 owns the prompt, not the adoption. The ledger rebuild, one-shot
+        // suppression and sidecar acceptance belong to #90; mutating the save here
+        // would let later item/check code touch a foreign save before it is adopted.
+        ApLog.Info("UI", "adoption consent recorded; waiting for the adoption flow (#90)");
+        Enqueue(ApUiNotice.Toast(
+            strings.Get("toast.adopt_pending"),
+            EventDuration(),
+            force: true,
+            key: "adopt-pending"));
+    }
+
+    private static void Enqueue(ApUiNotice notice)
+    {
+        var max = Math.Max(8, _config?.MaxQueuedEvents.Value ?? 64);
+
+        lock (Sync)
+        {
+            Notices.Enqueue(notice);
+
+            while (Notices.Count > max)
+            {
+                var items = Notices.ToArray();
+                Notices.Clear();
+                var dropped = false;
+
+                foreach (var item in items)
+                {
+                    if (!dropped && item.Kind == ApUiNoticeKind.Toast && !item.Force)
+                    {
+                        dropped = true;
+                        continue;
+                    }
+
+                    Notices.Enqueue(item);
+                }
+
+                if (!dropped)
+                    break;
+            }
+        }
+    }
+
+    private static float ItemDuration()
+        => _config?.ToastDurationItem.Value ?? 2f;
+
+    private static float EventDuration()
+        => _config?.ToastDurationEvent.Value ?? 3f;
+
+    private static ApUiConnectionState? ParseConnection(JsonElement root, bool hasRoot)
+    {
+        var value = String(root, hasRoot, "state");
+        if (string.IsNullOrEmpty(value))
+            return null;
+
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "disabled" => ApUiConnectionState.Disabled,
+            "idle" => ApUiConnectionState.Idle,
+            "connecting" => ApUiConnectionState.Connecting,
+            "connected" => ApUiConnectionState.Connected,
+            "backoff" => ApUiConnectionState.Backoff,
+            "blocked" => ApUiConnectionState.Blocked,
+            _ => null
+        };
+    }
+
+    private static ApUiItemType ParseItemType(string? value)
+    {
+        var text = value ?? string.Empty;
+
+        if (text.Contains("trap", StringComparison.OrdinalIgnoreCase))
+            return ApUiItemType.Trap;
+        if (text.Contains("progression", StringComparison.OrdinalIgnoreCase))
+            return ApUiItemType.Progression;
+        if (text.Contains("useful", StringComparison.OrdinalIgnoreCase))
+            return ApUiItemType.Useful;
+        if (text.Contains("filler", StringComparison.OrdinalIgnoreCase))
+            return ApUiItemType.Filler;
+
+        return ApUiItemType.Unknown;
+    }
+
+    private static bool IsSelfTest(ApEvent apEvent)
+        => string.Equals(apEvent.Source, "self-test", StringComparison.Ordinal);
+
+    private static JsonDocument? Parse(ApEvent apEvent)
+    {        if (string.IsNullOrEmpty(apEvent.Json))
+            return null;
+
+        try
+        {
+            return JsonDocument.Parse(apEvent.Json);
+        }
+        catch (Exception exception)
+        {
+            ApLog.RateLimited(
+                "ui-json:" + apEvent.Type,
+                TimeSpan.FromSeconds(10),
+                "UI",
+                $"invalid {apEvent.Type} payload: {exception.GetType().Name}: {exception.Message}");
+            return null;
+        }
+    }
+
+    private static string? String(JsonElement root, bool hasRoot, string property)
+        => hasRoot
+           && root.ValueKind == JsonValueKind.Object
+           && root.TryGetProperty(property, out var value)
+           && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static int? Int(JsonElement root, bool hasRoot, string property)
+        => hasRoot
+           && root.ValueKind == JsonValueKind.Object
+           && root.TryGetProperty(property, out var value)
+           && value.TryGetInt32(out var number)
+            ? number
+            : null;
+
+    private static bool? Bool(JsonElement root, bool hasRoot, string property)
+    {
+        if (!hasRoot || root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(property, out var value))
+            return null;
+
+        if (value.ValueKind == JsonValueKind.True)
+            return true;
+        if (value.ValueKind == JsonValueKind.False)
+            return false;
+        return null;
+    }
+
+    private static string Value(string? text) => string.IsNullOrEmpty(text) ? "<unset>" : text;
+}

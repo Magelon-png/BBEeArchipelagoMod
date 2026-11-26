@@ -1,11 +1,12 @@
-// @version 1
+// @version 2
 // bbee_runtime.js — Archipelago runtime for BlazBlue Entropy Effect.
 //
 // Installed once per Puerts environment by Runtime/ApJsBridge.cs. This file owns:
 //   * the per-env namespace and feature-module registry (bbee.ap.*),
 //   * the TsDataSaveManager.LoadData/UnloadData lifecycle wrappers,
 //   * the JSON request/response host used by C# (Eval<string>),
-//   * the individual-Breed run snapshot (BattleBreedRun.SilentInstance).
+//   * the individual-Breed run snapshot (BattleBreedRun.SilentInstance),
+//   * the native UI bridge (WindowUtil toasts/dialogs, #88).
 //
 // No game override is embedded in C#. Feature modules (#72+) register themselves
 // through bbee.ap.register(name, installer) and never patch game code from C#.
@@ -16,7 +17,7 @@
 
 "use strict";
 
-var RUNTIME_VERSION = "1";
+var RUNTIME_VERSION = "2";
 var SCHEMA_VERSION = "1";
 var MAX_OUTBOX = 256;
 var MAX_ERRORS = 25;
@@ -164,6 +165,193 @@ function resolveBridge() {
 
     bridgeFailedAt = now;
     return null;
+}
+
+// ---------------------------------------------------------------------------
+// Native UI bridge (#88): WindowUtil toasts/dialogs.
+// ---------------------------------------------------------------------------
+
+var uiBridge = null;
+var uiBridgeFailedAt = 0;
+
+function resolveUiBridge() {
+    if (uiBridge) {
+        return uiBridge;
+    }
+
+    var now = Date.now();
+    if (uiBridgeFailedAt && now - uiBridgeFailedAt < 5000) {
+        return null;
+    }
+
+    try {
+        var csharp = tryRequire("csharp");
+        var root = csharp && csharp.BbEeArchipelagoMod;
+        var type = root && root.UI && root.UI.ApUiBridgeResult;
+        if (type) {
+            uiBridge = type;
+            uiBridgeFailedAt = 0;
+            return uiBridge;
+        }
+    } catch (error) {
+        // The injected type may not be visible yet; C# times the dialog out.
+    }
+
+    uiBridgeFailedAt = now;
+    return null;
+}
+
+function uiToast(args) {
+    var WU = unwrapDefault(tryRequire("Core/WindowUtil"));
+    if (!WU || typeof WU.QueueMessages !== "function") {
+        return { ok: false, reason: "no-window-util" };
+    }
+
+    var text = String((args && args.text) || "");
+    if (!text) {
+        return { ok: false, reason: "empty-text" };
+    }
+
+    var duration = typeof (args && args.duration) === "number" && isFinite(args.duration)
+        ? args.duration
+        : 2;
+    if (duration < 1) {
+        duration = 1;
+    }
+    if (duration > 10) {
+        duration = 10;
+    }
+
+    try {
+        WU.QueueMessages(text, duration, !!(args && args.force));
+        return { ok: true };
+    } catch (error) {
+        recordError("ui.toast", error);
+        return { ok: false, reason: "toast-failed", error: errorText(error) };
+    }
+}
+
+function uiDialog(args) {
+    var UIUtil = unwrapDefault(tryRequire("Core/UIUtil"));
+    var DialogBox = unwrapDefault(tryRequire("Window/DialogBox"));
+    var pbdef = unwrapDefault(tryRequire("Gen/pbdef"));
+
+    if (!UIUtil || !DialogBox || !pbdef || !pbdef.DialogType) {
+        return { ok: false, reason: "no-window-util" };
+    }
+
+    var text = String((args && args.text) || "");
+    var requestId = String((args && args.requestId) || "");
+    if (!text || !requestId) {
+        return { ok: false, reason: "missing-argument" };
+    }
+
+    var yesNo = !!(args && args.yesNo);
+    var settled = false;
+    var timer = null;
+    var box = null;
+
+    function finish(ok) {
+        if (settled) {
+            return;
+        }
+        settled = true;
+
+        if (timer !== null) {
+            clearInterval(timer);
+            timer = null;
+        }
+
+        var target = resolveUiBridge();
+        try {
+            if (target && typeof target.DialogResult === "function") {
+                target.DialogResult(requestId, !!ok);
+                return;
+            }
+
+            var fallback = resolveBridge();
+            if (fallback && typeof fallback.DialogResult === "function") {
+                fallback.DialogResult(requestId, !!ok);
+                return;
+            }
+
+            if (fallback && typeof fallback.Log === "function") {
+                fallback.Log("warn", "dialog result bridge unavailable; " + requestId);
+            }
+        } catch (error) {
+            recordError("ui.dialog.result", error);
+        }
+    }
+
+    try {
+        // Do not stack a second DialogBox: the game only allows one.
+        box = UIUtil.FindWindow(DialogBox);
+        if (box) {
+            return { ok: false, reason: "dialog-box-busy" };
+        }
+
+        box = UIUtil.AcquireWindow(DialogBox);
+        if (!box) {
+            return { ok: false, reason: "dialog-box-acquire-failed" };
+        }
+
+        // The window keeps the last result; reset it so a close path that does not
+        // call SetWindowResult cannot report a stale answer from a previous dialog.
+        box.windowResult = null;
+
+        var mode = yesNo ? pbdef.DialogType.YesNo : pbdef.DialogType.Confirm;
+        box.Show(
+            mode,
+            text,
+            function (result) {
+                finish(result !== "NO");
+            },
+            {});
+
+        // The game calls the callback after RecycleWindow, and that path has been
+        // unreliable in this build. Poll the window instead: windowResult is set by
+        // SetWindowResult before the close animation; the default is true for an OK
+        // dialog and false for a Yes/No dialog.
+        var ticks = 0;
+        timer = setInterval(function () {
+            ticks += 1;
+            try {
+                if (settled) {
+                    return;
+                }
+
+                // Give AcquireWindow/Init a moment to register the window.
+                if (ticks < 5) {
+                    return;
+                }
+
+                if (UIUtil.FindWindow(DialogBox)) {
+                    if (ticks > 1800) {
+                        finish(false);
+                    }
+                    return;
+                }
+
+                var result = box && typeof box.windowResult === "boolean"
+                    ? box.windowResult
+                    : !yesNo;
+                finish(result);
+            } catch (error) {
+                recordError("ui.dialog.poll", error);
+                finish(false);
+            }
+        }, 100);
+
+        return { ok: true };
+    } catch (error) {
+        if (timer !== null) {
+            clearInterval(timer);
+            timer = null;
+        }
+
+        recordError("ui.dialog", error);
+        return { ok: false, reason: "dialog-failed", error: errorText(error) };
+    }
 }
 
 runtime.push = function (type, message, key, json) {
@@ -499,6 +687,12 @@ function handle(requestJson) {
             case "events.drain":
                 result = runtime.outbox.splice(0, runtime.outbox.length);
                 break;
+            case "ui.toast":
+                result = uiToast(request.args || {});
+                break;
+            case "ui.dialog":
+                result = uiDialog(request.args || {});
+                break;
             case "modules.list":
                 result = runtime.moduleOrder.slice(0);
                 break;
@@ -540,6 +734,9 @@ runtime.healthJson = function (already) {
 
 runtime.handle = handle;
 runtime.rebind = function () {
+    uiBridge = null;
+    uiBridgeFailedAt = 0;
+
     try {
         installLifecycleWrappers();
     } catch (error) {

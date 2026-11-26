@@ -11,6 +11,130 @@ Rules:
 
 ---
 
+## 2026-11-26 — Issue #88: one UI consumer on the existing event bus
+
+### Decision: the UI is a consumer of #70's bus, not a second bridge/queue
+
+The runtime host already drains `ApEventBus` on the Unity thread with a bounded
+budget. Giving the UI its own bus, or letting it read the AP session directly, would
+create two orderings and a second place where game state can be touched off-thread.
+`ApRuntimeHost.HandleApEvent` therefore forwards each already-drained event to
+`ApUiHost.HandleEvent`; `ApUiEvents` owns the display state and a small notice queue
+for batching/dialog serialization. Producers only publish events. The public
+`ApUiEvents.Show*` methods exist for the few cases that need a dialog without a
+feature event (DLC, identity mismatch, generic info/decision, victory, adoption,
+zone lock).
+
+### Decision: reuse the #70 JS install; the UI bridge is only two host methods
+
+`UI/ApJsBridge.cs` in the original issue wording would have been a second per-`JsEnv`
+runtime with its own `Eval<string>` plumbing. #70 already installs exactly that, so
+`UI/ApUiBridge.cs` calls `ApJsBridge.TryRequest("ui.toast"/"ui.dialog")` and the
+game-override code stays in the external `js/bbee_runtime.js` (project rule: no
+inline JavaScript in C#). The runtime version was bumped to **2** because a plugin
+reload reuses `globalThis.__bbee_ap`; keeping version 1 would have reused the old
+`handle()` closure without the new methods. `ApUiBridgeResult.DialogResult` resolves
+asynchronous dialogs; `ApJsBridgeResult.DialogResult` is a fallback because the
+runtime bridge type is already proven visible to Puerts, while a new injected type
+is not.
+
+### Decision: display-only canvas plus native dialogs, never a custom modal
+
+The validated POC pattern is preserved: runtime uGUI on a `DontDestroyOnLoad`
+`ScreenSpaceOverlay` canvas at `sortingOrder=30000`, the game's reference resolution,
+the game's TMP font, and a real 1x1 white sprite/material because a null-sprite
+`Image` does not render in this build. There is no `GraphicRaycaster`, no raycast
+target and no second `EventSystem`, so the game's Rewired/input-group stack is
+untouched. Decisions use the native `DialogBox` (gamepad-navigable and input-modal)
+instead of a custom interactive panel; the overlay hides itself while a known
+blocking window is on top so the topmost custom canvas can never cover the dialog.
+The blocking probe uses window names, not `UIWindowConfig.FullScreen`/`Penetrate`,
+because the title, save select and lobby are full-screen but must keep the chip.
+
+### Decision: the live stream needs an explicit replay signal
+
+The UI must not toast the `index: 0` replay or adoption. The event contract therefore
+makes `replay:true` authoritative on `ItemReceived`, and `ApUiEvents.SetReplay` is an
+additional gate for the #74 item applier. A `total` field, when present, sets the
+counter instead of incrementing so a reconnect replay cannot double-count. Item and
+location notices are grouped into consecutive batches; routine toasts drop before
+forced ones when `UI/MaxQueuedEvents` is full. Adoption is one summary dialog, not a
+toast per replayed item.
+
+### Decision: an adoption prompt is wired now, but #88 never adopts the save
+
+`ApSaveIsolation.Foreign` is a real boot state (#71), so the UI can ask for consent
+with the native Yes/No dialog. The callback deliberately does **not** call
+`ApSaveIsolation.AcceptForeignNamespace()`: accepting in #88 must not let later item
+or check code touch a foreign save before #90 rebuilds its ledger. The prompt is
+acknowledged for the session with a toast; there is no persistent consent flag and
+no sidecar change. The actual ledger rebuild, one-shot-effect suppression, sidecar
+acceptance and import fingerprints remain #90. If the player declines, AP state
+stays unapplied and the prompt is not repeated for the session.
+
+### Decision: the diagnostics self-test is opt-in
+
+Before #72 there is no AP connection, so chip/F1 can be validated but item/location/
+trap/DeathLink toasts and native dialogs cannot. `Diagnostics/UiSelfTest` (default
+off) adds an F10 key that publishes synthetic bus events, including a replay item
+that must not toast. It never touches the session, save or game. This keeps the
+production surface testable without adding demo data to normal play.
+
+### Verification and limits
+
+Debug and Release builds are 0 warnings / 0 errors; `bbee_runtime.js` passes
+`node --check`; `ui_strings.json` parses.
+
+The first runtime pass (2026-11-26, `LogOutput.log`) proved the UI stack: `ui strings
+loaded count=64`, `ApUiBridgeResult` registered, `js install env=0 version=2 …
+bridge=yes`, `overlay built sort=30000 refRes=2560x1440`, `UI surface available`, F1
+and F10 registered, and self-test steps 1–12 executed. No plugin exception or
+toast/dialog failure appeared. The chip showed `AP: blocked` because the config was
+`enabled=True seed=<unset>` (`[AP:Save] BLOCKED: configured seed is unusable
+(missing)`), which is the #71 namespace guard, not a UI defect; `UI/ShowLocationToasts`
+was `false`, so self-test step 5 correctly produced no location toast.
+
+The pass exposed four issues, all fixed in the same day: the startup `save-blocked`
+dialog was abandoned by an automatic `ScenePatch -> SceneLogin` transition (critical
+dialogs now re-queue up to three attempts), self-test F10 could advance while a
+native dialog was open (guard now includes `ApUiHost.HasOpenDialog`), the self-test
+fatal dialog re-appeared across `SceneLogin -> SceneLobby -> SceneLogin` because
+every abandoned dialog was re-queued (only `Persistent` critical dialogs re-queue;
+self-test events are non-persistent), and two `Il2CppInterop` warnings for private
+`EnqueueDialog`/`DequeueDialog` signatures (`[HideFromIl2Cpp]`).
+
+A follow-up run showed the fatal dialog could still leave the overlay hidden: neither
+the `ShowDialogOKAsync` Promise nor the `ShowDialogOK` callback reliably reached C#,
+so `_activeDialog` stayed set and F10 was blocked. The JS path now acquires
+`Window/DialogBox` directly, resets `windowResult`, shows the window and polls
+`UIUtil.FindWindow(DialogBox)` every 100 ms; when the window is gone it reports
+`windowResult` (OK defaults true, Yes/No defaults false). C# also checks
+`FindWindow("DialogBox")` after one second as a safety net. A 0.5 s cooldown lets the
+game recycle the window before the next dialog. Added Info logs for native dialog
+shown/result, blocking-state changes and overlay visibility. The user validated the
+closure recovery on both the title screen and the lobby: the chip returned and F10
+resumed for the victory (10) and adoption (12) dialogs.
+
+The user also confirmed the rest of the #88 surface: the location toast with
+`UI/ShowLocationToasts=true`, the chip hiding while the in-run dot remains during an
+individual Breed run, the chip returning in the lobby, and resolution/`UI/Scale`/
+`UI/Anchor` changes reflowing without breaking the overlay. The issue is fully
+runtime-validated; the remaining UI inputs belong to #72 (events), #89 (settings/
+input isolation) and #90 (adoption).
+
+Self-test steps 1/4/5 are expected to be visually quiet: step 1 only changes the chip
+to `AP: connecting...`, step 4 is the replay item (never toasted), and step 5 needs
+`UI/ShowLocationToasts=true` (it was `false`).
+
+The fixed Release was copied for a re-test. Known limits: #72 has not landed, so the
+chip shows idle/config data; #89 owns the settings screen and input isolation; DLC
+and identity dialogs have no caller yet; a scene unload still abandons an open dialog
+without invoking its callback, but now re-queues only the critical ones.
+
+Reference: [`docs/reference/88-ui-and-messaging.md`](docs/reference/88-ui-and-messaging.md).
+
+---
+
 ## 2026-11-26 — English-only mod UI
 
 ### Decision: no Chinese table, no language switcher
