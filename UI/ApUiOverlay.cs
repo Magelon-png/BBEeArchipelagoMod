@@ -379,7 +379,7 @@ public sealed class ApUiOverlay : IDisposable
         if (_dotImage != null)
             _dotImage.color = DotColor(EffectiveConnection(state));
 
-        var seed = Value(state.Seed);
+        var seed = SeedText(string.IsNullOrEmpty(ApMode.Seed) ? state.Seed : ApMode.Seed);
         var slot = ShortSlot(state.Slot);
 
         _chipText.text =
@@ -404,7 +404,14 @@ public sealed class ApUiOverlay : IDisposable
 
         _panelText.Clear();
         AppendField("panel.connection", StatusText(state));
-        AppendField("panel.seed", Value(state.Seed));
+        AppendField(
+            "panel.seed",
+            SeedText(string.IsNullOrEmpty(ApMode.Seed) ? state.Seed : ApMode.Seed));
+        if (ApMode.IsPendingSeed)
+            AppendField("panel.seed_source", _strings.Get("panel.seed_source_server"));
+        if (RestartRequired())
+            AppendField("panel.restart", _strings.Get("panel.restart_required"));
+        AppendField("panel.config_source", ConfigSourceText());
         AppendField("panel.slot", Value(state.Slot));
         AppendField("panel.team", state.Team.ToString());
         AppendField(
@@ -494,6 +501,23 @@ public sealed class ApUiOverlay : IDisposable
             .Append("</b>  ")
             .Append(value)
             .Append('\n');
+    }
+
+    private static bool RestartRequired() => ApMode.RestartRequired;
+
+    private string SeedText(string? seed)
+    {
+        if (ApMode.IsPendingSeed)
+            return _strings.Get("status.seed_pending");
+
+        return Value(seed);
+    }
+
+    private string ConfigSourceText()
+    {
+        var path = _config.File.ConfigFilePath;
+        return _strings.Get("panel.config_source.bepinex") + " " +
+               ApUiTheme.Escape(ApUiTheme.Truncate(path, 96));
     }
 
     private string SaveText(ApUiState state)

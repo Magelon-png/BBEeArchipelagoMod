@@ -19,43 +19,104 @@ public static class ApMode
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
     };
 
+    /// <summary>
+    /// Shared staging namespace used before the AP server has provided its seed.
+    /// </summary>
+    public const string PendingSeed = "_pending";
+
     public static bool Enabled { get; private set; }
     public static string Seed { get; private set; } = string.Empty;
     public static bool IsArmed { get; private set; }
     public static string InvalidReason { get; private set; } = string.Empty;
 
+    /// <summary>True when the active namespace is the pre-login staging tree.</summary>
+    public static bool IsPendingSeed
+        => Enabled && string.Equals(Seed, PendingSeed, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Set when the in-process reset could not run (for example the JS runtime was
+    /// unavailable). F1 shows the restart marker until the next launch.
+    /// </summary>
+    public static bool RestartRequired { get; private set; }
+    public static string RestartReason { get; private set; } = string.Empty;
+
     public static void Initialize(ApConfig config)
     {
-        Enabled = config.EnableArchipelago.Value;
+        // AP is active when a slot is configured. The seed is recovered from the
+        // server after login and cached by the client.
+        Enabled = !string.IsNullOrWhiteSpace(config.SlotName.Value);
         Seed = (config.Seed.Value ?? string.Empty).Trim();
         IsArmed = false;
         InvalidReason = string.Empty;
+        RestartRequired = false;
+        RestartReason = string.Empty;
 
         if (!Enabled)
         {
-            ApLog.Info("Mode", "Archipelago mode disabled; vanilla save paths are unchanged.");
-            return;
-        }
-
-        if (!IsValidSeed(Seed, out var reason))
-        {
-            InvalidReason = reason;
-            ApLog.Error(
-                "Mode",
-                $"Archipelago mode is enabled but the seed is invalid ({reason}); " +
-                "AP save isolation will refuse to arm. Set General/Seed to the room seed.");
+            ApLog.Info("Mode", "no slot configured; Archipelago is inactive and vanilla save paths are unchanged.");
             return;
         }
 
         IsArmed = true;
-        ApLog.Info("Mode", $"Archipelago mode armed with seed '{Seed}'.");
+
+        if (!IsValidSeed(Seed, out var reason))
+        {
+            InvalidReason = reason;
+            Seed = PendingSeed;
+            ApLog.Info(
+                "Mode",
+                $"no cached server seed ({reason}); using the staging namespace " +
+                $"Ap/{PendingSeed}/ until the client connects.");
+            return;
+        }
+
+        ApLog.Info("Mode", $"Archipelago mode armed with cached server seed '{Seed}'.");
     }
 
     /// <summary>
-    /// True when the live config already names a different seed than the one this
-    /// process armed. The namespace cannot move mid-session; #89 uses this for the
-    /// "restart required" warning.
+    /// Applies the server/seed state after the save namespace has been switched or the
+    /// AP client learned the server seed (#72/#89).
     /// </summary>
+    public static bool TryApplyRuntimeSettings(bool enabled, string? seed, out string reason)
+    {
+        var normalized = (seed ?? string.Empty).Trim();
+
+        if (enabled && normalized.Length == 0)
+            normalized = PendingSeed;
+
+        if (enabled && !IsValidSeed(normalized, out reason))
+            return false;
+
+        Enabled = enabled;
+        Seed = normalized;
+        IsArmed = enabled;
+        InvalidReason = string.Empty;
+        ClearRestartRequired();
+
+        ApLog.Info(
+            "Mode",
+            enabled
+                ? $"Archipelago mode re-armed in-process with seed '{Seed}'."
+                : "Archipelago mode disabled in-process; vanilla save paths restored.");
+
+        reason = string.Empty;
+        return true;
+    }
+
+    public static void MarkRestartRequired(string reason)
+    {
+        RestartRequired = true;
+        RestartReason = reason ?? string.Empty;
+        ApLog.Warn("Mode", $"restart required: {RestartReason}");
+    }
+
+    public static void ClearRestartRequired()
+    {
+        RestartRequired = false;
+        RestartReason = string.Empty;
+    }
+
+    /// <summary>True when the cached seed differs from the active runtime seed.</summary>
     public static bool IsSeedChanged(string? configuredSeed)
         => Enabled
            && !string.Equals(

@@ -149,6 +149,9 @@ EnableLocalTestRoom = false ; only for the ChecksFinder POC room
   on disk. Acceptable for a local file if documented, but never write it to `ap-session.json`, the
   save or the log; mask it in the #14 config screen. A prompt-only mode (do not persist) is the
   safer default for shared machines; decide in the implementation issue.
+  **Superseded by #89:** the production choice is prompt-only. `Config/ApSecrets.cs` holds the
+  password for the process; the `Client/Password` config entry was removed and legacy lines are
+  scrubbed.
 - The config is read at plugin load. Changing the session (server/slot/seed) requires a restart or
   an explicit disconnect/reconnect with a matching save; do not silently apply a different
   session to an existing `Ap/` save (#6).

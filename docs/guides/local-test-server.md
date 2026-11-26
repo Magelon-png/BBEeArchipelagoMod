@@ -51,8 +51,30 @@ the generated archive name (`AP_<room-seed>.zip`), and the script prints it:
 room seed: 99839687692885328572 (use this for General/Seed, not the --seed input)
 ```
 
-Use that hash for the mod's `General/Seed` and for the `Ap/<seed>/` save namespace. The
-input `24680` only appears in the spoiler log.
+The mod discovers that room seed automatically at login and creates `Ap/<roomSeed>/`.
+The printed hash is useful only to identify the resulting save folder; `24680` is the
+generator input and appears only in the spoiler log. Do not put either value in the
+login form.
+
+Useful flags:
+
+- `--death-link` generates the room with `death_link: true` for every slot, so the
+  client's server-driven gate (`slot_data.death_link`) can be exercised.
+- `--extra-slot NAME` adds another slot with the same options (repeatable). A second
+  slot is needed to drive a bounce probe; the mod itself only logs the option and the
+  apply-death effect is a separate implementation issue.
+
+Example two-slot DeathLink room:
+
+```bash
+python tools/apworld/generate_test_world.py \
+  --ap-path /path/to/Archipelago \
+  --apworld dist/bbee.apworld \
+  --out build/deathlink-world \
+  --slot-name BBEETest \
+  --death-link \
+  --extra-slot BBEEDeath
+```
 
 ## 3. Start the Docker server
 
@@ -118,22 +140,22 @@ that one.
 
 ## 5. Connect the mod
 
-In `BepInEx/config/BbEeArchipelagoMod/…` (or the in-game settings screen once #89 lands):
+Use the in-game login (`F9` on the title, or the first-run auto-open):
 
-| Setting | Value |
+| Field | Value |
 |---|---|
-| `General/EnableArchipelago` | `true` |
-| `General/Seed` | the **room seed hash** printed in step 2 |
-| `Client/Host` | `127.0.0.1` |
-| `Client/Port` | `38281` |
-| `Client/UseTls` | `false` |
-| `Client/SlotName` | `BBEETest` (the YAML `name`) |
-| `Client/Password` | empty |
-| `Client/Game` | `BlazBlue Entropy Effect` |
+| Server | `ws://127.0.0.1:38281` |
+| Password | empty |
+| Slot name | `BBEETest` (the YAML `name`) |
 
-A seed change requires a game restart because the seed is the `Ap/<seed>/` save
-namespace. The test room has no password. Item application still belongs to #73/#74;
-this guide validates the room and the connection contract.
+The seed is **not** entered. The mod boots into `Ap/_pending/`, connects, reads the
+server's room seed, caches it, switches to `Ap/<roomSeed>/` and reloads the game.
+The password is session-only; this room has none. `Client/Game` keeps its default
+`BlazBlue Entropy Effect`.
+
+The login screen keeps its fields visible until the connection succeeds; a failed
+connection shows the client's error and the screen stays open. Item application still
+belongs to #73/#74; this guide validates the room and the connection contract.
 
 ## 6. Stop the server
 
@@ -158,8 +180,9 @@ docker image rm bbee-ap-server:0.6.8
 - **`InvalidGame`**: the client `Client/Game` must be exactly
   `BlazBlue Entropy Effect`.
 - **`InvalidSlot`**: use exactly the YAML `name` (`BBEETest` by default).
-- **The mod blocks on seed mismatch**: use the hashed room seed from
-  `AP_<room-seed>.zip`, not the `--seed` input.
+- **The login screen stays open with an error**: the client reports the server's
+  refusal in the screen; fix the slot/game/password. A network failure shows the
+  backoff retry status.
 - **The server cannot find the world**: confirm the `.apworld` mount is
   `/ap/worlds/bbee.apworld` and that no loose `worlds/bbee` directory exists in the AP
   checkout.

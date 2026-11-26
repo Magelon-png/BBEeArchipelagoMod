@@ -59,6 +59,9 @@ public sealed class ApClient : IApClient
     private bool _forceConnectOnce;
     private volatile bool _shutdown;
     private bool _streamReplayOpen;
+    private bool _seedSwitchPending;
+    private bool _everConnected;
+    private bool _startupLoginPrompted;
 
     private ArchipelagoSession? _session;
     private ApSender? _sender;
@@ -299,6 +302,12 @@ public sealed class ApClient : IApClient
             return false;
         }
 
+        if (!ServerDeathLinkEnabled)
+        {
+            ApLog.Info("Client", "DeathLink not sent: slot_data.death_link is false/absent.");
+            return false;
+        }
+
         var source = _identity?.SlotName ?? _config.SlotName;
         var packet = new BouncePacket
         {
@@ -326,7 +335,7 @@ public sealed class ApClient : IApClient
 
     private void Pump()
     {
-        if (_shutdown)
+        if (_shutdown || _seedSwitchPending)
             return;
 
         try
@@ -343,6 +352,9 @@ public sealed class ApClient : IApClient
 
                 Interlocked.Decrement(ref _inboxCount);
                 Handle(entry);
+
+                if (_seedSwitchPending)
+                    return;
             }
 
             PumpAutomation(now);
@@ -509,11 +521,32 @@ public sealed class ApClient : IApClient
             {
                 var failure = result as LoginFailure;
                 var classification = Classify(failure, config);
-                ApLog.Error(
-                    "Client",
-                    $"login failed generation={generation} terminal={classification.Terminal} " +
-                    $"reason={classification.Reason} " +
-                    $"codes=[{string.Join(",", failure?.ErrorCodes ?? Array.Empty<ConnectionRefusedError>())}]");
+
+                // Non-terminal failures are retried by the backoff loop; only a
+                // terminal refusal (bad slot/game/password) is an error.
+                if (classification.Terminal)
+                {
+                    ApLog.Error(
+                        "Client",
+                        $"login failed generation={generation} terminal=True " +
+                        $"reason={classification.Reason} " +
+                        $"codes=[{string.Join(",", failure?.ErrorCodes ?? Array.Empty<ConnectionRefusedError>())}]");
+                }
+                else
+                {
+                    ApLog.Warn(
+                        "Client",
+                        $"login failed generation={generation} terminal=False " +
+                        $"reason={classification.Reason} (retrying)");
+                }
+
+                var refusalCodes = failure?.ErrorCodes ?? Array.Empty<ConnectionRefusedError>();
+                if (refusalCodes.Contains(ConnectionRefusedError.InvalidPassword))
+                {
+                    ApRuntimeHost.Post(() =>
+                        global::BbEeArchipelagoMod.Plugin.Configuration?
+                            .SetPasswordRequired(true, out _));
+                }
 
                 Enqueue(
                     ApInboxKind.ConnectFailure,
@@ -674,10 +707,20 @@ public sealed class ApClient : IApClient
         if (!TryValidateIdentity(success, out var reason))
         {
             CloseSession(success.Session);
+
+            if (_seedSwitchPending)
+            {
+                _everConnected = true;
+                ClearBuffered();
+                ApplyServerSeedAndReload(success.Identity.Seed);
+                return;
+            }
+
             Block(reason);
             return;
         }
 
+        _everConnected = true;
         _session = success.Session;
         _identity = success.Identity;
         _slotData = CopySlotData(success.SlotData);
@@ -690,6 +733,8 @@ public sealed class ApClient : IApClient
         _sentChecks.Clear();
         _lastBackoffEventTicks = 0;
         _lastBackoffEventReason = string.Empty;
+
+        PersistPasswordRequirement(!string.IsNullOrEmpty(_config.Password));
 
         ApplyServerChecks(success.CheckedLocations);
 
@@ -772,6 +817,8 @@ public sealed class ApClient : IApClient
 
     private void OnConnectFailure(ApConnectFailure failure)
     {
+        MaybePromptLoginOnFailure(failure.Reason);
+
         if (failure.Terminal)
         {
             Block(failure.Reason);
@@ -779,6 +826,19 @@ public sealed class ApClient : IApClient
         }
 
         ScheduleBackoff(failure.Reason);
+    }
+
+    private void MaybePromptLoginOnFailure(string reason)
+    {
+        if (_shutdown || _everConnected || _startupLoginPrompted)
+            return;
+
+        _startupLoginPrompted = true;
+        ApLog.Info(
+            "Client",
+            $"startup connection failed; opening the login screen ({reason})");
+        ApRuntimeHost.Post(() =>
+            global::BbEeArchipelagoMod.UI.ApUiHost.RequestLoginOpen(reason));
     }
 
     private void OnSendFailed(string reason)
@@ -916,10 +976,22 @@ public sealed class ApClient : IApClient
             ("count", _serverChecked.Count + _pendingChecks.Count));
     }
 
+    private bool ServerDeathLinkEnabled
+        => _slotData != null
+           && _slotData.TryGetValue("death_link", out var value)
+           && value is bool enabled
+           && enabled;
+
     private void OnDeathLink(ApDeathLinkData data)
     {
         if (string.IsNullOrEmpty(data.Source))
             return;
+
+        if (!ServerDeathLinkEnabled)
+        {
+            ApLog.Info("Client", "DeathLink bounce ignored: slot_data.death_link is false/absent.");
+            return;
+        }
 
         ApLog.Info("Client", $"DeathLink received from '{data.Source}' cause='{data.Cause}'");
         Publish(
@@ -954,6 +1026,8 @@ public sealed class ApClient : IApClient
     {
         if (_shutdown)
             return;
+
+        MaybePromptLoginOnFailure(reason);
 
         _generation++;
         StopSender();
@@ -1035,8 +1109,23 @@ public sealed class ApClient : IApClient
 
     private bool TryValidateIdentity(ApConnectSuccess success, out string reason)
     {
-        if (!ApSaveIsolation.ValidateConnectedSeed(success.Identity.Seed, out reason))
+        if (!ApSaveIsolation.TryApplyConnectedSeed(
+                success.Identity.Seed,
+                out var namespaceChanged,
+                out reason))
+        {
             return false;
+        }
+
+        if (namespaceChanged)
+        {
+            // The first login moved Ap/_pending/ -> Ap/<serverSeed>/. Do not install
+            // this session: persist the seed and reload the game, then a fresh client
+            // reconnects against the server namespace.
+            _seedSwitchPending = true;
+            reason = string.Empty;
+            return false;
+        }
 
         var load = ApSessionSidecar.Load(ApSaveIsolation.ApRoot, ApMode.Seed);
         if (load.Status != ApSidecarStatus.Ok || load.File == null)
@@ -1068,6 +1157,29 @@ public sealed class ApClient : IApClient
 
         reason = string.Empty;
         return true;
+    }
+
+    private void PersistPasswordRequirement(bool required)
+    {
+        var config = global::BbEeArchipelagoMod.Plugin.Configuration;
+        if (config != null && !config.SetPasswordRequired(required, out var error))
+            ApLog.Warn("Client", $"password-required flag not saved: {error}");
+    }
+
+    private void ApplyServerSeedAndReload(string seed)
+    {
+        var config = global::BbEeArchipelagoMod.Plugin.Configuration;
+        if (config != null && !config.SetCachedSeed(seed, out var cacheError))
+            ApLog.Warn("Client", $"server seed cache not saved: {cacheError}");
+
+        PersistPasswordRequirement(!string.IsNullOrEmpty(_config.Password));
+
+        ApLog.Info(
+            "Client",
+            $"server seed '{seed}' applied; restarting the client and reloading account caches");
+
+        ApRuntimeHost.Post(ApRuntimeHost.RestartClient);
+        global::BbEeArchipelagoMod.UI.ApUiHost.RequestGameReloadCaches("server seed");
     }
 
     private void RecordIdentity(ApSessionIdentity identity)

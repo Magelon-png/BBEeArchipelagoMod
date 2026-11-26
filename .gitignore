@@ -11,3 +11,8 @@ CONFIG.md
 *.apworld
 __pycache__/
 *.py[cod]
+
+# Local interop inputs (game assemblies and their scan caches)
+/dlls/
+# Rider local settings
+/.idea/
