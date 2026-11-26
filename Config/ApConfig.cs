@@ -171,6 +171,36 @@ public sealed class ApConfig
             true,
             "Use the game's native MessageRoller for transient notifications.");
 
+        ShowLocationToasts = file.Bind(
+            "UI",
+            "ShowLocationToasts",
+            false,
+            "Toast every local location check. Off by default; the F1 panel always records recent checks.");
+
+        ToastDurationItem = file.Bind(
+            "UI",
+            "ToastDurationItem",
+            2.0f,
+            new ConfigDescription(
+                "Native toast duration for item messages, in seconds.",
+                new AcceptableValueRange<float>(1f, 10f)));
+
+        ToastDurationEvent = file.Bind(
+            "UI",
+            "ToastDurationEvent",
+            3.0f,
+            new ConfigDescription(
+                "Native toast duration for connection, trap, DeathLink and error messages, in seconds.",
+                new AcceptableValueRange<float>(1f, 10f)));
+
+        MaxQueuedEvents = file.Bind(
+            "UI",
+            "MaxQueuedEvents",
+            64,
+            new ConfigDescription(
+                "Maximum queued UI notices. Routine toasts are dropped first when the queue is full.",
+                new AcceptableValueRange<int>(8, 512)));
+
         VerbosePacketLog = file.Bind(
             "Diagnostics",
             "VerbosePacketLog",
@@ -188,6 +218,18 @@ public sealed class ApConfig
             "LogItemStream",
             false,
             "Log the ordered item-stream cursor and item keys. Avoid in normal play.");
+
+        UiSelfTest = file.Bind(
+            "Diagnostics",
+            "UiSelfTest",
+            false,
+            "Diagnostics only: enable a hotkey that publishes synthetic UI events (toasts/dialogs).");
+
+        UiSelfTestKey = file.Bind(
+            "Diagnostics",
+            "UiSelfTestKey",
+            "F10",
+            "Hotkey for the diagnostics-only UI event injector (UnityEngine.KeyCode name).");
 
         ApplyLoggingFlags();
     }
@@ -222,11 +264,17 @@ public sealed class ApConfig
     public ConfigEntry<float> Scale { get; }
     public ConfigEntry<string> Anchor { get; }
     public ConfigEntry<bool> NativeToasts { get; }
+    public ConfigEntry<bool> ShowLocationToasts { get; }
+    public ConfigEntry<float> ToastDurationItem { get; }
+    public ConfigEntry<float> ToastDurationEvent { get; }
+    public ConfigEntry<int> MaxQueuedEvents { get; }
 
     // Diagnostics
     public ConfigEntry<bool> VerbosePacketLog { get; }
     public ConfigEntry<bool> VerboseJsLog { get; }
     public ConfigEntry<bool> LogItemStream { get; }
+    public ConfigEntry<bool> UiSelfTest { get; }
+    public ConfigEntry<string> UiSelfTestKey { get; }
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns
@@ -259,7 +307,12 @@ public sealed class ApConfig
            $"password={ApLog.MaskSecret(Password.Value)} " +
            $"deathLink={DeathLink.Value} game={Game.Value} " +
            $"ui={UiEnabled.Value} hotkey={Hotkey.Value} " +
-           $"verbosePacket={VerbosePacketLog.Value} verboseJs={VerboseJsLog.Value} logItems={LogItemStream.Value}";
+           $"showChip={ShowStatusChip.Value} showInRun={ShowInRunChip.Value} " +
+           $"locationToasts={ShowLocationToasts.Value} nativeToasts={NativeToasts.Value} " +
+           $"toastItem={ToastDurationItem.Value:0.#}s toastEvent={ToastDurationEvent.Value:0.#}s " +
+           $"maxUiQueue={MaxQueuedEvents.Value} " +
+           $"verbosePacket={VerbosePacketLog.Value} verboseJs={VerboseJsLog.Value} " +
+           $"logItems={LogItemStream.Value} uiSelfTest={UiSelfTest.Value}";
 
     private void ApplyLoggingFlags()
     {

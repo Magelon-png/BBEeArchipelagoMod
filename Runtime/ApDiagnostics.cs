@@ -1,5 +1,6 @@
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.UI;
 using UnityEngine.SceneManagement;
 
 namespace BbEeArchipelagoMod.Runtime;
@@ -37,6 +38,9 @@ public static class ApDiagnostics
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +
             $"gameReady={ApGuards.Describe(ApGuards.GameReadyProbe, nameof(ApGuards.GameReadyProbe))} " +
             $"modal={ApGuards.Describe(ApGuards.ModalUiProbe, nameof(ApGuards.ModalUiProbe))} " +
+            $"ui={ApUiHost.Instance?.IsBuilt ?? false} uiQueue={ApUiEvents.PendingCount} " +
+            $"uiBlock={ApUiBlocking.Blocking}/{ApUiBlocking.Transitioning} " +
+            $"uiTop={(string.IsNullOrEmpty(ApUiBlocking.TopWindowName) ? "none" : ApUiBlocking.TopWindowName)} " +
             $"jsDir={ApPaths.JsDirectory}");
     }
 }

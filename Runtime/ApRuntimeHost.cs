@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.UI;
 using UnityEngine;
 
 namespace BbEeArchipelagoMod.Runtime;
@@ -17,9 +18,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
     private const int MainThreadBudgetPerFrame = 64;
     private static readonly ConcurrentQueue<Action> PendingMainThread = new();
 
-    private static ApConfig? _pendingConfig;
     private static int _mainThreadId = -1;
     private bool _disposed;
+    private bool _duplicate;
     private bool _started;
 
     private Action<string>? _sceneLoadedAction;
@@ -35,7 +36,12 @@ public sealed class ApRuntimeHost : MonoBehaviour
         => _mainThreadId >= 0 && Environment.CurrentManagedThreadId == _mainThreadId;
 
     /// <summary>Called by <see cref="Plugin.Load"/> before <c>AddComponent</c>.</summary>
-    public static void Configure(ApConfig config) => _pendingConfig = config;
+    public static void Configure(ApConfig config)
+    {
+        // Kept for the #69/#70 boot contract; the runtime reads live config only where
+        // the values can change safely. The UI host owns its own config reference.
+        _ = config;
+    }
 
     /// <summary>
     /// Queues work for the Unity main thread. Socket callbacks and background
@@ -85,8 +91,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
+            _duplicate = true;
             ApLog.Warn("Runtime", "duplicate ApRuntimeHost; destroying the new instance.");
-            Destroy(gameObject);
+            Destroy(this);
             return;
         }
 
@@ -114,13 +121,12 @@ public sealed class ApRuntimeHost : MonoBehaviour
 
         SubscribeScenes();
         RegisterGateProbes();
-        RegisterDiagnosticsHotkey();
         ApLog.Info("Runtime", $"host ready at {DateTimeOffset.UtcNow:O}");
     }
 
     private void Update()
     {
-        if (_disposed)
+        if (_disposed || _duplicate)
             return;
 
         if (!_started)
@@ -148,6 +154,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_duplicate)
+            return;
+
         Dispose();
         if (Instance == this)
             Instance = null;
@@ -307,6 +316,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
     {
         ApGuards.SetBreedRunProbe(() => GameGate.IsIndividualBreedRun);
         ApGuards.SetGameReadyProbe(() => GameGate.IsGameReady);
+
+        // #88 owns the modal probe (known blocking window/input lock). Hotkeys and
+        // later dialogs can share the same answer instead of duplicating window names.
+        ApGuards.SetModalUiProbe(() => ApUiBlocking.Blocking || ApUiBlocking.Transitioning);
     }
 
     private static void HandleApEvent(ApEvent apEvent)
@@ -320,23 +333,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
                 ApLog.Js($"event {apEvent}");
                 break;
         }
-    }
 
-    private static void RegisterDiagnosticsHotkey()
-    {
-        var configured = _pendingConfig?.Hotkey.Value;
-        if (!ApHotkeys.TryParse(configured, out var key))
-        {
-            ApLog.Warn("Hotkey", $"invalid UI/Hotkey '{configured}'; falling back to F1.");
-            key = KeyCode.F1;
-        }
-
-        // #88 replaces this registration with the read-only details panel. The guard
-        // plumbing is exercised here so later keys can opt into scene/mode checks.
-        ApHotkeys.Register(
-            "core.diagnostics",
-            key,
-            () => ApDiagnostics.LogSummary("hotkey"),
-            ApGuards.NotBlockedByModal);
+        // The UI is a consumer, not a second bus. Forwarding here keeps the
+        // single-drain ordering guarantee from #70.
+        ApUiHost.HandleEvent(apEvent);
     }
 }
