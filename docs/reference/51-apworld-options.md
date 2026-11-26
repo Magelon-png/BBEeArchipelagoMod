@@ -1,0 +1,122 @@
+# AP world options, entitled set and starting character (#51)
+
+> Issue: [#51](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/51).
+> Status: implemented and verified against Archipelago **0.6.8**.
+>
+> Sibling documents: [skeleton/catalog](50-apworld-skeleton.md),
+> [regions/rules](52-apworld-regions.md), [item pool](53-apworld-items.md),
+> [locations](54-apworld-locations.md), [`slot_data`](63-slot-data.md),
+> [packaging](61-apworld-packaging.md).
+>
+> Design references: [discovery 21](../discovery/21-dlc-entitlement.md),
+> [discovery 23 §3.2](../discovery/23-archipelago-items.md),
+> [discovery 37](../discovery/37-universal-tracker.md),
+> [discovery 38 §6](../discovery/38-archipelago-regions.md).
+
+## Options
+
+| Option | Default | Notes |
+|---|---|---|
+| `accessibility` | `minimal` | V1 conservative default; `full` is recommended with `forced_max` |
+| `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
+| `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
+| `difficulty_model` | `native_heat` | or `forced_max` (#20); see below |
+| `starting_character` | `random` | or an actor id; resolved in `generate_early` |
+| `trap_percentage` | `50` | weights traps vs filler; never logic |
+| `death_link` | `false` | standard AP mixin; never logic |
+
+`accessibility` is AP's standard common option with a V1 default of `minimal`.
+`native_heat` approximates the game's Advanced/Extreme unlocks with first-run and
+clear milestones, so `full` is best-effort until the exact heat state is available.
+Players who select `forced_max` should normally also select `full`.
+
+### Difficulty model
+
+- `native_heat`: **Advanced** is unlocked after the first finished run. **Extreme**
+  is unlocked after clearing an Advanced run with at least 30 heat. In logic, zone 5
+  needs `Post First Run` in addition to `Zone 5 Access`, and zone 6 needs `Post Clear`
+  in addition to `Zone 6 Access`. The generator cannot read the heat level or the
+  chosen difficulty, so it treats any finished run as the Advanced milestone and any
+  clear as the Extreme milestone; this is the documented approximation.
+- `forced_max`: Advanced and Extreme are available from the start (the V1 soft
+  maximum), so zones 5 and 6 only need their `Zone 5/6 Access` items.
+
+## Entitled actor set
+
+`N = 17` minus unowned DLC and, when disabled, the two collab characters:
+
+| Owned DLC | Collab | N | Locations |
+|---|---|---:|---:|
+| all four | yes | 17 | 360 |
+| Hazama + Bullet | yes | 15 | 330 |
+| none | yes | 13 | 300 |
+| none | no | 11 | 270 |
+
+`data.entitled_actors(dlc_owned, include_collab_characters)` is the single source of
+truth for the character regions, character items, potential lines and locations
+(discovery 38 §4.5). The set can never be empty with valid options; the defensive
+`OptionError` still exists because an empty set would make a seed unplayable.
+
+## Starting-character draw
+
+`starting_character: random` is **not** AP's built-in choice resolver. That resolver
+can pick an unowned DLC actor, which would either grant content the player does not own
+or leave `Zone 1` out of logic. `StartingCharacter` therefore keeps value `0` as a
+sentinel:
+
+- `from_text("random")` / `from_any(0)` resolve to the sentinel;
+- after class creation, the option lookup is given `0 -> "random"` so the generated
+  template still shows `random` and `current_key` behaves like a normal choice;
+- `generate_early` draws from the **entitled** set with `world.random`.
+
+Choosing a DLC actor explicitly without its `dlc_owned` entry stops generation with
+an error that names the missing pack; the world never substitutes another actor. The
+same guardrail applies to ICEY/The Prisoner when
+`include_collab_characters` is off. `random` never picks either kind of ineligible
+actor. The draw is deterministic for the same `(seed, slot)` and independent across
+slots; two slots may draw the same actor (the guarantee is independence, not
+uniqueness).
+
+## Starting character is an event, never an item
+
+The starting actor's character item is precollected for logic only:
+
+- `ItemClassification.progression`, `code=None`;
+- added with `multiworld.push_precollected`, never to `itempool`;
+- never written to `start_inventory`.
+
+The mod grants the actor from `slot_data.starting_character` at the login seam. The
+other N−1 entitled actors are normal placed character items. This is the shape
+required by Universal Tracker (discovery 37): UT drops coded precollects but keeps
+`code is None` events, so the tracker owns exactly the same starting character.
+
+## Base `slot_data`
+
+#51 publishes the base fields: `starting_character`, `characters`, `dlc_characters`,
+`options`, `schema_version`, `world_version` and `catalog_version`. `characters`
+contains the **N−1 placed** character actors and must not contain
+`starting_character` (discovery 23 §10.1). The complete maps, types, validation and
+drift rules are in [`63-slot-data.md`](63-slot-data.md).
+
+## Player template
+
+The committed template is
+[`tools/apworld/templates/bbee.yaml`](../../tools/apworld/templates/bbee.yaml). A test
+asserts it covers every option in `BBeeOptions.type_hints` and the intended defaults
+(`minimal` accessibility, `native_heat`, `random` starting character, 50% traps, both
+collab characters). The `dlc_owned` comment lists the four valid pack names.
+
+## Verification
+
+- N=17/15/13 are produced from the documented DLC sets.
+- 100 seeds per N never start an unowned DLC actor and always start an entitled actor.
+- The same `(seed, slot)` produces the same starting actor; two slots are reproducible
+  per slot.
+- All four DLC actors without their `dlc_owned` tag raise `OptionError` naming the
+  pack; an owned DLC actor is accepted.
+- An explicit collab actor with `include_collab_characters: false` raises
+  `OptionError`; an (impossible) empty entitled set also raises.
+- The starting item is `code=None`, is absent from `itempool`, and `start_inventory`
+  stays empty.
+- `slot_data` is JSON-serializable and matches the schema test.
+- The template covers every option and default.

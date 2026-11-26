@@ -1,0 +1,88 @@
+"""Fast generation smoke test (the 100-seed acceptance matrix is a script)."""
+
+from __future__ import annotations
+
+import unittest
+
+from BaseClasses import CollectionState
+from Fill import distribute_items_restrictive
+from test.general import setup_multiworld
+from worlds.AutoWorld import call_all
+
+from worlds.bbee.world import BbEeWorld
+
+from .bases import options_for
+
+
+def _generate(seed: int, accessibility: str):
+    multiworld = setup_multiworld(
+        BbEeWorld,
+        seed=seed,
+        options=options_for(accessibility=accessibility),
+    )
+    distribute_items_restrictive(multiworld)
+    call_all(multiworld, "post_fill")
+    call_all(multiworld, "finalize_multiworld")
+    return multiworld
+
+
+def _sphere_sizes(multiworld) -> list[int]:
+    sizes: list[int] = []
+    for sphere in multiworld.get_spheres():
+        if not sphere:
+            break
+        real = [location for location in sphere if location.address is not None]
+        if real:
+            sizes.append(len(real))
+    return sizes
+
+
+class GenerationSmokeTest(unittest.TestCase):
+    def test_full_seeds_have_three_check_sphere_one(self) -> None:
+        for seed in range(1, 6):
+            with self.subTest(seed=seed):
+                multiworld = _generate(seed, "full")
+                sizes = _sphere_sizes(multiworld)
+                self.assertEqual(sizes[0], 3)
+                self.assertEqual(len(multiworld.itempool), 360)
+                state = multiworld.get_all_state(False)
+                for location in multiworld.get_locations(1):
+                    if location.address is not None:
+                        self.assertTrue(
+                            location.can_reach(state), f"{location.name} unreachable"
+                        )
+                self.assertTrue(multiworld.has_beaten_game(state))
+
+    def test_minimal_seed_reaches_the_goal(self) -> None:
+        for seed in range(1, 4):
+            with self.subTest(seed=seed):
+                multiworld = _generate(seed, "minimal")
+                state = CollectionState(multiworld)
+                goal = False
+                for sphere in multiworld.get_spheres():
+                    if not sphere:
+                        break
+                    for location in sphere:
+                        state.collect(location.item, True, location)
+                    if multiworld.has_beaten_game(state):
+                        goal = True
+                        break
+                self.assertTrue(goal, "goal unreachable under minimal")
+
+    def test_native_heat_seed_is_reachable(self) -> None:
+        multiworld = setup_multiworld(
+            BbEeWorld,
+            seed=2,
+            options=options_for(difficulty_model="native_heat"),
+        )
+        distribute_items_restrictive(multiworld)
+        call_all(multiworld, "post_fill")
+        call_all(multiworld, "finalize_multiworld")
+        state = multiworld.get_all_state(False)
+        for location in multiworld.get_locations(1):
+            if location.address is not None:
+                self.assertTrue(location.can_reach(state), f"{location.name} unreachable")
+
+
+if __name__ == "__main__":
+    unittest.main()

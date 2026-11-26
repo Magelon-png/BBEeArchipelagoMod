@@ -29,12 +29,30 @@ When:
 
 1. Read `STATUS.md` - *Where are we*: Now / next / Later + fast context retrieval
 2. Read `SESSION LOG.md` - *Project memory*: milestones, decision, rule changes, ...
-3. Act accordingly
+3. Read `LEXICON.md` - *Terminology*: internal names vs user-facing English names
+4. Act accordingly
 
 Maintenance:
 - **SESSION LOG.md**: 1 entry per milestone / github issue. Contains architecture decisions, design choices, discoveries, ... Explain the **why**, not the **what**. Do not add a log for each prompt in a conversation.
 - **STATUS.md**: Updated at the end of a session or before a commit.
 - Never include personal or sensitive information
+
+## Terminology and lexicon
+
+Read `LEXICON.md` before writing any player-facing text (player template, option
+descriptions, UI strings, dialogs/toasts, user guides, player-visible errors, PR/issue
+summaries).
+
+- Use the **user-facing English name** on player-facing surfaces. Internal `Master` is
+  **Advanced**; internal `Expert` is **Extreme**.
+- Internal names are allowed in code identifiers, AP ids/keys, data-table names, debug
+  logs and historical discovery documents.
+- When both names are useful, write **Advanced** (internal `Master`), never the reverse.
+- If a term is not in the confirmed table, do not invent a translation; ask or verify
+  against the game's English UI and add it to `LEXICON.md`.
+- Extreme is unlocked by clearing an Advanced run with at least 30 heat. The
+  `native_heat` logic still approximates this because the generator cannot read heat;
+  do not describe the approximation as the real unlock rule.
 
 ## Follow up => Github issues (source of truth for the plan)
 

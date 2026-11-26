@@ -11,6 +11,259 @@ Rules:
 
 ---
 
+## 2026-11-26 — Zone pacing: five crystals and five mind levels per zone
+
+### Decision: crystal locations are zone-banded, not gated by individual crystal items
+
+The owner found a `full` seed where `Zone 2 Access` required `Mind Crystal 42`:
+the fill had chained `Crystal 42 → Kokonoe → Zone 2 Access`. That is logical but far
+too brutal, and it is a property of the per-crystal item gates: every crystal location
+is a valid container for progression, so one high-priority crystal can become a
+zone-2 bottleneck.
+
+The 42 crystal locations are now **nine priority-ordered bands of five**. Band 1 needs
+`Post First Run`, bands 2–5 reuse the matching zone entry rule, and bands 6–9 are
+post-clear content. The crystal **items** no longer gate their own locations; they
+remain `progression | useful` because zones 2–5 count them.
+
+Zones 2–5 require five crystals and five effective mind levels for every preceding
+zone (5/5 at zone 2, 10/10 at zone 3, 15/15 at zone 4, 20/20 at zone 5). The
+assumption stops at zone 5: zone 6 keeps only `Zone 6 Access` + the Extreme gate.
+The five zone-access items are registered as `early_items`, so the count budget — not
+a `Crystal 42` chain — is the real gate. The goal now needs 15 crystals and three
+Progressive Mind Upgrade copies at zone 4, but the 100-seed matrix still passes
+1,200/1,200 with zero unreachable locations under `full`; goal p50/p90/p95/max is
+10/12/13/16 (`full`) and 10/12/12/16 (`minimal`). Early zone access removed the long
+chains that made the old seed brutal, so the goal is not later in sphere terms.
+
+---
+
+## 2026-11-26 — Local test server in Docker, and a terminology lexicon
+
+### Decision: keep generation and serving separate
+
+`Generate.py` is the only seed generator; the Docker container only serves the
+multidata. The new `generate_test_world.py` installs the `.apworld`, runs the real
+generator, and leaves `multidata.archipelago` plus the generated `AP_<room-seed>.zip`
+in `build/test-world/`. The Docker Compose service mounts that multidata and the
+`.apworld` into a small `python:3.12-slim` image with the headless AP server
+dependencies. It does not build the full WebHost/Kivy image, which keeps local setup
+fast and reproducible.
+
+The room seed is the **hashed** name in `AP_<room-seed>.zip`, not the `--seed` input;
+the script prints it and the guide uses it for `General/Seed`. This matters because the
+mod keys its `Ap/<seed>/` namespace on `Connected.seed`.
+
+### Validation: the Docker room is a real AP room
+
+The workflow was run end to end: generated from `dist/bbee.apworld`, started the
+container, saw `docker-archipelago-1` become **healthy** on port `38281`, connected a
+real protocol client, saw `checked=0 missing=360` and 13 `slot_data` fields, sent
+location `6300001`, and reconnected with `checked=1 missing=359`. `validate_apworld.py`
+now has an `--address ws://host:port` mode so the same probe validates an
+already-running Docker room without regenerating or starting a local server. The
+guide is [`docs/guides/local-test-server.md`](docs/guides/local-test-server.md).
+
+### Decision: terminology is a shared contract
+
+`LEXICON.md` records confirmed internal-to-user-facing names (Master→Advanced,
+Expert→Extreme, plus the 30-heat Extreme unlock) and marks unverified project terms
+instead of inventing translations. `AGENTS.md` now lists the lexicon in the
+start-of-session reads and requires user-facing surfaces to use its names; internal
+names stay in code, AP ids/keys and discovery history.
+
+---
+
+## 2026-11-26 — AP world difficulty: player-facing Advanced/Extreme names
+
+### Decision: use the English localization, keep `native_heat` as a documented approximation
+
+The game's internal `EBreedDungeonMode` values are Master and Expert, but the English
+UI calls them **Advanced** and **Extreme**. The player template, reference docs,
+region name (`Extreme Bosses`) and rule helpers (`can_use_advanced`/`can_use_extreme`)
+now use the localization names. The discovery/design history keeps the internal names
+where it describes the game tables.
+
+The real unlock rule is also corrected: Extreme is unlocked by clearing an **Advanced
+run with at least 30 heat**, not by an arbitrary clear. The generator cannot read the
+heat level or the difficulty chosen for a run, so `native_heat` still uses the
+first-finished-run and clear milestones as approximations. The docs state both the
+real rule and the approximation explicitly; `forced_max` remains the deterministic
+path that makes Advanced and Extreme available from the start. A template test asserts
+the player-facing text contains Advanced/Extreme and the 30-heat condition and does
+not contain the internal names.
+
+---
+
+## 2026-11-26 — AP world artifact: `.apworld`, not `.zip`; validate end to end
+
+### Decision: the release artifact extension is `.apworld`, and the tools enforce it
+
+An `.apworld` is a ZIP container internally, but Archipelago identifies and loads it
+by the `.apworld` extension. The earlier docs and scripts casually called it "the
+zip", which is ambiguous with the generated seed archive (`AP_*.zip`). The build and
+verify scripts now reject any output/input path that is not `.apworld`; the
+`.apworld` is the world artifact, while `AP_*.zip` is the generated game seed.
+`validate_apworld.py` prints that distinction explicitly.
+
+### Decision: validation must use the real generator and a real client, from the artifact
+
+Registration and in-process `Generate.main`/`Main.main` runs proved the world code, but
+not the distributed `.apworld` in a real Archipelago session. `validate_apworld.py`
+now:
+1. installs only `bbee.apworld` in a clean `worlds/` folder (no source checkout);
+2. runs the real `Generate.py` CLI and checks the generated seed archive (spoiler +
+   `.archipelago` multidata);
+3. starts the real `MultiServer.py` on that multidata;
+4. connects a real AP protocol client (`Connect`/`Connected`), checks the complete
+   `slot_data` (241 item ids, 360 location ids, 16 placed characters, versions),
+   verifies `checked ∪ missing == location_ids` (360 missing on a fresh seed);
+5. sends one valid location check, reconnects, and verifies the server recorded it.
+
+The manual run on 2026-11-26 (seed 777) produced `AP_63564604658444247939.zip`,
+reported `checked=0 missing=360`, accepted location `6300001`, and reconnected with
+`checked=1 missing=359`. CI runs the same validation instead of the load-only smoke
+check; `verify_apworld.py` remains available for a quick registration check.
+
+---
+
+## 2026-11-26 — AP world options: player-facing defaults and DLC guardrails
+
+### Decision: the production trap/filler default is 50/50
+
+The 53% split (61 traps / 55 filler at N=17) was a draft assumption from the
+discovery phase. The owner asked for a plain 50/50 default in the V1 template, so
+`TrapPercentage.default` is now 50: 58 traps / 58 filler at N=17, 55/55 at N=15 and
+51/51 at N=13. The total `T + F = 14N − 122 + E` is unchanged, the tier/filler
+weights are unchanged, and logic is unaffected. The #44 reference world keeps its
+53% simulation default and the committed discovery/CSV history is untouched; the
+production reference docs note the supersession.
+
+### Decision: option comments are player-facing, not internal shorthand
+
+The generated template is the first thing a player reads. `dlc_owned` now lists the
+four valid values (Rachel, Hazama, Bullet, Naoto) in the option docstring, and the
+`difficulty_model` comment explains the actual game behaviour: `native_heat` assumes
+Advanced opens after the first finished run, and Extreme after clearing an Advanced
+run with at least 30 heat (approximated by any clear because the generator cannot read
+heat); `forced_max` makes both available from the start. The word "proxy" is gone from the
+player template and reference docs because it explained the implementation, not the
+game. A test asserts the template still contains the DLC names, the 50/50 default, and
+the plain-language difficulty explanation.
+
+### Decision: an unentitled starting character is a hard generation error
+
+`starting_character: random` already drew only from the entitled set, but an explicit
+DLC actor without its `dlc_owned` entry used to fail with a generic "not in the
+entitled set" message. The guardrail is now explicit and actionable: generation stops
+with an error naming the missing pack (`starting_character Rachel (100401) requires
+'Rachel' in dlc_owned`), and a collab actor with `include_collab_characters: false`
+names that option. The world never substitutes another actor. Tests cover all four DLC
+actors plus both collab actors.
+
+---
+
+## 2026-11-26 — AP world #50–#54/#63/#61: the catalog is generated, the contract is validated
+
+### Decision: generate `data.py` from the committed CSVs instead of reading them at runtime
+
+An `.apworld` is a zip, so the production world cannot assume a repository checkout,
+and shipping raw CSVs would blur the "no game tables in the artifact" rule. The
+committed CSVs stay the source of truth; `tools/apworld/generate_world_data.py`
+rewrites marked blocks in `worlds/bbee/data.py`, and the tests both re-read every CSV
+row and run the generator in `--check` mode. That gives one authority (the CSV), one
+runtime representation (Python tuples), and a loud failure when they drift. The world
+also validates counts, unique names/ids, zone-boss pairs and retired ids at import, so
+a bad table fails generation instead of producing a subtly broken seed.
+
+### Decision: victory is the completion rule, not a region
+
+Discovery 38 §3.2 lists a `victory` region, but it would own no location and no item.
+The #44 reference already implements the goal as `set_completion_rule`, which avoids an
+empty region and keeps the completion condition in one place. The production world
+does the same, so the region count is `58 + 6N` (160 at N=17) instead of 161. The
+topology is otherwise the §3.3 graph. This difference is documented in the reference
+doc rather than hidden in a count test.
+
+### Decision: `characters` means the placed item actors, not the entitled set
+
+The #44 reference published `characters = entitled_actors` (including the starting
+actor). Discovery 23 §10.1 is stricter and more useful to the mod: `characters` must
+contain exactly the N−1 placed character items and must **not** contain
+`starting_character`; the mod rejects a session otherwise. The production builder
+follows discovery 23, and UT restores the entitled set as
+`characters ∪ {starting_character}`. This also makes the "don't grant the starting
+actor as an item" rule visible on the wire.
+
+### Decision: the starting-character `random` sentinel is injected after class creation
+
+AP's `Choice` metaclass refuses a manually assigned `option_random`, but the built-in
+`random` resolver must not pick an unowned DLC actor. The option therefore uses value
+`0` as the sentinel and overrides `from_text("random")`; after the class is created
+the option lookup is given `0 -> "random"` so the generated template still shows
+`random`, `from_any(0)` works, and `current_key` is sensible. `generate_early` draws
+from the entitled set with `world.random`; the draw is deterministic per `(seed, slot)`
+and independent across slots. The result is precollected as a `code is None` event,
+which is the UT-compatible shape from discovery 37.
+
+### Decision: connect in `set_rules`, keep milestones event items
+
+The reference connects the graph in `set_rules` after locations and items exist, and
+the production world matches that order so the 100-seed fill is directly comparable.
+Every milestone is an ordinary event item (`Post First Run`, `Post Clear`), never a
+`can_reach` call inside an entrance rule. `can_reach` appears only in the completion
+rule, where it is evaluated after a sweep and cannot make the fill run-order dependent.
+The measured bands reproduce the reference almost exactly, which is the evidence that
+the production split did not change the graph.
+
+### Decision: `slot_data` is one strict builder and validator
+
+The contract has three audiences: the mod (numeric id maps), UT (options + random
+results), and the world tests. Keeping it in `slot_data.py` means the builder, the
+validator and the UT restore path cannot drift. The validator rejects extra fields,
+mistyped fields, version mismatches, incomplete maps and a `characters` set that does
+not match the options. `trap_percentage` is included in `options` even though it is
+logic-neutral: UT otherwise regenerates a different trap/filler split, and a resolved
+value is cheap. `item_keys`/`location_keys` are the documented name fallbacks. Unknown
+items stay a recorded `unmappedItems` mapping failure with the cursor advanced; unknown
+locations are a connect-time set comparison, because the server and UT will not catch
+them for us.
+
+### Decision: the release artifact is built and verified without importing AP
+
+`build_apworld.py` is dependency-free: it validates the manifest against `version.py`,
+strips test/`__pycache__` files, rejects assets and writes a deterministic zip with
+the `bbee/` prefix and `compatible_version: 7` that AP's own setup.py uses. A separate
+`verify_apworld.py` copies the zip into a clean AP world folder, runs a fresh process
+with `AP_TEST_WORLDS=bbee`, and asserts registration and the 241/360 maps. CI does the
+same and uploads the artifact. This keeps the release contract testable even though
+the plugin repository has no AP checkout.
+
+### Verification and limits
+
+AP 0.6.8 in a throwaway venv: `149 passed, 6,251 subtests passed`; the 100-seed matrix
+ran **1,200/1,200** generations across N=17/15/13 × full/minimal ×
+native_heat/forced_max. Sphere 1 was exactly 3 in every seed, `full` had zero
+unreachable locations and zero unreachable progression items, `minimal` always reached
+the goal, and item count always equalled location count. Goal spheres: full
+p50/p90/p95/max = 10/12/13/16; minimal = 10/12/12/16, within the discovery 38 §5.7 bands. The
+built zip loaded from a clean world folder as world version 1.0.0.
+
+Not run: Universal Tracker v0.3.8 against a generated seed (source-verified design
+only), the mod's real connect check (#72/#73), multiworld progression balancing, and a
+runtime game playtest. The 3-clear goal remains fixed V1 policy. The generation CSV is
+a build artifact, not committed.
+
+References: [`docs/reference/50-apworld-skeleton.md`](docs/reference/50-apworld-skeleton.md),
+[`docs/reference/51-apworld-options.md`](docs/reference/51-apworld-options.md),
+[`docs/reference/52-apworld-regions.md`](docs/reference/52-apworld-regions.md),
+[`docs/reference/53-apworld-items.md`](docs/reference/53-apworld-items.md),
+[`docs/reference/54-apworld-locations.md`](docs/reference/54-apworld-locations.md),
+[`docs/reference/63-slot-data.md`](docs/reference/63-slot-data.md),
+[`docs/reference/61-apworld-packaging.md`](docs/reference/61-apworld-packaging.md).
+
+---
+
 ## 2026-11-26 — Issue #72: one transport facade, two threads, one ordered stream
 
 ### Decision: the session object never leaves `ApClient`
@@ -107,6 +360,130 @@ traps/DeathLink effects, victory and adoption remain with #73/#74/#81–#85/#90.
 Reference: [`docs/reference/72-ap-client.md`](docs/reference/72-ap-client.md).
 
 ---
+
+### Decision: the UI is a consumer of #70's bus, not a second bridge/queue
+
+The runtime host already drains `ApEventBus` on the Unity thread with a bounded
+budget. Giving the UI its own bus, or letting it read the AP session directly, would
+create two orderings and a second place where game state can be touched off-thread.
+`ApRuntimeHost.HandleApEvent` therefore forwards each already-drained event to
+`ApUiHost.HandleEvent`; `ApUiEvents` owns the display state and a small notice queue
+for batching/dialog serialization. Producers only publish events. The public
+`ApUiEvents.Show*` methods exist for the few cases that need a dialog without a
+feature event (DLC, identity mismatch, generic info/decision, victory, adoption,
+zone lock).
+
+### Decision: reuse the #70 JS install; the UI bridge is only two host methods
+
+`UI/ApJsBridge.cs` in the original issue wording would have been a second per-`JsEnv`
+runtime with its own `Eval<string>` plumbing. #70 already installs exactly that, so
+`UI/ApUiBridge.cs` calls `ApJsBridge.TryRequest("ui.toast"/"ui.dialog")` and the
+game-override code stays in the external `js/bbee_runtime.js` (project rule: no
+inline JavaScript in C#). The runtime version was bumped to **2** because a plugin
+reload reuses `globalThis.__bbee_ap`; keeping version 1 would have reused the old
+`handle()` closure without the new methods. `ApUiBridgeResult.DialogResult` resolves
+asynchronous dialogs; `ApJsBridgeResult.DialogResult` is a fallback because the
+runtime bridge type is already proven visible to Puerts, while a new injected type
+is not.
+
+### Decision: display-only canvas plus native dialogs, never a custom modal
+
+The validated POC pattern is preserved: runtime uGUI on a `DontDestroyOnLoad`
+`ScreenSpaceOverlay` canvas at `sortingOrder=30000`, the game's reference resolution,
+the game's TMP font, and a real 1x1 white sprite/material because a null-sprite
+`Image` does not render in this build. There is no `GraphicRaycaster`, no raycast
+target and no second `EventSystem`, so the game's Rewired/input-group stack is
+untouched. Decisions use the native `DialogBox` (gamepad-navigable and input-modal)
+instead of a custom interactive panel; the overlay hides itself while a known
+blocking window is on top so the topmost custom canvas can never cover the dialog.
+The blocking probe uses window names, not `UIWindowConfig.FullScreen`/`Penetrate`,
+because the title, save select and lobby are full-screen but must keep the chip.
+
+### Decision: the live stream needs an explicit replay signal
+
+The UI must not toast the `index: 0` replay or adoption. The event contract therefore
+makes `replay:true` authoritative on `ItemReceived`, and `ApUiEvents.SetReplay` is an
+additional gate for the #74 item applier. A `total` field, when present, sets the
+counter instead of incrementing so a reconnect replay cannot double-count. Item and
+location notices are grouped into consecutive batches; routine toasts drop before
+forced ones when `UI/MaxQueuedEvents` is full. Adoption is one summary dialog, not a
+toast per replayed item.
+
+### Decision: an adoption prompt is wired now, but #88 never adopts the save
+
+`ApSaveIsolation.Foreign` is a real boot state (#71), so the UI can ask for consent
+with the native Yes/No dialog. The callback deliberately does **not** call
+`ApSaveIsolation.AcceptForeignNamespace()`: accepting in #88 must not let later item
+or check code touch a foreign save before #90 rebuilds its ledger. The prompt is
+acknowledged for the session with a toast; there is no persistent consent flag and
+no sidecar change. The actual ledger rebuild, one-shot-effect suppression, sidecar
+acceptance and import fingerprints remain #90. If the player declines, AP state
+stays unapplied and the prompt is not repeated for the session.
+
+### Decision: the diagnostics self-test is opt-in
+
+Before #72 there is no AP connection, so chip/F1 can be validated but item/location/
+trap/DeathLink toasts and native dialogs cannot. `Diagnostics/UiSelfTest` (default
+off) adds an F10 key that publishes synthetic bus events, including a replay item
+that must not toast. It never touches the session, save or game. This keeps the
+production surface testable without adding demo data to normal play.
+
+### Verification and limits
+
+Debug and Release builds are 0 warnings / 0 errors; `bbee_runtime.js` passes
+`node --check`; `ui_strings.json` parses.
+
+The first runtime pass (2026-11-26, `LogOutput.log`) proved the UI stack: `ui strings
+loaded count=64`, `ApUiBridgeResult` registered, `js install env=0 version=2 …
+bridge=yes`, `overlay built sort=30000 refRes=2560x1440`, `UI surface available`, F1
+and F10 registered, and self-test steps 1–12 executed. No plugin exception or
+toast/dialog failure appeared. The chip showed `AP: blocked` because the config was
+`enabled=True seed=<unset>` (`[AP:Save] BLOCKED: configured seed is unusable
+(missing)`), which is the #71 namespace guard, not a UI defect; `UI/ShowLocationToasts`
+was `false`, so self-test step 5 correctly produced no location toast.
+
+The pass exposed four issues, all fixed in the same day: the startup `save-blocked`
+dialog was abandoned by an automatic `ScenePatch -> SceneLogin` transition (critical
+dialogs now re-queue up to three attempts), self-test F10 could advance while a
+native dialog was open (guard now includes `ApUiHost.HasOpenDialog`), the self-test
+fatal dialog re-appeared across `SceneLogin -> SceneLobby -> SceneLogin` because
+every abandoned dialog was re-queued (only `Persistent` critical dialogs re-queue;
+self-test events are non-persistent), and two `Il2CppInterop` warnings for private
+`EnqueueDialog`/`DequeueDialog` signatures (`[HideFromIl2Cpp]`).
+
+A follow-up run showed the fatal dialog could still leave the overlay hidden: neither
+the `ShowDialogOKAsync` Promise nor the `ShowDialogOK` callback reliably reached C#,
+so `_activeDialog` stayed set and F10 was blocked. The JS path now acquires
+`Window/DialogBox` directly, resets `windowResult`, shows the window and polls
+`UIUtil.FindWindow(DialogBox)` every 100 ms; when the window is gone it reports
+`windowResult` (OK defaults true, Yes/No defaults false). C# also checks
+`FindWindow("DialogBox")` after one second as a safety net. A 0.5 s cooldown lets the
+game recycle the window before the next dialog. Added Info logs for native dialog
+shown/result, blocking-state changes and overlay visibility. The user validated the
+closure recovery on both the title screen and the lobby: the chip returned and F10
+resumed for the victory (10) and adoption (12) dialogs.
+
+The user also confirmed the rest of the #88 surface: the location toast with
+`UI/ShowLocationToasts=true`, the chip hiding while the in-run dot remains during an
+individual Breed run, the chip returning in the lobby, and resolution/`UI/Scale`/
+`UI/Anchor` changes reflowing without breaking the overlay. The issue is fully
+runtime-validated; the remaining UI inputs belong to #72 (events), #89 (settings/
+input isolation) and #90 (adoption).
+
+Self-test steps 1/4/5 are expected to be visually quiet: step 1 only changes the chip
+to `AP: connecting...`, step 4 is the replay item (never toasted), and step 5 needs
+`UI/ShowLocationToasts=true` (it was `false`).
+
+The fixed Release was copied for a re-test. Known limits: #72 has not landed, so the
+chip shows idle/config data; #89 owns the settings screen and input isolation; DLC
+and identity dialogs have no caller yet; a scene unload still abandons an open dialog
+without invoking its callback, but now re-queues only the critical ones.
+
+Reference: [`docs/reference/88-ui-and-messaging.md`](docs/reference/88-ui-and-messaging.md).
+
+---
+
+## 2026-11-26 — Issue #88: one UI consumer on the existing event bus
 
 ### Decision: the UI is a consumer of #70's bus, not a second bridge/queue
 
