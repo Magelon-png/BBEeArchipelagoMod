@@ -1,10 +1,98 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #89 login screen IMPLEMENTED on top of #72; **Tests 1–9 runtime validated** against real Docker AP rooms and delivered as **PR #99** (`feat/89-login-screen`). Tests: 1 startup failure auto-open, screen kept across startup scenes, Save waits for the connection, server seed applies, account caches reload, title stays usable and Start loads `Ap/998…/` without the earlier `ForceReloadGame` softlock; 2 valid cached seed + reachable server → no auto-open, F1/F9 open/close, Save while connected closes without a restart; 3 password-required auto-open, wrong passwords rejected with the screen open, correct password connects, stale fatal dialogs cleared; 4 clearing the slot disables AP and uses vanilla immediately, relaunch auto-opens, reconfiguring reconnects and applies the seed; 5 F9→F12 self-test migration; 6 wrong `Client/Game` → terminal `InvalidGame`, screen opens with the server message; 7 Esc and mouse Cancel prompt identically, Stay keeps the screen, Close saves nothing; 8 DeathLink `slot_data` gate both directions against two rooms; 9 fresh-seed namespace mirrors `ColdBackup` slots and Start stays usable (softlock fix). The screen is three fields (server `host:port`, optional session-only password, slot); AP is active when the slot is set; no cached seed boots `Ap/_pending/`. DeathLink is server-driven (`slot_data.death_link`, published by the world); sending/applying it is tracked in #98. AP/UI config entries from the old model are scrubbed. Debug/Release 0 warnings/0 errors. Previous: #72 AP client DONE; #88 UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
+_Last updated: 2026-11-26 — issue #73 `slot_data` validation, DLC entitlement and drift handling IMPLEMENTED on top of #89: typed contract parser, strict id/key/version validation, main-thread `SdkManager` DLC gate with a blocking dialog and store-page action, connect-time location drift with an unknown-id guard, unmapped-item record for #74, and a checked-in real fixture with a pure MSTest suite (51 tests). Debug/Release 0 warnings / 0 errors. Runtime-validated against the real Docker rooms: the 4-pack room blocks with the native DLC dialog and the chip stays visible; the 3-pack room parses/binds (`slot_data accepted`, `DLC entitlement ok`, seed switch, `Connected`, drift/F1). The store-page action and F1-while-blocked are not explicitly exercised. Previous: #89 login screen; #72 AP client DONE; #88 UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 foundation DONE. Next #74 (item ledger)._
 
 ## Now
 
-**Issue [#89](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/89) — Archipelago login screen and first-run auto-open: IMPLEMENTED; Test 1 runtime validated (2026-11-26).**
+**Issue [#73](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/73) — `slot_data` contract, DLC entitlement and drift: IMPLEMENTED; unit-tested (2026-11-26).**
+
+- `ApClient/ApSlotData.cs`: `ApSlotDataContract` (schema 1, world 1.0.0, catalog 1),
+  `ApWorldVersion` (semver; major must match, minor/patch warns with both versions),
+  `ApSlotData`/`ApSlotOptions` and a strict parser/validator. It checks all 13 required
+  fields (+ optional `death_link`), exact types, no unknown fields, the 241/360 maps,
+  canonical ids in `6200001..6206999` / `6300001..6306999`, retired ids/keys, family
+  completeness and key patterns, name-map reversibility, the entitled actor set,
+  `characters`/`dlc_characters`/`dlc_owned` consistency, collab presence, trap and
+  zone-access keys, and crystal item/location pairing.
+- `Dlc/ApDlcCatalog.cs` + `Data/dlc.json` (embedded, overridable): the four PC
+  character packs with Steam/Steam China/WeGame/Taptap PC ids. `Dlc/ApDlcEntitlement.cs`
+  runs `SdkManager.IsDlcInstalled` on the Unity main thread; a needed missing pack
+  blocks before `TryValidateIdentity` (so no `Ap/<seed>/` switch/reload or item work),
+  shows a native Yes/No dialog with character/pack/store id and opens the store page
+  on Yes. Declared-but-unused packs only toast; platforms without a store id warn and
+  allow. `IsActorEntitled` is the #75 re-check seam; nothing is granted or forced.
+- `ApClient/ApDrift.cs`: connect-time `checked ∪ missing` vs `slot_data.location_ids`
+  vs the watcher registry (`WatcherBase.HandledLocationKeys`). Unknown server ids are
+  logged + banner-flagged; declared-but-unplaced ids are informational; unhandled
+  counts are informational. `CheckLocations` refuses any id outside the validated map
+  (legacy rooms without slot_data keep the #72 behaviour). Unknown items are recorded
+  once in `ApDrift` (`ItemId`, name, first index, count), the stream cursor advances,
+  and the `ItemReceived` event carries `itemKey`/`unmapped` for #74.
+- `IApClient.Session` gained `SlotDataModel`. `ServerDeathLinkEnabled` now reads the
+  typed value; the raw library values are Newtonsoft `JToken`s, so #89's
+  `value is bool` path never enabled DeathLink. `death_link` is optional in the mod
+  parser (defaults false) so an older same-major seed still loads.
+- `BbEeArchipelagoMod.csproj` embeds `Data/dlc.json` and excludes `tests/**` from the
+  plugin compile. `Data/ui_strings.json` v4 adds the DLC/slot-data/version/drift
+  strings; `ApUiEvents` gained `ShowSlotDataError`, `ShowWorldVersionWarning`,
+  `ShowDriftWarning`, `ShowDlcDeclaredMissing`, and a Yes/No `ShowDlcMissing`.
+- Tests: separate `tests/BbEeArchipelagoMod.Tests` MSTest project compiling only the
+  pure files + three checked-in real-world fixtures (N=17 `slot_data.json`, N=16
+  `slot_data-n16.json` with the three packs installed here, N=13
+  `slot_data-n13.json` with no DLC; 241/360 each, JToken and plain-CLR shapes).
+  `dotnet test` = **51 passed, 0 failed**. The fixture exporter is
+  `tools/apworld/export_slot_data_fixture.py`.
+- Reference: [`docs/reference/73-slot-data-dlc-drift.md`](docs/reference/73-slot-data-dlc-drift.md);
+  the world contract in [`docs/reference/63-slot-data.md`](docs/reference/63-slot-data.md)
+  now links the mod implementation.
+- **Runtime finding (title UI, 2026-11-26):** after a normal boot the game sits on
+  `SceneLogin` with `UpdateLog` / `MessageTipWithAudio` / `NewbieAudioSettings`. Those
+  windows set an input lock and made `ApUiBlocking.Blocking` true even though no real
+  `DialogBox` was open; #89's `CanOpen` therefore refused F9 and the chip was hidden.
+  Fixed: the title info windows are treated as non-blocking when no `DialogBox` is
+  open, so the chip, F1 and F9 stay available; a real `DialogBox` still blocks, as
+  before. This is a #88/#89 interaction, not a #73 contract issue.
+- **Runtime finding (DLC dialog, 2026-11-26):** the 4-pack room `998…` correctly blocked with
+  `[AP:DLC] missing character DLC platform=Steam packs=[Steam 4212180] actors=[103101]`
+  and `BLOCKED: blocked: missing character DLC: Naoto Kurogane`. The first pass showed
+  a UX defect: the DLC dialog was queued behind the game's blocking `Login` window and
+  `ApUiBlocking.Blocking` hid the chip/F1, so the client looked dead after the login
+  screen was closed. Fixed: a `Blocked` AP state keeps the chip/panel visible even
+  while the title/login window reports blocking (not during a transition or an open
+  dialog); F1 is allowed for a blocked session; a fatal persistent dialog may surface
+  over a title info window when no game `DialogBox` is open; a failed native
+  dialog re-queues up to 3 attempts instead of being dropped; and `dialog waiting: …`
+  is logged when a fatal dialog is held back. `ShowDlcMissing` also puts the missing
+  pack details into the F1 `Last error`.
+- The new blocking room is `53036049059144543462` (fresh namespace, so the block is
+  tested before any `Ap/<seed>/` switch). The 3-pack happy room is
+  `18976423399140763701`.
+- **Runtime evidence (2026-11-26, `LogOutput.log`):** the title info fix worked: F9
+  opened the login screen on `SceneLogin` with `UpdateLog`/`MessageTipWithAudio`, and
+  the chip appeared. Blocking room `530…`: `login ok … seed=53036049059144543462`,
+  `[AP:DLC] missing character DLC platform=Steam packs=[Steam 4212180] actors=[103101]`,
+  `BLOCKED: … Naoto Kurogane`, `native dialog shown id=ui-1 yesNo=True`, the chip
+  `blocked` state visible, and `DLC dialog result ok=False` from the C# no-result
+  safety net after the game closed the dialog. The warning itself is validated; the
+  seed never became `Connected`. Happy room `189…`: `DLC entitlement ok platform=Steam`,
+  `slot_data accepted … characters=15 dlc=3 deathLink=False items=241 locations=360`,
+  the seed switch/reload to `Ap/18976423399140763701/`, `Connected … checked=0
+  missing=345`, `drift: 15 catalog location(s) are not placed in this seed`, and F1
+  `client=state=Connected … slotData=ok drift=server=345 declared=360 unknownServer=0
+  absentFromServer=15 unhandled=360 unmappedItems=0`.
+- **Store-page action:** the dialog's Yes result is not delivered by the game's
+  `DialogBox` (the C# 2.5 s safety net clears it as `ok=False`), so the Steam page does
+  not open. The DLC warning and the block are unaffected. This is the #88
+  `ui.dialog` result path, not #73's contract; a custom-button/in-JS store action is a
+  follow-up if the dialog result cannot be made reliable.
+- **Still to validate:** the dialog's **Yes → store page** action was closed without a
+  result, and F1 while blocked was not explicitly pressed (the chip stayed visible).
+  The block decision, dialog rendering, happy path, seed switch, drift report and F1
+  panel are confirmed.
+- Next: #74 (item ledger) consumes the typed maps + unmapped-item record; #75 uses
+  `IsActorEntitled` before granting a DLC character.
+
+## Previously — issue [#89](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/89) — Archipelago login screen and first-run auto-open: IMPLEMENTED; Test 1 runtime validated (2026-11-26).
 
 - `UI/ApSettingsScreen.cs`: title-only login with exactly three fields — combined
   `host:port` (optional `ws://`/`wss://`, `wss://` and port 38281 by default),
@@ -1518,6 +1606,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | In-game UI / overlay / toasts / dialogs | `docs/discovery/14-in-game-ui.md` |
 | Save isolation / `Ap/<seed>` / sidecar | `docs/reference/71-save-isolation.md` |
 | AP client / session / threading / reconnect | `docs/discovery/22-archipelago-client.md` |
+| `slot_data` contract / DLC entitlement / drift | `docs/reference/73-slot-data-dlc-drift.md` |
 | V1 location list / mind levels / shared-boss model | `docs/discovery/24-archipelago-locations.md` |
 | Region graph / access rules / sphere targets | `docs/discovery/38-archipelago-regions.md` |
 | Difficulty model / heat training / progressive ladder | `docs/discovery/20-difficulty-model.md` |

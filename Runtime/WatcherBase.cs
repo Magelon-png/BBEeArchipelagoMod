@@ -32,6 +32,13 @@ public abstract class WatcherBase
     public bool HasBaseline { get; private set; }
     public int ClaimCount => _claimed.Count;
 
+    /// <summary>
+    /// slot_data location keys this watcher can check (#73). The connect-time drift
+    /// report uses it to distinguish "no watcher yet" from real drift. An empty list is
+    /// valid while a feature is still being built.
+    /// </summary>
+    public virtual IEnumerable<string> HandledLocationKeys => Array.Empty<string>();
+
     /// <summary>True while AP may mutate game state (mode, save, JS runtime).</summary>
     protected static bool IsSafeForApState => GameGate.IsSafeForApState;
 
@@ -246,6 +253,30 @@ public static class ApWatchers
     {
         lock (Sync)
             Items.Clear();
+    }
+
+    /// <summary>Union of the location keys every registered watcher handles (#73).</summary>
+    public static IReadOnlySet<string> HandledLocationKeys()
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var watcher in Snapshot())
+        {
+            try
+            {
+                foreach (var key in watcher.HandledLocationKeys)
+                {
+                    if (!string.IsNullOrEmpty(key))
+                        keys.Add(key);
+                }
+            }
+            catch (Exception exception)
+            {
+                ApLog.Exception("Watcher", $"{watcher.Name} HandledLocationKeys failed", exception);
+            }
+        }
+
+        return keys;
     }
 
     private static WatcherBase[] Snapshot()

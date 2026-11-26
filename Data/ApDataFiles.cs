@@ -17,6 +17,7 @@ public static class ApDataFiles
 {
     public const string TrapsFile = "traps.json";
     public const string UiStringsFile = "ui_strings.json";
+    public const string DlcFile = "dlc.json";
 
     public static string ReadText(string fileName)
     {
@@ -48,7 +49,7 @@ public static class ApDataFiles
     public static bool VerifyEmbedded()
     {
         var ok = true;
-        foreach (var fileName in new[] { TrapsFile, UiStringsFile })
+        foreach (var fileName in new[] { TrapsFile, UiStringsFile, DlcFile })
         {
             try
             {
