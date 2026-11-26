@@ -1,4 +1,5 @@
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Saves;
 using UnityEngine.SceneManagement;
 
 namespace BbEeArchipelagoMod.Runtime;
@@ -24,6 +25,9 @@ public static class ApDiagnostics
             $"summary reason={reason} {ApVersion.Describe()} " +
             $"mode=enabled:{ApMode.Enabled} armed:{ApMode.IsArmed} " +
             $"seed={(string.IsNullOrEmpty(ApMode.Seed) ? "<unset>" : ApMode.Seed)} " +
+            $"save={ApSaveIsolation.State} " +
+            $"apDir={(string.IsNullOrEmpty(ApSaveIsolation.ApRoot) ? "<unset>" : ApSaveIsolation.ApRoot)} " +
+            $"saveBlock={(string.IsNullOrEmpty(ApSaveIsolation.BlockReason) ? "none" : ApSaveIsolation.BlockReason)} " +
             $"js={js?.Count ?? 0} scene={scene} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +

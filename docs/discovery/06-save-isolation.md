@@ -9,6 +9,9 @@
 > Status: **done** — format and hook verified on disk and in-game, and confirmed by a
 > temporary MVP that isolated real saves (§7.1). The MVP was removed after validation; the
 > repository keeps the discovery only.
+>
+> Production implementation: [`docs/reference/71-save-isolation.md`](../reference/71-save-isolation.md)
+> (`Ap/<seed>/` path hooks, boot state machine, sidecar, last-known-good copy).
 
 ## 0. Answers at a glance
 
