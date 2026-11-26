@@ -56,6 +56,26 @@ public sealed class ApSessionFile
     [JsonPropertyName("seed")]
     public string Seed { get; set; } = string.Empty;
 
+    /// <summary>AP game name recorded on the first successful login (discovery 22 §2.3).</summary>
+    [JsonPropertyName("game")]
+    public string Game { get; set; } = string.Empty;
+
+    /// <summary>Configured slot name recorded on the first successful login.</summary>
+    [JsonPropertyName("slotName")]
+    public string SlotName { get; set; } = string.Empty;
+
+    /// <summary>AP team recorded on the first successful login; null when unknown.</summary>
+    [JsonPropertyName("team")]
+    public int? Team { get; set; }
+
+    /// <summary>AP slot number recorded on the first successful login; null when unknown.</summary>
+    [JsonPropertyName("slot")]
+    public int? Slot { get; set; }
+
+    /// <summary>World/slot_data version recorded on the first successful login.</summary>
+    [JsonPropertyName("worldVersion")]
+    public string? WorldVersion { get; set; }
+
     [JsonPropertyName("slots")]
     public Dictionary<string, ApSessionSlot> Slots { get; set; } = new(StringComparer.Ordinal);
 
@@ -239,6 +259,8 @@ public static class ApSessionSidecar
     private static void Normalize(ApSessionFile file, string expectedSeed)
     {
         file.Seed = expectedSeed;
+        file.Game ??= string.Empty;
+        file.SlotName ??= string.Empty;
         file.GameVersion ??= string.Empty;
 
         if (string.IsNullOrEmpty(file.CreatedAt))

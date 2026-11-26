@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
@@ -18,6 +19,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
     private const int MainThreadBudgetPerFrame = 64;
     private static readonly ConcurrentQueue<Action> PendingMainThread = new();
 
+    private static ApConfig? _configuration;
     private static int _mainThreadId = -1;
     private bool _disposed;
     private bool _duplicate;
@@ -38,9 +40,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
     /// <summary>Called by <see cref="Plugin.Load"/> before <c>AddComponent</c>.</summary>
     public static void Configure(ApConfig config)
     {
-        // Kept for the #69/#70 boot contract; the runtime reads live config only where
-        // the values can change safely. The UI host owns its own config reference.
-        _ = config;
+        _configuration = config;
     }
 
     /// <summary>
@@ -119,9 +119,31 @@ public sealed class ApRuntimeHost : MonoBehaviour
         if (JsLoader != null)
             ApJsBridge.Initialize(JsLoader);
 
+        InitializeClient();
+
         SubscribeScenes();
         RegisterGateProbes();
         ApLog.Info("Runtime", $"host ready at {DateTimeOffset.UtcNow:O}");
+    }
+
+    private static void InitializeClient()
+    {
+        var config = _configuration;
+        if (config == null)
+        {
+            ApLog.Warn("Runtime", "AP client not initialized: configuration is unavailable.");
+            return;
+        }
+
+        try
+        {
+            ApClient.Initialize(ApClientConfig.From(config));
+            ApClientSelfTest.Register(config);
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Runtime", "AP client initialization failed", exception);
+        }
     }
 
     private void Update()
@@ -142,6 +164,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             GameGate.Tick();
             ApWatchers.Tick(Time.unscaledTimeAsDouble);
             ApHotkeys.Poll();
+            ApClient.Tick();
             ApEventBus.Drain(HandleApEvent);
             DrainMainThreadQueue();
         }
@@ -191,6 +214,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
     {
         try
         {
+            ApClient.Shutdown();
             ApJsBridge.Shutdown();
             GameGate.Shutdown();
             ApWatchers.Clear();

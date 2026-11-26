@@ -1,0 +1,1529 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Archipelago.MultiClient.Net;
+using Archipelago.MultiClient.Net.Enums;
+using Archipelago.MultiClient.Net.Models;
+using Archipelago.MultiClient.Net.Packets;
+using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Runtime;
+using BbEeArchipelagoMod.Saves;
+using Newtonsoft.Json.Linq;
+
+namespace BbEeArchipelagoMod.Client;
+
+/// <summary>
+/// Production Archipelago client facade (issue #72). It owns the state machine, the
+/// connect worker, the packet inbox, the sender worker and the reconnect policy. The
+/// raw <see cref="ArchipelagoSession"/> is never exposed: consumers use
+/// <see cref="IApClient"/> and <see cref="ISessionInfo"/>, and receive state through
+/// the #70 event bus.
+/// </summary>
+public sealed class ApClient : IApClient
+{
+    private static readonly int[] BackoffSequence = { 1, 2, 4, 8, 15, 30 };
+    private const int InboxCapacity = 4096;
+    private const int BufferedPacketCapacity = 4096;
+    private const int MaxChecksPerPacket = 500;
+
+    private static ApClient? _instance;
+
+    public static IApClient? Current => _instance;
+
+    private readonly ApClientConfig _config;
+    private readonly ConcurrentQueue<ApInboxEntry> _inbox = new();
+    private readonly List<ApInboxEntry> _buffered = new();
+    private readonly HashSet<long> _pendingChecks = new();
+    private readonly HashSet<long> _sentChecks = new();
+    private readonly HashSet<long> _serverChecked = new();
+    private readonly Random _random = new();
+
+    private int _inboxCount;
+    private long _droppedInbox;
+
+    private ApClientState _state;
+    private string _lastError = string.Empty;
+    private int _backoffSeconds = -1;
+    private long _nextRetryTicks;
+    private int _backoffAttempt;
+    private long _generation;
+    private long _connectStartedTicks;
+    private long _lastBackoffEventTicks;
+    private string _lastBackoffEventReason = string.Empty;
+    private bool _manualDisconnect;
+    private bool _forceConnectOnce;
+    private volatile bool _shutdown;
+    private bool _streamReplayOpen;
+
+    private ArchipelagoSession? _session;
+    private ApSender? _sender;
+    private ApSessionIdentity? _identity;
+    private IReadOnlyDictionary<string, object?>? _slotData;
+    private int _itemsReceived;
+    private int _locationsChecked;
+    private long _lastItemIndex = -1;
+    private DateTimeOffset? _connectedAt;
+
+    private ApClient(ApClientConfig config)
+    {
+        _config = config ?? throw new ArgumentNullException(nameof(config));
+
+        if (!config.Enabled)
+        {
+            _state = ApClientState.Disabled;
+            return;
+        }
+
+        if (!config.TryValidate(out var reason))
+        {
+            _state = ApClientState.Blocked;
+            _lastError = reason;
+            ApLog.Error("Client", $"BLOCKED at boot: {reason}.");
+            return;
+        }
+
+        if (ApSaveIsolation.State == ApSaveState.Blocked)
+        {
+            _state = ApClientState.Blocked;
+            _lastError = ApSaveIsolation.BlockingMessage;
+            ApLog.Error("Client", $"BLOCKED at boot: {_lastError}.");
+            return;
+        }
+
+        _state = ApClientState.Idle;
+    }
+
+    /// <summary>Creates the singleton. Must run on the Unity main thread after the event bus.</summary>
+    public static void Initialize(ApClientConfig config)
+    {
+        Shutdown();
+        _instance = new ApClient(config);
+        ApLog.Info("Client", $"facade ready {config.Describe()}");
+        ApLog.Info("Client", $"state={_instance._state} save={ApSaveIsolation.State}");
+    }
+
+    /// <summary>Unity main-thread pump; called once per frame by <see cref="ApRuntimeHost"/>.</summary>
+    public static void Tick() => _instance?.Pump();
+
+    public static void Shutdown()
+    {
+        var instance = _instance;
+        _instance = null;
+        instance?.DisposeClient();
+    }
+
+    /// <summary>One-line diagnostics for F1/startup; safe on the main thread.</summary>
+    public static string Describe()
+    {
+        var client = _instance;
+        if (client == null)
+            return "state=<none>";
+
+        return $"state={client._state} generation={client._generation} " +
+               $"backoff={client._backoffSeconds}s attempt={client._backoffAttempt} " +
+               $"items={client._itemsReceived} checks={client._locationsChecked} " +
+               $"pendingChecks={client._pendingChecks.Count} " +
+               $"inbox={client._inboxCount} dropped={client._droppedInbox} " +
+               $"error={(string.IsNullOrEmpty(client._lastError) ? "none" : client._lastError)}";
+    }
+
+    public ISessionInfo Session
+        => new ApSessionInfo(
+            _state,
+            _state == ApClientState.Connected && _session != null,
+            _identity?.Seed ?? _config.Seed,
+            _identity?.SlotName ?? _config.SlotName,
+            _identity?.Team ?? -1,
+            _identity?.Slot ?? -1,
+            _config.Game,
+            _identity?.WorldVersion ?? string.Empty,
+            _config.Host,
+            _config.Port,
+            _config.UseTls,
+            _itemsReceived,
+            _locationsChecked,
+            _pendingChecks.Count,
+            _lastItemIndex,
+            _lastError,
+            _backoffSeconds,
+            _connectedAt,
+            _generation,
+            _slotData);
+
+    private static IReadOnlyDictionary<string, object?>? CopySlotData(Dictionary<string, object>? slotData)
+    {
+        if (slotData == null)
+            return null;
+
+        var copy = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var pair in slotData)
+            copy[pair.Key] = pair.Value;
+
+        return copy;
+    }
+
+    // ---------------------------------------------------------------- public API
+
+    public bool Reconnect()
+    {
+        if (_shutdown || !_config.Enabled)
+            return false;
+
+        _manualDisconnect = false;
+        _forceConnectOnce = true;
+        _backoffAttempt = 0;
+        _backoffSeconds = -1;
+        _lastError = string.Empty;
+
+        if (_state is ApClientState.Connected or ApClientState.Connecting)
+        {
+            _generation++;
+            StopSender();
+            CloseSession(_session);
+            _session = null;
+            _slotData = null;
+            ClearBuffered();
+            _connectedAt = null;
+            _streamReplayOpen = false;
+        }
+
+        _state = ApClientState.Idle;
+        _nextRetryTicks = 0;
+        ApLog.Info("Client", "manual reconnect requested.");
+        return true;
+    }
+
+    public void Disconnect(string reason)
+    {
+        if (_shutdown)
+            return;
+
+        _manualDisconnect = true;
+        _forceConnectOnce = false;
+        _generation++;
+        StopSender();
+        CloseSession(_session);
+        _session = null;
+        _slotData = null;
+        ClearBuffered();
+        _connectedAt = null;
+        _streamReplayOpen = false;
+        _state = ApClientState.Idle;
+        _backoffSeconds = -1;
+        _lastError = string.IsNullOrEmpty(reason) ? string.Empty : reason;
+
+        ApLog.Info("Client", $"disconnected manually ({_lastError}).");
+        Publish("Disconnected", "Idle", _lastError, fatal: false, seconds: -1);
+    }
+
+    public bool CheckLocations(IEnumerable<long> locationIds)
+    {
+        if (locationIds == null || _shutdown)
+            return false;
+
+        if (_state is ApClientState.Disabled or ApClientState.Blocked)
+        {
+            ApLog.Warn("Client", $"location check refused: client is {_state}.");
+            return false;
+        }
+
+        if (!ApSaveIsolation.IsSafeForApState)
+        {
+            ApLog.Warn(
+                "Client",
+                $"location check refused: namespace is {ApSaveIsolation.State} " +
+                $"({ApSaveIsolation.BlockReason}); AP state must not be applied.");
+            return false;
+        }
+
+        var accepted = new List<long>();
+        foreach (var id in locationIds)
+        {
+            if (id <= 0)
+                continue;
+
+            if (_serverChecked.Contains(id))
+                continue;
+
+            if (!_pendingChecks.Add(id))
+                continue;
+
+            accepted.Add(id);
+        }
+
+        if (accepted.Count == 0)
+            return false;
+
+        foreach (var id in accepted)
+            PublishLocationChecked(id);
+
+        FlushChecks();
+        return true;
+    }
+
+    public bool CheckLocation(long locationId) => CheckLocations(new[] { locationId });
+
+    public bool SendGoalAchieved() => SendStatus(ArchipelagoClientState.ClientGoal);
+
+    public bool SendClientStatus(ApClientStatus status)
+        => SendStatus(Map(status));
+
+    public bool CreateHints(
+        IReadOnlyCollection<long> locations,
+        int playerSlot,
+        ApHintStatus status = ApHintStatus.Unspecified)
+    {
+        if (locations == null || locations.Count == 0)
+            return false;
+
+        var packet = new CreateHintsPacket
+        {
+            Locations = locations.Where(id => id > 0).Distinct().ToArray(),
+            Player = playerSlot,
+            Status = Map(status)
+        };
+
+        return packet.Locations.Length > 0 && EnqueueSend("create-hints", packet);
+    }
+
+    public bool SendDeathLink(string? cause = null)
+    {
+        if (_state != ApClientState.Connected || _session == null)
+        {
+            ApLog.Warn("Client", "DeathLink not sent: not connected (never queued across a disconnect).");
+            return false;
+        }
+
+        var source = _identity?.SlotName ?? _config.SlotName;
+        var packet = new BouncePacket
+        {
+            Tags = new List<string> { "DeathLink" },
+            Data = new Dictionary<string, JToken>
+            {
+                ["time"] = new JValue(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0),
+                ["source"] = new JValue(source),
+                ["cause"] = new JValue(cause ?? string.Empty)
+            }
+        };
+
+        return EnqueueSend("deathlink", packet);
+    }
+
+    public bool Say(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        return EnqueueSend("say", new SayPacket { Text = text });
+    }
+
+    // ---------------------------------------------------------------- main pump
+
+    private void Pump()
+    {
+        if (_shutdown)
+            return;
+
+        try
+        {
+            var now = Environment.TickCount64;
+            PumpWatchdog(now);
+            PumpSendWatchdog(now);
+
+            var budget = Math.Max(1, _config.MaxPacketsPerFrame);
+            for (var processed = 0; processed < budget; processed++)
+            {
+                if (!_inbox.TryDequeue(out var entry))
+                    break;
+
+                Interlocked.Decrement(ref _inboxCount);
+                Handle(entry);
+            }
+
+            PumpAutomation(now);
+
+            if (_state == ApClientState.Connected)
+                FlushChecks();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", "pump failed", exception);
+            ReportError($"client pump failed: {exception.GetType().Name}: {exception.Message}", fatal: false);
+        }
+    }
+
+    private void PumpWatchdog(long now)
+    {
+        if (_state != ApClientState.Connecting)
+            return;
+
+        var elapsed = (now - _connectStartedTicks) / 1000.0;
+        if (elapsed < _config.ConnectTimeoutSeconds)
+            return;
+
+        ScheduleBackoff(
+            $"connect timed out after {_config.ConnectTimeoutSeconds}s; the abandoned " +
+            "library call is discarded when it returns.");
+    }
+
+    private void PumpSendWatchdog(long now)
+    {
+        if (_state != ApClientState.Connected)
+            return;
+
+        var sender = _sender;
+        if (sender == null)
+            return;
+
+        var since = sender.SendingSinceTicks;
+        if (since <= 0)
+            return;
+
+        var elapsed = (now - since) / 1000.0;
+        var limit = _config.SendTimeoutSeconds + 2;
+        if (elapsed < limit)
+            return;
+
+        // The sender's own Wait(timeout) is the primary signal. This watchdog exists
+        // because the library's task can remain pending in the IL2CPP runtime; never
+        // leave the player with a session that accepts sends but never completes one.
+        ScheduleBackoff(
+            $"send watchdog: no send completion after {elapsed:0.0}s (limit {limit}s)");
+    }
+
+    private void PumpAutomation(long now)
+    {
+        if (_manualDisconnect || _shutdown)
+            return;
+
+        if (_state == ApClientState.Idle)
+        {
+            if (!_config.AutoConnect && !_forceConnectOnce)
+                return;
+
+            if (ApSaveIsolation.State == ApSaveState.Blocked)
+            {
+                // #88 owns the save-blocked dialog; publishing a second fatal event here
+                // would duplicate it. The client still exposes Blocked through ISessionInfo.
+                Block(ApSaveIsolation.BlockingMessage, publish: false);
+                return;
+            }
+
+            if (ApSaveIsolation.State is ApSaveState.Ready or ApSaveState.Foreign)
+            {
+                StartConnect();
+                return;
+            }
+
+            // Pending/Disabled: GameGlobal (and the account root) is not ready yet.
+            return;
+        }
+
+        if (_state == ApClientState.Backoff && now >= _nextRetryTicks)
+            StartConnect();
+    }
+
+    private void StartConnect()
+    {
+        _forceConnectOnce = false;
+
+        Uri uri;
+        try
+        {
+            uri = _config.BuildUri();
+        }
+        catch (Exception exception)
+        {
+            Block($"invalid Client endpoint: {exception.GetType().Name}: {exception.Message}");
+            return;
+        }
+
+        _generation++;
+        var generation = _generation;
+        _state = ApClientState.Connecting;
+        _lastError = string.Empty;
+        _backoffSeconds = -1;
+        _connectStartedTicks = Environment.TickCount64;
+        ClearBuffered();
+
+        ApLog.Info(
+            "Client",
+            $"connect generation={generation} uri={uri.Scheme}://{uri.Host}:{uri.Port} " +
+            $"slot='{_config.SlotName}' game='{_config.Game}' deathLink={_config.DeathLink} " +
+            $"timeout={_config.ConnectTimeoutSeconds}s");
+
+        Publish("Connecting", "Connecting", "Connecting to the Archipelago server.", fatal: false, seconds: -1,
+            ("seed", ApMode.Seed),
+            ("slot", _config.SlotName),
+            ("game", _config.Game),
+            ("host", _config.Host),
+            ("port", _config.Port),
+            ("tls", _config.UseTls));
+
+        var config = _config;
+        Task.Run(() => ConnectWorker(generation, config));
+    }
+
+    // ---------------------------------------------------------------- connect worker
+
+    private void ConnectWorker(long generation, ApClientConfig config)
+    {
+        ArchipelagoSession? session = null;
+
+        try
+        {
+            session = ArchipelagoSessionFactory.CreateSession(config.BuildUri());
+
+            // Subscribe before login: the Connected packet and the index-0 replay are
+            // sent immediately after the handshake and must not be missed.
+            session.Socket.PacketReceived += packet => CopyPacket(generation, packet);
+            session.Socket.SocketClosed += reason => Enqueue(
+                ApInboxKind.SocketClosed,
+                generation,
+                string.IsNullOrEmpty(reason) ? "the socket was closed" : reason);
+            session.Socket.ErrorReceived += (exception, message) => Enqueue(
+                ApInboxKind.SocketError,
+                generation,
+                BuildSocketError(exception, message));
+            session.Socket.SocketOpened += () => Enqueue(ApInboxKind.SocketOpened, generation, null);
+
+            var tags = config.DeathLink ? new[] { "DeathLink" } : Array.Empty<string>();
+            var password = string.IsNullOrEmpty(config.Password) ? null : config.Password;
+
+            var result = session.TryConnectAndLogin(
+                config.Game,
+                config.SlotName,
+                ItemsHandlingFlags.AllItems,
+                new Version(0, 6, 8),
+                tags,
+                null,
+                password,
+                requestSlotData: true);
+
+            if (!result.Successful)
+            {
+                var failure = result as LoginFailure;
+                var classification = Classify(failure, config);
+                ApLog.Error(
+                    "Client",
+                    $"login failed generation={generation} terminal={classification.Terminal} " +
+                    $"reason={classification.Reason} " +
+                    $"codes=[{string.Join(",", failure?.ErrorCodes ?? Array.Empty<ConnectionRefusedError>())}]");
+
+                Enqueue(
+                    ApInboxKind.ConnectFailure,
+                    generation,
+                    new ApConnectFailure(classification.Reason, classification.Terminal));
+                CloseSession(session);
+                return;
+            }
+
+            var login = (LoginSuccessful)result;
+            var seed = session.RoomState?.Seed ?? string.Empty;
+            var worldVersion = ReadSlotString(login.SlotData, "world_version");
+            if (string.IsNullOrEmpty(worldVersion))
+                worldVersion = ApVersion.WorldVersion;
+
+            var identity = new ApSessionIdentity(
+                seed,
+                config.SlotName,
+                login.Team,
+                login.Slot,
+                config.Game,
+                worldVersion,
+                ApSaveIsolation.GameVersion);
+
+            long[] checkedLocations;
+            long[] missingLocations;
+            try
+            {
+                checkedLocations = session.Locations.AllLocationsChecked.ToArray();
+                missingLocations = session.Locations.AllMissingLocations.ToArray();
+            }
+            catch
+            {
+                checkedLocations = Array.Empty<long>();
+                missingLocations = Array.Empty<long>();
+            }
+
+            ApLog.Info("Client", $"login ok generation={generation} {identity.Describe()}");
+
+            Enqueue(
+                ApInboxKind.ConnectSuccess,
+                generation,
+                new ApConnectSuccess(session, identity, checkedLocations, missingLocations, login.SlotData));
+        }
+        catch (Exception exception)
+        {
+            var inner = exception.GetBaseException();
+            ApLog.Exception("Client", $"connect worker generation={generation} failed", exception);
+            Enqueue(
+                ApInboxKind.ConnectFailure,
+                generation,
+                new ApConnectFailure(
+                    $"connection failed: {inner.GetType().Name}: {inner.Message}",
+                    terminal: false));
+            CloseSession(session);
+        }
+    }
+
+    // ---------------------------------------------------------------- inbox handling
+
+    private void Handle(ApInboxEntry entry)
+    {
+        if (entry.Generation != _generation)
+        {
+            HandleStale(entry);
+            return;
+        }
+
+        if (_state == ApClientState.Connecting && IsBufferedKind(entry.Kind))
+        {
+            Buffer(entry);
+            return;
+        }
+
+        switch (entry.Kind)
+        {
+            case ApInboxKind.Packet:
+                if (_state == ApClientState.Connected)
+                    ProcessPacket(entry.Payload);
+                break;
+
+            case ApInboxKind.ConnectSuccess:
+                OnConnectSuccess((ApConnectSuccess)entry.Payload!);
+                break;
+
+            case ApInboxKind.ConnectFailure:
+                OnConnectFailure((ApConnectFailure)entry.Payload!);
+                break;
+
+            case ApInboxKind.SendFailed:
+                OnSendFailed(entry.Payload as string ?? "send failed");
+                break;
+
+            case ApInboxKind.SocketOpened:
+                ApLog.Info("Client", $"socket opened generation={_generation}");
+                break;
+
+            case ApInboxKind.SocketClosed:
+                OnSocketClosed(entry.Payload as string ?? "the socket was closed");
+                break;
+
+            case ApInboxKind.SocketError:
+                OnSocketError(entry.Payload as ApSocketErrorData);
+                break;
+
+            case ApInboxKind.DeathLink:
+                OnDeathLink((ApDeathLinkData)entry.Payload!);
+                break;
+
+            case ApInboxKind.PrintJson:
+                OnPrintJson((ApPrintJsonData)entry.Payload!);
+                break;
+        }
+    }
+
+    private void HandleStale(ApInboxEntry entry)
+    {
+        if (entry.Kind == ApInboxKind.ConnectSuccess
+            && entry.Payload is ApConnectSuccess success)
+        {
+            ApLog.Warn(
+                "Client",
+                $"discarding stale login generation={entry.Generation} current={_generation}.");
+            CloseSession(success.Session);
+        }
+    }
+
+    private static bool IsBufferedKind(ApInboxKind kind)
+        => kind is ApInboxKind.Packet or ApInboxKind.DeathLink or ApInboxKind.PrintJson;
+
+    private void Buffer(ApInboxEntry entry)
+    {
+        if (_buffered.Count >= BufferedPacketCapacity)
+        {
+            _droppedInbox++;
+            ApLog.RateLimited(
+                "client-buffer-full",
+                TimeSpan.FromSeconds(10),
+                "Client",
+                $"connect buffer full; dropped={_droppedInbox}");
+            return;
+        }
+
+        _buffered.Add(entry);
+    }
+
+    private void ClearBuffered() => _buffered.Clear();
+
+    private void OnConnectSuccess(ApConnectSuccess success)
+    {
+        if (_state != ApClientState.Connecting)
+        {
+            ApLog.Warn("Client", "login finished outside the connecting state; discarding the session.");
+            CloseSession(success.Session);
+            return;
+        }
+
+        if (!TryValidateIdentity(success, out var reason))
+        {
+            CloseSession(success.Session);
+            Block(reason);
+            return;
+        }
+
+        _session = success.Session;
+        _identity = success.Identity;
+        _slotData = CopySlotData(success.SlotData);
+        _state = ApClientState.Connected;
+        _lastError = string.Empty;
+        _backoffSeconds = -1;
+        _backoffAttempt = 0;
+        _connectedAt = DateTimeOffset.UtcNow;
+        _streamReplayOpen = true;
+        _sentChecks.Clear();
+        _lastBackoffEventTicks = 0;
+        _lastBackoffEventReason = string.Empty;
+
+        ApplyServerChecks(success.CheckedLocations);
+
+        try
+        {
+            StartSender(success.Session);
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", "sender worker could not start", exception);
+            ScheduleBackoff($"sender worker could not start: {exception.Message}");
+            return;
+        }
+
+        ApLog.Info(
+            "Client",
+            $"connected generation={_generation} {success.Identity.Describe()} " +
+            $"checked={success.CheckedLocations.Length} missing={success.MissingLocations.Length}");
+
+        // The Connected packet is normally buffered before this entry, but the login
+        // task can complete while the socket thread is still copying it. Pre-apply its
+        // check set so the first Connected event already carries the server counts; the
+        // buffered packet itself still logs and flushes when it is processed.
+        var connected = FindBufferedConnected();
+        if (connected != null)
+            ApplyServerChecks(connected.CheckedLocations);
+
+        Publish(
+            "Connected",
+            "Connected",
+            $"Connected to seed {success.Identity.Seed}.",
+            fatal: false,
+            seconds: -1,
+            ("seed", success.Identity.Seed),
+            ("slot", success.Identity.SlotName),
+            ("slotNumber", success.Identity.Slot),
+            ("team", success.Identity.Team),
+            ("game", success.Identity.Game),
+            ("worldVersion", success.Identity.WorldVersion),
+            ("items", _itemsReceived),
+            ("checks", _locationsChecked),
+            ("host", _config.Host),
+            ("port", _config.Port),
+            ("tls", _config.UseTls));
+
+        foreach (var entry in _buffered)
+            HandleBuffered(entry);
+
+        ClearBuffered();
+        FlushChecks();
+        RecordIdentity(success.Identity);
+    }
+
+    private void HandleBuffered(ApInboxEntry entry)
+    {
+        switch (entry.Kind)
+        {
+            case ApInboxKind.Packet:
+                ProcessPacket(entry.Payload);
+                break;
+            case ApInboxKind.DeathLink:
+                OnDeathLink((ApDeathLinkData)entry.Payload!);
+                break;
+            case ApInboxKind.PrintJson:
+                OnPrintJson((ApPrintJsonData)entry.Payload!);
+                break;
+        }
+    }
+
+    private ApConnectedData? FindBufferedConnected()
+    {
+        foreach (var entry in _buffered)
+        {
+            if (entry.Kind == ApInboxKind.Packet && entry.Payload is ApConnectedData connected)
+                return connected;
+        }
+
+        return null;
+    }
+
+    private void OnConnectFailure(ApConnectFailure failure)
+    {
+        if (failure.Terminal)
+        {
+            Block(failure.Reason);
+            return;
+        }
+
+        ScheduleBackoff(failure.Reason);
+    }
+
+    private void OnSendFailed(string reason)
+    {
+        if (_state != ApClientState.Connected)
+            return;
+
+        ScheduleBackoff($"send failed: {reason}");
+    }
+
+    private void OnSocketClosed(string reason)
+    {
+        if (_state == ApClientState.Connected)
+        {
+            ScheduleBackoff($"the socket was closed ({reason}).");
+            return;
+        }
+
+        if (_state == ApClientState.Connecting)
+            ApLog.Info("Client", $"socket closed while connecting ({reason}); waiting for the login result.");
+    }
+
+    private void OnSocketError(ApSocketErrorData? error)
+    {
+        if (error == null)
+            return;
+
+        ApLog.Warn("Client", $"socket error fatal={error.Fatal}: {error.ExceptionType}: {error.Message}");
+
+        if (error.Fatal && _state == ApClientState.Connected)
+            ScheduleBackoff($"socket error: {error.ExceptionType}: {error.Message}");
+    }
+
+    private void ProcessPacket(object? payload)
+    {
+        switch (payload)
+        {
+            case ApConnectedData connected:
+                ApplyConnectedSnapshot(connected);
+                break;
+
+            case ApReceivedItemsData received:
+                OnReceivedItems(received);
+                break;
+        }
+    }
+
+    private void ApplyConnectedSnapshot(ApConnectedData connected)
+    {
+        _locationsChecked = connected.CheckedLocations.Length;
+        ApplyServerChecks(connected.CheckedLocations);
+
+        ApLog.Info(
+            "Client",
+            $"server snapshot team={connected.Team} slot={connected.Slot} " +
+            $"checked={connected.CheckedLocations.Length} missing={connected.MissingLocations.Length}");
+
+        FlushChecks();
+    }
+
+    private void ApplyServerChecks(IEnumerable<long> checkedLocations)
+    {
+        // Connected.checked_locations is the authoritative set for this session, so the
+        // reconnect snapshot replaces the local mirror instead of growing it.
+        _serverChecked.Clear();
+
+        foreach (var id in checkedLocations)
+        {
+            _serverChecked.Add(id);
+            _pendingChecks.Remove(id);
+            _sentChecks.Remove(id);
+        }
+
+        _locationsChecked = _serverChecked.Count;
+    }
+
+    private void OnReceivedItems(ApReceivedItemsData received)
+    {
+        // The first ReceivedItems after a login is the server's full replay. AP 0.6.8
+        // sends no packet at all for an empty stream, so a later live item is not
+        // swallowed as replay.
+        var replay = _streamReplayOpen && received.Index == 0;
+        _streamReplayOpen = false;
+
+        _itemsReceived = Math.Max(_itemsReceived, received.Index + received.Items.Length);
+
+        for (var index = 0; index < received.Items.Length; index++)
+        {
+            var streamIndex = received.Index + index;
+            var item = received.Items[index];
+            _lastItemIndex = Math.Max(_lastItemIndex, streamIndex);
+            PublishItemReceived(item, streamIndex, replay);
+        }
+    }
+
+    private void PublishItemReceived(ApItemData item, int streamIndex, bool replay)
+    {
+        var name = ResolveItemName(item.ItemId);
+        var player = ResolvePlayerName(item.PlayerId);
+        var classification = Classify(item.Flags);
+
+        ApLog.ItemStream(
+            $"index={streamIndex} replay={replay} item={name} ({item.ItemId}) " +
+            $"location={item.LocationId} player={item.PlayerId} flags={item.Flags}");
+
+        Publish(
+            "ItemReceived",
+            replay ? "Replay item" : "Item received",
+            $"Item received: {name}",
+            fatal: false,
+            seconds: -1,
+            ("item", name),
+            ("itemId", item.ItemId),
+            ("locationId", item.LocationId),
+            ("player", player),
+            ("classification", classification),
+            ("index", streamIndex),
+            ("replay", replay),
+            ("total", streamIndex + 1));
+    }
+
+    private void PublishLocationChecked(long locationId)
+    {
+        var name = ResolveLocationName(locationId);
+        Publish(
+            "LocationChecked",
+            "Location checked",
+            $"Location checked: {name}",
+            fatal: false,
+            seconds: -1,
+            ("location", name),
+            ("locationId", locationId),
+            ("local", true),
+            ("checked", true),
+            ("count", _serverChecked.Count + _pendingChecks.Count));
+    }
+
+    private void OnDeathLink(ApDeathLinkData data)
+    {
+        if (string.IsNullOrEmpty(data.Source))
+            return;
+
+        ApLog.Info("Client", $"DeathLink received from '{data.Source}' cause='{data.Cause}'");
+        Publish(
+            "DeathLink",
+            "DeathLink",
+            $"DeathLink from {data.Source}",
+            fatal: false,
+            seconds: -1,
+            ("source", data.Source),
+            ("cause", data.Cause));
+    }
+
+    private void OnPrintJson(ApPrintJsonData data)
+    {
+        if (string.IsNullOrEmpty(data.Text))
+            return;
+
+        ApLog.Packet($"server message ({data.Kind}): {data.Text}");
+        Publish(
+            "PrintJson",
+            "Server message",
+            data.Text,
+            fatal: false,
+            seconds: -1,
+            ("kind", data.Kind),
+            ("text", data.Text));
+    }
+
+    // ---------------------------------------------------------------- state transitions
+
+    private void ScheduleBackoff(string reason)
+    {
+        if (_shutdown)
+            return;
+
+        _generation++;
+        StopSender();
+        CloseSession(_session);
+        _session = null;
+        _slotData = null;
+        ClearBuffered();
+        _connectedAt = null;
+        _streamReplayOpen = false;
+        _state = ApClientState.Backoff;
+        _lastError = string.IsNullOrEmpty(reason) ? "disconnected" : reason;
+
+        _backoffAttempt = Math.Min(_backoffAttempt + 1, BackoffSequence.Length);
+        var delay = ComputeBackoff(_backoffAttempt);
+        _backoffSeconds = Math.Max(1, (int)Math.Round(delay.TotalSeconds));
+        _nextRetryTicks = Environment.TickCount64 + (long)(delay.TotalSeconds * 1000);
+
+        ApLog.Warn("Client", $"backoff {_backoffSeconds}s reason={_lastError}");
+
+        // The chip is synced from ISessionInfo every second; do not toast every retry
+        // (discovery 22 §6.2 asks for one transient notification, not one per attempt).
+        var now = Environment.TickCount64;
+        if (now - _lastBackoffEventTicks >= 30_000
+            || !string.Equals(_lastBackoffEventReason, _lastError, StringComparison.Ordinal))
+        {
+            _lastBackoffEventTicks = now;
+            _lastBackoffEventReason = _lastError;
+            Publish("Disconnected", "Backoff", _lastError, fatal: false, seconds: _backoffSeconds);
+        }
+    }
+
+    private void Block(string reason, bool publish = true)
+    {
+        if (_shutdown)
+            return;
+
+        _generation++;
+        StopSender();
+        CloseSession(_session);
+        _session = null;
+        _slotData = null;
+        ClearBuffered();
+        _connectedAt = null;
+        _streamReplayOpen = false;
+        _state = ApClientState.Blocked;
+        _lastError = string.IsNullOrEmpty(reason) ? "blocked" : reason;
+        _backoffSeconds = -1;
+
+        ApLog.Error("Client", $"BLOCKED: {_lastError}");
+
+        if (publish)
+            Publish("Disconnected", "Blocked", _lastError, fatal: true, seconds: -1);
+    }
+
+    private TimeSpan ComputeBackoff(int attempt)
+    {
+        var index = Math.Clamp(attempt - 1, 0, BackoffSequence.Length - 1);
+        var nominal = BackoffSequence[index];
+        nominal = Math.Max(_config.ReconnectInitialSeconds, nominal);
+        nominal = Math.Min(_config.ReconnectMaxSeconds, nominal);
+
+        var jitter = 0.8 + _random.NextDouble() * 0.4;
+        return TimeSpan.FromSeconds(Math.Max(0.25, nominal * jitter));
+    }
+
+    private void ReportError(string message, bool fatal)
+    {
+        if (fatal)
+        {
+            Block(message);
+            return;
+        }
+
+        ApLog.Error("Client", message);
+        Publish("Error", "Client error", message, fatal: false, seconds: -1);
+    }
+
+    // ---------------------------------------------------------------- identity / sidecar
+
+    private bool TryValidateIdentity(ApConnectSuccess success, out string reason)
+    {
+        if (!ApSaveIsolation.ValidateConnectedSeed(success.Identity.Seed, out reason))
+            return false;
+
+        var load = ApSessionSidecar.Load(ApSaveIsolation.ApRoot, ApMode.Seed);
+        if (load.Status != ApSidecarStatus.Ok || load.File == null)
+        {
+            ApLog.Warn(
+                "Client",
+                $"session identity is not validated: sidecar is {load.Status} ({load.Detail}); " +
+                "no identity will be written until the namespace is Ready.");
+            reason = string.Empty;
+            return true;
+        }
+
+        var file = load.File;
+        var mismatch = ApSessionIdentity.DescribeMismatch(
+            file.Game,
+            file.SlotName,
+            file.Team,
+            file.Slot,
+            success.Identity);
+
+        if (!string.IsNullOrEmpty(mismatch))
+        {
+            reason =
+                $"{mismatch}. The {ApSaveIsolation.ApRoot} save namespace belongs to another " +
+                "session; AP state will not be applied. Use the matching server/slot or move " +
+                "the folder.";
+            return false;
+        }
+
+        reason = string.Empty;
+        return true;
+    }
+
+    private void RecordIdentity(ApSessionIdentity identity)
+    {
+        if (ApSaveIsolation.State != ApSaveState.Ready)
+        {
+            ApLog.Info(
+                "Client",
+                $"session identity not recorded: namespace is {ApSaveIsolation.State} " +
+                "(adoption/#90 owns a foreign tree).");
+            return;
+        }
+
+        var saveSlot = GameGate.SaveSlot;
+        if (!ApSaveIsolation.RecordSessionIdentity(
+                identity.Game,
+                identity.SlotName,
+                identity.Team,
+                identity.Slot,
+                identity.WorldVersion,
+                string.IsNullOrEmpty(saveSlot) ? null : saveSlot))
+        {
+            ApLog.Warn("Client", "session identity could not be written to ap-session.json.");
+        }
+    }
+
+    // ---------------------------------------------------------------- checks / sender
+
+    private void FlushChecks()
+    {
+        if (_state != ApClientState.Connected || _session == null || _pendingChecks.Count == 0)
+            return;
+
+        var ids = _pendingChecks
+            .Where(id => !_sentChecks.Contains(id))
+            .Take(MaxChecksPerPacket)
+            .ToArray();
+
+        if (ids.Length == 0)
+            return;
+
+        var packet = new LocationChecksPacket { Locations = ids };
+        if (!EnqueueSend("location-checks", packet))
+            return;
+
+        foreach (var id in ids)
+            _sentChecks.Add(id);
+
+        ApLog.ItemStream($"queued checks={ids.Length} pending={_pendingChecks.Count}");
+    }
+
+    private bool EnqueueSend(string kind, params ArchipelagoPacketBase[] packets)
+    {
+        var sender = _sender;
+        if (_state != ApClientState.Connected || sender == null || _session == null)
+            return false;
+
+        return sender.TryEnqueue(new ApSendJob(_generation, kind, packets));
+    }
+
+    private void StartSender(ArchipelagoSession session)
+    {
+        StopSender();
+
+        var sender = new ApSender(
+            session,
+            _generation,
+            _config.SendTimeoutSeconds,
+            OnSenderFailure);
+        _sender = sender;
+        sender.Start();
+        ApLog.Info("Client", $"sender worker started generation={_generation} timeout={_config.SendTimeoutSeconds}s");
+    }
+
+    private void StopSender()
+    {
+        var sender = _sender;
+        _sender = null;
+        sender?.Dispose();
+    }
+
+    private void OnSenderFailure(long generation, string reason)
+        => Enqueue(ApInboxKind.SendFailed, generation, reason);
+
+    private bool SendStatus(ArchipelagoClientState status)
+        => EnqueueSend("status-update", new StatusUpdatePacket { Status = status });
+
+    private static ArchipelagoClientState Map(ApClientStatus status)
+        => status switch
+        {
+            ApClientStatus.Ready => ArchipelagoClientState.ClientReady,
+            ApClientStatus.Playing => ArchipelagoClientState.ClientPlaying,
+            ApClientStatus.Goal => ArchipelagoClientState.ClientGoal,
+            _ => ArchipelagoClientState.ClientConnected
+        };
+
+    private static HintStatus Map(ApHintStatus status)
+        => status switch
+        {
+            ApHintStatus.NoPriority => HintStatus.NoPriority,
+            ApHintStatus.Avoid => HintStatus.Avoid,
+            ApHintStatus.Priority => HintStatus.Priority,
+            ApHintStatus.Found => HintStatus.Found,
+            _ => HintStatus.Unspecified
+        };
+
+    // ---------------------------------------------------------------- packet copying
+
+    private void CopyPacket(long generation, ArchipelagoPacketBase packet)
+    {
+        if (packet == null)
+            return;
+
+        try
+        {
+            switch (packet)
+            {
+                case ConnectedPacket connected:
+                    Enqueue(
+                        ApInboxKind.Packet,
+                        generation,
+                        new ApConnectedData(
+                            connected.Team,
+                            connected.Slot,
+                            Copy(connected.LocationsChecked),
+                            Copy(connected.MissingChecks),
+                            connected.SlotData));
+                    break;
+
+                case ReceivedItemsPacket received:
+                {
+                    var source = received.Items ?? Array.Empty<NetworkItem>();
+                    var items = new ApItemData[source.Length];
+                    for (var index = 0; index < source.Length; index++)
+                    {
+                        var item = source[index];
+                        items[index] = new ApItemData(
+                            item.Item,
+                            item.Location,
+                            item.Player,
+                            (int)item.Flags);
+                    }
+
+                    Enqueue(ApInboxKind.Packet, generation, new ApReceivedItemsData(received.Index, items));
+                    break;
+                }
+
+                case BouncePacket bounce when HasDeathLinkTag(bounce):
+                    Enqueue(
+                        ApInboxKind.DeathLink,
+                        generation,
+                        new ApDeathLinkData(
+                            ReadData(bounce, "source"),
+                            ReadData(bounce, "cause")));
+                    break;
+
+                case PrintJsonPacket print:
+                    Enqueue(
+                        ApInboxKind.PrintJson,
+                        generation,
+                        new ApPrintJsonData(BuildMessageText(print), print.MessageType?.ToString()));
+                    break;
+
+                case RoomInfoPacket room:
+                    ApLog.Packet($"room info seed='{room.SeedName}' tags=[{string.Join(",", room.Tags ?? Array.Empty<string>())}]");
+                    break;
+
+                case InvalidPacketPacket:
+                    ApLog.Error("Client", "the server rejected a packet (InvalidPacket).");
+                    break;
+
+                default:
+                    ApLog.Packet($"packet {packet.PacketType}");
+                    break;
+            }
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", $"packet copy failed for {packet.PacketType}", exception);
+        }
+    }
+
+    private static long[] Copy(long[]? values)
+        => values == null ? Array.Empty<long>() : (long[])values.Clone();
+
+    private static bool HasDeathLinkTag(BouncePacket bounce)
+        => bounce.Tags != null
+           && bounce.Tags.Any(tag => string.Equals(tag, "DeathLink", StringComparison.Ordinal));
+
+    private static string ReadData(BouncePacket bounce, string key)
+    {
+        if (bounce.Data == null || !bounce.Data.TryGetValue(key, out var token) || token == null)
+            return string.Empty;
+
+        return token.Type == JTokenType.String
+            ? token.Value<string>() ?? string.Empty
+            : token.ToString();
+    }
+
+    private static string BuildMessageText(PrintJsonPacket packet)
+    {
+        if (packet.Data == null || packet.Data.Length == 0)
+            return string.Empty;
+
+        return string.Concat(packet.Data.Select(part => part?.Text));
+    }
+
+    private static ApSocketErrorData BuildSocketError(Exception? exception, string? message)
+    {
+        var type = exception?.GetType();
+        var fatal = type != null
+                    && (typeof(System.Net.WebSockets.WebSocketException).IsAssignableFrom(type)
+                        || typeof(System.IO.IOException).IsAssignableFrom(type)
+                        || type == typeof(ObjectDisposedException)
+                        || type == typeof(InvalidOperationException));
+
+        return new ApSocketErrorData(
+            type?.Name ?? "Error",
+            string.IsNullOrEmpty(message) ? exception?.Message ?? "unknown" : message,
+            fatal);
+    }
+
+    private static string ReadSlotString(Dictionary<string, object>? slotData, string key)
+    {
+        if (slotData == null || !slotData.TryGetValue(key, out var value) || value == null)
+            return string.Empty;
+
+        return value switch
+        {
+            string text => text,
+            JValue token => token.ToString(CultureInfo.InvariantCulture),
+            JToken token => token.ToString(),
+            _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty
+        };
+    }
+
+    private (bool Terminal, string Reason) Classify(LoginFailure? failure, ApClientConfig config)
+    {
+        var codes = failure?.ErrorCodes ?? Array.Empty<ConnectionRefusedError>();
+        var errors = failure?.Errors ?? Array.Empty<string>();
+
+        foreach (var code in codes)
+        {
+            switch (code)
+            {
+                case ConnectionRefusedError.InvalidSlot:
+                    return (true,
+                        $"Archipelago slot '{config.SlotName}' was not found on " +
+                        $"{config.Host}:{config.Port}.");
+                case ConnectionRefusedError.InvalidGame:
+                    return (true,
+                        $"The server slot '{config.SlotName}' is not for game '{config.Game}'.");
+                case ConnectionRefusedError.InvalidPassword:
+                    return (true, "The Archipelago room password was rejected.");
+                case ConnectionRefusedError.IncompatibleVersion:
+                    return (true,
+                        "The Archipelago client and server versions are incompatible " +
+                        "(the mod speaks protocol 0.6.8).");
+                case ConnectionRefusedError.InvalidItemsHandling:
+                    return (true,
+                        "The server rejected the item handling flags; this is a mod build error.");
+                case ConnectionRefusedError.SlotAlreadyTaken:
+                    return (false,
+                        "The Archipelago slot is already in use by another client; retrying.");
+                default:
+                    return (false,
+                        $"Archipelago refused the connection: {JoinErrors(errors)}");
+            }
+        }
+
+        return (false, JoinErrors(errors));
+    }
+
+    private static string JoinErrors(string[] errors)
+        => errors.Length == 0 ? "the server did not report a reason" : string.Join("; ", errors);
+
+    // ---------------------------------------------------------------- helpers
+
+    private string ResolveItemName(long itemId)
+    {
+        try
+        {
+            return _session?.Items.GetItemName(itemId, _config.Game) ?? $"Item: {itemId}";
+        }
+        catch
+        {
+            return $"Item: {itemId}";
+        }
+    }
+
+    private string ResolvePlayerName(int playerSlot)
+    {
+        try
+        {
+            if (_session != null && playerSlot == _session.ConnectionInfo.Slot)
+                return string.Empty;
+
+            return _session?.Players.GetPlayerName(playerSlot) ?? string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private string ResolveLocationName(long locationId)
+    {
+        try
+        {
+            return _session?.Locations.GetLocationNameFromId(locationId, _config.Game)
+                   ?? $"Location: {locationId}";
+        }
+        catch
+        {
+            return $"Location: {locationId}";
+        }
+    }
+
+    private static string Classify(int flags)
+    {
+        var value = (ItemFlags)flags;
+
+        if ((value & ItemFlags.Trap) != 0)
+            return "trap";
+
+        if ((value & ItemFlags.Advancement) != 0)
+            return "progression";
+
+        if ((value & ItemFlags.NeverExclude) != 0)
+            return "useful";
+
+        return "filler";
+    }
+
+    private void Enqueue(ApInboxKind kind, long generation, object? payload)
+    {
+        if (_shutdown)
+            return;
+
+        var count = Interlocked.Increment(ref _inboxCount);
+        if (count > InboxCapacity && IsBufferedKind(kind))
+        {
+            Interlocked.Decrement(ref _inboxCount);
+            _droppedInbox++;
+            ApLog.RateLimited(
+                "client-inbox-full",
+                TimeSpan.FromSeconds(10),
+                "Client",
+                $"inbox full ({InboxCapacity}); dropped={_droppedInbox}");
+            return;
+        }
+
+        _inbox.Enqueue(new ApInboxEntry(kind, generation, payload));
+    }
+
+    private void Publish(
+        string eventType,
+        string message,
+        string detail,
+        bool fatal,
+        int seconds,
+        params (string Key, object? Value)[] extra)
+    {
+        var type = ParseEventType(eventType);
+        if (type == null)
+            return;
+
+        try
+        {
+            var payload = new Dictionary<string, object?>
+            {
+                ["state"] = StateName(),
+                ["eventType"] = eventType,
+                ["message"] = string.IsNullOrEmpty(detail) ? message : detail,
+                ["reason"] = detail,
+                ["fatal"] = fatal,
+                ["seconds"] = seconds
+            };
+
+            foreach (var (key, value) in extra)
+                payload[key] = value;
+
+            var json = JsonSerializer.Serialize(payload);
+            ApEventBus.Publish(type.Value, "client", message, json: json);
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", $"could not publish {eventType}", exception);
+        }
+    }
+
+    private string StateName()
+        => _state switch
+        {
+            ApClientState.Disabled => "Disabled",
+            ApClientState.Idle => "Idle",
+            ApClientState.Connecting => "Connecting",
+            ApClientState.Connected => "Connected",
+            ApClientState.Backoff => "Backoff",
+            _ => "Blocked"
+        };
+
+    private static ApEventType? ParseEventType(string name)
+        => name switch
+        {
+            "Connecting" => ApEventType.Connecting,
+            "Connected" => ApEventType.Connected,
+            "Disconnected" => ApEventType.Disconnected,
+            "ItemReceived" => ApEventType.ItemReceived,
+            "LocationChecked" => ApEventType.LocationChecked,
+            "DeathLink" => ApEventType.DeathLink,
+            "Error" => ApEventType.Error,
+            "PrintJson" => ApEventType.PrintJson,
+            _ => null
+        };
+
+    private static void CloseSession(ArchipelagoSession? session)
+    {
+        if (session == null)
+            return;
+
+        Task.Run(() =>
+        {
+            try
+            {
+                var disconnect = session.Socket.DisconnectAsync();
+                if (!disconnect.Wait(TimeSpan.FromSeconds(2)))
+                    ApLog.Packet("session close timed out; the socket is abandoned.");
+            }
+            catch (Exception exception)
+            {
+                ApLog.Packet($"session close failed: {exception.GetType().Name}: {exception.Message}");
+            }
+        });
+    }
+
+    private void DisposeClient()
+    {
+        if (_shutdown)
+            return;
+
+        _shutdown = true;
+        _generation++;
+        StopSender();
+        CloseSession(_session);
+        _session = null;
+        _identity = null;
+        _slotData = null;
+        ClearBuffered();
+        _inbox.Clear();
+        _inboxCount = 0;
+        _state = ApClientState.Disabled;
+        _connectedAt = null;
+        _streamReplayOpen = false;
+        _pendingChecks.Clear();
+        _sentChecks.Clear();
+        _serverChecked.Clear();
+    }
+}

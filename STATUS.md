@@ -1,10 +1,44 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #88 in-game UI and native messaging DONE (runtime validated on title, lobby and Breed run: overlay built, JS v2 bridge registered, F1/F10 registered, self-test toasts/dialogs, location toast with `ShowLocationToasts=true`, chip hides and dot remains in a run, resolution/scale/anchor reflow, closure recovery and chip restore). The chip showed `AP: blocked` only when `General/Seed` was unset; with `seed=test71` the namespace is Ready and the chip returns after dialogs. Fixes after the first pass: only critical dialogs are re-queued after a scene unload; the self-test stops while a dialog is open; the JS dialog path now acquires `Window/DialogBox`, polls `windowResult`, and C# also clears the active dialog if `FindWindow("DialogBox")` disappears after one second; private UI methods are hidden from IL2CPP. New `UI/` layer: `ApUiEvents` state/notice processor, `ApUiHost` pump, `ApUiOverlay` display-only canvas (status chip/dot + F1 panel), `ApUiStrings`, `ApUiBlocking`, `ApUiBridge` + `ApUiBridgeResult`, and a diagnostics-only `ApUiSelfTest`; `js/bbee_runtime.js` version 2 adds `ui.toast`/`ui.dialog`; `ui_strings.json` is the English message catalog. No AP client yet, so an armed/Ready save shows idle and real toasts arrive with #72. Previous: #70 runtime integration DONE (runtime validated); #71 save isolation DONE (runtime validated); #69 plugin foundation DONE. Next #72 (AP client facade), then #73+ watchers and #89 settings screen._
+_Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED and runtime-validated against a local AP 0.6.8 ChecksFinder room for connect/login, full `index:0` replay, live item tail, forced disconnect/backoff, reconnect replay and queued checks (Debug/Release 0 warnings / 0 errors). The frozen-server probe exposed that the library's send task can stay pending without `Wait(timeout)` returning in this runtime; a main-thread send watchdog now invalidates the session instead. The 2 MB timeout probe was inconclusive because the OS socket buffers absorbed it. Terminal error mapping and the sidecar identity mismatch are still to run. Previous: #88 in-game UI and native messaging DONE (runtime validated on title, lobby and Breed run); #70 runtime integration DONE; #71 save isolation DONE; #69 plugin foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
 
 ## Now
 
-**Issue [#88](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/88) — in-game UI and native messaging: DONE (runtime validated on title, lobby and Breed run, 2026-11-26).**
+**Issue [#72](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/72) — Archipelago client and session facade: IMPLEMENTED; runtime-validated for connect/login, replay, live tail, reconnect and queued checks (2026-11-26).**
+
+- Runtime evidence from the local AP 0.6.8 ChecksFinder room:
+  `login ok ... seed=36489069557933308751 slotName=PocPlayer team=0 slot=1`,
+  `sender worker started`, `connected ...`, `index=0 replay=True ...` (full replay),
+  `index=N replay=False` (live tail), `session identity recorded`, Join/Tutorial
+  `PrintJson`, chip visible, and native item toasts in the lobby.
+- Forced disconnect: one `backoff 1s` (the double `SocketClosed`/error pair is
+  generation-guarded), retries at `1, 2, 4, 6, 16, 29 s` with jitter, then
+  `login ok generation=13`, `checked=3 missing=22`, `queued checks=3 pending=3`,
+  `sent location-checks`, replay `index=0..2 replay=True`, then live `index=3..5
+  replay=False`. Server state survived `/save` + restart (`Loaded save file ...`).
+- Queue test: three F9 checks while `Backoff` were accepted (`pending` 2/3/4) and all
+  three were sent after reconnect. Toast test: F9 in the lobby produced real item toasts;
+  earlier “no toast” presses were duplicate ids (`accepted=False`) or a blocking game
+  window, not a client failure.
+- Runtime finding: `General/Seed` must be the server-reported `seed_name`
+  (`Connected.seed`), not the `ArchipelagoGenerate --seed` value. The first test used
+  `424242` and correctly blocked with a mismatch; the config and reference were fixed.
+- Send timeout: the frozen-server probe showed that the library's `SendPacketAsync` task
+  can remain pending while `Task.Wait(timeout)` does not return. Added a main-thread send
+  watchdog (`SendTimeoutSeconds + 2`) that invalidates the session and enters `Backoff`
+  even if the library task never completes. The 2 MB F8 probe still completed into the OS
+  socket buffers, so the watchdog was not forced in-game; a true black hole or a much
+  larger payload is needed. Code-level guarantee: no unbounded wait on the Unity thread.
+- `ApClient/ApClientSelfTest.cs` + `Diagnostics/ClientSelfTest*`: optional F9/F8
+  diagnostics injectors used for this pass (one location check per press, incrementing;
+  large `Say` timeout probe). Disabled by default.
+- Still to run: terminal slot/game/password/version mapping and the sidecar identity
+  mismatch (seed mismatch was observed and is blocking). Instructions:
+  `docs/reference/72-ap-client.md` §9.
+- Next: #73 (`slot_data`/DLC/drift) and #74 (item ledger) consume this facade; #89
+  owns the settings screen/input isolation and the restart-to-reconnect path.
+
+### Previously — issue [#88](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/88) — in-game UI and native messaging: DONE (runtime validated on title, lobby and Breed run, 2026-11-26).
 
 - `UI/ApUiEvents.cs`: one Unity-thread event processor and notice queue fed by the
   #70 `ApEventBus`. It owns the `ApUiState` snapshot (connection, seed/slot/team,
