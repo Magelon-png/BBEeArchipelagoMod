@@ -11,6 +11,180 @@ Rules:
 
 ---
 
+## 2026-11-26 — Issue #74 runtime validation: the ledger survives the real save path
+
+### Result
+
+A fresh 3-pack room (`98140285677669190941`) was seeded with three items **before** a
+new save. The new save applied items 0–2 (`Filler: Exchange Points`, `Filler: Repair
+Kit`, `Progressive Mind Upgrade`) and saved `cursor=3 mirror=ok`; relaunches at cursor
+3 and 5 applied zero (`replay skipped 3/3`, `5/5`). A queued replay continuation
+(index 3) and live continuations (indices 4 and 5) each applied exactly one item and
+performed one `ledger saved`. The live item produced the native toast
+`Item: Filler: Exchange Points from Server`, confirmed visible.
+
+The clobber check could not use the natural plot-drop setting: the game only shows
+`Settings_PlotDrop` after `finalBossPass`. Instead, a diagnostics-only F7 probe
+(`Items/ApClobberProbe.cs`) calls the real `U.SetClientData` path with
+`isPlotDropAfterFinal` and `ManualSave`. After F7 and a relaunch the ledger still read
+cursor 5 with `mirror=ok`, no adoption. This is the POC A `CLOBBER_OK` evidence.
+
+### UI findings from the same pass
+
+- **Blocking false positive:** the lobby logged `blocking=True transitioning=False
+  top=Lobby`, hiding the chip and refusing F1. `FindWindow("DialogBox")` was returning
+  a stale/hidden window acquired during the story/lobby flow, and a bare
+  `LockFlag.Dialog` was also treated as blocking. The probe now requires a visible
+  window (`activeInHierarchy`, `Inited`, not `Recycling`, not faded), ignores
+  `MessageTipWithAudio` and the bare Dialog lock, and logs `reason=`. The lobby now
+  reports `reason=none`; chip and F1 work.
+- **Missing live toast:** an applied live item produced no toast. `ApUiBridge`
+  treated the request envelope as success without inspecting the inner `ui.toast`
+  result, so a failed `WindowUtil.QueueMessages` suppressed the overlay fallback. It
+  now parses the inner `{ok:...}`, logs native/fallback, and was confirmed with a live
+  item.
+
+### Remaining
+
+Gap/duplicate, shorter stream, changed hash, corrupt ledger and unknown item remain
+pure-test-only; a real room cannot produce them without a diagnostics stream injector.
+Crash before/after save was not reproduced (the commit window is very short). The
+pure suite is **112 passed**; Debug/Release are 0 warnings / 0 errors.
+
+---
+
+## 2026-11-26 — Issue #74 POC A alignment: the DB mirror is part of the contract
+
+### Discovery: the DB mirror refresh was a silent no-op
+
+The production JS resolved `DataBinding` with `unwrapDefault(tryRequire(...))` and then read
+`DB.ClientCustomData`. `DataBinding.js` exports `DB` as a named export
+(`exports.DB = DB`), so `DB` was the module object and `DB.ClientCustomData` was
+`undefined`; the refresh was skipped without an error. The POC A `U.SetClientData` check
+would then post the stale mirror and drop `bbee_ap`. The fix resolves
+`require("DataBinding").DB`, reports `mirror:"missing"` from both read and commit, and
+hard-fails the commit before `SaveCustomData`. The applier also refuses to apply items
+while the mirror is missing; saving a ledger that can be clobbered is worse than showing
+a blocking error.
+
+### Decision: the commit must run in the game environment
+
+The ledger read already used `RequestAll`, but the commit used `TryRequest`, which stops
+at the first envelope-ok environment even when its inner payload is `ok:false`. A
+non-game environment could therefore make every commit fail. `ApJsBridge.TryRequestAny`
+now accepts the first **inner** success; the successful commit logs its `env=`.
+
+### Decision: keep the POC A decisions pure and testable
+
+`ApItemApplyEngine`, `ApLedgerStartPolicy` and `ApLedgerReadResult` are pure. The engine
+owns the cursor/hash gate, the tail walk and the stop rules; the applier only schedules
+reads, commits and UI. This lets the exact POC A phase 1/2 sequence run in MSTest
+(full replay 4, continuation 1, relaunch replay 0, continuation 1, gap/duplicate 0,
+short stream/hash block) instead of relying on a throwaway in-game injector. The
+save/JS round-trip remains a manual checklist because only the game can prove it.
+
+### Decision: corruption blocks, a slow replay waits
+
+A present-but-unreadable ledger is a hard error, not adoption and not an infinite read
+retry: the applier blocks after a bounded read window. A missing replay after a
+reconnect is a warning + `WaitingForStream`, because a slow replay must not permanently
+block a valid save; only a **ready** shorter stream or a changed prefix may block.
+The forced `Sync` is flagged before sending so the server's `index:0` answer is treated
+as a replay by the UI as well as by the ledger.
+
+### Verification and limits
+
+`dotnet build` Debug/Release = 0 warnings / 0 errors; the pure MSTest suite = **112
+passed, 0 failed**, including the POC A simulation. `js/bbee_runtime.js` passes
+`node --check` through the existing `node:22` Docker image. Runtime evidence for the
+save round-trip, `U.SetClientData` clobber check, live replay/continuation, crash
+windows and a corrupt ledger is still pending; the checklist is in
+[`docs/reference/74-item-ledger.md`](docs/reference/74-item-ledger.md).
+
+---
+
+## 2026-11-26 — Issue #74: the item stream is server truth, the save ledger is the only authority
+
+### Decision: keep the packet-level stream in C# and the save plumbing in JS
+
+The client already subscribes to `Socket.PacketReceived` before login, so #74 extends
+that feed with `ApItemStream` instead of adding a second subscription or persisting the
+item list. C# owns the index rules, cursor, prefix hash and identity validation because
+they are pure, testable and must never run on the socket thread. The only code that
+must be JS is the save write (`ServerModel.SaveCustomData`, the `DB.ClientCustomData`
+mirror refresh, `ManualSave`), so it lives behind two `bbee_runtime.js` methods. This
+also keeps the project rule "no game-override JavaScript in C#" intact.
+
+### Decision: cursor + prefix hash, never a persisted item list
+
+The server replays from index 0 on every connection and has no acknowledgement. A
+persisted list would be a second, staler authority. The ledger therefore stores only
+`lastAppliedIndex` and a FNV-1a 64 hash of the canonical item prefix. On every connect
+the stream is rebuilt; the cursor skips applied positions. A shorter stream
+(`cursor > count`) or a changed hash blocks before any item is touched. The hash is the
+extra guard the cursor length cannot provide: a server rollback, a regenerated world or
+a different server with the same length would otherwise look valid.
+
+### Decision: unknown items stop the cursor (issue #74 acceptance), and the ledger is the repair queue
+
+Discovery 37 recommended recording an unknown id and advancing so the rest of the
+stream is not wedged. The issue's acceptance says the opposite: stop exactly before
+the item and record it once. The implementation follows the issue because an unknown
+id is also a signal that the mod/world versions do not match; applying later items
+would leave a half-applied save behind an id the player may never recover. The entry
+is deduplicated by stream position, so retries every tick do not grow it, and a later
+mod version that learns the id can resume from that exact position. A future decision
+to skip-and-record can be made in one place without changing the stream.
+
+### Decision: adoption is a hand-off, not a replay
+
+A new save (`isNew == true`, observed by the lifecycle wrapper) applies the full
+stream. An existing save with no ledger, a late JS install, or a foreign namespace
+never gets the historical stream replayed: the applier enters `AdoptionRequired` and
+publishes the #88 adoption notice. #90 owns the family readers and the consent flow.
+This protects the one-shot trap/filler effects and avoids converting save progression
+into items.
+
+### Decision: one commit and one ManualSave per batch
+
+Handlers mutate game state on the main thread; the ledger is advanced in the same
+frame and committed once at the end of the batch. `items.commit` writes the serialized
+model, refreshes the DB mirror, runs the optional refresh hooks, then calls
+`ManualSave()` synchronously. If `_isSaving` is true the commit is refused and C#
+retries on a later tick; no save is ever attempted from a socket callback. A crash
+before the save leaves the older cursor and replays the batch, which is correct for
+desired-state items; one-shot items are only queued in the ledger, so a lost save does
+not duplicate their effects.
+
+### Discovery: the empty pre-replay stream is not a shorter server stream
+
+`ApClient` resets the stream when a connection starts. Without a readiness flag the
+applier could see `cursor > 0` and `stream.Count == 0` in the gap between `Connected`
+and the `index: 0` replay, and block a valid save. `ItemStreamReady` is set only after
+a valid `ReceivedItems` packet; the applier waits up to 10 s for the replay and only
+then treats the empty stream as a real mismatch.
+
+### Discovery: `SaveCustomData` does not refresh the DB mirror
+
+The game has two copies of the custom data: `ModelClientCustomData.Instance` (the
+save model) and `DB.ClientCustomData.Value` (the login-loaded mirror). A later
+`U.SetClientData(whole object)` can post the stale mirror and drop `bbee_ap`. The JS
+commit writes through `SaveCustomData` and then refreshes the DB mirror from
+`ModelClientCustomData.Instance.Copy()` before saving. This is the #17 POC recipe
+promoted into the production path.
+
+### Verification and limits
+
+`dotnet build` Debug/Release = 0 warnings / 0 errors; the pure MSTest suite = **86
+passed, 0 failed**. The suite covers stream replace/append/gap/overlap, hash stability,
+key parsing, ledger schema/identity, desired-state idempotence and queue keying. The
+real save round-trip and the runtime acceptance list in
+[`docs/reference/74-item-ledger.md`](docs/reference/74-item-ledger.md) were not
+exercised in this pass. `js/bbee_runtime.js` passes `node --check` through the
+existing `node:22` Docker image (no host Node install); `ui_strings.json` parses.
+
+---
+
 ## 2026-11-26 — Issue #73: slot_data is a strict versioned contract, DLC is an authoritative check
 
 ### Decision: hard family counts are gated by `catalog_version`, not by the mod's best effort

@@ -1,0 +1,221 @@
+using System;
+using System.Linq;
+using BbEeArchipelagoMod.Items;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BbEeArchipelagoMod.Tests;
+
+[TestClass]
+public sealed class ItemLedgerTests
+{
+    [TestMethod]
+    public void NewLedgerRoundTripsWithSchemaOne()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        ledger.Characters.Add(100201);
+        ledger.PotentialLines.Add(new ApLedgerPotentialLine { ActorId = 100101, OrderId = 5303 });
+        ledger.MindCrystals.Add(2);
+        ledger.ZoneAccess.Add(2);
+        ledger.MindUpgradeCopies = 3;
+        ledger.FillerBalances.ExchangePoints = 2;
+        ledger.FillerBalances.RepairKits = 1;
+        ledger.PendingTraps.Add(new ApLedgerTrap
+        {
+            StreamIndex = 4,
+            TrapId = "bbee_item_trap_short",
+            Tier = "short"
+        });
+        ledger.BufferedFillers.Add(new ApLedgerFiller { StreamIndex = 5, Kind = "ep" });
+        ledger.SetCursor(6, ApItemHash.Format(123));
+
+        var json = ledger.Serialize();
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var parsed, out var error), error);
+
+        Assert.AreEqual(1, parsed.SchemaVersion);
+        Assert.AreEqual("seed", parsed.Seed);
+        Assert.AreEqual(1, parsed.Slot);
+        Assert.AreEqual("Player", parsed.SlotName);
+        Assert.AreEqual(100101, parsed.StartingCharacter);
+        Assert.AreEqual(6, parsed.LastAppliedIndex);
+        Assert.AreEqual(ApItemHash.Format(123), parsed.AppliedHash);
+        Assert.AreEqual(100201, parsed.Characters.Single());
+        Assert.AreEqual(5303, parsed.PotentialLines.Single().OrderId);
+        Assert.AreEqual(2, parsed.MindCrystals.Single());
+        Assert.AreEqual(2, parsed.ZoneAccess.Single());
+        Assert.AreEqual(3, parsed.MindUpgradeCopies);
+        Assert.AreEqual(2, parsed.FillerBalances.ExchangePoints);
+        Assert.AreEqual(1, parsed.FillerBalances.RepairKits);
+        Assert.AreEqual(1, parsed.PendingTraps.Count);
+        Assert.AreEqual(1, parsed.BufferedFillers.Count);
+    }
+
+    [TestMethod]
+    public void LegacySchemaFieldIsAccepted()
+    {
+        var json = "{\"schema\":1,\"seed\":\"s\",\"team\":0,\"slot\":0,\"slotName\":\"n\"," +
+                   "\"startingCharacter\":100101,\"lastAppliedIndex\":0," +
+                   "\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var ledger, out var error), error);
+        Assert.AreEqual(1, ledger.SchemaVersion);
+        Assert.IsNotNull(ledger.Characters);
+    }
+
+    [TestMethod]
+    public void NewerLedgerSchemaIsRejected()
+    {
+        var json = "{\"schemaVersion\":2,\"seed\":\"s\",\"slotName\":\"n\",\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+
+        Assert.IsFalse(ApItemLedger.TryParse(json, out _, out var error));
+        StringAssert.Contains(error, "schema");
+    }
+
+    [TestMethod]
+    public void MissingSchemaIsRejected()
+    {
+        var json = "{\"seed\":\"s\",\"slotName\":\"n\"}";
+
+        Assert.IsFalse(ApItemLedger.TryParse(json, out _, out var error));
+        StringAssert.Contains(error, "schemaVersion");
+    }
+
+    [TestMethod]
+    public void IdentityMismatchIsReportedBeforeAnyItem()
+    {
+        var ledger = ApItemLedger.Create("seed-a", 0, 1, "Player", 100101);
+
+        Assert.IsTrue(ledger.TryValidateIdentity(
+            new ApItemLedgerIdentity("seed-a", 0, 1, "Player", 100101),
+            out var matching));
+        Assert.AreEqual(string.Empty, matching);
+
+        Assert.IsFalse(ledger.TryValidateIdentity(
+            new ApItemLedgerIdentity("seed-b", 0, 1, "Player", 100101),
+            out var seedMismatch));
+        StringAssert.Contains(seedMismatch, "seed-b");
+
+        Assert.IsFalse(ledger.TryValidateIdentity(
+            new ApItemLedgerIdentity("seed-a", 0, 2, "Player", 100101),
+            out var slotMismatch));
+        StringAssert.Contains(slotMismatch, "slot");
+
+        Assert.IsFalse(ledger.TryValidateIdentity(
+            new ApItemLedgerIdentity("seed-a", 0, 1, "Other", 100101),
+            out var nameMismatch));
+        StringAssert.Contains(nameMismatch, "Other");
+
+        Assert.IsFalse(ledger.TryValidateIdentity(
+            new ApItemLedgerIdentity("seed-a", 0, 1, "Player", 100201),
+            out var startMismatch));
+        StringAssert.Contains(startMismatch, "starting character");
+    }
+
+    [TestMethod]
+    public void NewIdentityIsFilledOnce()
+    {
+        var ledger = new ApItemLedger();
+        var identity = new ApItemLedgerIdentity("seed", 1, 2, "Player", 100101);
+
+        Assert.IsTrue(ledger.TryFillIdentity(identity));
+        Assert.IsFalse(ledger.TryFillIdentity(new ApItemLedgerIdentity("other", 9, 9, "Other", 1)));
+
+        Assert.AreEqual("seed", ledger.Seed);
+        Assert.AreEqual(1, ledger.Team);
+        Assert.AreEqual(2, ledger.Slot);
+        Assert.AreEqual("Player", ledger.SlotName);
+        Assert.AreEqual(100101, ledger.StartingCharacter);
+    }
+
+    [TestMethod]
+    public void UnmappedItemIsRecordedOncePerStreamPosition()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+
+        Assert.IsTrue(ledger.RecordUnmapped(6209999, "Mystery", 4));
+        Assert.IsFalse(ledger.RecordUnmapped(6209999, "Mystery", 4));
+        Assert.IsTrue(ledger.RecordUnmapped(6209999, "Mystery", 8));
+
+        var entry = ledger.UnmappedItems.Single();
+        Assert.AreEqual(6209999, entry.ItemId);
+        Assert.AreEqual(4, entry.FirstStreamIndex);
+        Assert.AreEqual(2, entry.Count);
+    }
+
+    [TestMethod]
+    public void MindCopiesAreClampedToTen()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        ledger.MindUpgradeCopies = 99;
+
+        var parsedJson = ledger.Serialize();
+        Assert.IsTrue(ApItemLedger.TryParse(parsedJson, out var parsed, out var error), error);
+        Assert.AreEqual(ApItemLedger.MindUpgradeCap, parsed.MindUpgradeCopies);
+    }
+
+    [TestMethod]
+    public void DesiredStateSetsAndCountersAreIdempotent()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+
+        Assert.IsTrue(Apply(ledger, "bbee_item_character_100201", 0));
+        Assert.IsFalse(Apply(ledger, "bbee_item_character_100201", 1));
+        Assert.AreEqual(100201, ledger.Characters.Single());
+
+        Assert.IsTrue(Apply(ledger, "bbee_item_potential_100101_5303", 2));
+        Assert.IsFalse(Apply(ledger, "bbee_item_potential_100101_5303", 3));
+        Assert.AreEqual(1, ledger.PotentialLines.Count);
+
+        Assert.IsTrue(Apply(ledger, "bbee_item_mind_crystal_2", 4));
+        Assert.IsFalse(Apply(ledger, "bbee_item_mind_crystal_2", 5));
+
+        Assert.IsTrue(Apply(ledger, "bbee_item_zone_access_2", 6));
+        Assert.IsFalse(Apply(ledger, "bbee_item_zone_access_2", 7));
+    }
+
+    [TestMethod]
+    public void MindUpgradeStopsAtTenCopies()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        var key = "bbee_item_mind_upgrade";
+
+        for (var index = 0; index < 12; index++)
+            Apply(ledger, key, index);
+
+        Assert.AreEqual(10, ledger.MindUpgradeCopies);
+    }
+
+    [TestMethod]
+    public void TrapAndFillerQueuesAreKeyedByStreamIndex()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+
+        Assert.IsTrue(Apply(ledger, "bbee_item_trap_short", 3));
+        Assert.IsFalse(Apply(ledger, "bbee_item_trap_short", 3));
+        Assert.IsTrue(Apply(ledger, "bbee_item_trap_short", 4));
+        Assert.AreEqual(2, ledger.PendingTraps.Count);
+
+        Assert.IsTrue(Apply(ledger, "bbee_item_filler_ep", 5));
+        Assert.IsFalse(Apply(ledger, "bbee_item_filler_ep", 5));
+        Assert.IsTrue(Apply(ledger, "bbee_item_filler_heal", 6));
+
+        Assert.AreEqual(1, ledger.FillerBalances.ExchangePoints);
+        Assert.AreEqual(1, ledger.FillerBalances.RepairKits);
+        Assert.AreEqual(2, ledger.BufferedFillers.Count);
+    }
+
+    [TestMethod]
+    public void CursorNeverGoesNegative()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        ledger.SetCursor(-3, string.Empty);
+
+        Assert.AreEqual(0, ledger.LastAppliedIndex);
+        Assert.AreEqual(ApItemHash.EmptyHashText, ledger.AppliedHash);
+    }
+
+    private static bool Apply(ApItemLedger ledger, string key, int streamIndex)
+    {
+        Assert.IsTrue(ApItemKey.TryParse(key, out var parsed), key);
+        return ledger.ApplyDesiredState(parsed, streamIndex);
+    }
+}

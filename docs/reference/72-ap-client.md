@@ -89,7 +89,9 @@ Packets that arrive while the state is `Connecting` are buffered in order and re
 after identity validation; packets that arrive later are processed live. The first
 `ReceivedItems` with `index == 0` is the full replay and is published with
 `replay:true`. AP 0.6.8 sends no `ReceivedItems` at all for an empty stream, so the
-"replay window" closes on the first packet instead of waiting forever.
+"replay window" closes on the first packet instead of waiting forever. A forced
+`SyncPacket` (gap/overlap recovery) reopens the window before sending, so the server's
+`index: 0` answer is also published as `replay:true` and does not toast (#74).
 
 The `Connected` event is published after identity validation, before the buffered replay
 is processed. Item events carry `index`, `total`, `replay`, name, player, ids and the

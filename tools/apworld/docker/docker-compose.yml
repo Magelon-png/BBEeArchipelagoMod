@@ -30,6 +30,10 @@ services:
       - "--disable_save"
     ports:
       - "38281:38281"
+    # Keep the server console usable for runtime tests (`/send`, `/players`, ...).
+    # Attach with: docker attach $(docker compose ps -q archipelago)
+    stdin_open: true
+    tty: true
     healthcheck:
       test:
         - CMD

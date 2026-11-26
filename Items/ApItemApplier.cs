@@ -1,0 +1,801 @@
+using System;
+using System.Linq;
+using System.Text.Json;
+using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Runtime;
+using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.UI;
+
+namespace BbEeArchipelagoMod.Items;
+
+/// <summary>
+/// Main-thread item applier (issue #74). It owns the exactly-once contract between the
+/// server stream, the save-resident ledger and the game mutation:
+///
+/// <list type="number">
+/// <item>the stream is rebuilt from packet indexes (never persisted);</item>
+/// <item>the ledger is read from <c>ModelClientCustomData.customData["bbee_ap"]</c>;</item>
+/// <item>identity, cursor and prefix hash are verified before any item is touched;</item>
+/// <item>the tail is applied in order; a failed item leaves the cursor before it;</item>
+/// <item>the ledger and the game mutation are committed in one JS turn and saved once
+/// at the batch boundary (<c>ManualSave</c>).</item>
+/// </list>
+///
+/// The applier never runs on the socket thread: <see cref="ApClient"/> copies packets
+/// and <see cref="ApRuntimeHost"/> drains them on the Unity thread.
+/// </summary>
+public static class ApItemApplier
+{
+    public const string CustomDataKey = ApItemLedger.CustomDataKey;
+
+    private const int ReadTimeoutMs = 1500;
+    private const int CommitTimeoutMs = 2500;
+    private const int RetryMilliseconds = 1000;
+    private const int ReadFailureTimeoutMs = 15000;
+    private const int CommitFailureTimeoutMs = 15000;
+    private const string MirrorMissingReason =
+        "the game's client-custom-data mirror (DataBinding.DB.ClientCustomData) is unavailable; " +
+        "the item ledger cannot be saved safely";
+
+    private static readonly object Sync = new();
+
+    private static ApItemApplierState _state = ApItemApplierState.Idle;
+    private static ApItemLedger? _ledger;
+    private static string _loadToken = string.Empty;
+    private static string _lastError = string.Empty;
+    private static bool _loaded;
+    private static bool _loadAttempted;
+    private static bool _needsNewIdentity;
+    private static bool _identityValidated;
+    private static long _identityGeneration = -1;
+    private static bool _dirty;
+    private static bool _refreshNeeded;
+    private static bool _blocked;
+    private static bool _adoptionRequired;
+    private static bool _noticeShown;
+    private static long _nextCommitAt;
+    private static long _nextReadAt;
+    private static long _readFailedAt;
+    private static long _commitFailedAt;
+    private static string _mirrorState = "unknown";
+    private static int _lastReplaySkipCursor = -1;
+    private static int _lastStreamCount;
+    private static int _appliedThisSession;
+    private static int _unmappedThisSession;
+    private static bool _tickQueued;
+    private static bool _replayGate;
+
+    public static ApItemApplierState State => _state;
+    public static bool RequiresAdoption => _adoptionRequired;
+    public static bool IsBlocked => _blocked;
+    public static string LastError => _lastError;
+    public static int AppliedThisSession => _appliedThisSession;
+
+    /// <summary>Unity main-thread pump; called once per frame by <see cref="ApRuntimeHost"/>.</summary>
+    public static void Tick()
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(Tick);
+            return;
+        }
+
+        try
+        {
+            TickCore();
+        }
+        catch (Exception exception)
+        {
+            _lastError = $"item applier failed: {exception.GetType().Name}: {exception.Message}";
+            ApLog.Exception("Items", "item applier tick failed", exception);
+        }
+    }
+
+    /// <summary>Drops all process state (plugin unload / client restart).</summary>
+    public static void Reset()
+    {
+        lock (Sync)
+        {
+            _state = ApItemApplierState.Idle;
+            _ledger = null;
+            _loadToken = string.Empty;
+            _lastError = string.Empty;
+            _loaded = false;
+            _loadAttempted = false;
+            _needsNewIdentity = false;
+            _identityValidated = false;
+            _identityGeneration = -1;
+            _dirty = false;
+            _refreshNeeded = false;
+            _blocked = false;
+            _adoptionRequired = false;
+            _noticeShown = false;
+            _nextCommitAt = 0;
+            _nextReadAt = 0;
+            _readFailedAt = 0;
+            _commitFailedAt = 0;
+            _mirrorState = "unknown";
+            _lastReplaySkipCursor = -1;
+            _lastStreamCount = 0;
+            _appliedThisSession = 0;
+            _unmappedThisSession = 0;
+            _tickQueued = false;
+            _replayGate = false;
+        }
+    }
+
+    public static void Shutdown() => Reset();
+
+    /// <summary>Called by the client when a new <c>ReceivedItems</c> batch was copied.</summary>
+    public static void NotifyItemsAvailable()
+    {
+        // Queue the hint instead of applying synchronously: on the first connect the
+        // client is still finishing OnConnectSuccess (identity/drift) when the replay
+        // arrives. Coalesce a burst (a full replay can be hundreds of packets) into
+        // one extra tick; the normal per-frame Tick is the fallback.
+        if (_tickQueued)
+            return;
+
+        _tickQueued = true;
+        ApRuntimeHost.Post(() =>
+        {
+            _tickQueued = false;
+            Tick();
+        });
+    }
+
+    public static string Describe()
+    {
+        var stream = ApClient.Current?.ItemStream;
+        var count = stream?.Count ?? _lastStreamCount;
+        var ledger = _ledger;
+        var cursor = ledger?.LastAppliedIndex ?? 0;
+        var sets = ledger == null
+            ? "none"
+            : $"c{ledger.Characters.Count} p{ledger.PotentialLines.Count} " +
+              $"x{ledger.MindCrystals.Count} z{ledger.ZoneAccess.Count} " +
+              $"m{ledger.MindUpgradeCopies} t{ledger.PendingTraps.Count}/{ledger.ActiveTraps.Count} " +
+              $"f{ledger.BufferedFillers.Count} u{ledger.UnmappedItems.Count}";
+
+        return $"state={_state} cursor={cursor}/{count} applied={_appliedThisSession} " +
+               $"unmapped={_unmappedThisSession} sets={sets} dirty={_dirty} " +
+               $"mirror={_mirrorState} adopted={ledger?.Adopted ?? false} " +
+               $"error={(_lastError.Length == 0 ? "none" : _lastError)}";
+    }
+
+    /// <summary>Filler summary for the F1 panel (#80 consumes the buffer later).</summary>
+    public static string FillerSummary()
+    {
+        var ledger = _ledger;
+        if (ledger == null)
+            return string.Empty;
+
+        return $"EP {ledger.FillerBalances.ExchangePoints} | Repair {ledger.FillerBalances.RepairKits}";
+    }
+
+    // ---------------------------------------------------------------- scheduler
+
+    private static void TickCore()
+    {
+        if (!ApJsBridge.IsReady)
+            return;
+
+        if (!GameGate.IsSaveLoaded)
+        {
+            if (_loaded)
+                ResetForUnload();
+            return;
+        }
+
+        var token = $"{GameGate.SaveSlot}|{GameGate.IsNewSave}";
+        if (!_loaded || !string.Equals(token, _loadToken, StringComparison.Ordinal))
+            ResetForLoad(token);
+
+        if (_ledger == null)
+        {
+            TryLoadLedgerOnce();
+            if (_ledger == null)
+                return;
+        }
+
+        if (_blocked || _adoptionRequired)
+            return;
+
+        var client = ApClient.Current;
+        if (client == null)
+        {
+            _state = ApItemApplierState.WaitingForClient;
+            return;
+        }
+
+        var session = client.Session;
+        if (!session.IsConnected || session.SlotDataModel == null)
+        {
+            _state = ApItemApplierState.WaitingForClient;
+            return;
+        }
+
+        if (!_identityValidated || _identityGeneration != session.Generation)
+        {
+            if (!ValidateIdentity(session))
+                return;
+
+            _identityGeneration = session.Generation;
+        }
+
+        // The namespace/JS/save gate is the same one every other feature uses. It is
+        // deliberately after the ledger/identity read so a blocked save can still show
+        // its error instead of silently doing nothing.
+        if (!GameGate.IsSafeForApState)
+        {
+            _state = ApItemApplierState.WaitingForSave;
+            return;
+        }
+
+        // A reconnecting client resets the in-memory stream before the index-0 replay
+        // arrives. Do not mistake that empty view for a shorter server stream. A slow
+        // replay is a warning, never a permanent block: only a ready stream that is
+        // actually shorter than the cursor may block (ApItemApplyEngine).
+        if (_ledger.LastAppliedIndex > 0 && !client.ItemStreamReady)
+        {
+            var connectedAt = session.ConnectedAt;
+            if (connectedAt.HasValue
+                && (DateTimeOffset.UtcNow - connectedAt.Value).TotalSeconds >= 10)
+            {
+                ApLog.RateLimited(
+                    "items-stream-wait",
+                    TimeSpan.FromSeconds(30),
+                    "Items",
+                    "waiting for the server item replay; the saved cursor is not validated yet");
+            }
+
+            _state = ApItemApplierState.WaitingForStream;
+            return;
+        }
+
+        _state = ApItemApplierState.Ready;
+        ApplyToStream(client.ItemStream, session.SlotDataModel!);
+        CommitIfDirty();
+    }
+
+    private static void ResetForLoad(string token)
+    {
+        _loaded = true;
+        _loadToken = token;
+        _loadAttempted = false;
+        _ledger = null;
+        _needsNewIdentity = false;
+        _identityValidated = false;
+        _identityGeneration = -1;
+        _dirty = false;
+        _refreshNeeded = false;
+        _blocked = false;
+        _adoptionRequired = false;
+        _noticeShown = false;
+        _lastError = string.Empty;
+        _nextCommitAt = 0;
+        _nextReadAt = 0;
+        _readFailedAt = 0;
+        _commitFailedAt = 0;
+        _mirrorState = "unknown";
+        _lastReplaySkipCursor = -1;
+        _lastStreamCount = 0;
+        _appliedThisSession = 0;
+        _unmappedThisSession = 0;
+        _replayGate = false;
+        _state = ApItemApplierState.WaitingForLedger;
+        ApUiEvents.SetReplay(false);
+    }
+
+    private static void ResetForUnload()
+    {
+        _loaded = false;
+        _loadToken = string.Empty;
+        _loadAttempted = false;
+        _ledger = null;
+        _needsNewIdentity = false;
+        _identityValidated = false;
+        _identityGeneration = -1;
+        _dirty = false;
+        _refreshNeeded = false;
+        _blocked = false;
+        _adoptionRequired = false;
+        _noticeShown = false;
+        _lastError = string.Empty;
+        _readFailedAt = 0;
+        _commitFailedAt = 0;
+        _mirrorState = "unknown";
+        _lastReplaySkipCursor = -1;
+        _lastStreamCount = 0;
+        _replayGate = false;
+        _state = ApItemApplierState.Idle;
+        ApUiEvents.SetReplay(false);
+        ApUiEvents.SetFillerBuffer(string.Empty);
+    }
+
+    private static void TryLoadLedgerOnce()
+    {
+        var now = Environment.TickCount64;
+        if (_loadAttempted && now < _nextReadAt)
+            return;
+
+        _loadAttempted = true;
+        _nextReadAt = now + RetryMilliseconds;
+
+        var payloads = ApJsBridge.RequestAll("items.ledger.read", null, ReadTimeoutMs);
+        var read = ApLedgerReadResult.Parse(payloads);
+        _mirrorState = read.Mirror;
+
+        switch (read.Status)
+        {
+            case ApLedgerReadStatus.Corrupt:
+                Block($"the saved item ledger is corrupted: {read.Error}");
+                return;
+
+            case ApLedgerReadStatus.Retry:
+                if (read.Mirror == "missing")
+                {
+                    Block(MirrorMissingReason);
+                    return;
+                }
+
+                if (_readFailedAt == 0)
+                    _readFailedAt = now;
+
+                ApLog.RateLimited(
+                    "items-ledger-read",
+                    TimeSpan.FromSeconds(10),
+                    "Items",
+                    $"ledger read failed: {read.Error}");
+
+                if (now - _readFailedAt >= ReadFailureTimeoutMs)
+                {
+                    Block($"the item ledger could not be read: {read.Error}");
+                    return;
+                }
+
+                _state = ApItemApplierState.WaitingForLedger;
+                return;
+
+            case ApLedgerReadStatus.Found:
+                _readFailedAt = 0;
+                if (read.Mirror == "missing")
+                {
+                    Block(MirrorMissingReason);
+                    return;
+                }
+
+                _ledger = read.Ledger;
+                _state = ApItemApplierState.WaitingForClient;
+                ApLog.Info("Items", $"ledger read {_ledger!.Describe()} mirror={_mirrorState}");
+                return;
+
+            case ApLedgerReadStatus.Missing:
+                _readFailedAt = 0;
+                if (read.Mirror == "missing")
+                {
+                    Block(MirrorMissingReason);
+                    return;
+                }
+
+                ApplyStartPolicy();
+                return;
+
+            default:
+                Block($"unknown ledger read status {read.Status}");
+                return;
+        }
+    }
+
+    private static void ApplyStartPolicy()
+    {
+        var action = ApLedgerStartPolicy.Decide(
+            ledgerFound: false,
+            isNewSave: GameGate.IsNewSave,
+            lateInstall: ApJsBridge.LateInstall,
+            namespaceState: MapNamespaceState(ApSaveIsolation.State));
+
+        switch (action)
+        {
+            case ApLedgerStartAction.NewSave:
+                _ledger = new ApItemLedger
+                {
+                    SchemaVersion = ApItemLedger.CurrentSchemaVersion,
+                    LastAppliedIndex = 0,
+                    AppliedHash = ApItemHash.EmptyHashText
+                };
+                _needsNewIdentity = true;
+                _state = ApItemApplierState.WaitingForClient;
+                ApLog.Info(
+                    "Items",
+                    "new save: no ledger yet; the full stream will be applied after login");
+                return;
+
+            case ApLedgerStartAction.Adoption:
+                _adoptionRequired = true;
+                _state = ApItemApplierState.AdoptionRequired;
+                ApLog.Warn(
+                    "Items",
+                    "existing save without an item ledger; adoption (#90) is required, " +
+                    "the stream is not replayed");
+                NotifyAdoptionRequired();
+                return;
+
+            case ApLedgerStartAction.Block:
+                Block(
+                    $"the AP save namespace is {ApSaveIsolation.State}; " +
+                    "the item ledger will not be created");
+                return;
+
+            case ApLedgerStartAction.Wait:
+                _state = ApItemApplierState.WaitingForLedger;
+                ApLog.RateLimited(
+                    "items-ledger-start-wait",
+                    TimeSpan.FromSeconds(10),
+                    "Items",
+                    $"waiting for the AP save namespace (state={ApSaveIsolation.State})");
+                return;
+
+            default:
+                Block($"the ledger start policy returned an unexpected action {action}");
+                return;
+        }
+    }
+
+    private static ApLedgerNamespaceState MapNamespaceState(ApSaveState state)
+        => state switch
+        {
+            ApSaveState.Ready => ApLedgerNamespaceState.Ready,
+            ApSaveState.Foreign => ApLedgerNamespaceState.Foreign,
+            ApSaveState.Blocked => ApLedgerNamespaceState.Blocked,
+            ApSaveState.Pending => ApLedgerNamespaceState.Pending,
+            _ => ApLedgerNamespaceState.Disabled
+        };
+
+    private static bool ValidateIdentity(ISessionInfo session)
+    {
+        var ledger = _ledger;
+        if (ledger == null)
+            return false;
+
+        var slot = session.SlotDataModel;
+        var current = new ApItemLedgerIdentity(
+            session.Seed,
+            session.Team,
+            session.Slot,
+            session.SlotName,
+            slot?.StartingCharacter ?? 0);
+
+        if (_needsNewIdentity)
+        {
+            if (!ledger.TryFillIdentity(current))
+            {
+                Block("the new save ledger identity could not be initialized");
+                return false;
+            }
+
+            _needsNewIdentity = false;
+            _identityValidated = true;
+            _dirty = true;
+            ApLog.Info("Items", $"ledger identity created {current}");
+            return true;
+        }
+
+        if (!ledger.TryValidateIdentity(current, out var reason))
+        {
+            Block(reason);
+            return false;
+        }
+
+        _identityValidated = true;
+        return true;
+    }
+
+    // ---------------------------------------------------------------- apply
+
+    private static void ApplyToStream(ApItemStream? stream, ApSlotData slotData)
+    {
+        if (stream == null || _ledger == null)
+            return;
+
+        var ledger = _ledger;
+        _lastStreamCount = stream.Count;
+        var cursorBefore = ledger.LastAppliedIndex;
+
+        // A new save (or a brand-new ledger) starts at cursor 0, so this whole batch
+        // is the server's replay. Keep the UI replay gate closed until the current
+        // frame's event drain has seen the batch; a reconnect with a non-zero cursor
+        // applies only genuinely new tail items and keeps toasts.
+        if (cursorBefore == 0 && stream.Count > 0 && !_replayGate)
+        {
+            _replayGate = true;
+            ApUiEvents.SetReplay(true);
+            ApRuntimeHost.Post(() =>
+            {
+                _replayGate = false;
+                ApUiEvents.SetReplay(false);
+            });
+        }
+
+        var outcome = ApItemApplyEngine.Apply(
+            ledger,
+            stream,
+            slotData,
+            ApItemHandlers.Resolve,
+            ResolveItemName,
+            (index, item, key, handler) => ApLog.Info(
+                "Items",
+                $"applied index={index} item={item.ItemId} key={key.Key} " +
+                $"family={key.Family} handler={handler.Name}"));
+
+        _appliedThisSession += outcome.AppliedCount;
+        _dirty |= outcome.Changed;
+        _refreshNeeded |= outcome.Refresh;
+
+        switch (outcome.Kind)
+        {
+            case ApItemApplyOutcomeKind.BlockedAhead:
+                ApLog.Error("Items", $"BLOCK_AHEAD {outcome.Error}");
+                Block(outcome.Error);
+                break;
+
+            case ApItemApplyOutcomeKind.BlockedHash:
+                ApLog.Error("Items", $"BLOCK_HASH {outcome.Error}");
+                Block(outcome.Error);
+                break;
+
+            case ApItemApplyOutcomeKind.StoppedReject:
+                ApLog.Error("Items", $"BLOCK_REJECT {outcome.Error}");
+                Block(outcome.Error);
+                break;
+
+            case ApItemApplyOutcomeKind.StoppedUnmapped:
+                _lastError = outcome.Error;
+                if (outcome.UnmappedRecorded)
+                {
+                    _unmappedThisSession++;
+                    ApLog.Error("Items", outcome.Error);
+                }
+
+                break;
+
+            case ApItemApplyOutcomeKind.StoppedRetry:
+                _lastError = outcome.Error;
+                ApLog.RateLimited(
+                    $"items-retry:{outcome.StopItemId?.ToString() ?? "unknown"}",
+                    TimeSpan.FromSeconds(5),
+                    "Items",
+                    $"item {outcome.StopItemId?.ToString() ?? "unknown"} at index " +
+                    $"{outcome.StopIndex?.ToString() ?? "?"} will retry: {outcome.Error}");
+                break;
+
+            case ApItemApplyOutcomeKind.UpToDate:
+                if (outcome.Cursor > 0 && _lastReplaySkipCursor != outcome.Cursor)
+                {
+                    _lastReplaySkipCursor = outcome.Cursor;
+                    ApLog.Info("Items", $"replay skipped cursor={outcome.Cursor}/{stream.Count}");
+                }
+
+                _lastError = string.Empty;
+                break;
+
+            case ApItemApplyOutcomeKind.Applied:
+                _lastError = string.Empty;
+                break;
+        }
+
+        UpdateFillerSummary();
+    }
+
+    // ---------------------------------------------------------------- commit
+
+    private static void CommitIfDirty()
+    {
+        if (!_dirty || _ledger == null)
+            return;
+
+        var now = Environment.TickCount64;
+        if (now < _nextCommitAt)
+            return;
+
+        var ledger = _ledger;
+        var refresh = _refreshNeeded;
+        if (!TryCommitToJs(ledger, refresh, out var detail, out var env))
+        {
+            _nextCommitAt = now + RetryMilliseconds;
+            if (_commitFailedAt == 0)
+                _commitFailedAt = now;
+
+            ApLog.RateLimited(
+                "items-ledger-commit",
+                TimeSpan.FromSeconds(10),
+                "Items",
+                $"ledger commit deferred: {detail}");
+
+            if (now - _commitFailedAt >= CommitFailureTimeoutMs)
+                Block($"the item ledger could not be saved: {detail}");
+
+            return;
+        }
+
+        _commitFailedAt = 0;
+        _dirty = false;
+        _refreshNeeded = false;
+        _nextCommitAt = 0;
+        UpdateSidecarMirror(ledger);
+        UpdateFillerSummary();
+
+        ApLog.Info(
+            "Items",
+            $"ledger saved cursor={ledger.LastAppliedIndex} hash={ledger.AppliedHash} " +
+            $"mirror={_mirrorState} env={env} refresh={refresh} {ledger.Describe()}");
+    }
+
+    private static void UpdateFillerSummary()
+    {
+        var ledger = _ledger;
+        if (ledger == null)
+        {
+            ApUiEvents.SetFillerBuffer(string.Empty);
+            return;
+        }
+
+        ApUiEvents.SetFillerBuffer(
+            ledger.FillerBalances.ExchangePoints,
+            ledger.FillerBalances.RepairKits);
+    }
+
+    private static void UpdateSidecarMirror(ApItemLedger ledger)
+    {
+        if (ApSaveIsolation.State != ApSaveState.Ready)
+            return;
+
+        ApSaveIsolation.RecordLedgerMirror(
+            GameGate.SaveSlot,
+            ledger.LastAppliedIndex,
+            ledger.AppliedHash,
+            ledger.Adopted);
+    }
+
+    // ---------------------------------------------------------------- JS bridge
+
+    private static bool TryCommitToJs(
+        ApItemLedger ledger,
+        bool refresh,
+        out string detail,
+        out int env)
+    {
+        detail = string.Empty;
+        env = -1;
+        var args =
+            "{\"ledger\":" + ledger.Serialize() +
+            ",\"refresh\":" + (refresh ? "true" : "false") + "}";
+
+        var accepted = ApJsBridge.TryRequestAny(
+            "items.commit",
+            args,
+            payload => IsCommitSuccess(payload, out _),
+            out var raw,
+            out env,
+            CommitTimeoutMs);
+
+        if (!accepted)
+        {
+            detail = !string.IsNullOrEmpty(raw) && !IsCommitSuccess(raw, out var reason)
+                ? reason
+                : "the JS ledger writer did not answer";
+            return false;
+        }
+
+        if (!IsCommitSuccess(raw, out detail))
+            return false;
+
+        return true;
+    }
+
+    private static bool IsCommitSuccess(string? raw, out string detail)
+    {
+        detail = string.Empty;
+        if (string.IsNullOrEmpty(raw))
+        {
+            detail = "the JS ledger writer did not answer";
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("ok", out var ok)
+                || ok.ValueKind != JsonValueKind.True)
+            {
+                detail = GetString(root, "reason")
+                         ?? GetString(root, "error")
+                         ?? "the JS ledger writer returned ok=false";
+                return false;
+            }
+
+            var mirror = GetString(root, "mirror");
+            if (!string.Equals(mirror, "ok", StringComparison.Ordinal))
+            {
+                detail =
+                    "the JS ledger writer did not confirm the client-custom-data mirror " +
+                    $"(mirror={mirror ?? "missing"})";
+                return false;
+            }
+
+            return true;
+        }
+        catch (Exception exception)
+        {
+            detail = $"invalid ledger-commit JSON: {exception.GetType().Name}: {exception.Message}";
+            return false;
+        }
+    }
+
+    private static string? GetString(JsonElement element, string property)
+        => element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    // ---------------------------------------------------------------- errors/notices
+
+    private static void Block(string reason)
+    {
+        if (_blocked)
+            return;
+
+        _blocked = true;
+        _adoptionRequired = false;
+        _lastError = string.IsNullOrWhiteSpace(reason) ? "item ledger blocked" : reason;
+        _state = ApItemApplierState.Blocked;
+        ApLog.Error("Items", $"BLOCKED: {_lastError}");
+
+        if (!_noticeShown)
+        {
+            _noticeShown = true;
+            ApUiEvents.ShowFatalError(_lastError);
+        }
+
+        ApEventBus.Publish(
+            ApEventType.Error,
+            "items",
+            _lastError,
+            key: "item-ledger-block",
+            json: JsonSerializer.Serialize(new { fatal = true, reason = _lastError }));
+    }
+
+    private static void NotifyAdoptionRequired()
+    {
+        if (_noticeShown)
+            return;
+
+        _noticeShown = true;
+        ApEventBus.Publish(
+            ApEventType.Adopted,
+            "items",
+            "The save has no Archipelago item ledger; adoption is required.",
+            key: "item-ledger-adoption");
+    }
+
+    private static string? ResolveItemName(long itemId)
+    {
+        // #73 already records the display name for the drift banner. Reuse it instead
+        // of resolving the library item table from this main-thread path.
+        var known = ApDrift.GetUnmappedItems().FirstOrDefault(entry => entry.ItemId == itemId);
+        return known.ItemId == itemId ? known.Name : null;
+    }
+}
+
+/// <summary>Lifecycle state exposed to F1 and diagnostics.</summary>
+public enum ApItemApplierState
+{
+    Idle,
+    WaitingForLedger,
+    WaitingForClient,
+    WaitingForStream,
+    WaitingForSave,
+    Ready,
+    AdoptionRequired,
+    Blocked
+}

@@ -275,6 +275,18 @@ public static class ApUiEvents
         State.Touch();
     }
 
+    /// <summary>Filler totals from the save ledger; the buffer itself is consumed by #80.</summary>
+    public static void SetFillerBuffer(int exchangePoints, int repairKits)
+    {
+        var text = _strings?.Format(
+                       "panel.filler_value",
+                       ("ep", Math.Max(0, exchangePoints)),
+                       ("repair", Math.Max(0, repairKits)))
+                   ?? $"EP {exchangePoints} | Repair {repairKits}";
+
+        SetFillerBuffer(text);
+    }
+
     /// <summary>
     /// Applies one event. Safe to call from any thread: an off-thread call is queued
     /// to the Unity main thread, matching the #70 bus contract.
@@ -953,6 +965,11 @@ public static class ApUiEvents
 
                 if (!replay)
                 {
+                    ApLog.Info(
+                        "UI",
+                        $"item toast queued item='{ApUiTheme.Truncate(item, 80)}' index={index?.ToString() ?? "?"} " +
+                        $"player='{player}'");
+
                     var text = string.IsNullOrEmpty(player)
                         ? strings.Format("toast.item", ("item", Value(item)))
                         : strings.Format("toast.item_from", ("item", Value(item)), ("player", Value(player)));

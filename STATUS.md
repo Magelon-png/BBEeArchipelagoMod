@@ -1,10 +1,103 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #73 `slot_data` validation, DLC entitlement and drift handling IMPLEMENTED on top of #89: typed contract parser, strict id/key/version validation, main-thread `SdkManager` DLC gate with a blocking dialog and store-page action, connect-time location drift with an unknown-id guard, unmapped-item record for #74, and a checked-in real fixture with a pure MSTest suite (51 tests). Debug/Release 0 warnings / 0 errors. Runtime-validated against the real Docker rooms: the 4-pack room blocks with the native DLC dialog and the chip stays visible; the 3-pack room parses/binds (`slot_data accepted`, `DLC entitlement ok`, seed switch, `Connected`, drift/F1). The store-page action and F1-while-blocked are not explicitly exercised. Previous: #89 login screen; #72 AP client DONE; #88 UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 foundation DONE. Next #74 (item ledger)._
+_Last updated: 2026-11-26 — issue #74 item receipt ledger and applier core IMPLEMENTED and **runtime-validated** on top of #73: ordered packet-level `ApItemStream` with `index: 0` replace/append/gap→flagged `Sync`, save-resident `bbee_ap` schema v1 (identity, cursor + FNV-1a 64 prefix hash, desired-state sets/counters, one-shot trap/filler queues, unmapped repair queue, adopted), pure `ApItemApplyEngine` + start policy + ledger-read parser, main-thread scheduler with identity/hash/short-stream blocking, new-save full replay, existing-save adoption hand-off (#90), late-install fallback, DB-mirror hard-fail (`DataBinding.DB.ClientCustomData`), env-safe commit, corrupt-ledger blocking, one `ManualSave` per committed batch through JS, no-op `IItemHandler` per V1 family, and an `ap-session.json` diagnostic mirror. Real room `98140285677669190941`: new-save replay applied 3, relaunch replay applied 0, queued/live continuations applied exactly one, the F7 `U.SetClientData` clobber probe left the ledger readable at cursor 5, and a live item toast was confirmed. Also fixed the lobby blocking false positive (visible-window rule) and the native-toast inner-result/fallback path. Debug/Release 0 warnings / 0 errors; `dotnet test` = **112 passed, 0 failed**. Synthetic shorter/hash/gap/duplicate/corrupt/unknown cases remain pure-test coverage. Previous: #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime integration; #71 save isolation; #69 foundation. Next #75 (character firewall/starting character) consumes the ledger and `IItemHandler` seam._
 
 ## Now
 
-**Issue [#73](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/73) — `slot_data` contract, DLC entitlement and drift: IMPLEMENTED; unit-tested (2026-11-26).**
+**Issue [#74](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/74) — item receipt ledger and applier core: IMPLEMENTED; unit + runtime validated (2026-11-26).**
+
+- `Items/ApItemStream.cs`: `ApItemRecord` and the ordered in-memory stream. Wire rules are enforced
+  exactly: `index: 0` replaces the stream, `index == Count` appends, a larger index is a gap
+  (logged + `SyncPacket` + no apply), a smaller index is an overlap (matching overlap is ignored;
+  a changed overlap is a gap). The stream is never persisted; it is reset on every connection.
+  The FNV-1a 64 prefix hash is computed over `itemId|locationId|playerId|flags\n` and exposed as
+  `fnv1a64:…`.
+- `Items/ApItemKey.cs`: canonical `slot_data.item_ids` key parser for `Character`, `Potential`,
+  `MindUpgrade`, `MindCrystal`, `Trap`, `Filler` and `ZoneAccess`; invalid/retired keys never
+  reach a ledger mutation.
+- `Items/ApItemLedger.cs`: schema v1 in `ModelClientCustomData.customData["bbee_ap"]`.
+  Identity (`seed`, `team`, `slot`, `slotName`, `startingCharacter`), `lastAppliedIndex`,
+  `appliedHash`, desired-state sets (`characters`, `potentialLines`, `mindCrystals`, `zoneAccess`),
+  counters (`mindUpgradeCopies` 0..10, `fillerBalances`), one-shot queues (`pendingTraps`,
+  `activeTraps`, `bufferedFillers`), `unmappedItems`, `adopted`, `schemaVersion`, `updatedAt`.
+  The POC-era `schema` field is accepted as an alias; any other schema blocks. Desired-state
+  updates are idempotent and one-shot entries are keyed by stream index.
+- `Items/ApItemHandlers.cs`: `IItemHandler` (`Family`, `Apply(ApItemContext)` →
+  `Applied`/`Retry`/`Reject`, optional refresh) and an `ApNoOpItemHandler` for every V1 family.
+  #75–#80 replace one family at a time; a handler performs only the game mutation, never the
+  cursor or save.
+- `Items/ApItemApplyEngine.cs`, `ApLedgerStartPolicy.cs`, `ApLedgerReadResult.cs`: the cursor/hash
+  gate, the ordered tail walk, the new-save/adoption/block/wait decision and the
+  missing/found/corrupt/retry/mirror parser are pure and unit-tested. `ApItemApplier` is now the
+  scheduler: it reads the ledger, applies the start policy, calls the engine, maps the outcome to
+  UI/dirty/block state, and commits once.
+- `Items/ApItemApplier.cs`: main-thread scheduler. It gates on `TsDataSaveManager.loaded`, reads
+  the ledger once per save, fills identity on a new save, treats an existing save without a
+  ledger / a late JS install / a foreign namespace as `AdoptionRequired` (never replay), and
+  validates identity before touching an item. Unknown id/key records once in `unmappedItems` and
+  stops before the item (issue #74 acceptance); a handler `Retry` or exception leaves the cursor
+  before the item; a shorter stream logs `BLOCK_AHEAD`, a changed hash logs `BLOCK_HASH`; a
+  corrupt ledger or a missing DB mirror blocks. A replay at the cursor logs
+  `replay skipped cursor=N/N` and applies zero. The filler F1 row shows ledger totals.
+- `ApClient/ApClient.cs` / `IApClient.cs`: the existing packet subscription feeds `ApItemStream`
+  and publishes only the new tail; a gap requests `SyncPacket` and sets the replay flag so the
+  Sync answer does not toast; `ItemStreamReady` prevents a reconnect from interpreting its empty
+  pre-replay stream as a shorter server stream. The stream is reset with the session.
+- `js/bbee_runtime.js` v4: `items.ledger.read` (`ServerModel.LoadCustomData`, `HasCustomData`
+  missing/corrupt classification, `mirror` state) and `items.commit`
+  (`ServerModel.SaveCustomData` + `DataBinding.DB.ClientCustomData.Value =
+  ModelClientCustomData.Instance.Copy()` + optional refresh hooks + one
+  `TsDataSaveManager.Instance.ManualSave()`). The DB mirror is resolved through the named
+  `DataBinding.DB` export; a missing mirror hard-fails the commit. The commit is sent to the game
+  JS environment through `ApJsBridge.TryRequestAny`; it refuses while `_isSaving` and C# defers and
+  retries. `bbee.ap.registerItemRefresh(fn)` is the post-batch `RC.UpdateChanges`/DB seam #75/#80.
+  The header `@version` is 4.
+- `Saves/ApSessionSidecar.cs` / `ApSaveIsolation.cs`: optional per-slot diagnostic mirror
+  (`lastAppliedMirror`, `lastAppliedHash`, `ledgerAdopted`). It is written only after a committed
+  batch and is never read as authority.
+- `Items/ApClobberProbe.cs`: diagnostics-only F7 probe (`Diagnostics/ClobberProbe`). It writes
+  `isPlotDropAfterFinal` through the real `U.SetClientData` whole-object path and calls
+  `ManualSave`, so the POC A mirror/clobber check is deterministic without hunting for the
+  game setting (the natural plot-drop toggle is hidden until `finalBossPass`).
+- `UI/ApUiBlocking.cs`: blocking windows now require a visible window (`activeInHierarchy`,
+  `Inited`, not `Recycling`, not faded); `MessageTipWithAudio` and a bare `LockFlag.Dialog` no
+  longer hide the chip/F1. Runtime: the lobby logs `blocking=False reason=none`, the chip is
+  visible and F1 opens. A stale `DialogBox` acquired by the story/lobby flow was the cause.
+- `UI/ApUiBridge.cs` / `UI/ApUiHost.cs` / `UI/ApUiEvents.cs`: the toast path parses the inner
+  `ui.toast` result; a native failure falls back to the overlay instead of being treated as
+  success. `item toast queued` / `native toast queued` / `native toast rejected` /
+  `toast fallback` are logged. A live item toast was confirmed visible.
+- Diagnostics: `ApDiagnostics` logs `ledger=state=… cursor=…/… applied=… unmapped=… sets=…
+  dirty=… mirror=… adopted=… error=…`; `Data/ui_strings.json` v5 adds the filler value string.
+- Tests: the pure MSTest project compiles `ApItemKey`, `ApItemLedger`, `ApItemStream`,
+  `ApItemHandlers`, `ApItemApplyEngine`, `ApLedgerReadResult` and `ApLedgerStartPolicy`. It covers
+  replace/append/gap/duplicate/extended overlap, hash stability and position sensitivity, every
+  key family and invalid suffix, schema/legacy/newer schema, identity mismatch and fill, cursor
+  clamp, mind cap, unmapped dedupe, desired-state idempotence and queue keying, read
+  missing/found/corrupt/multi-env/mirror, start-policy matrix, retry/reject/unmapped stops, and the
+  **POC A phase 1/2 simulation** (replay zero, continuation one, gap/duplicate zero, shorter/hash
+  block). `dotnet test` = **112 passed, 0 failed**.
+- Reference: [`docs/reference/74-item-ledger.md`](docs/reference/74-item-ledger.md).
+- **Runtime evidence (2026-11-26, room `98140285677669190941`, 3-pack, `BBEETest`):**
+  three items were pre-sent; the new save applied `index=0..2`, saved `cursor=3 mirror=ok`, and
+  logged `replay skipped 3/3`. A relaunch applied zero at cursor 3 and again at cursor 5. Queued
+  and live continuations applied exactly one each (cursor 4, 5, 6) with one `ledger saved` per
+  item. The F7 clobber probe logged `clobber probe ok`, and the relaunch read cursor 5 with
+  `mirror=ok`, `replay skipped 5/5` and no adoption. A live item logged
+  `item toast queued` + `native toast queued 'Item: Filler: Exchange Points from Server'` and the
+  user confirmed the toast. The lobby overlay logged `blocking=False reason=none`; chip and F1
+  worked.
+- **Remaining pure-test-only edge cases:** gap/duplicate, shorter stream, changed hash, corrupt
+  ledger and unknown item were not reproduced in a real room; `ApItemStream`,
+  `ApItemApplyEngine`, `ApLedgerReadResult` and the POC A simulation cover them. Crash
+  before/after save was not reproduced (very short window).
+- `js/bbee_runtime.js` passes `node --check` through the existing `node:22` Docker image
+  (no host Node install); `ui_strings.json` parses.
+- Next: #75 (character ownership firewall + starting-character grant) registers the `Character`
+  handler and the starting-character ledger identity; #76–#80 register the remaining families;
+  #90 consumes `AdoptionRequired` and the family readers.
+
+## Previously — issue [#73](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/73) — `slot_data` contract, DLC entitlement and drift: IMPLEMENTED; unit-tested (2026-11-26).
 
 - `ApClient/ApSlotData.cs`: `ApSlotDataContract` (schema 1, world 1.0.0, catalog 1),
   `ApWorldVersion` (semver; major must match, minor/patch warns with both versions),
@@ -26,8 +119,9 @@ _Last updated: 2026-11-26 — issue #73 `slot_data` validation, DLC entitlement 
   logged + banner-flagged; declared-but-unplaced ids are informational; unhandled
   counts are informational. `CheckLocations` refuses any id outside the validated map
   (legacy rooms without slot_data keep the #72 behaviour). Unknown items are recorded
-  once in `ApDrift` (`ItemId`, name, first index, count), the stream cursor advances,
-  and the `ItemReceived` event carries `itemKey`/`unmapped` for #74.
+  once in `ApDrift` (`ItemId`, name, first index, count) and the `ItemReceived` event
+  carries `itemKey`/`unmapped`; #74 stops the ledger cursor before the item and
+  records it in `bbee_ap.unmappedItems`.
 - `IApClient.Session` gained `SlotDataModel`. `ServerDeathLinkEnabled` now reads the
   typed value; the raw library values are Newtonsoft `JToken`s, so #89's
   `value is bool` path never enabled DeathLink. `death_link` is optional in the mod
@@ -89,8 +183,8 @@ _Last updated: 2026-11-26 — issue #73 `slot_data` validation, DLC entitlement 
   result, and F1 while blocked was not explicitly pressed (the chip stayed visible).
   The block decision, dialog rendering, happy path, seed switch, drift report and F1
   panel are confirmed.
-- Next: #74 (item ledger) consumes the typed maps + unmapped-item record; #75 uses
-  `IsActorEntitled` before granting a DLC character.
+- Next: #74 (item ledger) is delivered above and consumes the typed maps + unmapped-item
+  record; #75 uses `IsActorEntitled` before granting a DLC character.
 
 ## Previously — issue [#89](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/89) — Archipelago login screen and first-run auto-open: IMPLEMENTED; Test 1 runtime validated (2026-11-26).
 
