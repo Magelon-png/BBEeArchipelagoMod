@@ -1,10 +1,53 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #88 in-game UI and native messaging DONE (runtime validated on title, lobby and Breed run: overlay built, JS v2 bridge registered, F1/F10 registered, self-test toasts/dialogs, location toast with `ShowLocationToasts=true`, chip hides and dot remains in a run, resolution/scale/anchor reflow, closure recovery and chip restore). The chip showed `AP: blocked` only when `General/Seed` was unset; with `seed=test71` the namespace is Ready and the chip returns after dialogs. Fixes after the first pass: only critical dialogs are re-queued after a scene unload; the self-test stops while a dialog is open; the JS dialog path now acquires `Window/DialogBox`, polls `windowResult`, and C# also clears the active dialog if `FindWindow("DialogBox")` disappears after one second; private UI methods are hidden from IL2CPP. New `UI/` layer: `ApUiEvents` state/notice processor, `ApUiHost` pump, `ApUiOverlay` display-only canvas (status chip/dot + F1 panel), `ApUiStrings`, `ApUiBlocking`, `ApUiBridge` + `ApUiBridgeResult`, and a diagnostics-only `ApUiSelfTest`; `js/bbee_runtime.js` version 2 adds `ui.toast`/`ui.dialog`; `ui_strings.json` is the English message catalog. No AP client yet, so an armed/Ready save shows idle and real toasts arrive with #72. Previous: #70 runtime integration DONE (runtime validated); #71 save isolation DONE (runtime validated); #69 plugin foundation DONE. Next #72 (AP client facade), then #73+ watchers and #89 settings screen._
+_Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED on branch `feat/apworld-50-54-61-63` (AP 0.6.8: 145 tests / 6,245 subtests and 1,200/1,200 generations pass). The production `worlds/bbee/` package has the 241/360 static catalog, options/entitled set/starting character, region graph and rules, dynamic-N item pool, all 360 locations, `slot_data` v1 with strict validation, and a versioned `bbee.apworld` build/verify/CI artifact. Measured bands reproduce discovery 38 §5.7 (full goal p50 11 / p90 16 / max 22; sphere 1 = 3 in every seed). Previous: #88 UI DONE; #70/#71/#69 DONE; #72 AP client implemented (runtime pending) on `dev`._
 
 ## Now
 
-**Issue [#88](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/88) — in-game UI and native messaging: DONE (runtime validated on title, lobby and Breed run, 2026-11-26).**
+**Issues [#50](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/50)–[#54](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/54), [#63](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/63), [#61](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/61) — production AP world: DONE (tested against AP 0.6.8, 2026-11-26).**
+
+- `worlds/bbee/` is the production apworld: `world.py`, `options.py`, `data.py`,
+  `regions.py`, `items.py`, `locations.py`, `rules.py`, `slot_data.py`,
+  `version.py`, `archipelago.json`, `README.md`, `CHANGELOG.md` and `test/`.
+- **#50** — generated static catalog from the committed CSV: 241 item definitions,
+  360 locations, append-only ids, retired-id guard, unique names, template YAML and
+  the drift check (`tools/apworld/generate_world_data.py --check`).
+- **#51** — `dlc_owned`, `include_collab_characters`, `difficulty_model`,
+  `starting_character`, `trap_percentage`, DeathLink and the standard common options.
+  N=17/15/13; the starting actor is drawn from the entitled set (never an unowned DLC
+  actor) and precollected as a `code is None` event, never placed or `start_inventory`.
+- **#52** — six-zone chain per actor, shared `Zone 2..6 Access`, Master/Expert
+  proxies, ten mind bands, 42 crystal gates, tactics gate, shared bosses and the
+  3-distinct-clear completion rule. No `can_reach` in entrance rules; `58 + 6N`
+  regions (victory is the completion rule, not the empty victory region in §3.2).
+- **#53** — dynamic-N pool `(N−1) characters + 5 zone access + entitled potential
+  lines + 10 mind copies + 42 crystals + traps/filler = 14N − 122 + E`; item count
+  equals the location count (360/330/300 at N=17/15/13). Mind/crystals are
+  `progression | useful`.
+- **#54** — all 360 catalog locations assigned to exactly one region; excluded actors
+  leave no location or region; `Post First Run` / `Post Clear` are address-`None`
+  event locations.
+- **#63** — `slot_data` v1: `schema_version`, `world_version`, `catalog_version`,
+  `starting_character`, `characters` (N−1 placed), `dlc_characters`, `options`
+  (`accessibility`, `difficulty_model`, `include_collab_characters`, `dlc_owned`,
+  `trap_percentage`), complete/reversible `item_ids`/`location_ids`, name fallbacks,
+  `trap_items` and `zone_access_items`. Strict validator + UT restore; unknown items
+  are recorded mapping failures, unknown locations are caught at connect.
+- **#61** — `tools/apworld/build_apworld.py` emits a deterministic
+  `bbee.apworld` (top-level `bbee/`, `compatible_version: 7`, no assets/DLL/JS/CSV);
+  `verify_apworld.py` loads it in a clean AP 0.6.8 world folder; CI workflow builds,
+  tests, verifies and uploads the artifact.
+- Verification: `145 passed, 6,245 subtests`; `run_generation_tests.py --seeds 100`
+  = 1,200/1,200, sphere 1 exactly 3, zero unreachable locations/progression under
+  `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 11/16/17/22 (`full`)
+  and 11/15/17/21 (`minimal`). References:
+  [`docs/reference/50-54-apworld.md`](docs/reference/50-54-apworld.md),
+  [`docs/reference/63-slot-data.md`](docs/reference/63-slot-data.md),
+  [`docs/reference/61-apworld-packaging.md`](docs/reference/61-apworld-packaging.md).
+- Next: consume `slot_data`/id maps in the mod (#73/#74), run the real connect test,
+  and exercise UT regeneration against a generated seed.
+
+### Previously — issue [#88](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/88) — in-game UI and native messaging: DONE (runtime validated on title, lobby and Breed run, 2026-11-26).
 
 - `UI/ApUiEvents.cs`: one Unity-thread event processor and notice queue fed by the
   #70 `ApEventBus`. It owns the `ApUiState` snapshot (connection, seed/slot/team,

@@ -1,0 +1,194 @@
+"""slot_data schema, versioning and drift detection (issue #63)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import unittest
+
+from test.general import setup_multiworld
+from worlds.AutoWorld import call_all
+
+from worlds.bbee import data, slot_data, version
+from worlds.bbee.world import BbEeWorld
+
+from .bases import ALL_DLC, options_for
+
+
+def _build(seed: int, options: dict[str, object]) -> tuple[object, dict]:
+    multiworld = setup_multiworld(
+        BbEeWorld, steps=("generate_early",), seed=seed, options=options
+    )
+    world = multiworld.worlds[1]
+    return world, slot_data.build_slot_data(world)
+
+
+class SlotDataBuildTest(unittest.TestCase):
+    def test_every_config_publishes_every_field(self) -> None:
+        cases = (
+            (17, ALL_DLC),
+            (15, {"Hazama", "Bullet"}),
+            (13, set()),
+        )
+        for expected_n, owned in cases:
+            with self.subTest(n=expected_n):
+                world, payload = _build(3, options_for(dlc_owned=owned))
+                slot_data.validate_slot_data(payload)
+                self.assertEqual(len(world.entitled_actors), expected_n)
+                self.assertEqual(payload["schema_version"], version.SCHEMA_VERSION)
+                self.assertEqual(payload["world_version"], version.WORLD_VERSION)
+                self.assertEqual(payload["catalog_version"], version.CATALOG_VERSION)
+                self.assertEqual(payload["starting_character"], world.starting_actor)
+                self.assertEqual(payload["characters"], sorted(world.placed_characters))
+                self.assertNotIn(payload["starting_character"], payload["characters"])
+                self.assertEqual(
+                    payload["dlc_characters"],
+                    sorted(a for a in world.entitled_actors if a in data.DLC_ACTORS),
+                )
+                self.assertEqual(
+                    sorted([payload["starting_character"], *payload["characters"]]),
+                    sorted(world.entitled_actors),
+                )
+
+    def test_maps_are_complete_and_reversible(self) -> None:
+        _, payload = _build(1, options_for())
+        self.assertEqual(len(payload["item_ids"]), 241)
+        self.assertEqual(len(payload["location_ids"]), 360)
+        self.assertEqual(
+            set(payload["item_ids"].values()), {item.key for item in data.ITEM_DEFS}
+        )
+        self.assertEqual(
+            set(payload["location_ids"].values()),
+            {location.key for location in data.LOCATION_DEFS},
+        )
+        self.assertEqual(len(set(payload["item_ids"].values())), 241)
+        self.assertEqual(len(set(payload["location_ids"].values())), 360)
+        self.assertEqual(
+            payload["item_keys"],
+            {item.name: item.key for item in data.ITEM_DEFS},
+        )
+        self.assertEqual(
+            payload["location_keys"],
+            {location.name: location.key for location in data.LOCATION_DEFS},
+        )
+
+    def test_json_serializable(self) -> None:
+        _, payload = _build(1, options_for())
+        self.assertEqual(json.loads(json.dumps(payload)), payload)
+
+    def test_fresh_build_is_deterministic_for_seed_and_slot(self) -> None:
+        _, first = _build(9, options_for())
+        _, second = _build(9, options_for())
+        self.assertEqual(first, second)
+
+
+class SlotDataSchemaFailureTest(unittest.TestCase):
+    def setUp(self) -> None:
+        _, self.payload = _build(1, options_for())
+
+    def _assert_invalid(self, mutate) -> None:
+        broken = copy.deepcopy(self.payload)
+        mutate(broken)
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(broken)
+
+    def test_missing_field(self) -> None:
+        self._assert_invalid(lambda payload: payload.pop("starting_character"))
+
+    def test_extra_field(self) -> None:
+        self._assert_invalid(lambda payload: payload.__setitem__("unexpected", 1))
+
+    def test_mistyped_schema_version(self) -> None:
+        self._assert_invalid(lambda payload: payload.__setitem__("schema_version", "1"))
+
+    def test_incompatible_schema_version(self) -> None:
+        self._assert_invalid(lambda payload: payload.__setitem__("schema_version", 99))
+
+    def test_incompatible_world_version(self) -> None:
+        self._assert_invalid(lambda payload: payload.__setitem__("world_version", "0.0.0"))
+
+    def test_incompatible_catalog_version(self) -> None:
+        self._assert_invalid(lambda payload: payload.__setitem__("catalog_version", 0))
+
+    def test_missing_item_id(self) -> None:
+        self._assert_invalid(lambda payload: payload["item_ids"].pop("6200001"))
+
+    def test_changed_location_id(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["location_ids"].__setitem__("6300001", "bbee_wrong")
+        )
+
+    def test_wrong_accessibility(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["options"].__setitem__("accessibility", "all")
+        )
+
+    def test_wrong_difficulty_model(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["options"].__setitem__("difficulty_model", "max")
+        )
+
+    def test_unknown_dlc_tag(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["options"].__setitem__("dlc_owned", ["Unknown"])
+        )
+
+    def test_characters_contain_starting_character(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["characters"].append(payload["starting_character"])
+        )
+
+    def test_dlc_characters_mismatch(self) -> None:
+        self._assert_invalid(lambda payload: payload.__setitem__("dlc_characters", []))
+
+    def test_non_string_id_key(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload.__setitem__(
+                "item_ids",
+                {int(key): value for key, value in payload["item_ids"].items()},
+            )
+        )
+
+
+class SlotDataRestoreTest(unittest.TestCase):
+    def test_restore_reproduces_options_and_draw(self) -> None:
+        source_world, payload = _build(
+            23,
+            options_for(
+                dlc_owned={"Hazama", "Bullet"},
+                include_collab_characters=False,
+                difficulty_model="native_heat",
+                accessibility="minimal",
+                trap_percentage=10,
+            ),
+        )
+        multiworld = setup_multiworld(BbEeWorld, steps=(), seed=24, options=options_for())
+        multiworld.re_gen_passthrough = {data.GAME: payload}
+        call_all(multiworld, "generate_early")
+        world = multiworld.worlds[1]
+
+        self.assertEqual(world.starting_actor, source_world.starting_actor)
+        self.assertEqual(world.entitled_actors, source_world.entitled_actors)
+        self.assertEqual(world.placed_characters, source_world.placed_characters)
+        self.assertEqual(world.dlc_characters, source_world.dlc_characters)
+        self.assertEqual(world.options.accessibility.current_key, "minimal")
+        self.assertEqual(world.options.difficulty_model.current_key, "native_heat")
+        self.assertEqual(world.options.include_collab_characters.value, 0)
+        self.assertEqual(world.options.dlc_owned.value, {"Hazama", "Bullet"})
+        self.assertEqual(world.options.trap_percentage.value, 10)
+        self.assertEqual(world.options.starting_character.value, source_world.starting_actor)
+
+        self.assertEqual(slot_data.build_slot_data(world), payload)
+
+    def test_restore_rejects_a_version_mismatch(self) -> None:
+        _, payload = _build(1, options_for())
+        broken = copy.deepcopy(payload)
+        broken["world_version"] = "0.0.1"
+        multiworld = setup_multiworld(BbEeWorld, steps=(), seed=1, options=options_for())
+        world = multiworld.worlds[1]
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.restore_slot_data(world, broken)
+
+
+if __name__ == "__main__":
+    unittest.main()

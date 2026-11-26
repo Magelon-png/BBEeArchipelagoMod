@@ -1,0 +1,285 @@
+"""The ``slot_data`` contract shared by the world, the mod and Universal Tracker.
+
+``slot_data`` is the only wire contract between the generated seed and the game
+client.  It is deliberately built and validated in one place so a missing or
+mistyped field fails a test instead of a live session.
+
+Drift rules (discovery 23 §10, discovery 24 §9, discovery 37 §4):
+
+* ``schema_version`` is the ``slot_data`` shape version.
+* ``world_version`` is the apworld release; Universal Tracker regenerates with
+  the installed world and must refuse a different version.
+* ``catalog_version`` changes when ids/keys are appended or a game-table
+  rebalance changes the catalog.  Retired ids and keys are never reused.
+* ``item_ids`` / ``location_ids`` are numeric id -> canonical key maps.  They are
+  complete and reversible: the mod maps an incoming id through them and never
+  guesses a number.
+* ``item_keys`` / ``location_keys`` are the name fallbacks documented in
+  discovery 23 §10.1.
+* Unknown server items are recorded by the mod's ledger as unmapped items and
+  the cursor advances; unknown server locations are caught at connect with
+  ``server checked ∪ missing`` vs ``location_ids``.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from typing import Any
+
+from . import data, version
+
+OPTION_FIELDS = (
+    "accessibility",
+    "difficulty_model",
+    "include_collab_characters",
+    "dlc_owned",
+    "trap_percentage",
+)
+
+ACCESSIBILITY_KEYS = frozenset({"full", "minimal"})
+DIFFICULTY_MODEL_KEYS = frozenset({"native_heat", "forced_max"})
+
+REQUIRED_FIELDS = (
+    "schema_version",
+    "world_version",
+    "catalog_version",
+    "starting_character",
+    "characters",
+    "dlc_characters",
+    "options",
+    "item_ids",
+    "item_keys",
+    "location_ids",
+    "location_keys",
+    "trap_items",
+    "zone_access_items",
+)
+
+
+class SlotDataError(ValueError):
+    """The slot data is missing, mistyped or incompatible with this world."""
+
+
+def _expected_item_ids() -> dict[str, str]:
+    return {str(item.item_id): item.key for item in data.ITEM_DEFS}
+
+
+def _expected_item_keys() -> dict[str, str]:
+    return {item.name: item.key for item in data.ITEM_DEFS}
+
+
+def _expected_location_ids() -> dict[str, str]:
+    return {str(loc.location_id): loc.key for loc in data.LOCATION_DEFS}
+
+
+def _expected_location_keys() -> dict[str, str]:
+    return {loc.name: loc.key for loc in data.LOCATION_DEFS}
+
+
+def _expected_trap_items() -> dict[str, str]:
+    return {item.name: item.key for item in data.TRAP_ITEMS}
+
+
+def _expected_zone_access_items() -> dict[str, str]:
+    return {
+        str(zone): item.key
+        for zone, item in sorted(data.ZONE_ACCESS_ITEM_BY_ZONE.items())
+    }
+
+
+def build_slot_data(world: Any) -> dict[str, Any]:
+    """Build the complete, JSON-serializable slot data for one generated slot."""
+
+    options = world.options
+    return {
+        "schema_version": version.SCHEMA_VERSION,
+        "world_version": version.WORLD_VERSION,
+        "catalog_version": version.CATALOG_VERSION,
+        "starting_character": int(world.starting_actor),
+        "characters": sorted(int(actor) for actor in world.placed_characters),
+        "dlc_characters": sorted(int(actor) for actor in world.dlc_characters),
+        "options": {
+            "accessibility": options.accessibility.current_key,
+            "difficulty_model": options.difficulty_model.current_key,
+            "include_collab_characters": bool(options.include_collab_characters.value),
+            "dlc_owned": sorted(options.dlc_owned.value),
+            "trap_percentage": int(options.trap_percentage.value),
+        },
+        "item_ids": _expected_item_ids(),
+        "item_keys": _expected_item_keys(),
+        "location_ids": _expected_location_ids(),
+        "location_keys": _expected_location_keys(),
+        "trap_items": _expected_trap_items(),
+        "zone_access_items": _expected_zone_access_items(),
+    }
+
+
+def _require_exact_type(value: Any, expected: type, field: str) -> None:
+    # bool is an int subclass; slot_data must not silently accept True for 1.
+    if type(value) is not expected:
+        raise SlotDataError(f"{field}: expected {expected.__name__}, got {type(value).__name__}")
+
+
+def _require_keys(mapping: Any, required: tuple[str, ...] | frozenset[str], field: str) -> None:
+    if not isinstance(mapping, Mapping):
+        raise SlotDataError(f"{field}: expected an object, got {type(mapping).__name__}")
+    missing = sorted(set(required) - set(mapping))
+    if missing:
+        raise SlotDataError(f"{field}: missing {missing}")
+    extra = sorted(set(mapping) - set(required))
+    if extra:
+        raise SlotDataError(f"{field}: unexpected {extra}")
+
+
+def _require_int_list(value: Any, field: str) -> list[int]:
+    if not isinstance(value, list):
+        raise SlotDataError(f"{field}: expected a list, got {type(value).__name__}")
+    for entry in value:
+        if type(entry) is not int:
+            raise SlotDataError(f"{field}: expected integer entries, got {type(entry).__name__}")
+    if len(value) != len(set(value)):
+        raise SlotDataError(f"{field}: duplicate entries")
+    return value
+
+
+def _require_exact_map(value: Any, expected: dict[str, str], field: str) -> None:
+    if not isinstance(value, Mapping):
+        raise SlotDataError(f"{field}: expected an object, got {type(value).__name__}")
+    if dict(value) != expected:
+        missing = sorted(set(expected) - set(value))
+        extra = sorted(set(value) - set(expected))
+        changed = sorted(
+            key for key in set(expected) & set(value) if value[key] != expected[key]
+        )
+        raise SlotDataError(
+            f"{field}: map mismatch (missing={missing[:5]}, extra={extra[:5]}, changed={changed[:5]})"
+        )
+
+
+def validate_slot_data(slot_data: Any) -> None:
+    """Validate the complete contract and raise :class:`SlotDataError` on drift."""
+
+    if not isinstance(slot_data, Mapping):
+        raise SlotDataError(f"slot_data: expected an object, got {type(slot_data).__name__}")
+    _require_keys(slot_data, REQUIRED_FIELDS, "slot_data")
+
+    _require_exact_type(slot_data["schema_version"], int, "schema_version")
+    _require_exact_type(slot_data["catalog_version"], int, "catalog_version")
+    _require_exact_type(slot_data["world_version"], str, "world_version")
+
+    if slot_data["schema_version"] != version.SCHEMA_VERSION:
+        raise SlotDataError(
+            f"schema_version: expected {version.SCHEMA_VERSION}, got {slot_data['schema_version']}"
+        )
+    if slot_data["world_version"] != version.WORLD_VERSION:
+        raise SlotDataError(
+            f"world_version: expected {version.WORLD_VERSION!r}, got {slot_data['world_version']!r}"
+        )
+    if slot_data["catalog_version"] != version.CATALOG_VERSION:
+        raise SlotDataError(
+            f"catalog_version: expected {version.CATALOG_VERSION}, got {slot_data['catalog_version']}"
+        )
+
+    _require_exact_type(slot_data["starting_character"], int, "starting_character")
+    starting = slot_data["starting_character"]
+    if starting not in data.ACTOR_SET:
+        raise SlotDataError(f"starting_character: {starting} is not a known actor")
+
+    characters = _require_int_list(slot_data["characters"], "characters")
+    if starting in characters:
+        raise SlotDataError("characters: must not contain starting_character")
+    for actor in characters:
+        if actor not in data.ACTOR_SET:
+            raise SlotDataError(f"characters: {actor} is not a known actor")
+
+    dlc_characters = _require_int_list(slot_data["dlc_characters"], "dlc_characters")
+    for actor in dlc_characters:
+        if actor not in data.DLC_ACTORS:
+            raise SlotDataError(f"dlc_characters: {actor} is not a DLC actor")
+
+    options = slot_data["options"]
+    _require_keys(options, OPTION_FIELDS, "options")
+
+    accessibility = options["accessibility"]
+    _require_exact_type(accessibility, str, "options.accessibility")
+    if accessibility not in ACCESSIBILITY_KEYS:
+        raise SlotDataError(f"options.accessibility: unexpected {accessibility!r}")
+
+    difficulty = options["difficulty_model"]
+    _require_exact_type(difficulty, str, "options.difficulty_model")
+    if difficulty not in DIFFICULTY_MODEL_KEYS:
+        raise SlotDataError(f"options.difficulty_model: unexpected {difficulty!r}")
+
+    include_collab = options["include_collab_characters"]
+    _require_exact_type(include_collab, bool, "options.include_collab_characters")
+
+    dlc_owned = options["dlc_owned"]
+    if not isinstance(dlc_owned, list):
+        raise SlotDataError("options.dlc_owned: expected a list")
+    for tag in dlc_owned:
+        if not isinstance(tag, str):
+            raise SlotDataError("options.dlc_owned: expected string tags")
+        if tag not in data.DLC_TAGS:
+            raise SlotDataError(f"options.dlc_owned: unknown tag {tag!r}")
+    if len(dlc_owned) != len(set(dlc_owned)):
+        raise SlotDataError("options.dlc_owned: duplicate tags")
+
+    trap_percentage = options["trap_percentage"]
+    _require_exact_type(trap_percentage, int, "options.trap_percentage")
+    if not 0 <= trap_percentage <= 100:
+        raise SlotDataError("options.trap_percentage: expected 0..100")
+
+    entitled = data.entitled_actors(set(dlc_owned), include_collab)
+    if sorted([starting, *characters]) != entitled:
+        raise SlotDataError(
+            "characters/starting_character: do not match the entitled actor set "
+            f"({sorted([starting, *characters])} != {entitled})"
+        )
+
+    expected_dlc = sorted(actor for actor in entitled if actor in data.DLC_ACTORS)
+    if sorted(dlc_characters) != expected_dlc:
+        raise SlotDataError(
+            f"dlc_characters: expected {expected_dlc}, got {sorted(dlc_characters)}"
+        )
+
+    _require_exact_map(slot_data["item_ids"], _expected_item_ids(), "item_ids")
+    _require_exact_map(slot_data["item_keys"], _expected_item_keys(), "item_keys")
+    _require_exact_map(slot_data["location_ids"], _expected_location_ids(), "location_ids")
+    _require_exact_map(slot_data["location_keys"], _expected_location_keys(), "location_keys")
+    _require_exact_map(slot_data["trap_items"], _expected_trap_items(), "trap_items")
+    _require_exact_map(
+        slot_data["zone_access_items"], _expected_zone_access_items(), "zone_access_items"
+    )
+
+    # JSON is the only wire format.  This also rejects a non-string id key that
+    # slipped through a hand-built test fixture.
+    try:
+        round_trip = json.loads(json.dumps(slot_data))
+    except (TypeError, ValueError) as error:  # pragma: no cover - guard only
+        raise SlotDataError(f"slot_data is not JSON-serializable: {error}") from error
+    if round_trip != dict(slot_data):
+        raise SlotDataError("slot_data changes when serialized to JSON")
+
+
+def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
+    """Restore options and the per-slot draw from server slot data (UT path)."""
+
+    validate_slot_data(slot_data)
+
+    options = slot_data["options"]
+    world.options.accessibility.value = type(world.options.accessibility).options[
+        options["accessibility"]
+    ]
+    world.options.difficulty_model.value = type(world.options.difficulty_model).options[
+        options["difficulty_model"]
+    ]
+    world.options.include_collab_characters.value = int(options["include_collab_characters"])
+    world.options.dlc_owned.value = set(options["dlc_owned"])
+    world.options.trap_percentage.value = int(options["trap_percentage"])
+
+    world.starting_actor = int(slot_data["starting_character"])
+    world.options.starting_character.value = world.starting_actor
+    world.placed_characters = list(slot_data["characters"])
+    world.dlc_characters = list(slot_data["dlc_characters"])
+    world.entitled_actors = sorted([world.starting_actor, *world.placed_characters])

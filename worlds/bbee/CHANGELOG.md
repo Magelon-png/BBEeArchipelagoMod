@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.0.0 — 2026-11-26
+
+First production Archipelago world.
+
+* Static catalog: 241 item definitions, 360 locations, append-only numeric ids.
+* Options: `dlc_owned`, `include_collab_characters`, `difficulty_model`,
+  `starting_character`, `trap_percentage`, `death_link`, standard AP common options.
+* Per-slot starting character drawn from the entitled set and precollected as a
+  `code is None` event; never placed and never `start_inventory`.
+* Region graph: six-zone chain per entitled actor, shared zone access, Master/Expert
+  proxies, mind bands, crystal gates, tactics gate, shared bosses and the
+  3-distinct-clear completion rule.
+* Dynamic-N item pool: `14N − 122 + E` traps/filler; item count always equals the
+  location count.
+* `slot_data` schema v1 with complete/reversible id maps, version fields and a strict
+  validator; Universal Tracker regeneration from `slot_data`.
+* Packaging: `tools/apworld/build_apworld.py`, `verify_apworld.py`, CI artifact and
+  AP 0.6.8 validation.
