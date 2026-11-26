@@ -1,0 +1,574 @@
+// @version 1
+// bbee_runtime.js — Archipelago runtime for BlazBlue Entropy Effect.
+//
+// Installed once per Puerts environment by Runtime/ApJsBridge.cs. This file owns:
+//   * the per-env namespace and feature-module registry (bbee.ap.*),
+//   * the TsDataSaveManager.LoadData/UnloadData lifecycle wrappers,
+//   * the JSON request/response host used by C# (Eval<string>),
+//   * the individual-Breed run snapshot (BattleBreedRun.SilentInstance).
+//
+// No game override is embedded in C#. Feature modules (#72+) register themselves
+// through bbee.ap.register(name, installer) and never patch game code from C#.
+//
+// The C# wrapper evaluates this file inside:
+//   (function (require) { try { <this file> } catch (e) { ... } })(typeof require === "function" ? require : null)
+// so a top-level `return` is the install result consumed by ApJsBridge.
+
+"use strict";
+
+var RUNTIME_VERSION = "1";
+var SCHEMA_VERSION = "1";
+var MAX_OUTBOX = 256;
+var MAX_ERRORS = 25;
+
+if (typeof require !== "function") {
+    return JSON.stringify({ ok: false, reason: "no-require" });
+}
+
+var envId = typeof globalThis.__bbee_ap_env_id === "number" ? globalThis.__bbee_ap_env_id : -1;
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function tryRequire(name) {
+    try {
+        return require(name);
+    } catch (error) {
+        return null;
+    }
+}
+
+function unwrapDefault(module) {
+    return module && module.default ? module.default : module;
+}
+
+function errorText(error) {
+    try {
+        if (!error) {
+            return "unknown";
+        }
+        return String(error.stack || error.message || error);
+    } catch (ignored) {
+        return "unknown";
+    }
+}
+
+function asInt(value, fallback) {
+    return typeof value === "number" && isFinite(value) ? value | 0 : fallback;
+}
+
+// ---------------------------------------------------------------------------
+// Existing installation: reuse the same namespace so JS wrappers installed by an
+// earlier host keep a live target, and re-bind only the C# wake-up path.
+// ---------------------------------------------------------------------------
+
+var existing = globalThis.__bbee_ap;
+if (existing && existing.runtimeVersion === RUNTIME_VERSION && typeof existing.rebind === "function") {
+    try {
+        existing.rebind();
+        existing.notifyHost();
+        return existing.healthJson(true);
+    } catch (error) {
+        try {
+            console.warn("[AP-JS] reusing the existing runtime failed:", errorText(error));
+        } catch (ignored) {
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Runtime state
+// ---------------------------------------------------------------------------
+
+var runtime = {
+    runtimeVersion: RUNTIME_VERSION,
+    schemaVersion: SCHEMA_VERSION,
+    env: envId,
+    installedAt: Date.now(),
+    modules: Object.create(null),
+    moduleOrder: [],
+    outbox: [],
+    errors: [],
+    lifecycle: {
+        loaded: false,
+        isNew: null,
+        slot: "",
+        loads: 0,
+        unloads: 0,
+        lateInstall: false
+    }
+};
+
+var lifecycleWrapped = false;
+var bridge = null;
+var bridgeFailedAt = 0;
+var errorTimes = Object.create(null);
+
+globalThis.__bbee_ap = runtime;
+globalThis.bbee = globalThis.bbee || {};
+globalThis.bbee.ap = runtime;
+
+function recordError(where, error) {
+    var entry = {
+        where: String(where || "unknown"),
+        error: errorText(error),
+        at: Date.now()
+    };
+
+    runtime.errors.push(entry);
+    if (runtime.errors.length > MAX_ERRORS) {
+        runtime.errors.splice(0, runtime.errors.length - MAX_ERRORS);
+    }
+
+    // gate.snapshot runs once per second; an unavailable module must not flood the
+    // C# event bus and the log with the same failure.
+    var key = entry.where;
+    var now = Date.now();
+    var last = errorTimes[key] || 0;
+    if (now - last < 10000) {
+        return;
+    }
+    errorTimes[key] = now;
+
+    try {
+        console.error("[AP-JS] " + entry.where + ": " + entry.error);
+    } catch (ignored) {
+    }
+
+    runtime.push("Error", entry.where + ": " + entry.error, "js-error:" + entry.where, null);
+}
+
+function resolveBridge() {
+    if (bridge) {
+        return bridge;
+    }
+
+    var now = Date.now();
+    if (bridgeFailedAt && now - bridgeFailedAt < 5000) {
+        return null;
+    }
+
+    try {
+        var csharp = tryRequire("csharp");
+        var namespace = csharp && csharp.BbEeArchipelagoMod;
+        var type = namespace && namespace.Runtime && namespace.Runtime.ApJsBridgeResult;
+        if (type) {
+            bridge = type;
+            bridgeFailedAt = 0;
+            return bridge;
+        }
+    } catch (error) {
+        // The injected type may not be visible yet; the 1 Hz outbox drain covers it.
+    }
+
+    bridgeFailedAt = now;
+    return null;
+}
+
+runtime.push = function (type, message, key, json) {
+    var event = {
+        type: String(type || "Error"),
+        message: String(message || ""),
+        key: key ? String(key) : "",
+        json: json === undefined || json === null ? null : json
+    };
+
+    runtime.outbox.push(event);
+    if (runtime.outbox.length > MAX_OUTBOX) {
+        runtime.outbox.splice(0, runtime.outbox.length - MAX_OUTBOX);
+    }
+
+    runtime.notifyHost();
+};
+
+runtime.notifyHost = function () {
+    var target = resolveBridge();
+    if (!target || typeof target.Push !== "function") {
+        return false;
+    }
+
+    try {
+        target.Push("");
+        return true;
+    } catch (error) {
+        bridge = null;
+        bridgeFailedAt = Date.now();
+        return false;
+    }
+};
+
+function notifySaveState() {
+    var payload = JSON.stringify({
+        loaded: !!runtime.lifecycle.loaded,
+        isNew: runtime.lifecycle.isNew,
+        slot: runtime.lifecycle.slot,
+        loads: runtime.lifecycle.loads,
+        unloads: runtime.lifecycle.unloads
+    });
+
+    var target = resolveBridge();
+    if (target && typeof target.SaveState === "function") {
+        try {
+            target.SaveState(payload);
+            return;
+        } catch (error) {
+            bridge = null;
+            bridgeFailedAt = Date.now();
+        }
+    }
+
+    // Late fallback: the C# 1 Hz drain applies the same payload.
+    runtime.push(
+        runtime.lifecycle.loaded ? "SaveLoaded" : "SaveUnloaded",
+        "lifecycle fallback (C# bridge unavailable)",
+        "lifecycle",
+        payload);
+}
+
+runtime.reportRuntime = function () {
+    var target = resolveBridge();
+    if (!target || typeof target.Runtime !== "function") {
+        return false;
+    }
+
+    try {
+        target.Runtime(runtime.healthJson(false));
+        return true;
+    } catch (error) {
+        bridge = null;
+        bridgeFailedAt = Date.now();
+        return false;
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Feature module registry (#72+)
+// ---------------------------------------------------------------------------
+
+runtime.register = function (name, installer) {
+    if (!name) {
+        throw new Error("a module name is required");
+    }
+
+    if (runtime.modules[name]) {
+        return runtime.modules[name];
+    }
+
+    var module = {
+        name: String(name),
+        installed: false,
+        error: null,
+        api: null
+    };
+
+    runtime.modules[name] = module;
+    runtime.moduleOrder.push(module.name);
+
+    try {
+        if (typeof installer === "function") {
+            module.api = installer(runtime) || null;
+        }
+        module.installed = true;
+    } catch (error) {
+        module.error = errorText(error);
+        recordError("module:" + name, error);
+    }
+
+    return module;
+};
+
+runtime.hasModule = function (name) {
+    return !!runtime.modules[name] && runtime.modules[name].installed;
+};
+
+runtime.getModule = function (name) {
+    var module = runtime.modules[name];
+    return module && module.installed ? module.api : null;
+};
+
+// Keep a stable alias for feature files that prefer registerModule().
+runtime.registerModule = runtime.register;
+
+// ---------------------------------------------------------------------------
+// TsDataSaveManager lifecycle wrappers
+// ---------------------------------------------------------------------------
+
+function installLifecycleWrappers() {
+    var DSM = unwrapDefault(tryRequire("Manager/TsDataSaveManager"));
+    if (!DSM || !DSM.prototype) {
+        return false;
+    }
+
+    if (DSM.__bbeeWrappedVersion === RUNTIME_VERSION) {
+        lifecycleWrapped = true;
+        return true;
+    }
+
+    if (DSM.prototype.LoadData && DSM.prototype.LoadData.__bbeeWrapper === RUNTIME_VERSION) {
+        DSM.__bbeeWrappedVersion = RUNTIME_VERSION;
+        lifecycleWrapped = true;
+        return true;
+    }
+
+    var state = globalThis.__bbee_ap_wrappers = globalThis.__bbee_ap_wrappers || {};
+    state.originals = state.originals || {};
+
+    if (typeof state.originals.loadData !== "function" || state.originals.loadData.__bbeeWrapper) {
+        state.originals.loadData = DSM.prototype.LoadData;
+    }
+    if (typeof state.originals.unloadData !== "function" || state.originals.unloadData.__bbeeWrapper) {
+        state.originals.unloadData = DSM.prototype.UnloadData;
+    }
+
+    var wrappedLoadData = function () {
+        var isNew = null;
+        var slot = "";
+
+        try {
+            var strategy = unwrapDefault(tryRequire("Archive/ArchiveStrategy"));
+            var archiveEnv = unwrapDefault(tryRequire("Archive/ArchiveEnv"));
+            if (strategy && archiveEnv && typeof strategy.HasArchive === "function") {
+                isNew = !strategy.HasArchive(archiveEnv.ActiveSlot);
+                slot = String(archiveEnv.ActiveSlot);
+            }
+        } catch (error) {
+            recordError("load.isNew", error);
+        }
+
+        var result = state.originals.loadData.apply(this, arguments);
+
+        runtime.lifecycle.loaded = true;
+        runtime.lifecycle.isNew = isNew;
+        runtime.lifecycle.slot = slot;
+        runtime.lifecycle.loads += 1;
+        notifySaveState();
+
+        return result;
+    };
+    wrappedLoadData.__bbeeWrapper = RUNTIME_VERSION;
+
+    var wrappedUnloadData = function () {
+        var result = state.originals.unloadData.apply(this, arguments);
+
+        runtime.lifecycle.loaded = false;
+        runtime.lifecycle.isNew = null;
+        runtime.lifecycle.unloads += 1;
+        notifySaveState();
+
+        return result;
+    };
+    wrappedUnloadData.__bbeeWrapper = RUNTIME_VERSION;
+
+    DSM.prototype.LoadData = wrappedLoadData;
+    DSM.prototype.UnloadData = wrappedUnloadData;
+
+    DSM.__bbeeWrappedVersion = RUNTIME_VERSION;
+    lifecycleWrapped = true;
+    return true;
+}
+
+function detectLateInstall() {
+    try {
+        var DSM = unwrapDefault(tryRequire("Manager/TsDataSaveManager"));
+        if (DSM && DSM.loaded === true && runtime.lifecycle.loads === 0) {
+            runtime.lifecycle.loaded = true;
+            runtime.lifecycle.lateInstall = true;
+            runtime.push(
+                "Error",
+                "runtime installed after the save was loaded; the load event was missed",
+                "late-install",
+                null);
+        }
+    } catch (error) {
+        recordError("lateInstall", error);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Individual-Breed gate (JS scope)
+// ---------------------------------------------------------------------------
+
+function gateSnapshot() {
+    var snapshot = {
+        env: envId,
+        breedRun: false,
+        breedRunBase: false,
+        coopRun: false,
+        teamRun: false,
+        individual: false,
+        actorId: 0,
+        dungeonId: 0,
+        phaseIndex: -1,
+        phaseFinished: false,
+        modeId: -1
+    };
+
+    try {
+        var B = unwrapDefault(tryRequire("GamePlay/BattleBreedRun/BattleBreedRun"));
+        var Base = unwrapDefault(tryRequire("GamePlay/BattleBreedRun/BattleBreedRunBase"));
+        var Coop = unwrapDefault(tryRequire("GamePlay/BattleCoopBreedRun/BattleCoopBreedRun"));
+        var Team = unwrapDefault(tryRequire("GamePlay/BattleTeamBreedRun/BattleTeamBreedRun"));
+
+        var breedRun = B && B.SilentInstance ? B.SilentInstance : null;
+        var breedBase = Base && Base.SilentInstance ? Base.SilentInstance : null;
+        var coopRun = Coop && Coop.SilentInstance ? Coop.SilentInstance : null;
+        var teamRun = Team && Team.SilentInstance ? Team.SilentInstance : null;
+
+        snapshot.breedRun = !!breedRun;
+        snapshot.breedRunBase = !!breedBase;
+        snapshot.coopRun = !!coopRun;
+        snapshot.teamRun = !!teamRun;
+        snapshot.individual = !!breedRun && !coopRun && !teamRun;
+
+        var run = breedRun || breedBase || null;
+        if (run) {
+            snapshot.actorId = asInt(run.actorId, 0);
+            snapshot.dungeonId = asInt(run.dungeonId, 0);
+            snapshot.modeId = asInt(run.modeId, -1);
+
+            if (typeof run.currentPhase === "number") {
+                snapshot.phaseIndex = asInt(run.currentPhase, -1);
+            } else if (run.curPhaseInfo && typeof run.curPhaseInfo.phaseIndex === "number") {
+                snapshot.phaseIndex = asInt(run.curPhaseInfo.phaseIndex, -1);
+            }
+
+            snapshot.phaseFinished = !!(run.curPhaseInfo && run.curPhaseInfo.finished);
+        }
+    } catch (error) {
+        recordError("gate.snapshot", error);
+    }
+
+    return snapshot;
+}
+
+runtime.gateSnapshot = gateSnapshot;
+
+// ---------------------------------------------------------------------------
+// Host request/response
+// ---------------------------------------------------------------------------
+
+function invokeModule(args) {
+    var name = args && args.name;
+    var method = args && args.method;
+    var module = runtime.modules[name];
+    var api = module && module.api;
+
+    if (!api || typeof api[method] !== "function") {
+        throw new Error("module method not found: " + name + "." + method);
+    }
+
+    return api[method](args ? args.args : undefined);
+}
+
+function handle(requestJson) {
+    var id = 0;
+
+    try {
+        var request = JSON.parse(requestJson);
+        id = request && typeof request.id === "number" ? request.id : 0;
+        var method = String((request && request.method) || "");
+        var result;
+
+        switch (method) {
+            case "ping":
+                result = { pong: true, env: envId, version: RUNTIME_VERSION };
+                break;
+            case "health":
+                result = JSON.parse(runtime.healthJson(false));
+                break;
+            case "gate.snapshot":
+                result = gateSnapshot();
+                break;
+            case "lifecycle.state":
+                result = {
+                    loaded: !!runtime.lifecycle.loaded,
+                    isNew: runtime.lifecycle.isNew,
+                    slot: runtime.lifecycle.slot,
+                    loads: runtime.lifecycle.loads,
+                    unloads: runtime.lifecycle.unloads,
+                    lateInstall: runtime.lifecycle.lateInstall
+                };
+                break;
+            case "lifecycle.install":
+                result = {
+                    installed: installLifecycleWrappers(),
+                    lateInstall: !!runtime.lifecycle.lateInstall
+                };
+                break;
+            case "events.drain":
+                result = runtime.outbox.splice(0, runtime.outbox.length);
+                break;
+            case "modules.list":
+                result = runtime.moduleOrder.slice(0);
+                break;
+            case "module.invoke":
+                result = invokeModule(request.args || {});
+                break;
+            default:
+                return JSON.stringify({ id: id, ok: false, error: "unknown method: " + method });
+        }
+
+        return JSON.stringify({ id: id, ok: true, result: result });
+    } catch (error) {
+        return JSON.stringify({ id: id, ok: false, error: errorText(error) });
+    }
+}
+
+runtime.healthJson = function (already) {
+    return JSON.stringify({
+        ok: true,
+        already: !!already,
+        version: RUNTIME_VERSION,
+        schema: SCHEMA_VERSION,
+        env: envId,
+        modules: runtime.moduleOrder.length,
+        moduleNames: runtime.moduleOrder.slice(0),
+        wrappers: lifecycleWrapped,
+        lateInstall: !!runtime.lifecycle.lateInstall,
+        bridge: !!resolveBridge(),
+        lifecycle: {
+            loaded: !!runtime.lifecycle.loaded,
+            isNew: runtime.lifecycle.isNew,
+            slot: runtime.lifecycle.slot,
+            loads: runtime.lifecycle.loads,
+            unloads: runtime.lifecycle.unloads
+        },
+        errors: runtime.errors.slice(-5)
+    });
+};
+
+runtime.handle = handle;
+runtime.rebind = function () {
+    try {
+        installLifecycleWrappers();
+    } catch (error) {
+        recordError("rebind.lifecycle", error);
+    }
+
+    detectLateInstall();
+    runtime.notifyHost();
+};
+
+runtime.host = {
+    handle: handle,
+    ping: function () {
+        return handle(JSON.stringify({ id: 0, method: "ping" }));
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Install
+// ---------------------------------------------------------------------------
+
+try {
+    installLifecycleWrappers();
+} catch (error) {
+    recordError("install.lifecycle", error);
+}
+
+detectLateInstall();
+
+runtime.reportRuntime();
+
+return runtime.healthJson(false);

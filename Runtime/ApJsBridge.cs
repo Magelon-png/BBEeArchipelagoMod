@@ -1,0 +1,830 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using Il2CppInterop.Runtime.Injection;
+using Puerts;
+
+namespace BbEeArchipelagoMod.Runtime;
+
+/// <summary>
+/// C# side of the JS bridge (#70). Installs <c>js/bbee_runtime.js</c> in every live
+/// Puerts environment, sends JSON requests through <c>Eval&lt;string&gt;</c> and receives
+/// JS-originated events through an injected static type. All calls are main-thread
+/// only; a background caller is queued through <see cref="ApRuntimeHost.Post"/> by the
+/// public facade that needs it.
+/// </summary>
+public static class ApJsBridge
+{
+    public const string RuntimeFile = "bbee_runtime.js";
+    private const int DefaultTimeoutMs = 250;
+    private const int InstallRetryMs = 500;
+    private const int FailedEnvRetryMs = 5000;
+    private const int BlockingFailureThreshold = 5;
+
+    private static readonly HashSet<int> InstalledEnvs = new();
+    private static readonly HashSet<int> ModuleLessEnvs = new();
+    private static readonly HashSet<int> WrappersPending = new();
+    private static readonly Dictionary<int, EnvFailure> FailedEnvs = new();
+
+    private static ApJsLoader? _loader;
+    private static string? _runtimeScript;
+    private static long _initializedAt;
+    private static long _nextInstallAt;
+    private static long _nextWrapperCheckAt;
+    private static long _nextDrainAt;
+    private static long _nextRequestId;
+    private static bool _startedLogged;
+    private static bool _drainRequested;
+    private static bool _offThreadReported;
+
+    public static string? BlockingError { get; private set; }
+    public static bool LateInstall { get; private set; }
+    public static bool BridgeTypeRegistered { get; private set; }
+    public static bool IsReady => InstalledEnvs.Count > 0;
+    public static int InstalledEnvCount => InstalledEnvs.Count;
+    public static int KnownEnvCount { get; private set; }
+    public static string RuntimeVersion { get; private set; } = string.Empty;
+
+    public static void Initialize(ApJsLoader loader)
+    {
+        _loader = loader;
+        _runtimeScript = null;
+        InstalledEnvs.Clear();
+        ModuleLessEnvs.Clear();
+        WrappersPending.Clear();
+        FailedEnvs.Clear();
+        BlockingError = null;
+        LateInstall = false;
+        RuntimeVersion = string.Empty;
+        _startedLogged = false;
+        _drainRequested = false;
+        _offThreadReported = false;
+        _initializedAt = Environment.TickCount64;
+        _nextInstallAt = 0;
+        _nextWrapperCheckAt = 0;
+        _nextDrainAt = 0;
+
+        RegisterBridgeType();
+
+        try
+        {
+            _runtimeScript = loader.Require(RuntimeFile).Text;
+            ApLog.Info("JS", $"runtime script ready ({RuntimeFile}, {_runtimeScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            BlockingError = $"{RuntimeFile} is missing or unreadable: {exception.Message}";
+            ApLog.Error("JS", $"js install blocked: {BlockingError}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The Archipelago JS runtime is missing; AP features are disabled.",
+                key: "js-runtime-missing");
+        }
+    }
+
+    /// <summary>
+    /// Main-thread pump. Retries the per-<c>JsEnv</c> install until every environment
+    /// that exposes <c>require</c> accepted the runtime, then drains JS events.
+    /// </summary>
+    public static void Tick()
+    {
+        if (_runtimeScript == null || _loader == null)
+            return;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(Tick);
+            return;
+        }
+
+        var now = Environment.TickCount64;
+
+        if (now >= _nextInstallAt)
+        {
+            _nextInstallAt = now + InstallRetryMs;
+            TryInstallAll(now);
+        }
+
+        if (!IsReady)
+            return;
+
+        // Push() is the fast wake-up, but the injected static can be unavailable
+        // (ClassInjector/Puerts). Drain on a 1 Hz timer as well so lifecycle and
+        // watcher events are never stranded in the JS outbox.
+        if (_drainRequested || now >= _nextDrainAt)
+        {
+            _drainRequested = false;
+            _nextDrainAt = now + 1000;
+            DrainJsEvents();
+        }
+
+        if (now >= _nextWrapperCheckAt)
+        {
+            _nextWrapperCheckAt = now + 1000;
+            CheckPendingWrappers();
+        }
+    }
+
+    /// <summary>Forces an install scan (new scene or a new JsEnv may have appeared).</summary>
+    public static void OnSceneChanged()
+    {
+        _nextInstallAt = 0;
+        // A module-less environment may become module-capable after a scene swap;
+        // give it one more install attempt.
+        ModuleLessEnvs.Clear();
+        if (!ApRuntimeHost.IsMainThread)
+            ApRuntimeHost.Post(OnSceneChanged);
+    }
+
+    /// <summary>
+    /// Sends one request to the first environment that answers. Returns false when no
+    /// environment is ready or every environment failed. <paramref name="timeoutMs"/>
+    /// measures the call and reports a slow JS chunk; <c>Eval</c> is synchronous and
+    /// cannot be aborted from C#.
+    /// </summary>
+    public static bool TryRequest(
+        string method,
+        string? argsJson,
+        out string? resultJson,
+        int timeoutMs = DefaultTimeoutMs)
+    {
+        resultJson = null;
+        if (!IsReady)
+            return false;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            if (!_offThreadReported)
+            {
+                _offThreadReported = true;
+                ApLog.Error("JS", $"request '{method}' was attempted off the Unity thread and ignored.");
+            }
+
+            return false;
+        }
+
+        var envs = ResolveEnvs();
+        foreach (var env in envs)
+        {
+            if (!InstalledEnvs.Contains(env.Idx))
+                continue;
+
+            var response = Invoke(env, method, argsJson, timeoutMs);
+            if (response is { Ok: true })
+            {
+                resultJson = response.Result;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Sends the same request to every installed environment and returns the successful
+    /// payloads (used by <c>events.drain</c>, where each env owns its own outbox).
+    /// </summary>
+    public static IReadOnlyList<string> RequestAll(
+        string method,
+        string? argsJson = null,
+        int timeoutMs = DefaultTimeoutMs)
+    {
+        if (!IsReady || !ApRuntimeHost.IsMainThread)
+            return Array.Empty<string>();
+
+        var results = new List<string>();
+        foreach (var env in ResolveEnvs())
+        {
+            if (!InstalledEnvs.Contains(env.Idx))
+                continue;
+
+            var response = Invoke(env, method, argsJson, timeoutMs);
+            if (response is { Ok: true, Result: not null })
+                results.Add(response.Result);
+        }
+
+        return results;
+    }
+
+    public static void Shutdown()
+    {
+        // The JS wrappers are intentionally left in place: they guard themselves with a
+        // version marker and are re-adopted by the next host instance. Only the C#
+        // bookkeeping is dropped, so a plugin reload never keeps a stale env reference.
+        InstalledEnvs.Clear();
+        ModuleLessEnvs.Clear();
+        WrappersPending.Clear();
+        FailedEnvs.Clear();
+        _loader = null;
+        _runtimeScript = null;
+        _drainRequested = false;
+        _nextInstallAt = 0;
+        ApLog.Info("JS", "bridge shut down");
+    }
+
+    // ---------------------------------------------------------------------
+    // JS -> C# entry points. These are called from the injected static type and
+    // may therefore arrive on the JS/Unity thread; background delivery is queued.
+    // ---------------------------------------------------------------------
+
+    internal static void OnJsPush(string? payload)
+    {
+        _ = payload; // The payload is a wake-up token; the ordered batch is drained.
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => OnJsPush(null));
+            return;
+        }
+
+        _drainRequested = true;
+    }
+
+    internal static void OnJsSaveState(string? payload)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => OnJsSaveState(payload));
+            return;
+        }
+
+        if (string.IsNullOrEmpty(payload))
+            return;
+
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            var root = document.RootElement;
+            var loaded = root.TryGetProperty("loaded", out var loadedElement) && loadedElement.ValueKind == JsonValueKind.True;
+            var slot = root.TryGetProperty("slot", out var slotElement) && slotElement.ValueKind == JsonValueKind.String
+                ? slotElement.GetString() ?? string.Empty
+                : string.Empty;
+
+            bool? isNew = null;
+            if (root.TryGetProperty("isNew", out var isNewElement))
+            {
+                if (isNewElement.ValueKind == JsonValueKind.True)
+                    isNew = true;
+                else if (isNewElement.ValueKind == JsonValueKind.False)
+                    isNew = false;
+            }
+
+            if (loaded)
+                GameGate.OnSaveLoaded(isNew, slot);
+            else
+                GameGate.OnSaveUnloaded(slot);
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("JS", "invalid save-state payload", exception);
+        }
+    }
+
+    internal static void OnJsRuntime(string? payload)
+    {
+        if (string.IsNullOrEmpty(payload))
+            return;
+
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            var root = document.RootElement;
+
+            if (root.TryGetProperty("ok", out var okElement) && okElement.ValueKind == JsonValueKind.False)
+            {
+                var error = GetString(root, "error") ?? GetString(root, "reason") ?? "unknown";
+                BlockingError = $"the JS runtime failed in JsEnv: {error}";
+                ApLog.Error("JS", BlockingError);
+                ApEventBus.Publish(ApEventType.Error, "js", BlockingError, key: "js-runtime-failed");
+                return;
+            }
+
+            if (root.TryGetProperty("version", out var versionElement) && versionElement.ValueKind == JsonValueKind.String)
+                RuntimeVersion = versionElement.GetString() ?? string.Empty;
+
+            if (root.TryGetProperty("lateInstall", out var lateElement) && lateElement.ValueKind == JsonValueKind.True)
+            {
+                LateInstall = true;
+                ApLog.Warn(
+                    "JS",
+                    "late install: the save was loaded before the runtime was installed; " +
+                    "the first load was not observed and must be adopted, never guessed as new.");
+                ApEventBus.Publish(
+                    ApEventType.Adopted,
+                    "js",
+                    "JS runtime installed after the save was loaded; adoption is required.",
+                    key: "js-late-install");
+            }
+
+            ApLog.Js($"runtime health env={GetInt(root, "env")} {payload}");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("JS", "invalid runtime-health payload", exception);
+        }
+    }
+
+    internal static void OnJsLog(string? level, string? message)
+    {
+        message = message ?? string.Empty;
+        if (message.Length == 0)
+            return;
+
+        switch ((level ?? string.Empty).Trim().ToLowerInvariant())
+        {
+            case "error":
+                ApLog.Error("JS", message);
+                break;
+            case "warn":
+                ApLog.Warn("JS", message);
+                break;
+            default:
+                ApLog.Js(message);
+                break;
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Installation
+    // ---------------------------------------------------------------------
+
+    private static void TryInstallAll(long now)
+    {
+        if (BlockingError is not null && IsReady)
+            BlockingError = null;
+
+        List<JsEnv> envs;
+        try
+        {
+            envs = ResolveEnvs();
+        }
+        catch (Exception exception)
+        {
+            ApLog.RateLimited("js-envs", TimeSpan.FromSeconds(10), "JS", $"cannot enumerate JsEnv.jsEnvs: {exception.Message}");
+            return;
+        }
+
+        KnownEnvCount = envs.Count;
+        if (envs.Count == 0)
+        {
+            ApLog.RateLimited(
+                "js-no-env",
+                TimeSpan.FromSeconds(30),
+                "JS",
+                "waiting for Puerts.JsEnv.jsEnvs to contain an environment");
+            return;
+        }
+
+        // Drop bookkeeping for environments that were destroyed by the game.
+        var liveIndices = envs.Select(env => env.Idx).ToHashSet();
+        InstalledEnvs.RemoveWhere(index => !liveIndices.Contains(index));
+        ModuleLessEnvs.RemoveWhere(index => !liveIndices.Contains(index));
+        WrappersPending.RemoveWhere(index => !liveIndices.Contains(index));
+        foreach (var stale in FailedEnvs.Keys.Where(index => !liveIndices.Contains(index)).ToArray())
+            FailedEnvs.Remove(stale);
+
+        if (!GameGate.IsGameReady)
+        {
+            ApLog.RateLimited(
+                "js-wait-ready",
+                TimeSpan.FromSeconds(30),
+                "JS",
+                "waiting for GameGlobal.IsReady before installing the runtime");
+            return;
+        }
+
+        if (!_startedLogged)
+        {
+            _startedLogged = true;
+            ApLog.Info("JS", $"js install start envs={envs.Count} (waiting for every environment)");
+        }
+
+        foreach (var env in envs)
+        {
+            if (InstalledEnvs.Contains(env.Idx))
+                continue;
+
+            if (FailedEnvs.TryGetValue(env.Idx, out var failure) && failure.RetryAt > now)
+                continue;
+
+            var started = Stopwatch.GetTimestamp();
+            var response = InvokeScript(env, BuildInstallChunk(env.Idx), "bbee_runtime_install");
+
+            if (response is null)
+            {
+                failure = failure ?? new EnvFailure();
+                failure.Count++;
+                failure.RetryAt = now + FailedEnvRetryMs;
+                failure.LastError = "install chunk returned no response";
+                FailedEnvs[env.Idx] = failure;
+                continue;
+            }
+
+            if (!response.Ok)
+            {
+                if (string.Equals(response.Reason, "no-require", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Server-side or otherwise module-less environments are expected;
+                    // do not treat them as broken or block on them.
+                    ModuleLessEnvs.Add(env.Idx);
+                    FailedEnvs.Remove(env.Idx);
+                    ApLog.Js($"env={env.Idx} has no game modules; runtime not installed there");
+                    continue;
+                }
+
+                failure = failure ?? new EnvFailure();
+                failure.Count++;
+                failure.RetryAt = now + FailedEnvRetryMs;
+                failure.LastError = response.Error ?? response.Reason ?? "unknown install failure";
+                FailedEnvs[env.Idx] = failure;
+
+                ApLog.Error("JS", $"js install failed env={env.Idx} attempts={failure.Count}: {failure.LastError}");
+
+                if (!failure.PublishedError)
+                {
+                    failure.PublishedError = true;
+                    ApEventBus.Publish(
+                        ApEventType.Error,
+                        "js",
+                        $"JS runtime install failed in environment {env.Idx}.",
+                        key: $"js-install-{env.Idx}");
+                }
+
+                if (failure.Count >= BlockingFailureThreshold)
+                    BlockingError = $"the JS runtime could not be installed in environment {env.Idx}: {failure.LastError}";
+
+                continue;
+            }
+
+            FailedEnvs.Remove(env.Idx);
+            InstalledEnvs.Add(env.Idx);
+            if (response.WrappersInstalled)
+                WrappersPending.Remove(env.Idx);
+            else
+                WrappersPending.Add(env.Idx);
+
+            if (!string.IsNullOrEmpty(response.Version))
+                RuntimeVersion = response.Version;
+
+            var elapsedMs = (long)((Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency);
+            var sinceStart = now - _initializedAt;
+
+            // The acceptance log line: it must precede any save-load line on a normal launch.
+            ApLog.Info(
+                "JS",
+                $"js install env={env.Idx} version={response.Version ?? "<none>"} " +
+                $"already={response.Already} modules={response.ModuleCount} " +
+                $"wrappers={(response.WrappersInstalled ? "yes" : "no")} " +
+                $"bridge={(response.Bridge ? "yes" : "no")} " +
+                $"lateInstall={response.LateInstall} eval={elapsedMs}ms sinceStart={sinceStart}ms");
+
+            if (response.LateInstall)
+            {
+                LateInstall = true;
+                ApLog.Warn(
+                    "JS",
+                    "js install happened after the save was already loaded; the load event " +
+                    "was missed and adoption is required (late-install fallback path).");
+            }
+        }
+
+        if (!IsReady && FailedEnvs.Count == 0 && ModuleLessEnvs.Count == envs.Count)
+        {
+            BlockingError = "no JsEnv exposed the game modules (require is unavailable everywhere)";
+            ApLog.Error("JS", BlockingError);
+        }
+        else if (IsReady && BlockingError is not null)
+        {
+            ApLog.Info("JS", "js install recovered; clearing the blocking error");
+            BlockingError = null;
+        }
+    }
+
+    /// <summary>
+    /// The core TS manager can be missing when the first install runs. Rebind the
+    /// lifecycle wrapper until every env reports it installed instead of permanently
+    /// losing save-load events.
+    /// </summary>
+    private static void CheckPendingWrappers()
+    {
+        if (WrappersPending.Count == 0)
+            return;
+
+        foreach (var env in ResolveEnvs())
+        {
+            if (!WrappersPending.Contains(env.Idx))
+                continue;
+
+            var response = Invoke(env, "lifecycle.install", null, DefaultTimeoutMs);
+            if (response is not { Ok: true, Result: not null })
+                continue;
+
+            try
+            {
+                using var document = JsonDocument.Parse(response.Result);
+                var installed = document.RootElement.TryGetProperty("installed", out var element)
+                                && element.ValueKind == JsonValueKind.True;
+                if (!installed)
+                    continue;
+
+                WrappersPending.Remove(env.Idx);
+                ApLog.Warn(
+                    "JS",
+                    $"lifecycle wrappers installed late in env={env.Idx}; a save load that " +
+                    "happened before this point must be adopted");
+                ApEventBus.Publish(
+                    ApEventType.Adopted,
+                    "js",
+                    "Save lifecycle wrappers installed late; adoption may be required.",
+                    key: "js-late-wrappers");
+            }
+            catch (Exception exception)
+            {
+                ApLog.Exception("JS", "invalid lifecycle.install response", exception);
+            }
+        }
+    }
+
+    private static string BuildInstallChunk(int envId)
+        => "(function(require){\n" +
+           "try {\n" +
+           "globalThis.__bbee_ap_env_id = " + envId + ";\n" +
+           _runtimeScript +
+           "\n} catch (e) { return JSON.stringify({ok:false,reason:'error',error:String((e&&e.stack)||e)}); }\n" +
+           "})(typeof require === 'function' ? require : null)";
+
+    // ---------------------------------------------------------------------
+    // Eval plumbing
+    // ---------------------------------------------------------------------
+
+    private static JsResponse? Invoke(JsEnv env, string method, string? argsJson, int timeoutMs)
+    {
+        var id = Interlocked.Increment(ref _nextRequestId);
+        var requestJson = BuildRequest(id, method, argsJson);
+        var chunk = "globalThis.bbee.ap.host.handle(" + JsonSerializer.Serialize(requestJson) + ")";
+
+        var started = Stopwatch.GetTimestamp();
+        var response = InvokeScript(env, chunk, $"bbee_req_{id}");
+        var elapsedMs = (long)((Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency);
+
+        if (elapsedMs > timeoutMs)
+        {
+            ApLog.RateLimited(
+                $"js-slow:{method}",
+                TimeSpan.FromSeconds(10),
+                "JS",
+                $"request '{method}' took {elapsedMs}ms (budget {timeoutMs}ms) in env={env.Idx}; " +
+                "Eval is synchronous and cannot be aborted");
+        }
+
+        if (response is null)
+            return null;
+
+        if (!response.Ok)
+            ApLog.RateLimited(
+                $"js-req-fail:{method}:{env.Idx}",
+                TimeSpan.FromSeconds(10),
+                "JS",
+                $"request '{method}' failed in env={env.Idx}: {response.Error ?? response.Reason ?? "unknown"}");
+
+        return response;
+    }
+
+    private static JsResponse? InvokeScript(JsEnv env, string chunk, string chunkName)
+    {
+        try
+        {
+            var raw = env.Eval<string>(chunk, chunkName);
+            if (string.IsNullOrEmpty(raw))
+                return null;
+
+            return ParseResponse(raw);
+        }
+        catch (Exception exception)
+        {
+            ApLog.RateLimited(
+                $"js-eval:{chunkName}:{env.Idx}",
+                TimeSpan.FromSeconds(5),
+                "JS",
+                $"Eval failed env={env.Idx} chunk={chunkName}: {exception.GetType().Name}: {exception.Message}");
+            return new JsResponse(
+                false,
+                null,
+                $"Eval failed: {exception.Message}",
+                "error",
+                null,
+                false,
+                0,
+                false,
+                false,
+                false);
+        }
+    }
+
+    private static JsResponse? ParseResponse(string raw)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+
+            var ok = root.TryGetProperty("ok", out var okElement) && okElement.ValueKind == JsonValueKind.True;
+            var error = GetString(root, "error");
+            var reason = GetString(root, "reason");
+            var version = GetString(root, "version");
+
+            string? result = null;
+            if (root.TryGetProperty("result", out var resultElement))
+                result = resultElement.GetRawText();
+
+            var already = root.TryGetProperty("already", out var alreadyElement) && alreadyElement.ValueKind == JsonValueKind.True;
+            var modules = GetInt(root, "modules");
+            var wrappers = root.TryGetProperty("wrappers", out var wrappersElement)
+                           && wrappersElement.ValueKind == JsonValueKind.True;
+            var lateInstall = root.TryGetProperty("lateInstall", out var lateElement) && lateElement.ValueKind == JsonValueKind.True;
+            var bridge = root.TryGetProperty("bridge", out var bridgeElement) && bridgeElement.ValueKind == JsonValueKind.True;
+
+            return new JsResponse(ok, result, error, reason, version, already, modules, wrappers, lateInstall, bridge);
+        }
+        catch (Exception exception)
+        {
+            ApLog.RateLimited(
+                "js-parse",
+                TimeSpan.FromSeconds(10),
+                "JS",
+                $"invalid JSON from JS: {exception.Message}; raw={Truncate(raw, 240)}");
+            return null;
+        }
+    }
+
+    private static string BuildRequest(long id, string method, string? argsJson)
+    {
+        using var buffer = new System.IO.MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("id", id);
+            writer.WriteString("method", method ?? string.Empty);
+            if (!string.IsNullOrEmpty(argsJson))
+            {
+                writer.WritePropertyName("args");
+                using var argsDocument = JsonDocument.Parse(argsJson);
+                argsDocument.RootElement.WriteTo(writer);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private static List<JsEnv> ResolveEnvs()
+    {
+        var result = new List<JsEnv>();
+        try
+        {
+            var envs = JsEnv.jsEnvs;
+            if (envs == null)
+                return result;
+
+            var count = envs.Count;
+            for (var index = 0; index < count; index++)
+            {
+                var env = envs[index];
+                if (env != null)
+                    result.Add(env);
+            }
+        }
+        catch (Exception exception)
+        {
+            ApLog.RateLimited(
+                "js-envs-resolve",
+                TimeSpan.FromSeconds(10),
+                "JS",
+                $"cannot read JsEnv.jsEnvs: {exception.GetType().Name}: {exception.Message}");
+        }
+
+        return result;
+    }
+
+    private static void DrainJsEvents()
+    {
+        _drainRequested = false;
+
+        foreach (var raw in RequestAll("events.drain"))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(raw);
+                if (document.RootElement.ValueKind != JsonValueKind.Array)
+                    continue;
+
+                foreach (var element in document.RootElement.EnumerateArray())
+                {
+                    var typeText = GetString(element, "type") ?? "Error";
+                    var message = GetString(element, "message") ?? string.Empty;
+                    var key = GetString(element, "key");
+                    var json = GetString(element, "json");
+                    var type = Enum.TryParse<ApEventType>(typeText, true, out var parsed)
+                        ? parsed
+                        : ApEventType.Error;
+
+                    // Lifecycle has a fast direct channel; when it fell back to the
+                    // outbox, apply its payload here before publishing a single event.
+                    if ((type == ApEventType.SaveLoaded || type == ApEventType.SaveUnloaded)
+                        && !string.IsNullOrEmpty(json))
+                    {
+                        OnJsSaveState(json);
+                        continue;
+                    }
+
+                    ApEventBus.Publish(type, "js", message, key, json);
+                }
+            }
+            catch (Exception exception)
+            {
+                ApLog.Exception("JS", "failed to parse drained JS events", exception);
+            }
+        }
+    }
+
+    private static void RegisterBridgeType()
+    {
+        try
+        {
+            if (!ClassInjector.IsTypeRegisteredInIl2Cpp<ApJsBridgeResult>())
+                ClassInjector.RegisterTypeInIl2Cpp<ApJsBridgeResult>();
+
+            BridgeTypeRegistered = true;
+            ApLog.Info("JS", "C# result bridge registered (ApJsBridgeResult)");
+        }
+        catch (Exception exception)
+        {
+            BridgeTypeRegistered = false;
+            ApLog.Warn(
+                "JS",
+                "ClassInjector registration failed; JS events fall back to the 1 Hz " +
+                $"Eval outbox drain: {exception.GetType().Name}: {exception.Message}");
+        }
+    }
+
+    private static string? GetString(JsonElement element, string property)
+        => element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static int GetInt(JsonElement element, string property)
+        => element.TryGetProperty(property, out var value) && value.TryGetInt32(out var number) ? number : 0;
+
+    private static string Truncate(string value, int max)
+        => value.Length <= max ? value : value[..max] + "...";
+
+    private sealed class EnvFailure
+    {
+        public int Count;
+        public long RetryAt;
+        public string LastError = string.Empty;
+        public bool PublishedError;
+    }
+
+    private sealed record JsResponse(
+        bool Ok,
+        string? Result,
+        string? Error,
+        string? Reason,
+        string? Version,
+        bool Already,
+        int ModuleCount,
+        bool WrappersInstalled,
+        bool LateInstall,
+        bool Bridge);
+}
+
+/// <summary>
+/// Static entry points called by <c>bbee_runtime.js</c> through Puerts' <c>csharp</c>
+/// module. <see cref="ClassInjector"/> makes the type visible to IL2CPP; every method
+/// is a no-op-safe queue push so a JS callback never runs game logic on an unexpected
+/// thread. The class derives from <see cref="Il2CppSystem.Object"/> because IL2CPP
+/// cannot inject a type whose base is a plain managed <c>System.Object</c>.
+/// </summary>
+public sealed class ApJsBridgeResult : Il2CppSystem.Object
+{
+    public ApJsBridgeResult()
+    {
+    }
+
+    /// <summary>Wake-up signal: the C# pump drains the JS outbox on the next tick.</summary>
+    public static void Push(string payload) => ApJsBridge.OnJsPush(payload);
+
+    /// <summary>Immediate lifecycle signal (<c>TsDataSaveManager.LoadData/UnloadData</c>).</summary>
+    public static void SaveState(string payload) => ApJsBridge.OnJsSaveState(payload);
+
+    /// <summary>Install/health result, used by the bridge for late-install detection.</summary>
+    public static void Runtime(string payload) => ApJsBridge.OnJsRuntime(payload);
+
+    /// <summary>Bridge logger; routes through <see cref="ApLog"/> categories.</summary>
+    public static void Log(string level, string message) => ApJsBridge.OnJsLog(level, message);
+}

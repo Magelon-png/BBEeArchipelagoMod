@@ -1,10 +1,58 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #71 save isolation DONE (runtime validated: `Ap/test71` and `Ap/test71b` trees, per-seed `PlayerData`, foreign and newer-schema blocks, game-version last-known-good copy; vanilla saves untouched; connected-seed validation deferred to #72); next issues #70/#72. Previous state: issue #69 plugin foundation DONE (runtime validated); epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/`; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum; shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-26 — issue #70 runtime integration framework DONE (runtime validated: `js install env=0 … bridge=yes eval=6ms sinceStart=3205ms` before `SceneLogin`/save load; `[AP:Gate] save loaded isNew=False slot=1`; `saveLoaded=True`; `breed=True` in individual `SceneFight`, `False` in lobby/non-Breed; one env, no reinstall). Previous: #71 save isolation DONE (runtime validated: `Ap/test71` and `Ap/test71b` trees, per-seed `PlayerData`, foreign and newer-schema blocks, game-version last-known-good copy; vanilla saves untouched; connected-seed validation deferred to #72); next #72. Previous state: issue #69 plugin foundation DONE (runtime validated); epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/`; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum; shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
 
 ## Now
 
-**Issue [#71](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/71) — save isolation under `Ap/<seed>/`: DONE (runtime validated 2026-11-26).**
+**Issue [#70](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/70) — runtime integration framework: DONE (runtime validated 2026-11-26).**
+
+- `Runtime/ApJsBridge.cs`: installs `js/bbee_runtime.js` in every `JsEnv.jsEnvs`
+  entry after `GameGlobal.IsReady` (no fixed delay; 500 ms retry, 5 s failed-env
+  backoff, one retry for module-less envs per scene). Logs
+  `js install env=… eval=…ms sinceStart=…ms`; a missing/broken file or an env that
+  never exposes `require` becomes a blocking error (`ApJsBridge.BlockingError`).
+  JSON request/response over `Eval<string>` with measurement against a 250 ms
+  budget; `ApJsBridgeResult` is a `ClassInjector` static bridge (`Push`,
+  `SaveState`, `Runtime`, `Log`) with an ordered outbox fallback drained through
+  `events.drain`.
+- `js/bbee_runtime.js`: per-env `bbee.ap.*` namespace, feature-module registry
+  (`bbee.ap.register`), `TsDataSaveManager.LoadData/UnloadData` wrappers (idempotent,
+  version-marked, late-install detection), JSON host and the individual-Breed run
+  snapshot. Reuses `globalThis.__bbee_ap` across plugin reloads and scene changes.
+- `Runtime/GameGate.cs`: exact C# battle gate
+  (`BattleContextBase.BattleJsClass == GamePlay/Battle/BattleBreed`) plus the 1 Hz
+  JS run gate (`BattleBreedRun.SilentInstance` and `BattleBreedRunBase.SilentInstance`;
+  Co-op/Team excluded), `GameGateSnapshot` helper for later issues, and the composite
+  `IsSafeForApState` (mode + save namespace + save loaded + JS healthy).
+- `Runtime/ApEventBus.cs`: thread-safe `ApEvent` queue (Connecting … Clear + runtime
+  extensions `SaveLoaded`, `SaveUnloaded`, `SceneChanged`), main-thread drain with a
+  64-event per-frame budget; `Drain` refuses off-thread calls.
+- `Runtime/WatcherBase.cs` + `ApWatchers`: install-once guard, baseline/adopt,
+  1 Hz poll fallback and per-save dedupe hook for #73+.
+- `ApRuntimeHost`: scene listeners on `NOAH.Scene.SceneManager.PostSceneLoad/
+  PreSceneUnload`, gate probes registered on `ApGuards`, module pump order
+  (save → JS → gate → watchers → hotkeys → events → main-thread queue).
+- `ApDiagnostics` now reports `jsReady`, installed/known envs, `jsBlock`,
+  `lateInstall`, pending events and `saveLoaded`.
+- Build: Debug and Release 0 warnings / 0 errors; packaging requires
+  `js/bbee_runtime.js`.
+- Reference: [`docs/reference/70-runtime-integration.md`](docs/reference/70-runtime-integration.md).
+- **Runtime evidence (2026-11-26, `LogOutput.log`):** `C# result bridge registered
+  (ApJsBridgeResult)`; `js install env=0 version=1 wrappers=yes bridge=yes
+  lateInstall=False eval=6ms sinceStart=3205ms` in `SceneEntry`, before `SceneLogin`;
+  `[AP:Gate] save loaded isNew=False slot=1`, F1 `saveLoaded=True jsReady=True
+  jsEnvs=1/1`; `breed=True` in an individual `SceneFight` run and `False` in the
+  lobby and a non-Breed `SceneFight`; one env and no reinstall across scene changes.
+  The first pass had exposed two defects, both fixed and re-validated:
+  `ClassInjector` rejected a plain `System.Object` base (now `Il2CppSystem.Object`),
+  and the outbox fallback had no periodic drain (now a 1 Hz `events.drain` timer).
+- Not covered in this pass: Co-op/Team runtime runs (logic matches #16 and the exact
+  class strings), socket-thread event ordering (needs #72), the broken-JS blocking
+  path, and a plugin reload. The injected bridge worked, so the 1 Hz fallback was not
+  forced in the happy path.
+- Next: #72 (AP client facade), then #73+ watchers.
+
+### Previously — issue [#71](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/71) — save isolation under `Ap/<seed>/`: DONE (runtime validated 2026-11-26).
 
 - `Hooks/SavePaths.cs`: Harmony prefixes on `AssetManagerBase.TryGetAccountWritablePath`
   and `TryMakeAccountWritablePath`, installed at `Plugin.Load` before
@@ -31,7 +79,7 @@ _Last updated: 2026-11-26 — issue #71 save isolation DONE (runtime validated: 
   and newer-schema (`99`) launches blocked; `0.0.0 -> 1.1.2.147452.0` created
   `LastKnownGood/20261126T082400Z`; missing seed produced `save=Blocked apDir=<unset>`.
   Not covered: connected-seed mismatch (needs #72), corrupt-slot repair, AP-off baseline.
-- Next: #70 (runtime integration, JS bridge, Breed gate) and #72 (AP client facade).
+- Next: #72 (AP client facade).
 
 ### Previously — issue [#69](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/69) — plugin foundation, build and packaging: DONE (runtime validated).
 

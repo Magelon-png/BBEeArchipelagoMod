@@ -128,6 +128,8 @@
                Text="Newtonsoft.Json.dll was not copied to $(OutDir); the AP client package must ship its bundled copy."/>
         <Error Condition="!Exists('$(OutDir)js/foundation.js')"
                Text="The external js/ folder was not copied to $(OutDir); check the None Update glob."/>
+        <Error Condition="!Exists('$(OutDir)js/bbee_runtime.js')"
+               Text="js/bbee_runtime.js was not copied to $(OutDir); the runtime JS bridge would be missing."/>
         <Error Condition="Exists('$(OutDir)Assembly-CSharp.dll')"
                Text="A game interop assembly was copied to $(OutDir); every game reference must use Private=false."/>
         <Error Condition="Exists('$(OutDir)NOAH.*.dll')"
