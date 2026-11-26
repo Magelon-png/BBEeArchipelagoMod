@@ -10,8 +10,10 @@ First production Archipelago world.
 * Per-slot starting character drawn from the entitled set and precollected as a
   `code is None` event; never placed and never `start_inventory`.
 * Region graph: six-zone chain per entitled actor, shared zone access, Advanced/Extreme
-  milestone rules, mind bands, crystal gates, tactics gate, shared bosses and the
-  3-distinct-clear completion rule.
+  milestone rules, mind bands, tactics gate, shared bosses and the 3-distinct-clear
+  completion rule. Zones 2–5 are paced by five mind crystals and five effective mind
+  levels per preceding zone; crystal locations are five-crystal bands, and zone access
+  items are placed early.
 * Dynamic-N item pool: `14N − 122 + E` traps/filler (default 50/50 split); item count
   always equals the location count.
 * `slot_data` schema v1 with complete/reversible id maps, version fields and a strict

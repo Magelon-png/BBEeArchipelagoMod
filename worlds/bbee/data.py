@@ -595,6 +595,17 @@ CRYSTAL_ITEM_BY_ID: dict[int, ItemDef] = {
 }
 CRYSTAL_ID_BY_ITEM_KEY: dict[str, int] = {key: crystal_id for crystal_id, key in CRYSTAL_ROWS}
 
+# Crystal priority order comes from 23-mind_crystals.csv (highest priority first).
+# Locations are grouped into five-crystal bands; one band is expected to be
+# collected per zone.  The band does not depend on the crystal items themselves.
+CRYSTAL_PRIORITY: tuple[int, ...] = tuple(CRYSTAL_ITEM_BY_ID)
+CRYSTAL_BAND_SIZE = 5
+CRYSTAL_BAND_BY_ID: dict[int, int] = {
+    crystal_id: index // CRYSTAL_BAND_SIZE + 1
+    for index, crystal_id in enumerate(CRYSTAL_PRIORITY)
+}
+CRYSTAL_BAND_COUNT = (len(CRYSTAL_PRIORITY) + CRYSTAL_BAND_SIZE - 1) // CRYSTAL_BAND_SIZE
+
 TRAP_ITEM_KEYS: tuple[str, ...] = (
     "bbee_item_trap_short",
     "bbee_item_trap_zone",
@@ -1091,6 +1102,10 @@ def validate_catalog() -> None:
         raise CatalogError(f"expected 42 crystals, got {len(CRYSTAL_ITEM_BY_ID)}")
     if len(CRYSTAL_LOCATION) != 42:
         raise CatalogError(f"expected 42 crystal locations, got {len(CRYSTAL_LOCATION)}")
+    if set(CRYSTAL_BAND_BY_ID) != set(CRYSTAL_LOCATION):
+        raise CatalogError("crystal bands and crystal locations do not cover the same ids")
+    if CRYSTAL_BAND_COUNT != 9:
+        raise CatalogError(f"expected 9 crystal bands, got {CRYSTAL_BAND_COUNT}")
     if len(MIND_LEVEL_LOCATION) != 50:
         raise CatalogError(f"expected 50 mind levels, got {len(MIND_LEVEL_LOCATION)}")
     if set(MIND_LEVEL_LOCATION) != set(range(1, MIND_LEVEL_CAP + 1)):

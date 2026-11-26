@@ -11,6 +11,33 @@ Rules:
 
 ---
 
+## 2026-11-26 — Zone pacing: five crystals and five mind levels per zone
+
+### Decision: crystal locations are zone-banded, not gated by individual crystal items
+
+The owner found a `full` seed where `Zone 2 Access` required `Mind Crystal 42`:
+the fill had chained `Crystal 42 → Kokonoe → Zone 2 Access`. That is logical but far
+too brutal, and it is a property of the per-crystal item gates: every crystal location
+is a valid container for progression, so one high-priority crystal can become a
+zone-2 bottleneck.
+
+The 42 crystal locations are now **nine priority-ordered bands of five**. Band 1 needs
+`Post First Run`, bands 2–5 reuse the matching zone entry rule, and bands 6–9 are
+post-clear content. The crystal **items** no longer gate their own locations; they
+remain `progression | useful` because zones 2–5 count them.
+
+Zones 2–5 require five crystals and five effective mind levels for every preceding
+zone (5/5 at zone 2, 10/10 at zone 3, 15/15 at zone 4, 20/20 at zone 5). The
+assumption stops at zone 5: zone 6 keeps only `Zone 6 Access` + the Extreme gate.
+The five zone-access items are registered as `early_items`, so the count budget — not
+a `Crystal 42` chain — is the real gate. The goal now needs 15 crystals and three
+Progressive Mind Upgrade copies at zone 4, but the 100-seed matrix still passes
+1,200/1,200 with zero unreachable locations under `full`; goal p50/p90/p95/max is
+10/12/13/16 (`full`) and 10/12/12/16 (`minimal`). Early zone access removed the long
+chains that made the old seed brutal, so the goal is not later in sphere terms.
+
+---
+
 ## 2026-11-26 — Local test server in Docker, and a terminology lexicon
 
 ### Decision: keep generation and serving separate
@@ -214,12 +241,12 @@ the plugin repository has no AP checkout.
 
 ### Verification and limits
 
-AP 0.6.8 in a throwaway venv: `148 passed, 6,251 subtests passed`; the 100-seed matrix
+AP 0.6.8 in a throwaway venv: `149 passed, 6,251 subtests passed`; the 100-seed matrix
 ran **1,200/1,200** generations across N=17/15/13 × full/minimal ×
 native_heat/forced_max. Sphere 1 was exactly 3 in every seed, `full` had zero
 unreachable locations and zero unreachable progression items, `minimal` always reached
 the goal, and item count always equalled location count. Goal spheres: full
-p50/p90/p95/max = 10/16/18/21; minimal = 10/16/18/21, within the discovery 38 §5.7 bands. The
+p50/p90/p95/max = 10/12/13/16; minimal = 10/12/12/16, within the discovery 38 §5.7 bands. The
 built zip loaded from a clean world folder as world version 1.0.0.
 
 Not run: Universal Tracker v0.3.8 against a generated seed (source-verified design

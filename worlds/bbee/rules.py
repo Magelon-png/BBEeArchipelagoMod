@@ -40,18 +40,46 @@ def can_use_extreme(world: Any, state: CollectionState) -> bool:
     return state.has(data.POST_CLEAR_EVENT, world.player)
 
 
+def crystal_count(state: CollectionState, player: int) -> int:
+    """Number of distinct mind crystals collected (0..42)."""
+
+    return sum(
+        1
+        for item in data.CRYSTAL_ITEM_BY_ID.values()
+        if state.has(item.name, player)
+    )
+
+
+def mind_level_count(state: CollectionState, player: int) -> int:
+    """Effective mind levels from Progressive Mind Upgrade copies (0..50)."""
+
+    copies = state.count(data.MIND_UPGRADE_ITEM.name, player)
+    return min(copies * data.MIND_LEVELS_PER_BAND, data.MIND_LEVEL_CAP)
+
+
 def zone_entry_rule(world: Any, zone: int) -> Rule:
     zone_access = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
     player = world.player
-    if zone == 5:
-        return lambda state: state.has(zone_access, player) and can_use_advanced(
-            world, state
-        )
     if zone == 6:
+        # The 5-crystals/5-levels assumption stops once zone 5 is unlocked.
         return lambda state: state.has(zone_access, player) and can_use_extreme(
             world, state
         )
-    return has_item(world, zone_access)
+
+    # Zones 2..5 assume five crystals and five mind levels per preceding zone.
+    required = data.MIND_LEVELS_PER_BAND * (zone - 1)
+    if zone == 5:
+        return lambda state: (
+            state.has(zone_access, player)
+            and crystal_count(state, player) >= required
+            and mind_level_count(state, player) >= required
+            and can_use_advanced(world, state)
+        )
+    return lambda state: (
+        state.has(zone_access, player)
+        and crystal_count(state, player) >= required
+        and mind_level_count(state, player) >= required
+    )
 
 
 def mind_band_rule(world: Any, band: int) -> Rule:
@@ -64,12 +92,19 @@ def mind_band_rule(world: Any, band: int) -> Rule:
     return has_item(world, upgrade, band)
 
 
-def crystal_rule(world: Any, crystal_id: int) -> Rule:
-    item_name = data.CRYSTAL_ITEM_BY_ID[crystal_id].name
-    player = world.player
-    return lambda state: state.has(item_name, player) and state.has(
-        data.POST_FIRST_RUN_EVENT, player
-    )
+def crystal_band_rule(world: Any, band: int) -> Rule:
+    """One five-crystal band per zone; the crystal item no longer gates it.
+
+    Band 1 follows the first run, bands 2..5 reuse the matching zone entry rule
+    (including the five-crystals/five-levels pacing), and the remaining bands are
+    post-clear completion content.
+    """
+
+    if band == 1:
+        return has_item(world, data.POST_FIRST_RUN_EVENT)
+    if band <= 5:
+        return zone_entry_rule(world, band)
+    return has_item(world, data.POST_CLEAR_EVENT)
 
 
 def tactics_rule(world: Any) -> Rule:
@@ -129,7 +164,7 @@ def connect_all_regions(world: Any) -> None:
         menu.connect(
             region,
             f"Menu -> {data.region_crystal_name(crystal_id)}",
-            rule=crystal_rule(world, crystal_id),
+            rule=crystal_band_rule(world, data.CRYSTAL_BAND_BY_ID[crystal_id]),
         )
 
     menu.connect(world.tactics_region, "Menu -> Tactics", rule=tactics_rule(world))

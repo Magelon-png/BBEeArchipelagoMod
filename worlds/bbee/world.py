@@ -67,6 +67,14 @@ class BbEeWorld(World):
         else:
             self._apply_yaml_options()
         self._precollect_starting_character()
+        self._set_early_items()
+
+    def _set_early_items(self) -> None:
+        # Zone access is pacing, not a needle-in-a-haystack search: the 5-per-zone
+        # crystal/mind budget is the real gate. Place the five access items early
+        # so a Zone 2 Access cannot land behind Crystal 42 again.
+        for item in data.ZONE_ACCESS_ITEM_BY_ZONE.values():
+            self.multiworld.early_items[self.player][item.name] = 1
 
     def _apply_yaml_options(self) -> None:
         owned_tags = set(self.options.dlc_owned.value)
@@ -106,6 +114,9 @@ class BbEeWorld(World):
                 f"Entitled actors: {sorted(self.entitled_actors)}"
             )
 
+        # Reflect the resolved draw in the option so the spoiler/logs show the
+        # actual actor instead of the "random" sentinel.
+        self.options.starting_character.value = self.starting_actor
         self.placed_characters = [
             actor for actor in self.entitled_actors if actor != self.starting_actor
         ]
