@@ -194,6 +194,48 @@ public sealed class ApConfig
                 "Maximum queued UI notices. Routine toasts are dropped first when the queue is full.",
                 new AcceptableValueRange<int>(8, 512)));
 
+        LogHotkey = file.Bind(
+            "UI",
+            "LogHotkey",
+            "F3",
+            "AP log panel hotkey (UnityEngine.KeyCode name). It opens a modal Received/Sent/Server events/Hints panel.");
+
+        LogTabHotkey = file.Bind(
+            "UI",
+            "LogTabHotkey",
+            "F11",
+            "Cycle the AP log panel tabs while the panel is open.");
+
+        LogMaxEntries = file.Bind(
+            "UI",
+            "LogMaxEntries",
+            100,
+            new ConfigDescription(
+                "Entries kept per AP log tab. A relaunch starts empty; the log is never persisted.",
+                new AcceptableValueRange<int>(20, 500)));
+
+        ChatHotkey = file.Bind(
+            "UI",
+            "ChatHotkey",
+            "F4",
+            "Chat and command panel hotkey (UnityEngine.KeyCode name).");
+
+        ChatMaxLines = file.Bind(
+            "UI",
+            "ChatMaxLines",
+            200,
+            new ConfigDescription(
+                "Chat transcript lines kept in memory.",
+                new AcceptableValueRange<int>(50, 1000)));
+
+        ChatHistory = file.Bind(
+            "UI",
+            "ChatHistory",
+            20,
+            new ConfigDescription(
+                "Sent chat lines recalled with Up/Down.",
+                new AcceptableValueRange<int>(5, 50)));
+
         VerbosePacketLog = file.Bind(
             "Diagnostics",
             "VerbosePacketLog",
@@ -262,6 +304,7 @@ public sealed class ApConfig
 
         ApplyLoggingFlags();
         MigrateClientSelfTestKey();
+        ValidateUiHotkeys();
         RemoveLegacyEntries();
     }
 
@@ -297,6 +340,12 @@ public sealed class ApConfig
     public ConfigEntry<float> ToastDurationItem { get; }
     public ConfigEntry<float> ToastDurationEvent { get; }
     public ConfigEntry<int> MaxQueuedEvents { get; }
+    public ConfigEntry<string> LogHotkey { get; }
+    public ConfigEntry<string> LogTabHotkey { get; }
+    public ConfigEntry<int> LogMaxEntries { get; }
+    public ConfigEntry<string> ChatHotkey { get; }
+    public ConfigEntry<int> ChatMaxLines { get; }
+    public ConfigEntry<int> ChatHistory { get; }
 
     // Diagnostics
     public ConfigEntry<bool> VerbosePacketLog { get; }
@@ -512,6 +561,7 @@ public sealed class ApConfig
            $"password=<not persisted set={ApSecrets.HasPassword}> required={PasswordRequired.Value} " +
            $"game={Game.Value} " +
            $"ui={UiEnabled.Value} hotkey={Hotkey.Value} settingsHotkey={SettingsHotkey.Value} " +
+           $"logHotkey={LogHotkey.Value} logTabHotkey={LogTabHotkey.Value} chatHotkey={ChatHotkey.Value} " +
            $"showChip={ShowStatusChip.Value} showInRun={ShowInRunChip.Value} " +
            $"locationToasts={ShowLocationToasts.Value} nativeToasts={NativeToasts.Value} " +
            $"toastItem={ToastDurationItem.Value:0.#}s toastEvent={ToastDurationEvent.Value:0.#}s " +
@@ -581,6 +631,88 @@ public sealed class ApConfig
         {
             ApLog.Warn("Config", $"could not migrate Diagnostics/ClientSelfTestKey: {exception.Message}");
         }
+    }
+
+    /// <summary>
+    /// Rejects or migrates a UI log/chat hotkey that collides with another mod binding
+    /// (the #89 login/details keys, the diagnostics injectors, or another new key).
+    /// Each conflict is logged and the conflicting entry falls back to an unused key.
+    /// </summary>
+    private void ValidateUiHotkeys()
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        AddHotkey(used, Hotkey);
+        AddHotkey(used, SettingsHotkey);
+        AddHotkey(used, UiSelfTestKey);
+        AddHotkey(used, ClientSelfTestKey);
+        AddHotkey(used, ClientSelfTestTimeoutKey);
+        AddHotkey(used, ClobberProbeKey);
+
+        var changed = false;
+        changed |= EnsureHotkey(LogHotkey, "F3", "UI/LogHotkey", used);
+        changed |= EnsureHotkey(ChatHotkey, "F4", "UI/ChatHotkey", used);
+        changed |= EnsureHotkey(LogTabHotkey, "F11", "UI/LogTabHotkey", used);
+
+        if (!changed)
+            return;
+
+        try
+        {
+            File.Save();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Warn("Config", $"could not save the repaired UI hotkeys: {exception.Message}");
+        }
+    }
+
+    private static void AddHotkey(HashSet<string> used, ConfigEntry<string>? entry)
+    {
+        var value = entry?.Value?.Trim();
+        if (!string.IsNullOrEmpty(value))
+            used.Add(value!);
+    }
+
+    private static bool EnsureHotkey(
+        ConfigEntry<string> entry,
+        string fallback,
+        string label,
+        HashSet<string> used)
+    {
+        var previous = entry.Value?.Trim() ?? string.Empty;
+        if (!ApHotkeys.TryParse(previous, out _))
+        {
+            var replacement = PickUnusedHotkey(fallback, used);
+            entry.Value = replacement;
+            used.Add(replacement);
+            ApLog.Warn("Config", $"invalid {label} '{previous}'; using {replacement}.");
+            return true;
+        }
+
+        if (!used.Contains(previous))
+        {
+            used.Add(previous);
+            return false;
+        }
+
+        var next = PickUnusedHotkey(fallback, used);
+        entry.Value = next;
+        used.Add(next);
+        ApLog.Warn(
+            "Config",
+            $"UI hotkey conflict: {label}={previous} is already bound; using {next}.");
+        return true;
+    }
+
+    private static string PickUnusedHotkey(string preferred, HashSet<string> used)
+    {
+        foreach (var candidate in new[] { preferred, "F3", "F4", "F5", "F6", "F11" })
+        {
+            if (!used.Contains(candidate))
+                return candidate;
+        }
+
+        return preferred;
     }
 
     private void ReloadQuietly()

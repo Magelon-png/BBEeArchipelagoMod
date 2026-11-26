@@ -5,6 +5,7 @@ using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
+using UnityEngine;
 
 namespace BbEeArchipelagoMod.UI;
 
@@ -17,16 +18,6 @@ public enum ApUiConnectionState
     Connected,
     Backoff,
     Blocked
-}
-
-/// <summary>Archipelago item classification used for the item colours in the panel.</summary>
-public enum ApUiItemType
-{
-    Unknown,
-    Progression,
-    Useful,
-    Filler,
-    Trap
 }
 
 /// <summary>One queued UI instruction; the host renders it on the Unity thread.</summary>
@@ -223,6 +214,7 @@ public static class ApUiEvents
 {
     private static readonly object Sync = new();
     private static readonly Queue<ApUiNotice> Notices = new();
+    private static readonly ApChatLog ChatLog = new();
 
     private static ApConfig? _config;
     private static ApUiStrings? _strings;
@@ -231,14 +223,38 @@ public static class ApUiEvents
     private static bool _saveBlockDialogShown;
     private static bool _connectionExplicit;
     private static bool _reconnecting;
+    private static string _lastSeed = string.Empty;
+    private static DateTimeOffset _lastLocalCommandAt = DateTimeOffset.MinValue;
 
     /// <summary>Current UI snapshot. Read on the Unity main thread only.</summary>
     public static ApUiState State { get; private set; } = new();
+
+    /// <summary>Chat transcript shared by the chat panel and the Server events tab (#103).</summary>
+    public static ApChatLog Chat => ChatLog;
 
     public static void Configure(ApConfig config, ApUiStrings strings)
     {
         _config = config;
         _strings = strings;
+        ApUiLog.Configure(config.LogMaxEntries.Value);
+        ChatLog.SetMaxLines(config.ChatMaxLines.Value);
+    }
+
+    /// <summary>
+    /// Records a line the player sent to the server and adds it to the Server events tab.
+    /// Kept for the 30 s CommandResult toast while the chat is closed (#103).
+    /// </summary>
+    public static void NoteLocalCommand(string line, string label)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => NoteLocalCommand(line, label));
+            return;
+        }
+
+        _lastLocalCommandAt = DateTimeOffset.UtcNow;
+        var text = string.IsNullOrEmpty(label) ? line : label + ": " + line;
+        ApUiLog.AddEvent("Command", text, ApLogEventSeverity.Info);
     }
 
     /// <summary>Enables or disables replay mode for the live item stream (#74).</summary>
@@ -603,6 +619,11 @@ public static class ApUiEvents
             : "Missing character DLC: " + details.Replace('\n', ' ').Trim();
         State.Touch();
 
+        ApUiLog.AddEvent(
+            KindLabel("log.label.dlc"),
+            _strings.Format("dialog.dlc", ("details", details ?? string.Empty)),
+            ApLogEventSeverity.Error);
+
         Enqueue(ApUiNotice.Dialog(
             _strings.Format("dialog.dlc", ("details", details ?? string.Empty)),
             yesNo: onResult != null,
@@ -623,6 +644,11 @@ public static class ApUiEvents
 
         if (_strings == null)
             return;
+
+        ApUiLog.AddEvent(
+            KindLabel("log.label.dlc"),
+            _strings.Format("toast.dlc_missing", ("packs", packs ?? string.Empty)),
+            ApLogEventSeverity.Warning);
 
         Enqueue(ApUiNotice.Toast(
             _strings.Format("toast.dlc_missing", ("packs", packs ?? string.Empty)),
@@ -648,6 +674,11 @@ public static class ApUiEvents
         State.LastError = message ?? string.Empty;
         State.Touch();
 
+        ApUiLog.AddEvent(
+            KindLabel("log.label.error"),
+            _strings.Format("dialog.slot_data", ("message", message ?? string.Empty)),
+            ApLogEventSeverity.Error);
+
         Enqueue(ApUiNotice.Dialog(
             _strings.Format("dialog.slot_data", ("message", message ?? string.Empty)),
             yesNo: false,
@@ -667,6 +698,14 @@ public static class ApUiEvents
 
         if (_strings == null)
             return;
+
+        ApUiLog.AddEvent(
+            KindLabel("log.label.warning"),
+            _strings.Format(
+                "toast.world_version",
+                ("server", server ?? string.Empty),
+                ("installed", installed ?? string.Empty)),
+            ApLogEventSeverity.Warning);
 
         Enqueue(ApUiNotice.Toast(
             _strings.Format(
@@ -693,6 +732,11 @@ public static class ApUiEvents
         if (_strings == null)
             return;
 
+        ApUiLog.AddEvent(
+            KindLabel("log.label.warning"),
+            _strings.Format("toast.drift_locations", ("count", unknownLocations)),
+            ApLogEventSeverity.Warning);
+
         Enqueue(ApUiNotice.Toast(
             _strings.Format("toast.drift_locations", ("count", unknownLocations)),
             EventDuration(),
@@ -716,6 +760,7 @@ public static class ApUiEvents
         State.Connection = ApUiConnectionState.Blocked;
         State.LastError = message ?? string.Empty;
         State.Touch();
+        ApUiLog.AddEvent(KindLabel("log.label.error"), message ?? string.Empty, ApLogEventSeverity.Error);
 
         Enqueue(ApUiNotice.Dialog(
             _strings.Format("dialog.error", ("message", message ?? string.Empty)),
@@ -748,6 +793,7 @@ public static class ApUiEvents
         State.Connection = ApUiConnectionState.Blocked;
         State.LastError = text;
         State.Touch();
+        ApUiLog.AddEvent(KindLabel("log.label.error"), text, ApLogEventSeverity.Error);
 
         Enqueue(ApUiNotice.Dialog(
             text,
@@ -809,6 +855,11 @@ public static class ApUiEvents
         if (_strings == null)
             return;
 
+        ApUiLog.AddEvent(
+            KindLabel("log.label.victory"),
+            _strings.Format("dialog.victory", ("count", count)),
+            ApLogEventSeverity.Success);
+
         Enqueue(ApUiNotice.Dialog(
             _strings.Format("dialog.victory", ("count", count)),
             yesNo: false,
@@ -828,6 +879,14 @@ public static class ApUiEvents
 
         if (_strings == null)
             return;
+
+        ApUiLog.AddEvent(
+            KindLabel("log.label.adoption"),
+            _strings.Format(
+                "dialog.adopt_summary",
+                ("locations", locations),
+                ("effects", effects)),
+            ApLogEventSeverity.Success);
 
         Enqueue(ApUiNotice.Dialog(
             _strings.Format(
@@ -851,6 +910,11 @@ public static class ApUiEvents
         if (_strings == null)
             return;
 
+        ApUiLog.AddEvent(
+            KindLabel("log.label.zone"),
+            _strings.Format("toast.zone_locked", ("zone", zone)),
+            ApLogEventSeverity.Warning);
+
         Enqueue(ApUiNotice.Toast(
             _strings.Format("toast.zone_locked", ("zone", zone)),
             EventDuration(),
@@ -868,6 +932,181 @@ public static class ApUiEvents
         _saveBlockDialogShown = false;
         _connectionExplicit = false;
         _reconnecting = false;
+        _lastSeed = string.Empty;
+        _lastLocalCommandAt = DateTimeOffset.MinValue;
+        ChatLog.Clear();
+        ApUiLog.ClearAll();
+    }
+
+    /// <summary>
+    /// Applies one structured server message to the Server events tab and, for chat /
+    /// command kinds, to the chat transcript (#101/#103). The own-chat echo is dropped:
+    /// the local line already exists and a <c>!command</c> must not appear twice before
+    /// its CommandResult.
+    /// </summary>
+    private static void ApplyServerMessage(
+        ApEvent apEvent,
+        JsonElement root,
+        bool hasRoot,
+        ApUiStrings strings)
+    {
+        if (!hasRoot || !ApServerMessage.TryParse(root, out var message))
+        {
+            var fallback = String(root, hasRoot, "text") ?? apEvent.Message;
+            if (!string.IsNullOrEmpty(fallback))
+                ApUiLog.AddEvent(KindLabel("log.label.server"), fallback, ApLogEventSeverity.Info);
+
+            return;
+        }
+
+        var ownSlot = ApClient.Current?.Session.Slot ?? -1;
+        var isOwnEcho = message.Kind == ApServerMessageKind.Chat
+                        && ownSlot >= 0
+                        && message.SenderSlot == ownSlot
+                        && ChatLog.TryConsumeEcho(
+                            message.SenderSlot,
+                            ownSlot,
+                            message.Message,
+                            Time.unscaledTimeAsDouble);
+
+        if (isOwnEcho)
+            return;
+
+        ApUiLog.AddEvent(
+            KindLabel(KindKey(message.Kind)),
+            ServerMessageText(message),
+            KindSeverity(message.Kind));
+
+        switch (message.Kind)
+        {
+            case ApServerMessageKind.Chat:
+            {
+                var own = ownSlot >= 0 && message.SenderSlot == ownSlot;
+                ChatLog.Add(new ApChatEntry(
+                    ApChatLog.TimeText(),
+                    ApChatEntryKind.Chat,
+                    message.Sender,
+                    message.Message,
+                    own,
+                    MessageColor(message)));
+                break;
+            }
+
+            case ApServerMessageKind.ServerChat:
+                ChatLog.Add(new ApChatEntry(
+                    ApChatLog.TimeText(),
+                    ApChatEntryKind.ServerChat,
+                    string.Empty,
+                    message.Message,
+                    color: "#C8A2FF"));
+                break;
+
+            case ApServerMessageKind.CommandResult:
+            case ApServerMessageKind.AdminCommandResult:
+            {
+                ChatLog.Add(new ApChatEntry(
+                    ApChatLog.TimeText(),
+                    ApChatEntryKind.CommandResult,
+                    string.Empty,
+                    message.Text,
+                    color: "#6BE08A"));
+
+                if (!ApUiHost.IsChatOpen)
+                {
+                    var age = DateTimeOffset.UtcNow - _lastLocalCommandAt;
+                    if (age >= TimeSpan.Zero && age <= TimeSpan.FromSeconds(30))
+                    {
+                        Enqueue(ApUiNotice.Toast(
+                            strings.Format(
+                                "toast.command_result",
+                                ("text", ApUiTheme.Truncate(message.Text, 120))),
+                            EventDuration(),
+                            force: true,
+                            key: "command-result"));
+                    }
+                }
+
+                break;
+            }
+
+            default:
+                ChatLog.Add(new ApChatEntry(
+                    ApChatLog.TimeText(),
+                    ApChatEntryKind.System,
+                    string.Empty,
+                    message.Text,
+                    color: "#8C97A8"));
+                break;
+        }
+    }
+
+    private static string KindKey(ApServerMessageKind kind)
+        => kind switch
+        {
+            ApServerMessageKind.Chat => "log.label.chat",
+            ApServerMessageKind.ServerChat => "log.label.server_chat",
+            ApServerMessageKind.CommandResult => "log.label.command_result",
+            ApServerMessageKind.AdminCommandResult => "log.label.command_result",
+            ApServerMessageKind.Hint => "log.label.hint",
+            ApServerMessageKind.Tutorial => "log.label.tutorial",
+            ApServerMessageKind.ItemSend => "log.label.item_send",
+            ApServerMessageKind.ItemCheat => "log.label.item_cheat",
+            ApServerMessageKind.Join => "log.label.join",
+            ApServerMessageKind.Leave => "log.label.leave",
+            ApServerMessageKind.Release => "log.label.release",
+            ApServerMessageKind.Collect => "log.label.collect",
+            ApServerMessageKind.Goal => "log.label.goal",
+            ApServerMessageKind.Countdown => "log.label.countdown",
+            ApServerMessageKind.TagsChanged => "log.label.tags",
+            _ => "log.label.server"
+        };
+
+    private static ApLogEventSeverity KindSeverity(ApServerMessageKind kind)
+        => kind switch
+        {
+            ApServerMessageKind.Chat => ApLogEventSeverity.Chat,
+            ApServerMessageKind.Goal => ApLogEventSeverity.Success,
+            ApServerMessageKind.AdminCommandResult => ApLogEventSeverity.Warning,
+            _ => ApLogEventSeverity.Info
+        };
+
+    private static string ServerMessageText(ApServerMessage message)
+        => message.Kind switch
+        {
+            ApServerMessageKind.Chat when !string.IsNullOrEmpty(message.Sender)
+                => message.Sender + ": " + message.Message,
+            ApServerMessageKind.Chat => message.Message,
+            ApServerMessageKind.ServerChat => "Server: " + message.Message,
+            ApServerMessageKind.CommandResult or ApServerMessageKind.AdminCommandResult
+                => "AP: " + message.Text,
+            _ => message.Text
+        };
+
+    private static string MessageColor(ApServerMessage message)
+    {
+        foreach (var span in message.Spans)
+        {
+            if (span.Color == ApMessageColor.Default)
+                continue;
+
+            return ApUiLog.MessageColor(span.Color);
+        }
+
+        return "#B9C4D4";
+    }
+
+    private static string KindLabel(string key)
+    {
+        var value = _strings?.Get(key);
+        if (!string.IsNullOrEmpty(value) && !string.Equals(value, key, StringComparison.Ordinal))
+            return value;
+
+        const string prefix = "log.label.";
+        var fallback = key.StartsWith(prefix, StringComparison.Ordinal) ? key[prefix.Length..] : key;
+        if (fallback.Length == 0)
+            return key;
+
+        return char.ToUpperInvariant(fallback[0]) + fallback[1..];
     }
 
     private static void ApplyCore(ApEvent apEvent, JsonElement root, bool hasRoot)
@@ -886,6 +1125,11 @@ public static class ApUiEvents
                 state.BackoffSeconds = -1;
                 ApplySessionFields(state, root, hasRoot);
                 state.Touch();
+                ApUiLog.ClearHints(loading: true);
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.connection"),
+                    strings.Format("log.event.connecting", ("host", Value(state.Host)), ("port", state.Port)),
+                    ApLogEventSeverity.Info);
                 break;
             }
 
@@ -899,6 +1143,27 @@ public static class ApUiEvents
                 state.LastError = string.Empty;
                 ApplySessionFields(state, root, hasRoot);
                 state.Touch();
+
+                var seed = state.Seed ?? string.Empty;
+                if (_lastSeed.Length > 0
+                    && !string.Equals(_lastSeed, seed, StringComparison.Ordinal))
+                {
+                    // A seed switch is a new AP lineage: old item-stream indices and
+                    // location ids must not suppress the new seed's rows.
+                    ApUiLog.ClearAll();
+                    ChatLog.Clear();
+                    ApLog.Info("UI", $"log cleared for a seed switch {_lastSeed} -> {seed}");
+                }
+
+                _lastSeed = seed;
+
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.connection"),
+                    strings.Format(
+                        "log.event.connected",
+                        ("seed", Value(state.Seed)),
+                        ("slot", Value(state.Slot))),
+                    ApLogEventSeverity.Success);
 
                 var text = wasBackoff
                     ? strings.Get("toast.reconnected")
@@ -924,6 +1189,14 @@ public static class ApUiEvents
                 state.LastError = reason ?? string.Empty;
                 _reconnecting = connection == ApUiConnectionState.Backoff;
                 state.Touch();
+
+                ApUiLog.ClearHints(loading: false);
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.connection"),
+                    strings.Format("log.event.disconnected", ("reason", Value(reason))),
+                    Bool(root, hasRoot, "fatal") == true
+                        ? ApLogEventSeverity.Error
+                        : ApLogEventSeverity.Warning);
 
                 Enqueue(ApUiNotice.Toast(
                     strings.Format("toast.disconnected", ("reason", Value(reason))),
@@ -962,6 +1235,8 @@ public static class ApUiEvents
                     state.ItemsReceived++;
 
                 AddRecentItem(state, item, type, player);
+                ApUiLog.AddReceived(item, player, type, index ?? -1, replay);
+                ApUiLog.NoteItemLocation(Long(root, hasRoot, "locationId") ?? -1, item);
 
                 if (!replay)
                 {
@@ -1000,6 +1275,8 @@ public static class ApUiEvents
                     state.LocationsChecked++;
 
                 AddRecentCheck(state, location, detail);
+                var sentLocationId = Long(root, hasRoot, "locationId") ?? -1;
+                ApUiLog.AddSent(location, detail, sentLocationId);
 
                 if (local && (_config?.ShowLocationToasts.Value ?? false))
                 {
@@ -1022,6 +1299,10 @@ public static class ApUiEvents
                 var rooms = Int(root, hasRoot, "rooms") ?? 0;
                 UpsertTrap(state, trap, "queued", rooms);
                 state.Touch();
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.trap"),
+                    strings.Format("toast.trap_queued", ("trap", Value(trap))),
+                    ApLogEventSeverity.Warning);
 
                 Enqueue(ApUiNotice.Toast(
                     strings.Format("toast.trap_queued", ("trap", Value(trap))),
@@ -1040,6 +1321,10 @@ public static class ApUiEvents
                 {
                     state.Traps.RemoveAll(item => string.Equals(item.Name, trap, StringComparison.Ordinal));
                     state.Touch();
+                    ApUiLog.AddEvent(
+                        KindLabel("log.label.trap"),
+                        strings.Format("toast.trap_expired", ("trap", Value(trap))),
+                        ApLogEventSeverity.Info);
                     Enqueue(ApUiNotice.Toast(
                         strings.Format("toast.trap_expired", ("trap", Value(trap))),
                         EventDuration(),
@@ -1049,6 +1334,12 @@ public static class ApUiEvents
                 {
                     UpsertTrap(state, trap, "applied", rooms);
                     state.Touch();
+                    ApUiLog.AddEvent(
+                        KindLabel("log.label.trap"),
+                        rooms > 0
+                            ? strings.Format("toast.trap", ("trap", Value(trap)), ("rooms", rooms))
+                            : strings.Format("toast.trap_active", ("trap", Value(trap))),
+                        ApLogEventSeverity.Warning);
                     var text = rooms > 0
                         ? strings.Format("toast.trap", ("trap", Value(trap)), ("rooms", rooms))
                         : strings.Format("toast.trap_active", ("trap", Value(trap)));
@@ -1063,6 +1354,10 @@ public static class ApUiEvents
                 var source = String(root, hasRoot, "source")
                              ?? String(root, hasRoot, "player")
                              ?? apEvent.Message;
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.deathlink"),
+                    strings.Format("toast.deathlink", ("source", Value(source))),
+                    ApLogEventSeverity.Warning);
                 Enqueue(ApUiNotice.Toast(
                     strings.Format("toast.deathlink", ("source", Value(source))),
                     EventDuration(),
@@ -1074,6 +1369,10 @@ public static class ApUiEvents
             case ApEventType.Victory:
             {
                 var count = Int(root, hasRoot, "count") ?? Int(root, hasRoot, "characters") ?? 0;
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.victory"),
+                    strings.Format("dialog.victory", ("count", count)),
+                    ApLogEventSeverity.Success);
                 Enqueue(ApUiNotice.Dialog(
                     strings.Format("dialog.victory", ("count", count)),
                     yesNo: false,
@@ -1092,6 +1391,10 @@ public static class ApUiEvents
                 if (fatal)
                     state.Connection = ApUiConnectionState.Blocked;
                 state.Touch();
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.error"),
+                    Value(message),
+                    ApLogEventSeverity.Error);
 
                 if (fatal)
                 {
@@ -1125,6 +1428,10 @@ public static class ApUiEvents
                     // required"; it is not a completed adoption summary.
                     state.LastError = apEvent.Message;
                     state.Touch();
+                    ApUiLog.AddEvent(
+                        KindLabel("log.label.adoption"),
+                        Value(apEvent.Message),
+                        ApLogEventSeverity.Warning);
                     Enqueue(ApUiNotice.Toast(
                         strings.Get("toast.adoption_required"),
                         EventDuration(),
@@ -1133,6 +1440,13 @@ public static class ApUiEvents
                     break;
                 }
 
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.adoption"),
+                    strings.Format(
+                        "dialog.adopt_summary",
+                        ("locations", locations ?? 0),
+                        ("effects", effects ?? 0)),
+                    ApLogEventSeverity.Success);
                 Enqueue(ApUiNotice.Dialog(
                     strings.Format(
                         "dialog.adopt_summary",
@@ -1141,6 +1455,50 @@ public static class ApUiEvents
                     yesNo: false,
                     key: "adopted",
                     persistent: !IsSelfTest(apEvent)));
+                break;
+            }
+
+            case ApEventType.PrintJson:
+            {
+                ApplyServerMessage(apEvent, root, hasRoot, strings);
+                break;
+            }
+
+            case ApEventType.HintsChanged:
+            {
+                var rows = new List<ApHintRow>();
+                if (hasRoot
+                    && root.ValueKind == JsonValueKind.Object
+                    && root.TryGetProperty("hints", out var hints)
+                    && hints.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var hint in hints.EnumerateArray())
+                    {
+                        if (hint.ValueKind != JsonValueKind.Object)
+                            continue;
+
+                        var statusText = String(hint, true, "status");
+                        var status = !string.IsNullOrEmpty(statusText)
+                                     && Enum.TryParse<ApHintStatus>(statusText, true, out var parsed)
+                            ? parsed
+                            : ApHintStatus.Unspecified;
+
+                        rows.Add(new ApHintRow(
+                            ApUiLog.TimeText(),
+                            String(hint, true, "item") ?? string.Empty,
+                            String(hint, true, "location") ?? string.Empty,
+                            String(hint, true, "receivingPlayer") ?? string.Empty,
+                            status,
+                            Bool(hint, true, "found") == true,
+                            ParseItemType(String(hint, true, "classification"))));
+                    }
+                }
+
+                ApUiLog.SetHints(rows);
+                ApUiLog.AddEvent(
+                    KindLabel("log.label.hints"),
+                    strings.Format("log.event.hints", ("count", rows.Count)),
+                    ApLogEventSeverity.Info);
                 break;
             }
 
@@ -1355,6 +1713,14 @@ public static class ApUiEvents
            && root.ValueKind == JsonValueKind.Object
            && root.TryGetProperty(property, out var value)
            && value.TryGetInt32(out var number)
+            ? number
+            : null;
+
+    private static long? Long(JsonElement root, bool hasRoot, string property)
+        => hasRoot
+           && root.ValueKind == JsonValueKind.Object
+           && root.TryGetProperty(property, out var value)
+           && value.TryGetInt64(out var number)
             ? number
             : null;
 

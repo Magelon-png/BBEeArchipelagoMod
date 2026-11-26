@@ -16,3 +16,4 @@ __pycache__/
 /dlls/
 # Rider local settings
 /.idea/
+*.DotSettings.user

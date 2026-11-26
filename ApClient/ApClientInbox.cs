@@ -14,7 +14,8 @@ internal enum ApInboxKind
     SocketClosed,
     SocketError,
     DeathLink,
-    PrintJson
+    PrintJson,
+    Hints
 }
 
 /// <summary>
@@ -90,14 +91,57 @@ internal sealed class ApReceivedItemsData
 
 internal sealed class ApPrintJsonData
 {
-    public ApPrintJsonData(string text, string? kind)
+    public ApPrintJsonData(ApServerMessage message)
     {
-        Text = text;
-        Kind = kind;
+        Message = message;
     }
 
-    public string Text { get; }
-    public string? Kind { get; }
+    public ApPrintJsonData(string text, string? kind)
+        : this(ApServerMessage.Unknown(text, kind))
+    {
+    }
+
+    public ApServerMessage Message { get; }
+}
+
+/// <summary>One hint copied off the library model on the socket/task thread (#102).</summary>
+internal readonly struct ApHintData
+{
+    public ApHintData(
+        long itemId,
+        long locationId,
+        int receivingPlayerSlot,
+        int findingPlayerSlot,
+        int status,
+        bool found,
+        int flags)
+    {
+        ItemId = itemId;
+        LocationId = locationId;
+        ReceivingPlayerSlot = receivingPlayerSlot;
+        FindingPlayerSlot = findingPlayerSlot;
+        Status = status;
+        Found = found;
+        Flags = flags;
+    }
+
+    public long ItemId { get; }
+    public long LocationId { get; }
+    public int ReceivingPlayerSlot { get; }
+    public int FindingPlayerSlot { get; }
+    public int Status { get; }
+    public bool Found { get; }
+    public int Flags { get; }
+}
+
+internal sealed class ApHintsData
+{
+    public ApHintsData(ApHintData[] hints)
+    {
+        Hints = hints ?? System.Array.Empty<ApHintData>();
+    }
+
+    public ApHintData[] Hints { get; }
 }
 
 internal sealed class ApDeathLinkData

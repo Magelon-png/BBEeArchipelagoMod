@@ -13,16 +13,6 @@ public enum ApClientStatus
     Goal
 }
 
-/// <summary>Hint status used by the raw hint packets.</summary>
-public enum ApHintStatus
-{
-    Unspecified,
-    NoPriority,
-    Avoid,
-    Priority,
-    Found
-}
-
 /// <summary>
 /// Read-only session information for the UI and diagnostics. It is a snapshot: it
 /// never exposes the library session, a socket, item objects or the password.
@@ -191,6 +181,20 @@ public interface IApClient
 
     /// <summary>Creates hints through the bounded sender (#89).</summary>
     bool CreateHints(IReadOnlyCollection<long> locations, int playerSlot, ApHintStatus status = ApHintStatus.Unspecified);
+
+    /// <summary>
+    /// Last hint snapshot for the slot/team (#102). It is replaced atomically on the
+    /// Unity main thread; an empty list means no hints or no subscription yet.
+    /// </summary>
+    IReadOnlyList<ApHint> Hints { get; }
+
+    /// <summary>
+    /// Requests a server-side hint for an item name (#102). AP 0.6.8 resolves the
+    /// name, applies the hint cost and broadcasts the result; the mod only sends
+    /// <c>!hint &lt;name&gt;</c> through the bounded sender. Refused while disconnected
+    /// or when the name is empty, too long or contains control characters.
+    /// </summary>
+    bool RequestHint(string itemName);
 
     /// <summary>Sends a DeathLink bounce. Never queued across a disconnect (#85).</summary>
     bool SendDeathLink(string? cause = null);
