@@ -41,7 +41,11 @@ _Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED
   = 1,200/1,200, sphere 1 exactly 3, zero unreachable locations/progression under
   `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 11/16/17/22 (`full`)
   and 11/15/17/21 (`minimal`). References:
-  [`docs/reference/50-54-apworld.md`](docs/reference/50-54-apworld.md),
+  [`docs/reference/50-apworld-skeleton.md`](docs/reference/50-apworld-skeleton.md),
+  [`docs/reference/51-apworld-options.md`](docs/reference/51-apworld-options.md),
+  [`docs/reference/52-apworld-regions.md`](docs/reference/52-apworld-regions.md),
+  [`docs/reference/53-apworld-items.md`](docs/reference/53-apworld-items.md),
+  [`docs/reference/54-apworld-locations.md`](docs/reference/54-apworld-locations.md),
   [`docs/reference/63-slot-data.md`](docs/reference/63-slot-data.md),
   [`docs/reference/61-apworld-packaging.md`](docs/reference/61-apworld-packaging.md).
 - Next: consume `slot_data`/id maps in the mod (#73/#74), run the real connect test,

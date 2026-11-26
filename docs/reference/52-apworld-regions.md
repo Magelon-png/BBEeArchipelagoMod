@@ -1,0 +1,92 @@
+# AP world region graph and access rules (#52)
+
+> Issue: [#52](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/52).
+> Status: implemented and verified against Archipelago **0.6.8**.
+>
+> Sibling documents: [skeleton/catalog](50-apworld-skeleton.md),
+> [options/starting character](51-apworld-options.md),
+> [item pool](53-apworld-items.md), [locations](54-apworld-locations.md),
+> [`slot_data`](63-slot-data.md), [packaging](61-apworld-packaging.md).
+>
+> Design references: [discovery 38 §3/§4/§7.1](../discovery/38-archipelago-regions.md),
+> [discovery 44 measured bands](../discovery/38-archipelago-regions.md#57-measured-sphere-distribution-2026-11-25).
+
+## Regions
+
+`Menu` plus six regions per entitled actor, `Susanoo`, `Expert Bosses`, ten mind bands,
+42 crystal regions, `Tactics`, and the two milestone event regions.
+
+| Region | Count at N=17 | Contents |
+|---|---:|---|
+| `Menu` | 1 | no locations |
+| `<Actor> Zone 1..6` | 6N = 102 | zone check; zones 1–4 also two zone-boss checks; zone 4 also the clear |
+| `Susanoo` | 1 | `bbee_boss_503301` |
+| `Expert Bosses` | 1 | `bbee_boss_503601`, `bbee_boss_503401` |
+| `Mind Band 1..10` | 10 | five mind levels each |
+| `Mind Crystal <id>` | 42 | one crystal unlock each |
+| `Tactics` | 1 | ten tactics thresholds |
+| `Post First Run` | 1 | event only |
+| `Post Clear` | 1 | event only |
+
+Total: `58 + 6N` = **160 / 148 / 136** for N=17/15/13. Discovery 38 §3.2 counts 161 at
+N=17 because it also lists a `victory` region. Here victory is the completion rule,
+not a region: it owns no locations and no items, so the empty region would be noise.
+The topology is otherwise the §3.3 graph.
+
+## Access rules
+
+| Edge / region | Rule |
+|---|---|
+| `Menu -> char_A_zone_1` | `has(character_item(A))` |
+| `char_A_zone_n -> char_A_zone_n+1` | `has(Zone <n+1> Access)`; zone 5 also `can_use_master`; zone 6 also `can_use_expert` |
+| any `zone_1 -> Post First Run` | no rule; event item |
+| any `zone_4 -> Post Clear` | no rule; event item |
+| any `zone_5 -> Susanoo` | no additional rule |
+| any `zone_6 -> Expert Bosses` | no additional rule |
+| `Menu -> mind_band_1` | 1 Progressive Mind Upgrade + `Post First Run` |
+| `mind_band_k-1 -> mind_band_k` | `has(Progressive Mind Upgrade, k)` |
+| `Menu -> crystal_<id>` | crystal item + `Post First Run` |
+| `Menu -> Tactics` | `Post Clear` |
+
+`can_use_master` is `forced_max or Post First Run`; `can_use_expert` is
+`forced_max or Post Clear`. The zone-access chain is chained, not just checked at the
+zone: receiving `Zone 4 Access` without `Zone 2/3` does not bypass the missing zone.
+
+## Completion
+
+The goal is an **event**, not a location:
+
+```text
+victory_reachable(state) =
+    count(A in entitled) where state.can_reach(clear(A)) >= 3
+```
+
+Any single character can clear Normal (zones 1–4), so the goal is equivalent to
+3 characters + `Zone 2/3/4 Access`. It never needs a boss, mind level, crystal, tactic,
+potential line, `Zone 5/6` or Expert.
+
+## Why no `can_reach` in entrance rules
+
+Discovery 44 proved that `state.can_reach(...)` inside an entrance rule without AP
+indirect conditions makes the fill run-order dependent. Milestones are therefore
+ordinary event items (`Post First Run`, `Post Clear`). `can_reach` appears only in the
+completion rule, where it is evaluated after a sweep and cannot gate an entrance.
+
+## Verification
+
+Rule unit tests cover the character gate, every zone edge, both difficulty proxies,
+mind bands, crystals, tactics, shared bosses and victory. The independence test removes
+every trap/filler item from `get_all_state()` and asserts the reachable set is
+unchanged, so no rule references trap/filler items.
+
+The acceptance matrix (`tools/apworld/run_generation_tests.py --seeds 100`) ran
+**1,200/1,200** generations (N=17/15/13 × full/minimal × native_heat/forced_max):
+
+- sphere 1 is exactly **3 checks** in every seed;
+- `full`: **0** unreachable locations and **0** unreachable progression items;
+- `minimal`: the goal is reachable in every seed;
+- measured goal spheres: full p50/p90/p95/max = **11 / 16 / 17 / 22**, minimal
+  **11 / 15 / 17 / 21**, matching discovery 38 §5.7.
+
+The old §5.2 bands (goal by sphere 8, all locations by 15) are superseded; the script
+reports them and fails only on graph regressions.

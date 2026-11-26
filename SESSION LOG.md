@@ -102,7 +102,11 @@ only), the mod's real connect check (#72/#73), multiworld progression balancing,
 runtime game playtest. The 3-clear goal remains fixed V1 policy. The generation CSV is
 a build artifact, not committed.
 
-References: [`docs/reference/50-54-apworld.md`](docs/reference/50-54-apworld.md),
+References: [`docs/reference/50-apworld-skeleton.md`](docs/reference/50-apworld-skeleton.md),
+[`docs/reference/51-apworld-options.md`](docs/reference/51-apworld-options.md),
+[`docs/reference/52-apworld-regions.md`](docs/reference/52-apworld-regions.md),
+[`docs/reference/53-apworld-items.md`](docs/reference/53-apworld-items.md),
+[`docs/reference/54-apworld-locations.md`](docs/reference/54-apworld-locations.md),
 [`docs/reference/63-slot-data.md`](docs/reference/63-slot-data.md),
 [`docs/reference/61-apworld-packaging.md`](docs/reference/61-apworld-packaging.md).
 
