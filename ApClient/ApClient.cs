@@ -75,6 +75,10 @@ public sealed class ApClient : IApClient
     private ApSlotData? _slotDataModel;
     private HashSet<long>? _declaredLocationIds;
     private ApDriftReport? _drift;
+    private volatile bool _messageLogSubscribed;
+    private ArchipelagoSession? _messageLogSession;
+    private Archipelago.MultiClient.Net.Helpers.MessageLogHelper.MessageReceivedHandler? _messageLogHandler;
+    private IReadOnlyList<ApHint> _hintsSnapshot = Array.Empty<ApHint>();
     private int _dlcRetryCount;
     private int _itemsReceived;
     private int _locationsChecked;
@@ -143,6 +147,7 @@ public sealed class ApClient : IApClient
                $"pendingChecks={client._pendingChecks.Count} " +
                $"inbox={client._inboxCount} dropped={client._droppedInbox} " +
                $"slotData={(client._slotDataModel == null ? "none" : "ok")} " +
+               $"hints={client._hintsSnapshot.Count} " +
                $"drift={(client._drift == null ? "none" : client._drift.Describe())} " +
                $"unmappedItems={ApDrift.UnmappedItemCount} " +
                $"error={(string.IsNullOrEmpty(client._lastError) ? "none" : client._lastError)}";
@@ -150,6 +155,7 @@ public sealed class ApClient : IApClient
 
     public ApItemStream ItemStream => _itemStream;
     public bool ItemStreamReady => _itemStreamReady;
+    public IReadOnlyList<ApHint> Hints => _hintsSnapshot;
 
     public ISessionInfo Session
         => new ApSessionInfo(
@@ -204,6 +210,7 @@ public sealed class ApClient : IApClient
         {
             _generation++;
             StopSender();
+            DetachSessionEvents();
             CloseSession(_session);
             _session = null;
             _slotData = null;
@@ -230,6 +237,7 @@ public sealed class ApClient : IApClient
         _forceConnectOnce = false;
         _generation++;
         StopSender();
+        DetachSessionEvents();
         CloseSession(_session);
         _session = null;
         _slotData = null;
@@ -366,6 +374,44 @@ public sealed class ApClient : IApClient
             return false;
 
         return EnqueueSend("say", new SayPacket { Text = text });
+    }
+
+    public bool RequestHint(string itemName)
+    {
+        if (_shutdown)
+            return false;
+
+        var name = (itemName ?? string.Empty).Trim();
+        if (name.Length == 0)
+        {
+            ApLog.Warn("Client", "hint request refused: the item name is empty.");
+            return false;
+        }
+
+        if (name.Length > 64)
+        {
+            ApLog.Warn("Client", $"hint request refused: the item name is {name.Length} characters (max 64).");
+            return false;
+        }
+
+        foreach (var character in name)
+        {
+            if (char.IsControl(character))
+            {
+                ApLog.Warn("Client", "hint request refused: the item name contains a control character.");
+                return false;
+            }
+        }
+
+        if (_state != ApClientState.Connected || _session == null)
+        {
+            ApLog.Warn("Client", "hint request refused: not connected.");
+            return false;
+        }
+
+        // AP 0.6.8 resolves the name, applies the hint cost and broadcasts the Hint
+        // packet. The mod never scoutes or builds a hint itself.
+        return Say("!hint " + name);
     }
 
     // ---------------------------------------------------------------- main pump
@@ -698,6 +744,10 @@ public sealed class ApClient : IApClient
             case ApInboxKind.PrintJson:
                 OnPrintJson((ApPrintJsonData)entry.Payload!);
                 break;
+
+            case ApInboxKind.Hints:
+                OnHints((ApHintsData)entry.Payload!);
+                break;
         }
     }
 
@@ -714,7 +764,7 @@ public sealed class ApClient : IApClient
     }
 
     private static bool IsBufferedKind(ApInboxKind kind)
-        => kind is ApInboxKind.Packet or ApInboxKind.DeathLink or ApInboxKind.PrintJson;
+        => kind is ApInboxKind.Packet or ApInboxKind.DeathLink or ApInboxKind.PrintJson or ApInboxKind.Hints;
 
     private void Buffer(ApInboxEntry entry)
     {
@@ -792,6 +842,8 @@ public sealed class ApClient : IApClient
         _sentChecks.Clear();
         _lastBackoffEventTicks = 0;
         _lastBackoffEventReason = string.Empty;
+
+        AttachSessionEvents(success.Session, success.Identity, _generation);
 
         PersistPasswordRequirement(!string.IsNullOrEmpty(_config.Password));
 
@@ -1153,19 +1205,194 @@ public sealed class ApClient : IApClient
 
     private void OnPrintJson(ApPrintJsonData data)
     {
-        if (string.IsNullOrEmpty(data.Text))
+        var message = data.Message;
+        if (message == null || string.IsNullOrEmpty(message.Text))
             return;
 
-        ApLog.Packet($"server message ({data.Kind}): {data.Text}");
+        ApLog.Packet($"server message ({message.KindRaw}/{message.Kind}): {message.Text}");
+        var fields = message.ToFields();
+        var extra = new (string Key, object? Value)[fields.Count];
+        for (var index = 0; index < fields.Count; index++)
+            extra[index] = (fields[index].Key, fields[index].Value);
+
+        Publish("PrintJson", "Server message", message.Text, fatal: false, seconds: -1, extra);
+    }
+
+    // ---------------------------------------------------------------- message log and hints
+
+    /// <summary>
+    /// Subscribes the typed message log and the hint feed for one session (#101/#102).
+    /// Runs on the Unity main thread after the session is validated; the callbacks it
+    /// installs run on the socket/task threads and only copy values into the inbox.
+    /// </summary>
+    private void AttachSessionEvents(ArchipelagoSession session, ApSessionIdentity identity, long generation)
+    {
+        DetachSessionEvents();
+
+        _messageLogSession = session;
+        _messageLogHandler = message => OnMessageLogReceived(message, generation);
+
+        try
+        {
+            session.MessageLog.OnMessageReceived += _messageLogHandler;
+            _messageLogSubscribed = true;
+            ApLog.Info("Client", "server message log subscribed (typed MessageLog).");
+        }
+        catch (Exception exception)
+        {
+            _messageLogHandler = null;
+            _messageLogSession = null;
+            _messageLogSubscribed = false;
+            ApLog.Exception("Client", "server message log subscription failed; raw PrintJson fallback stays active", exception);
+        }
+
+        _hintsSnapshot = Array.Empty<ApHint>();
+        try
+        {
+            session.Hints.TrackHints(
+                hints => OnHintsReceived(hints, generation),
+                retrieveCurrentlyUnlockedHints: true,
+                slot: identity.Slot,
+                team: identity.Team);
+            ApLog.Info("Client", $"hint feed subscribed slot={identity.Slot} team={identity.Team}.");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", "hint feed subscription failed; the Hints tab stays empty", exception);
+        }
+    }
+
+    private void DetachSessionEvents()
+    {
+        var session = _messageLogSession;
+        var handler = _messageLogHandler;
+        _messageLogSession = null;
+        _messageLogHandler = null;
+        _messageLogSubscribed = false;
+        _hintsSnapshot = Array.Empty<ApHint>();
+
+        if (session == null || handler == null)
+            return;
+
+        try
+        {
+            session.MessageLog.OnMessageReceived -= handler;
+        }
+        catch
+        {
+            // The session may already be disposed; no action needed.
+        }
+    }
+
+    /// <summary>Socket/task thread: copy the typed message and enqueue; no other work.</summary>
+    private void OnMessageLogReceived(
+        Archipelago.MultiClient.Net.MessageLog.Messages.LogMessage message,
+        long generation)
+    {
+        try
+        {
+            Enqueue(ApInboxKind.PrintJson, generation, new ApPrintJsonData(ApServerMessage.FromLogMessage(message)));
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", "message log callback failed", exception);
+        }
+    }
+
+    /// <summary>Socket/task thread: copy the raw hint models and enqueue; names resolve on the pump.</summary>
+    private void OnHintsReceived(Archipelago.MultiClient.Net.Models.Hint[]? hints, long generation)
+    {
+        try
+        {
+            var source = hints ?? Array.Empty<Archipelago.MultiClient.Net.Models.Hint>();
+            var copy = new ApHintData[source.Length];
+            for (var index = 0; index < source.Length; index++)
+            {
+                var hint = source[index];
+                copy[index] = new ApHintData(
+                    hint.ItemId,
+                    hint.LocationId,
+                    hint.ReceivingPlayer,
+                    hint.FindingPlayer,
+                    (int)hint.Status,
+                    hint.Found,
+                    (int)hint.ItemFlags);
+            }
+
+            Enqueue(ApInboxKind.Hints, generation, new ApHintsData(copy));
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", "hint feed callback failed", exception);
+        }
+    }
+
+    /// <summary>Unity main thread: resolve names and replace the hint snapshot atomically.</summary>
+    private void OnHints(ApHintsData data)
+    {
+        var list = new List<ApHint>(data.Hints.Length);
+        foreach (var hint in data.Hints)
+        {
+            // The item belongs to the receiving player's world; the location belongs to
+            // the finding player's world. Cross-game ids must be resolved in that game.
+            var receivingGame = ResolveGame(hint.ReceivingPlayerSlot);
+            var findingGame = ResolveGame(hint.FindingPlayerSlot);
+
+            list.Add(new ApHint(
+                hint.ItemId,
+                ResolveItemName(hint.ItemId, receivingGame),
+                hint.LocationId,
+                ResolveLocationName(hint.LocationId, findingGame),
+                hint.ReceivingPlayerSlot,
+                ResolveHintPlayerName(hint.ReceivingPlayerSlot),
+                hint.FindingPlayerSlot,
+                ResolveHintPlayerName(hint.FindingPlayerSlot),
+                MapHintStatus(hint.Status),
+                hint.Found,
+                Classify(hint.Flags)));
+        }
+
+        _hintsSnapshot = list.ToArray();
+
+        var rows = new List<Dictionary<string, object?>>(list.Count);
+        foreach (var hint in list)
+        {
+            rows.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["item"] = hint.ItemName,
+                ["itemId"] = hint.ItemId,
+                ["location"] = hint.LocationName,
+                ["locationId"] = hint.LocationId,
+                ["receivingPlayer"] = hint.ReceivingPlayerName,
+                ["receivingSlot"] = hint.ReceivingPlayerSlot,
+                ["findingPlayer"] = hint.FindingPlayerName,
+                ["findingSlot"] = hint.FindingPlayerSlot,
+                ["status"] = hint.Status.ToString(),
+                ["found"] = hint.Found,
+                ["classification"] = hint.Classification
+            });
+        }
+
+        ApLog.Info("Client", $"hints updated count={rows.Count}");
         Publish(
-            "PrintJson",
-            "Server message",
-            data.Text,
+            "HintsChanged",
+            "Hints",
+            $"{rows.Count} hints",
             fatal: false,
             seconds: -1,
-            ("kind", data.Kind),
-            ("text", data.Text));
+            ("count", rows.Count),
+            ("hints", rows));
     }
+
+    private static ApHintStatus MapHintStatus(int status)
+        => (Archipelago.MultiClient.Net.Enums.HintStatus)status switch
+        {
+            Archipelago.MultiClient.Net.Enums.HintStatus.Found => ApHintStatus.Found,
+            Archipelago.MultiClient.Net.Enums.HintStatus.NoPriority => ApHintStatus.NoPriority,
+            Archipelago.MultiClient.Net.Enums.HintStatus.Avoid => ApHintStatus.Avoid,
+            Archipelago.MultiClient.Net.Enums.HintStatus.Priority => ApHintStatus.Priority,
+            _ => ApHintStatus.Unspecified
+        };
 
     // ---------------------------------------------------------------- state transitions
 
@@ -1178,6 +1405,7 @@ public sealed class ApClient : IApClient
 
         _generation++;
         StopSender();
+        DetachSessionEvents();
         CloseSession(_session);
         _session = null;
         _slotData = null;
@@ -1216,6 +1444,7 @@ public sealed class ApClient : IApClient
 
         _generation++;
         StopSender();
+        DetachSessionEvents();
         CloseSession(_session);
         _session = null;
         _slotData = null;
@@ -1600,6 +1829,13 @@ public sealed class ApClient : IApClient
                     break;
 
                 case PrintJsonPacket print:
+                    if (_messageLogSubscribed)
+                    {
+                        // The typed MessageLog already copied this packet; do not publish twice.
+                        ApLog.Packet($"packet PrintJson (typed log active) type={print.MessageType}");
+                        break;
+                    }
+
                     Enqueue(
                         ApInboxKind.PrintJson,
                         generation,
@@ -1722,14 +1958,30 @@ public sealed class ApClient : IApClient
     // ---------------------------------------------------------------- helpers
 
     private string ResolveItemName(long itemId)
+        => ResolveItemName(itemId, _config.Game);
+
+    private string ResolveItemName(long itemId, string? game)
     {
         try
         {
-            return _session?.Items.GetItemName(itemId, _config.Game) ?? $"Item: {itemId}";
+            return _session?.Items.GetItemName(itemId, game) ?? $"Item: {itemId}";
         }
         catch
         {
             return $"Item: {itemId}";
+        }
+    }
+
+    private string ResolveGame(int playerSlot)
+    {
+        try
+        {
+            var game = _session?.Players.GetPlayerInfo(playerSlot)?.Game;
+            return string.IsNullOrEmpty(game) ? _config.Game : game!;
+        }
+        catch
+        {
+            return _config.Game;
         }
     }
 
@@ -1748,11 +2000,26 @@ public sealed class ApClient : IApClient
         }
     }
 
-    private string ResolveLocationName(long locationId)
+    private string ResolveHintPlayerName(int playerSlot)
     {
         try
         {
-            return _session?.Locations.GetLocationNameFromId(locationId, _config.Game)
+            return _session?.Players.GetPlayerName(playerSlot) ?? string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private string ResolveLocationName(long locationId)
+        => ResolveLocationName(locationId, _config.Game);
+
+    private string ResolveLocationName(long locationId, string? game)
+    {
+        try
+        {
+            return _session?.Locations.GetLocationNameFromId(locationId, game)
                    ?? $"Location: {locationId}";
         }
         catch
@@ -1856,6 +2123,7 @@ public sealed class ApClient : IApClient
             "DeathLink" => ApEventType.DeathLink,
             "Error" => ApEventType.Error,
             "PrintJson" => ApEventType.PrintJson,
+            "HintsChanged" => ApEventType.HintsChanged,
             _ => null
         };
 
@@ -1887,6 +2155,7 @@ public sealed class ApClient : IApClient
         _shutdown = true;
         _generation++;
         StopSender();
+        DetachSessionEvents();
         CloseSession(_session);
         _session = null;
         _identity = null;

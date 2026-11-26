@@ -43,7 +43,9 @@ public static class ApDiagnostics
             $"gameReady={ApGuards.Describe(ApGuards.GameReadyProbe, nameof(ApGuards.GameReadyProbe))} " +
             $"modal={ApGuards.Describe(ApGuards.ModalUiProbe, nameof(ApGuards.ModalUiProbe))} " +
             $"ui={ApUiHost.Instance?.IsBuilt ?? false} uiQueue={ApUiEvents.PendingCount} " +
-            $"settings={ApUiHost.IsSettingsOpen} restart={ApMode.RestartRequired} " +
+            $"settings={ApUiHost.IsSettingsOpen} log={ApUiHost.IsLogOpen} chat={ApUiHost.IsChatOpen} " +
+            $"logState={ApUiLog.Describe()} logTab={ApUiLogPanel.CurrentTabName} " +
+            $"chatState={ApUiEvents.Chat.Describe()} restart={ApMode.RestartRequired} " +
             $"uiBlock={ApUiBlocking.Blocking}/{ApUiBlocking.Transitioning} " +
             $"uiTop={(string.IsNullOrEmpty(ApUiBlocking.TopWindowName) ? "none" : ApUiBlocking.TopWindowName)} " +
             $"jsDir={ApPaths.JsDirectory}");

@@ -11,6 +11,141 @@ Rules:
 
 ---
 
+## 2026-11-26 — Issue #103: `/` is local, `!` is the server
+
+### Why a parser instead of forwarding the line
+
+AP 0.6.8 splits the two prefixes: `MultiServer.ClientMessageProcessor` uses `marker = "!"`
+for server commands, while the desktop client's `CommonClient.ClientCommandProcessor` uses
+`marker = "/"` for local commands. Sending `/help` to the server is therefore just chat
+with no answer. The requested `/help`, `/release` UX needs a local layer that maps
+`/cmd` to `!cmd` and renders the `CommandResult`; forwarding `/` verbatim would look like
+a broken client.
+
+The parser is pure (`UI/ApChatCommands`) and returns a discriminated action, so the panel
+never inspects strings. `/admin` and `!admin` are refused locally and never forwarded,
+echoed or written to the log — the admin password must not leak through the room or the
+diagnostic surfaces even by accident.
+
+### Echo dedupe is a state problem, not a text problem
+
+The server echoes every `Say` as a `Chat` packet. The local line is rendered immediately,
+so a naive transcript would duplicate it. `ApChatLog` records the *sent* line (for `/help`
+that is `!help`, not the typed `/help`) with a monotonic timestamp and consumes a matching
+own-slot chat within 5 s. Putting this in the pure log keeps the behaviour testable and
+keeps the panel free of timing heuristics.
+
+### Deliberate V1 limits
+
+The transcript is not persisted, there is no unread badge, no gamepad/IME text entry and
+no clipboard paste. A `CommandResult` for a command sent in the last 30 s toasts while the
+chat is closed so a reply is not missed; ordinary chat never toasts. `UI/ApUiTextInput`
+was extracted from the validated #89 recipe so #102 and #103 share one editing
+implementation.
+
+### Status
+
+Debug/Release 0 warnings / 0 errors; `dotnet test` **155 passed**. The in-game pass (two
+slots, `/help`, `/release`, chat, echo, modal/blocking) is pending and listed in
+[`docs/reference/103-chat-and-commands.md`](docs/reference/103-chat-and-commands.md).
+
+---
+
+## 2026-11-26 — Issue #102: hints are resolved by the server, so the mod only asks
+
+### Why there is no client-side hint lookup
+
+AP 0.6.8 `_cmd_hint` looks the item name up in the game datapackage, applies the hint cost
+and broadcasts the `Hint` packets. The mod therefore does not scout, does not build a
+location map and does not implement `CreateHints` for this feature: `RequestHint` sends
+`!hint <name>` through the existing bounded sender and the server owns the rest. The
+autocompletion source is `slot_data.item_keys` (the 241 AP item names, key = name), so no
+new data source or duplicated name list is needed. A room without `slot_data` disables the
+search instead of guessing names.
+
+### Threading and cross-game names
+
+`TrackHints` calls back from the socket thread and from the initial retrieval task. The
+callback copies only ids/flags/status into `ApHintData`; the main pump resolves names and
+replaces the snapshot in one assignment, then publishes `HintsChanged`. The item is
+resolved in the **receiving** player's game and the location in the **finding** player's
+game (`PlayerInfo.Game`) — a hint can point at another game's location, so resolving both
+with our own game would produce wrong or missing names.
+
+The hint DTO stays library-free (`ApHint`/`ApHintStatus`), and `ApMessageColor` was moved
+to its own library-free file so the pure UI/test code never drags in the AP client assembly.
+
+### Status
+
+The tab, search model, status labels/colours and connection/disconnect handling are
+implemented; Debug/Release 0 warnings / 0 errors; `dotnet test` **155 passed**. A found and
+a not-found hint must still be observed in a real room; the checklist is in
+[`docs/reference/102-hints-tab.md`](docs/reference/102-hints-tab.md).
+
+---
+
+## 2026-11-26 — Issue #101: the typed message log replaces the one-line `PrintJson`
+
+### Why the library message log, not hand-parsing
+
+The POC's log surface never shipped: #88 kept eight items/checks and rendered two, and
+`PrintJson` was reduced to a concatenated text line the UI dropped. AP 0.6.8 already parses
+the packet into typed `LogMessage` subclasses with resolved item/location/player parts;
+using `session.MessageLog.OnMessageReceived` avoids a second parser and gives the chat panel
+(#103) and the Hints tab (#102) a structured surface. The raw `PrintJsonPacket` capture is
+kept only as a fallback while the typed subscription is absent (packets buffered during
+`Connecting`), and it is suppressed on the socket thread once the subscription is active so
+no packet is published twice.
+
+The DTO (`ApServerMessage`) is serialized into the existing `ApEvent.Json` payload so the
+#70 bus contract stays a string and `IApClient` never exposes the library session.
+
+### Why the dedupe keys are the item index and the location id
+
+`Received` is keyed by the item-stream index and `Sent` by the numeric location id, because
+those are the identities the server itself guarantees. A full `index: 0` replay, a re-sent
+pending check and a reconnect re-subscribe therefore cannot duplicate a row; replay-only
+rows are marked. Hints are a replaced snapshot for the same reason. The buffers are
+process-lifetime only and capped (`UI/LogMaxEntries`, 20–500) because the POC did not
+persist its log either.
+
+### Modal shell reuse
+
+The panel reuses the #88 theme/canvas and the #89 input-isolation recipe, but keeps its own
+canvas and raycaster while open. It closes (and releases input) on a native
+`DialogBox`/loading/movie, on `PreSceneUnload`, on UI disable and on plugin unload; the game
+keeps running behind it, as the POC requires. Hotkey conflicts (F1/F7/F8/F9/F10/F11/F12 and
+the new keys) are repaired with a logged warning and a saved config.
+
+### Status
+
+Debug/Release 0 warnings / 0 errors; `dotnet test` **155 passed**. The in-game pass (F3 on
+title/lobby/menus, live/replay items, a re-sent check, server messages, a dialog over the
+panel, a scene change and a resolution change) is pending; the checklist and the evidence
+to record are in [`docs/reference/101-ap-log-panel.md`](docs/reference/101-ap-log-panel.md).
+
+### Follow-up from the first in-game pass
+
+Two discoverability defects surfaced. The status chip had no shortcut hints, so the log and
+chat panels were only findable from the config file; it now renders a dedicated bottom
+label with the active details/log/chat/login keys (a fourth line of the clipped status text
+was not reliable, so the bar is its own TMP label; F1 repeats it). The Hints search field and proposal rows were
+created hidden and the per-tab visibility was only applied during `Build()`, so switching
+to Hints with F11/mouse left them hidden until the panel was closed and reopened with
+Hints as the remembered tab. The fix routes every tab change through `SetTab`, which
+re-applies the visibility (and focus) immediately. Both are documented as current
+behaviour in [101](docs/reference/101-ap-log-panel.md) and
+[102](docs/reference/102-hints-tab.md); the Release build was refreshed in the plugin
+folder.
+
+The owner then confirmed the fixes. The log shows `log panel built/open`, all four tabs,
+`settings input isolation on/off`, the chat panel open/close, and
+`chip shortcuts 'F1: details | F3: log | F4: chat | F9: login'`. The test room had no
+hints (`hints updated count=0`), so the hint data and command round trips remain for a later
+pass.
+
+---
+
 ## 2026-11-26 — Issue #74 runtime validation: the ledger survives the real save path
 
 ### Result

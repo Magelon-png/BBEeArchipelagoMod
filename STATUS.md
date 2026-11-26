@@ -1,10 +1,101 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #74 item receipt ledger and applier core IMPLEMENTED and **runtime-validated** on top of #73: ordered packet-level `ApItemStream` with `index: 0` replace/append/gap→flagged `Sync`, save-resident `bbee_ap` schema v1 (identity, cursor + FNV-1a 64 prefix hash, desired-state sets/counters, one-shot trap/filler queues, unmapped repair queue, adopted), pure `ApItemApplyEngine` + start policy + ledger-read parser, main-thread scheduler with identity/hash/short-stream blocking, new-save full replay, existing-save adoption hand-off (#90), late-install fallback, DB-mirror hard-fail (`DataBinding.DB.ClientCustomData`), env-safe commit, corrupt-ledger blocking, one `ManualSave` per committed batch through JS, no-op `IItemHandler` per V1 family, and an `ap-session.json` diagnostic mirror. Real room `98140285677669190941`: new-save replay applied 3, relaunch replay applied 0, queued/live continuations applied exactly one, the F7 `U.SetClientData` clobber probe left the ledger readable at cursor 5, and a live item toast was confirmed. Also fixed the lobby blocking false positive (visible-window rule) and the native-toast inner-result/fallback path. Debug/Release 0 warnings / 0 errors; `dotnet test` = **112 passed, 0 failed**. Synthetic shorter/hash/gap/duplicate/corrupt/unknown cases remain pure-test coverage. Previous: #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime integration; #71 save isolation; #69 foundation. Next #75 (character firewall/starting character) consumes the ledger and `IItemHandler` seam._
+_Last updated: 2026-11-26 — issues #101 (AP log panel), #102 (hints tab) and #103 (chat and commands) IMPLEMENTED, unit-tested and first in-game pass validated on top of #74: typed `session.MessageLog` DTO, Received/Sent/Server events/Hints tabs, a 100-entry process-lifetime buffer with index/location/snapshot dedupe, a modal 980×620 panel with wheel scroll and input isolation, a `TrackHints` feed plus server-side `!hint` requests with autocompletion over `slot_data.item_keys`, and a modal chat panel with `/`→`!` command mapping, `!` passthrough, plain chat, echo dedupe, 20-line history, Tab completion and `/clear`. Three separate reference docs. Debug/Release 0 warnings / 0 errors; `dotnet test` = **155 passed, 0 failed**. The first in-game pass validated the panels, tabs, chat toggle, input restore and chip shortcuts; hint/command round trips remain (checklists per doc). Previous: #74 ledger (runtime validated); #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime integration; #71 save isolation; #69 foundation. Next: #75 (character firewall/starting character) consumes the ledger and `IItemHandler` seam._
 
 ## Now
 
-**Issue [#74](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/74) — item receipt ledger and applier core: IMPLEMENTED; unit + runtime validated (2026-11-26).**
+**Issues [#101](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/101), [#102](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/102) and [#103](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/103) — AP log panel, hints tab, chat and commands: IMPLEMENTED; unit-tested and first in-game pass validated (2026-11-26). Hint/command round trips still pending.**
+
+- `ApClient/ApServerMessage.cs` + `ApClient/ApMessageColor.cs`: transport-neutral
+  `ApServerMessage`/`ApMessageSpan` DTO (kind, full text, chat body, sender slot/name,
+  item/location ids and names, found flag, ordered palette spans), the
+  `MessageLog.OnMessageReceived` → DTO factory and the event-bus JSON parser.
+  `ApMessageColor` and `ApHint` are library-free so the pure UI/test code compiles
+  without the AP client assembly.
+- `ApClient/ApClient.cs` / `ApClientInbox.cs`: the typed message log is subscribed once per
+  session/generation; the callback runs on the socket/task thread and only copies the DTO
+  into the inbox; the main pump publishes `ApEventType.PrintJson`. The raw `PrintJson`
+  capture is kept only while the typed subscription is absent (packets buffered during
+  `Connecting`) and is suppressed on the socket thread once it is active, so no packet is
+  published twice. Hints: `TrackHints(…, retrieveCurrentlyUnlockedHints: true, slot, team)`
+  per session, `ApHintData` copied on the callback thread, names resolved on the pump in
+  the owning player's game (receiving game for the item, finding game for the location),
+  `Hints` snapshot replaced atomically and `ApEventType.HintsChanged` published.
+  `IApClient.RequestHint(name)` validates one ≤64-char line, requires `Connected` and sends
+  `!hint <name>` through the bounded sender.
+- `UI/ApUiLog.cs`: pure process-lifetime buffers (Received/Sent/Server events/Hints), cap
+  100 (clamp 20–500, `UI/LogMaxEntries`), Received keyed by item-stream index (replay rows
+  marked, `index: 0` replay never duplicates), Sent keyed by numeric location id (a
+  re-sent pending check never duplicates) and a `locationId → item` note so a Sent row can
+  show the item the server reported; hints are a replaced snapshot. Severity/item/palette
+  colours match the POC.
+- `UI/ApUiLogPanel.cs` + `UI/ApUiTextInput.cs` + `UI/ApHintSearch.cs`: modal 980×620 panel
+  at sorting order 30500 with four tabs (`F11`), 13 rows, wheel scroll, mouse tab clicks,
+  footer key hints + scroll range, and the Hints tab (7 rows, search field, up to 5
+  proposals, status line). Hints: case-insensitive substring over `slot_data.item_keys`,
+  `Up`/`Down` clamp, `Enter`/`F8` request, `Esc` clears the query then closes, no client
+  hint fabrication. `GraphicRaycaster` and `ApUiInputIsolation` only while open; every
+  object is destroyed on close, and the panel closes on a native dialog/loading/movie,
+  `PreSceneUnload`, UI disable and plugin unload. The game keeps running behind it.
+- `UI/ApChatLog.cs` + `UI/ApChatCommands.cs` + `UI/ApUiChat.cs`: pure 200-line transcript
+  (clamp 50–1000), follow/scroll state, 5 s own-echo dedupe; a pure command parser mapping
+  `/help`, `/players`, `/status`, `/release`, `/collect`, `/countdown`, `/remaining`,
+  `/missing`, `/checked`, `/alias`, `/hint`, `/hint_location` to one `!cmd` send,
+  `/connect`/`/disconnect`/`/clear` to local actions, `/admin` and `!admin` refused (never
+  forwarded, echoed or logged), unknown `/cmd` refused locally, plain text as chat; Tab
+  completion; `Enter` sends, `Up`/`Down` recall `UI/ChatHistory` (default 20, 5–50), `Esc`
+  clears then closes. Chat rows render `Player:`/`Server:`/`AP:`/system with the AP palette,
+  escaped and capped; the transcript is not duplicated by the server echo and is not
+  cleared by closing the panel. A `CommandResult` for a command sent in the last 30 s
+  toasts while the chat is closed.
+- `UI/ApUiEvents.cs`: every `ItemReceived`/`LocationChecked`/`PrintJson`/`Error`/
+  `Disconnected`/`Trap*`/`DeathLink`/`Adopted`/`Victory`/`HintsChanged` event feeds the log;
+  structured server messages also feed the chat transcript; DLC/drift/version/zone
+  warnings add Server events rows; `NoteLocalCommand` records command replies for the 30 s
+  toast. Chat echo from our own slot is dropped.
+- `UI/ApUiHost.cs`: `F3` opens/closes the log, `F11` cycles its tabs, `F4` toggles the
+  chat; only one AP modal may own the input; opening is refused over a native dialog, a
+  transition, the login screen or the other panel; `IsLogOpen`/`IsChatOpen` for diagnostics
+  and the toast rule.
+- `Config/ApConfig.cs`: `UI/LogHotkey` (F3), `UI/LogTabHotkey` (F11), `UI/LogMaxEntries`
+  (100, 20–500), `UI/ChatHotkey` (F4), `UI/ChatMaxLines` (200, 50–1000), `UI/ChatHistory`
+  (20, 5–50). Invalid/duplicate hotkeys (F1/F7/F8/F9/F10/F11/F12 and the new keys) are
+  repaired to an unused key with a logged warning and a saved file. `Data/ui_strings.json`
+  v6 adds the panel/tab/empty/status/label/chat/command strings (English only).
+- `Runtime/ApDiagnostics.cs` gains `log=` counts, `logTab=`, `chat=` state and
+  `IsLogOpen`/`IsChatOpen`; `UI/ApUiSelfTest.cs` steps 13/14 publish a structured chat and
+  a hint snapshot for an offline panel check.
+- Tests: the pure MSTest project now compiles `ApUiLog`, `ApHintSearch`, `ApChatCommands`,
+  `ApChatLog`, `ApHint` and `ApMessageColor`; new coverage for index/location dedupe,
+  replay marking, caps/clamps, hint replacement, colour mapping, the location→item note,
+  autocompletion (case-insensitive, 5 cap, clamp, reset, no match), the command table,
+  admin refusal, input validation, completion and the chat ring buffer/echo window.
+  `dotnet test` = **155 passed, 0 failed**; Debug/Release 0 warnings / 0 errors; JSON parses.
+- References: [`docs/reference/101-ap-log-panel.md`](docs/reference/101-ap-log-panel.md),
+  [`docs/reference/102-hints-tab.md`](docs/reference/102-hints-tab.md),
+  [`docs/reference/103-chat-and-commands.md`](docs/reference/103-chat-and-commands.md).
+- **First in-game pass (2026-11-26, room `98140285677669190941`, 2560×1440):** F3 opened
+  the log, F11/mouse cycled all four tabs (Received/Sent/Server events/Hints), F3/Esc
+  closed it, the selected tab was remembered, input isolation turned on/off and the chip
+  hid/restored; F4 opened/closed the chat; the chip shortcut bar rendered
+  (`chip shortcuts 'F1: details | F3: log | F4: chat | F9: login'`); the Hints search field
+  is visible after a runtime tab switch (the reported defect). The owner confirmed the
+  panels and shortcuts.
+- **Remaining runtime checks (per doc):** live vs replay Received rows, a check re-sent
+  after a reconnect, structured server messages with content, a native dialog over the
+  panel, a scene/resolution change, a second slot for chat and commands, `!hint` found and
+  not-found (the test room had `hints updated count=0`), and the command round trips.
+- **First in-game pass follow-ups (2026-11-26):** the status chip now shows the active
+  shortcuts (details / log / chat / login) on a dedicated bottom label (and repeats them
+  in F1); the Hints search field and
+  proposal rows are re-applied on every runtime tab switch (they were created hidden and
+  only shown when the panel was built with Hints already selected). Build/Release refreshed;
+  unit suite unchanged (155).
+- Next: #75 (character ownership firewall + starting-character grant) registers the
+  `Character` handler; #76–#80 register the remaining families; the hints/chat surfaces are
+  ready to consume `AdoptionRequired` (#90) and future tracker work.
+
+## Previously — issue [#74](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/74) — item receipt ledger and applier core: IMPLEMENTED; unit + runtime validated (2026-11-26).
 
 - `Items/ApItemStream.cs`: `ApItemRecord` and the ordered in-memory stream. Wire rules are enforced
   exactly: `index: 0` replaces the stream, `index == Count` appends, a larger index is a gap
