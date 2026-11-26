@@ -199,6 +199,60 @@ public static class ApSaveIsolation
         return true;
     }
 
+    /// <summary>
+    /// Records the login identity (#72) in <c>ap-session.json</c>: game, slot name,
+    /// team, AP slot and world version. Only a Ready namespace may be written; a
+    /// foreign tree is owned by adoption (#90). The game save slot is optional because
+    /// the client can connect before a save is chosen.
+    /// </summary>
+    public static bool RecordSessionIdentity(
+        string? game,
+        string? slotName,
+        int team,
+        int slot,
+        string? worldVersion,
+        string? gameSaveSlot)
+    {
+        if (State != ApSaveState.Ready || string.IsNullOrEmpty(ApRoot))
+        {
+            ApLog.Warn(
+                "Save",
+                $"session identity not recorded: namespace is {State} ({BlockReason}).");
+            return false;
+        }
+
+        var load = ApSessionSidecar.Load(ApRoot, ApMode.Seed);
+        if (load.Status != ApSidecarStatus.Ok || load.File == null)
+        {
+            ApLog.Warn(
+                "Save",
+                $"session identity not recorded: sidecar is {load.Status} ({load.Detail}).");
+            return false;
+        }
+
+        var file = load.File;
+        file.Game = game ?? string.Empty;
+        file.SlotName = slotName ?? string.Empty;
+        file.Team = team;
+        file.Slot = slot;
+        file.WorldVersion = string.IsNullOrEmpty(worldVersion) ? null : worldVersion;
+
+        if (!string.IsNullOrEmpty(gameSaveSlot))
+            ApSessionSidecar.RecordSlot(file, gameSaveSlot, slotName, team);
+
+        if (!ApSessionSidecar.Write(ApRoot, file))
+        {
+            ApLog.Warn("Save", "session identity not recorded: sidecar write failed.");
+            return false;
+        }
+
+        ApLog.Info(
+            "Save",
+            $"session identity recorded: game={file.Game} slot={file.SlotName} " +
+            $"team={team} apSlot={slot} world={(string.IsNullOrEmpty(worldVersion) ? "<unset>" : worldVersion)}");
+        return true;
+    }
+
     /// <summary>Called when the save-path hook cannot be installed.</summary>
     public static void NotifyHookUnavailable(string reason) => Block(reason);
 
