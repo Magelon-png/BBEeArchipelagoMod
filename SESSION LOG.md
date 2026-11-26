@@ -11,6 +11,18 @@ Rules:
 
 ---
 
+## 2026-11-26 — Issue #89 delivered as PR #99
+
+Branch `feat/89-login-screen`, PR [#99](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/99)
+against `dev`, issue [#89](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/89)
+updated with the implementation and Tests 1–9. The PR carries the login screen, the
+server-driven seed switch, the save-skeleton softlock fix, the tests/tooling flags and the
+docs. DeathLink sending/applying stays out of scope in
+[#98](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/98). Only the optional
+long-session pass (full run, reconnect, relaunch) remains unverified.
+
+---
+
 ## 2026-11-26 — Issue #89 Test 8 follow-up: unmatched ColdBackup skeleton broke the title
 
 ### Discovery: the game enumerates ColdBackup/<slot> without an Exists check
