@@ -94,7 +94,7 @@ compares every item/location/potential/crystal/zone-boss row; the generator
 - The static maps are exactly **241 items / 360 locations**, all names and numeric ids
   unique and inside the documented ranges.
 - The tests assert retired ids are not reused and the generated blocks are not stale.
-- The full world suite is **148 tests / 6,251 subtests** on AP 0.6.8.
+- The full world suite is **149 tests / 6,251 subtests** on AP 0.6.8.
 
 ## Boundaries
 

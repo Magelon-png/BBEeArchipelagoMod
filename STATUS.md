@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED and runtime-validated against a local AP 0.6.8 ChecksFinder room for connect/login, full `index:0` replay, live item tail, forced disconnect/backoff, reconnect replay and queued checks (Debug/Release 0 warnings / 0 errors). The production AP world (#50–#54, #63, #61) is IMPLEMENTED and tested against AP 0.6.8: 148 tests / 6,251 subtests, 1,200/1,200 generations, `.apworld` packaging, a Docker MultiServer test room and the `LEXICON.md` terminology contract. Previous: #88 in-game UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 plugin foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
+_Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED and runtime-validated against a local AP 0.6.8 ChecksFinder room for connect/login, full `index:0` replay, live item tail, forced disconnect/backoff, reconnect replay and queued checks (Debug/Release 0 warnings / 0 errors). The production AP world (#50–#54, #63, #61) is IMPLEMENTED and tested against AP 0.6.8: 149 tests / 6,251 subtests, 1,200/1,200 generations, `.apworld` packaging, a Docker MultiServer test room and the `LEXICON.md` terminology contract. Previous: #88 in-game UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 plugin foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
 
 ## Now
 
@@ -51,8 +51,10 @@ _Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED
   N=17/15/13; the starting actor is drawn from the entitled set (never an unowned DLC
   actor) and precollected as a `code is None` event, never placed or `start_inventory`.
 - **#52** — six-zone chain per actor, shared `Zone 2..6 Access`, Advanced/Extreme
-  milestone rules, ten mind bands, 42 crystal gates, tactics gate, shared bosses and the
-  3-distinct-clear completion rule. No `can_reach` in entrance rules; `58 + 6N`
+  milestone rules, ten mind bands, tactics gate, shared bosses and the 3-distinct-clear
+  completion rule. Zones 2–5 require five crystals + five effective mind levels per
+  preceding zone; the 42 crystal locations are nine priority-ordered 5-crystal bands and
+  zone access items are early items. No `can_reach` in entrance rules; `58 + 6N`
   regions (victory is the completion rule, not the empty victory region in §3.2).
 - **#53** — dynamic-N pool `(N−1) characters + 5 zone access + entitled potential
   lines + 10 mind copies + 42 crystals + traps/filler = 14N − 122 + E`; default
@@ -79,10 +81,10 @@ _Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED
   healthy with room seed `99839687692885328572`, 360 missing, location `6300001`
   accepted. `LEXICON.md` is the internal→user-facing terminology contract and is read
   from `AGENTS.md`.
-- Verification: `148 passed, 6,251 subtests`; `run_generation_tests.py --seeds 100`
+- Verification: `149 passed, 6,251 subtests`; `run_generation_tests.py --seeds 100`
   = 1,200/1,200, sphere 1 exactly 3, zero unreachable locations/progression under
-  `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 10/16/18/21 (`full`)
-  and 10/16/18/21 (`minimal`). References:
+  `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 10/12/13/16 (`full`)
+  and 10/12/12/16 (`minimal`). References:
   [`docs/reference/50-apworld-skeleton.md`](docs/reference/50-apworld-skeleton.md),
   [`docs/reference/51-apworld-options.md`](docs/reference/51-apworld-options.md),
   [`docs/reference/52-apworld-regions.md`](docs/reference/52-apworld-regions.md),

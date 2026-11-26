@@ -63,6 +63,10 @@ largest-remainder splitter, so the parts always sum to the budget.
 
 The mind/crystal override is required because `CollectionState` only collects
 advancement items and `accessibility: full` only protects them (discovery 38 §5.7.5).
+Crystal items no longer gate their own locations: the 42 crystal locations are grouped
+into nine priority-ordered bands of five, and zones 2–5 count the crystal items (five
+per preceding zone). The items therefore remain `progression | useful` so the fill and
+`full` protect the five-per-zone budget.
 `get_filler_item_name` returns Exchange Points, a repeatable filler, for core-driven
 pool replacements.
 

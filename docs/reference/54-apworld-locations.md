@@ -33,8 +33,8 @@ bosses, 50 mind levels, 10 tactics thresholds and 42 crystal unlocks. The counts
 The zone-boss checks share their zone's access rule, so they live in the zone region
 instead of 136 extra regions. The clear is in the zone 4 region (a Normal clear ends
 at zone 4). Mind levels are grouped in the ten natural 5-level bands, each crystal has
-its own region because each has its own item gate, and the tactical thresholds share
-one post-clear region.
+its own region but the entrance rule is the crystal's five-crystal band (not the
+individual crystal item), and the tactical thresholds share one post-clear region.
 
 Excluded actors contribute no locations and no character regions. The shared regions
 always exist. `locations.create_all_locations` records every created key and raises if
