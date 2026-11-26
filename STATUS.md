@@ -1,10 +1,136 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED and runtime-validated against a local AP 0.6.8 ChecksFinder room for connect/login, full `index:0` replay, live item tail, forced disconnect/backoff, reconnect replay and queued checks (Debug/Release 0 warnings / 0 errors). The production AP world (#50–#54, #63, #61) is IMPLEMENTED and tested against AP 0.6.8: 149 tests / 6,251 subtests, 1,200/1,200 generations, `.apworld` packaging, a Docker MultiServer test room and the `LEXICON.md` terminology contract. Previous: #88 in-game UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 plugin foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
+_Last updated: 2026-11-26 — issue #89 login screen IMPLEMENTED on top of #72; **Tests 1–8 runtime validated** against real Docker AP rooms. Test 1: startup failure auto-open, login screen kept across startup scenes, Save waits for the connection, server seed applies, account caches reload, title stays usable and Start loads `Ap/998…/` without the earlier `ForceReloadGame` softlock. Test 2: with a valid cached seed and the server reachable, no auto-open; F1/F9 open/close on the title; saving while already connected closes without restarting the client. Test 3: password-required auto-open after relaunch, wrong password keeps the screen open with `InvalidPassword`, correct password connects; stale fatal disconnect dialogs are cleared on reconnect/save. Test 4: clearing the slot disables AP and uses vanilla immediately; relaunch auto-opens the login screen with no slot; reconfiguring `ws://127.0.0.1:38281` + `BBEETest` reconnects, applies the server seed and reloads caches. The screen is three fields (server `host:port`, optional session-only password, slot); AP is active when the slot is set; no cached seed boots `Ap/_pending/`. DeathLink is server-driven (`slot_data.death_link`, published by the world). AP/UI config entries from the old model are scrubbed; F9 diagnostics moved to F12. Debug/Release 0 warnings/0 errors. Previous: #72 AP client DONE; #88 UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
 
 ## Now
 
-**Issue [#72](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/72) — Archipelago client and session facade: IMPLEMENTED; runtime-validated for connect/login, replay, live tail, reconnect and queued checks (2026-11-26).**
+**Issue [#89](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/89) — Archipelago login screen and first-run auto-open: IMPLEMENTED; Test 1 runtime validated (2026-11-26).**
+
+- `UI/ApSettingsScreen.cs`: title-only login with exactly three fields — combined
+  `host:port` (optional `ws://`/`wss://`, `wss://` and port 38281 by default),
+  optional masked password, slot name. Empty slot disables AP. Inline field-focused
+  validation; keyboard/mouse V1. `ApUiInputIsolation` re-applies
+  `ScriptRequire | LogView` every 50 ms, disables/restores active `InputGroup`s and
+  uses a raycast blocker; no second `EventSystem`.
+- First-run auto-open (#14): when the login is not valid, `ApUiHost` opens the screen
+  as soon as `UIManager`/TMP exist, without waiting for `GameGlobal.IsReady` or
+  `SceneLogin`; it stays open across `SceneEntry -> SceneTransition -> ScenePatch ->
+  SceneLogin` and closes only in a real non-startup scene. F9 remains the manual title entry. The first startup connection
+  failure (network/backoff or a terminal refusal) calls
+  `ApUiHost.RequestLoginOpen`, so the screen opens with the client error even when the
+  saved host/slot looked valid; a failure after a successful session does not.
+- `Config/ApSecrets.cs`: password is session-only. `Config/ApLoginSettings.cs` +
+  `ApConfig.TryApplyLoginSettings` write host/port/tls/slot with one `Save()` and
+  clear the cached seed on an identity change. Legacy `EnableArchipelago`,
+  `AutoConnect`, `Password` and `DeathLink` keys are scrubbed; a legacy non-empty
+  password sets the non-secret `General/PasswordRequired` reminder so the login screen
+  auto-opens for the next launch.
+- `Config/ApMode.cs` + `ApSaveIsolation` + `ApSavePaths`: AP active when the slot is
+  set; `Ap/_pending/` staging until the server seed is known; `TryApplyConnectedSeed`
+  switches/bootstraps `Ap/<serverSeed>/` with rollback, and `TrySwitchNamespace`
+  supports live credential changes.
+- `ApClient` integration: `ApClientConfig` reads the password from `ApSecrets`, uses
+  the slot-based `ApMode.Enabled`, always subscribes to the DeathLink tag and gates
+  send/receive on `slot_data.death_link`. On a pending seed, login applies the server
+  seed, caches it, posts `ApRuntimeHost.RestartClient` and calls
+  `ApUiHost.RequestGameReloadCaches` (`game.reloadCaches`: PlayerData/CloudData reload +
+  active-slot invalidation). The title stays usable; the next Start loads the
+  server-seed save. The login save also restarts the client so
+  host/port/slot/password changes take effect without a process restart.
+- `Data/ui_strings.json` v3 and `js/bbee_runtime.js` v3: login labels/errors,
+  `pending login` F1 text, `game.reloadCaches` (title seed switch) and `game.reload`
+  (full Boss Rush reset kept for a future loaded-save case).
+- World: `worlds/bbee/slot_data.py` publishes `death_link` both top-level and inside
+  `options`; validation/restore and `tools/apworld/validate_apworld.py` updated.
+- **Test 1 runtime evidence (2026-11-26, `LogOutput.log`, real Docker AP 0.6.8 room):**
+  a stale `wss://archipelago.gg` config failed with `Connection timed out.`, then
+  `startup connection failed; opening the login screen`; an `InvalidSlot` typo
+  (`BBEETes`) reopened it with the client error and it survived
+  `ScenePatch`/`SceneTransition` to `SceneLogin` (`keeping the auto-opened login screen`).
+  Correcting to `ws://127.0.0.1:38281` + slot `BBEETest` produced
+  `login ok … seed=99839687692885328572`, `server seed … applied`,
+  `account caches reloaded from the server namespace`, `login screen closed`, then
+  `save loaded isNew=False slot=1` and the game reached `SceneFight`/`SceneLobby`.
+  No `ForceReloadGame` softlock. The earlier full reset was replaced by
+  `game.reloadCaches` for the title-before-save case.
+- **Test 2 runtime evidence (2026-11-26, `LogOutput.log`):** with the cached seed
+  `99839687692885328572` and a reachable `ws://127.0.0.1:38281`, the client connected
+  without auto-opening the login screen; F1 opened/closed the details panel; F9
+  opened/closed the login screen four times on `SceneLogin`; saving while already
+  connected logged `login settings saved`, `login status: Connecting...` and closed
+  without a client restart. Starting the game then loaded `isNew=False slot=1` and
+  reached `SceneLobby`.
+- **Test 3 runtime evidence (2026-11-26, `LogOutput-password.log` + `LogOutput.log`):**
+  `ws://127.0.0.1:38282` + password `bbeetest` connected; a relaunch with
+  `PasswordRequired=true` and an empty session password auto-opened the login screen
+  with `InvalidPassword`; wrong passwords kept the screen open with
+  `The Archipelago room password was rejected.`; the correct password logged
+  `login ok … slotName=BBEETest` and closed the screen. A stale
+  `disconnected-fatal` dialog appeared after success; `Connected` now clears queued
+  notices/dialogs with that key; a new login save also clears them (the disable path
+  has no `Connected` event).
+- **Test 4 runtime evidence (2026-11-26, `LogOutput.log`):** clearing the slot saved
+  `active=False`, `namespace disabled at runtime`, client `state=Disabled` and closed
+  the screen immediately. Relaunch logged `no slot configured … vanilla`, `save=Disabled`
+  and auto-opened the login screen at `ScenePatch`, keeping it through
+  `SceneTransition`/`SceneLogin`. Reconfiguring `127.0.0.1:38281` + `BBEETest` cleared
+  `PasswordRequired`, armed `Ap/_pending`, then `login ok … seed=998…`, applied the
+  server seed, reloaded caches and closed the screen.
+- **Test 5 runtime evidence (2026-11-26, `LogOutput.log`):** setting
+  `Diagnostics/ClientSelfTest=true` with `ClientSelfTestKey=F9` migrated the key to
+  `F12` and logged `migrated Diagnostics/ClientSelfTestKey from F9 to F12 (F9 is the
+  login hotkey)`. `client.selftest.check -> F12` and `ui.settings -> F9` were both
+  registered; the client connected normally; F9 opened/closed the login screen; F12
+  logged `self-test check location=6300001 accepted=True`; F9 still opened the login
+  screen afterwards.
+- **Test 6 runtime evidence (2026-11-26, `LogOutput.log`):** `Client/Game=ChecksFinder`
+  produced `login failed … terminal=True reason=The server slot 'BBEETest' is not for
+  game 'ChecksFinder'. codes=[InvalidGame]`, `startup connection failed; opening the
+  login screen`, and the screen opened with that error and survived the startup scenes.
+  The screen cannot edit `Game` (advanced config). Cancel/Esc/F9-toggle now show an
+  in-canvas confirmation when the draft is invalid, the last login failed, or a
+  connection is still running: Stay returns to the fields, Close dismisses it. A valid,
+  connected login closes immediately; a cleared slot always asks. Save with a cleared
+  slot also asks before disabling AP. Prompts and closes log their trigger
+  (`login close requested source=…`, `login screen closed reason=…`); a clean runtime
+  pass is still pending (the first attempt produced no verifiable prompt trace, and an
+  empty slot used to count as a safe close).
+- **Test 7c runtime evidence (2026-11-26, `LogOutput.log`):** Esc and mouse Cancel now
+  behave identically (`validDraft=False` → prompt); `Stay`/Esc dismisses and keeps the
+  screen, `Close` logs `accepted` + `closed reason=confirmed-close` with no save; a valid
+  draft closes as `reason=valid-draft` with no prompt; Save with a cleared slot asks
+  `reason=disable`, `Cancel` stays, `Disable` saves `active=False` and closes as
+  `reason=saved-inactive`.
+- Build: Debug/Release 0 warnings / 0 errors; JS passes `node --check`; JSON parses.
+  Remaining runtime checks: a long-session pass. The Cancel policy is settled (Test 7c).
+- **Test 8 runtime evidence (2026-11-26, `LogOutput.log`, two generated rooms):** with a
+  `death_link: true` room (`ws://127.0.0.1:38283`, seed `364…`) the client logged
+  `DeathLink received from 'BBEEDeath' cause='probe'`; with a `death_link: false` room
+  (`ws://127.0.0.1:38284`, seed `048…`) the same bounce logged
+  `DeathLink bounce ignored: slot_data.death_link is false/absent.` and showed no toast.
+  The probe logged in with the `DeathLink` tag as the second slot (`BBEEDeath`), so the
+  relay and the client gate are both server-driven. Applying a received death is **not**
+  part of #89 and remains the pending DeathLink implementation issue (discovery 12 §10);
+  `ApClient.SendDeathLink` still has no caller.
+- **Fixed: title softlock on a fresh seed namespace (Test 8 follow-up).** Clicking Start
+  in the `364…`/`048…` namespaces threw
+  `Could not find a part of the path '…\Ap\<seed>\ColdBackup\1'` inside
+  `Login_Standalone.OnStartGameClick → InitMenuItems → ArchiveStrategy.HasColdBackup`;
+  because that throw happens in `InitMenuItems`, the title options stayed hidden
+  (`m_startingGame` stays true). `HasColdBackup` calls `Directory.GetFiles` with no
+  `Exists` check, so a namespace with an empty `ColdBackup` is unusable. `TryBootstrap`
+  now mirrors the vanilla `ColdBackup`/`Backup` slot folders (fallback `1..10`) via
+  `EnsureGameSkeleton`; `ApSavePaths.TryResolveAccountRoot` was extracted for it.
+  Non-terminal login failures now log as warnings with `(retrying)`, and
+  `ApUiHost.ApplySettings` is `[HideFromIl2Cpp]` (the injected wrapper cannot marshal
+  `ApLoginSettings`).
+- **Test 9 runtime evidence (2026-11-26, `LogOutput.log`):** `save skeleton ready …
+  (ColdBackup slots mirrored=10)` was logged for both `_pending` and `048…`; the seed
+  switch `_pending → 048…` completed, clicking Start opened the archive normally and the
+  title menu stayed usable. The `Could not find a part of the path` error and the
+  `ApplySettings` Il2CppInterop warning are gone. Remaining: the long-session pass.
+
+### Previously — issue [#72](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/72) — Archipelago client and session facade: IMPLEMENTED; runtime-validated for connect/login, replay, live tail, reconnect and queued checks (2026-11-26).
 
 - Runtime evidence from the local AP 0.6.8 ChecksFinder room:
   `login ok ... seed=36489069557933308751 slotName=PocPlayer team=0 slot=1`,
@@ -1309,11 +1435,11 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
    `ap-session.json` + identity validation (coordinate with #14/#17/#12/#10/#21).
 3. Validate the discoveries 02/03/04/05/06/07/08/09/10/11/12/13/14/17/19/21/22/23/24, then
    pick the next discovery issue.
-4. Create the DeathLink implementation issue from discovery 12 §10: `NotifyPlayerDie` send
-   hook, the two receive paths (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in
-   rest/reward/boss show), no-echo suppression, AP `DeathLink` service wiring, main-thread
-   pump, and the acceptance tests (§8) — including the untested boss/final-reward
-   `dungeon.finished` boundary.
+4. [#98](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/98) — DeathLink
+   implementation from discovery 12 §10: `NotifyPlayerDie` send hook, the two receive paths
+   (`MannulBattleLose` in a fight, `Quit(LoseQuit)` in rest/reward/boss show), no-echo
+   suppression, main-thread pump, and the acceptance tests (§8) — including the untested
+   boss/final-reward `dungeon.finished` boundary.
 5. Create the boss/clear/victory implementation issue from discovery 24 (location keys and
    shared-boss decision) and discoveries 08/09/10: room-finished boss watcher with the 3-boss
    whitelist, `OnRunCleared` at the winning `Quit`, per-seed+slot clear set,

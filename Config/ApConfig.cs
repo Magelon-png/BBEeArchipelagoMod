@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
 using BepInEx.Configuration;
 using BbEeArchipelagoMod.Runtime;
 
@@ -8,8 +11,8 @@ namespace BbEeArchipelagoMod.Config;
 /// connection settings at boot; the in-game screen (#89) writes this same file.
 /// </summary>
 /// <remarks>
-/// The password is a plain string entry because the AP protocol needs it. It is
-/// deliberately absent from <see cref="Summary"/> and every log helper.
+/// The password is not a config entry: it lives in <see cref="ApSecrets"/> for the
+/// session only. The server-provided seed is a hidden cache written after login.
 /// </remarks>
 public sealed class ApConfig
 {
@@ -19,23 +22,19 @@ public sealed class ApConfig
     {
         File = file;
 
-        EnableArchipelago = file.Bind(
-            "General",
-            "EnableArchipelago",
-            false,
-            "Enable Archipelago mode. Requires a valid seed before launch; see the discovery 06 save-isolation rules.");
-
+        // Hidden cache written by the AP client after login. The server is the seed
+        // authority; the login screen does not edit this.
         Seed = file.Bind(
             "General",
             "Seed",
             string.Empty,
-            "Archipelago room seed name as reported by the server (Connected.seed), not the generator's --seed value. Becomes the Ap/<seed>/ save folder. Must be a single safe path segment; changing it requires a game restart.");
+            "Cached Archipelago room seed name as reported by the server (Connected.seed). Not edited by the login screen.");
 
-        AutoConnect = file.Bind(
+        PasswordRequired = file.Bind(
             "General",
-            "AutoConnect",
-            true,
-            "Connect and log in automatically after the plugin and save system are ready.");
+            "PasswordRequired",
+            false,
+            "Reminder that the room needs a session password. The password itself is never persisted; the login screen opens when this is set and no session password is present.");
 
         Host = file.Bind(
             "Client",
@@ -54,8 +53,8 @@ public sealed class ApConfig
         UseTls = file.Bind(
             "Client",
             "UseTls",
-            false,
-            "Use wss:// instead of ws://. Required behind a TLS reverse proxy.");
+            true,
+            "Use wss:// instead of ws://. The login screen defaults to wss:// and accepts an explicit ws:// prefix for local servers.");
 
         SlotName = file.Bind(
             "Client",
@@ -63,23 +62,11 @@ public sealed class ApConfig
             string.Empty,
             "Archipelago slot name (the player name in the room).");
 
-        Password = file.Bind(
-            "Client",
-            "Password",
-            string.Empty,
-            "Optional Archipelago room password. Stored in plain text in this file; never written to logs, the session sidecar or the save.");
-
         Game = file.Bind(
             "Client",
             "Game",
             DefaultGame,
             "Archipelago game name. Must match the AP world; a typo is a terminal InvalidGame. Only change it for local testing.");
-
-        DeathLink = file.Bind(
-            "Client",
-            "DeathLink",
-            false,
-            "Enable the DeathLink tag. The world option still decides whether the seed uses it.");
 
         ConnectTimeoutSeconds = file.Bind(
             "Client",
@@ -150,6 +137,12 @@ public sealed class ApConfig
             "Hotkey",
             "F1",
             "Details-panel hotkey (UnityEngine.KeyCode name, for example F1 or F9).");
+
+        SettingsHotkey = file.Bind(
+            "UI",
+            "SettingsHotkey",
+            "F9",
+            "Login hotkey. It also opens automatically on the title when the login is not configured.");
 
         Scale = file.Bind(
             "UI",
@@ -240,7 +233,7 @@ public sealed class ApConfig
         ClientSelfTestKey = file.Bind(
             "Diagnostics",
             "ClientSelfTestKey",
-            "F9",
+            "F12",
             "Hotkey for the diagnostics-only client location check (UnityEngine.KeyCode name).");
 
         ClientSelfTestTimeoutKey = file.Bind(
@@ -256,23 +249,22 @@ public sealed class ApConfig
             "First numeric AP location id sent by the diagnostics-only client hotkey; each press increments by one. The ChecksFinder test room uses 81000+, for example 81002 for Tile 3.");
 
         ApplyLoggingFlags();
+        MigrateClientSelfTestKey();
+        RemoveLegacyEntries();
     }
 
     public ConfigFile File { get; }
 
     // General
-    public ConfigEntry<bool> EnableArchipelago { get; }
     public ConfigEntry<string> Seed { get; }
-    public ConfigEntry<bool> AutoConnect { get; }
+    public ConfigEntry<bool> PasswordRequired { get; }
 
     // Client
     public ConfigEntry<string> Host { get; }
     public ConfigEntry<int> Port { get; }
     public ConfigEntry<bool> UseTls { get; }
     public ConfigEntry<string> SlotName { get; }
-    public ConfigEntry<string> Password { get; }
     public ConfigEntry<string> Game { get; }
-    public ConfigEntry<bool> DeathLink { get; }
     public ConfigEntry<int> ConnectTimeoutSeconds { get; }
     public ConfigEntry<int> SendTimeoutSeconds { get; }
     public ConfigEntry<int> ReconnectInitialSeconds { get; }
@@ -285,6 +277,7 @@ public sealed class ApConfig
     public ConfigEntry<bool> ShowStatusChip { get; }
     public ConfigEntry<bool> ShowInRunChip { get; }
     public ConfigEntry<string> Hotkey { get; }
+    public ConfigEntry<string> SettingsHotkey { get; }
     public ConfigEntry<float> Scale { get; }
     public ConfigEntry<string> Anchor { get; }
     public ConfigEntry<bool> NativeToasts { get; }
@@ -325,16 +318,186 @@ public sealed class ApConfig
         }
     }
 
+    public ApLoginSettings ReadLoginSettings() => ApLoginSettings.FromConfig(this);
+
+    /// <summary>
+    /// Writes the login fields edited by the in-game screen. The seed is a hidden
+    /// server-provided cache; a connection identity change clears it so the next boot
+    /// uses <c>Ap/_pending/</c> until the AP client learns the new seed. The password
+    /// lives in <see cref="ApSecrets"/> only.
+    /// </summary>
+    public bool TryApplyLoginSettings(ApLoginSettings settings, out string error)
+        => WriteLoginSettings(settings, validate: true, out error);
+
+    /// <summary>Restores a previous login draft without re-validating it (rollback).</summary>
+    public bool RestoreLoginSettings(ApLoginSettings settings, out string error)
+        => WriteLoginSettings(settings, validate: false, out error);
+
+    private bool WriteLoginSettings(ApLoginSettings settings, bool validate, out string error)
+    {
+        if (validate && !settings.TryValidate(out var validation))
+        {
+            error = validation?.StringKey ?? "login.error.invalid";
+            return false;
+        }
+
+        var previous = ApLoginSettings.FromConfig(this);
+        var previousSeed = Seed.Value ?? string.Empty;
+        var previousPasswordRequired = PasswordRequired.Value;
+        var previousSaveOnSet = File.SaveOnConfigSet;
+        var identityChanged = !string.Equals(settings.NormalizedHost, previous.NormalizedHost, StringComparison.Ordinal)
+                              || settings.Port != previous.Port
+                              || settings.UseTls != previous.UseTls
+                              || !string.Equals(settings.NormalizedSlot, previous.NormalizedSlot, StringComparison.Ordinal);
+
+        try
+        {
+            File.SaveOnConfigSet = false;
+
+            Host.Value = settings.NormalizedHost;
+            Port.Value = settings.Port;
+            UseTls.Value = settings.UseTls;
+            SlotName.Value = settings.NormalizedSlot;
+            PasswordRequired.Value = !string.IsNullOrEmpty(settings.Password);
+
+            if (identityChanged)
+                Seed.Value = string.Empty;
+
+            File.Save();
+            ScrubLegacyEntriesFile(File.ConfigFilePath, out _);
+            ReloadQuietly();
+            ApSecrets.SetPassword(settings.Password);
+
+            ApLog.Info("Config", $"login settings saved: {Summary()}");
+            if (identityChanged)
+                ApLog.Info("Config", "connection identity changed; the cached server seed was cleared.");
+
+            error = string.Empty;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            error = "login.error.config_save";
+            ApLog.Exception("Config", "login settings could not be saved", exception);
+
+            try
+            {
+                File.SaveOnConfigSet = false;
+                Host.Value = previous.Host;
+                Port.Value = previous.Port;
+                UseTls.Value = previous.UseTls;
+                SlotName.Value = previous.SlotName;
+                Seed.Value = previousSeed;
+                PasswordRequired.Value = previousPasswordRequired;
+                File.Save();
+                ReloadQuietly();
+                ApSecrets.SetPassword(previous.Password);
+            }
+            catch (Exception restoreException)
+            {
+                ApLog.Exception("Config", "failed to restore the previous login settings", restoreException);
+            }
+
+            return false;
+        }
+        finally
+        {
+            File.SaveOnConfigSet = previousSaveOnSet;
+        }
+    }
+
+    /// <summary>
+    /// Stores the server-provided seed after login (#72). The client owns the
+    /// in-process namespace switch and game reload; this is the next-boot cache.
+    /// </summary>
+    public bool SetCachedSeed(string? seed, out string error)
+    {
+        var normalized = (seed ?? string.Empty).Trim();
+
+        if (string.Equals(normalized, ApMode.PendingSeed, StringComparison.Ordinal))
+        {
+            error = "the staging seed is reserved";
+            return false;
+        }
+
+        if (normalized.Length > 0 && !ApMode.IsValidSeed(normalized, out var reason))
+        {
+            error = $"invalid seed ({reason})";
+            return false;
+        }
+
+        var previous = Seed.Value ?? string.Empty;
+        var previousSaveOnSet = File.SaveOnConfigSet;
+
+        try
+        {
+            File.SaveOnConfigSet = false;
+            Seed.Value = normalized;
+            File.Save();
+            ReloadQuietly();
+            error = string.Empty;
+            ApLog.Info("Config", $"cached server seed={(normalized.Length == 0 ? "<cleared>" : normalized)}");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Seed.Value = previous;
+            error = "login.error.config_save";
+            ApLog.Exception("Config", "cached server seed could not be saved", exception);
+            return false;
+        }
+        finally
+        {
+            File.SaveOnConfigSet = previousSaveOnSet;
+        }
+    }
+
+    /// <summary>
+    /// Remembers only that the room needs a password (never the password itself). The
+    /// first-run gate uses it to reopen the login screen when the session secret is
+    /// missing.
+    /// </summary>
+    public bool SetPasswordRequired(bool required, out string error)
+    {
+        if (PasswordRequired.Value == required)
+        {
+            error = string.Empty;
+            return true;
+        }
+
+        var previous = PasswordRequired.Value;
+        var previousSaveOnSet = File.SaveOnConfigSet;
+
+        try
+        {
+            File.SaveOnConfigSet = false;
+            PasswordRequired.Value = required;
+            File.Save();
+            error = string.Empty;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            PasswordRequired.Value = previous;
+            error = "login.error.config_save";
+            ApLog.Exception("Config", "password-required flag could not be saved", exception);
+            return false;
+        }
+        finally
+        {
+            File.SaveOnConfigSet = previousSaveOnSet;
+        }
+    }
+
     /// <summary>Config summary that never contains the password or any secret value.</summary>
     public string Summary()
-        => $"enabled={EnableArchipelago.Value} " +
-           $"seed={(string.IsNullOrWhiteSpace(Seed.Value) ? "<unset>" : Seed.Value)} " +
-           $"autoConnect={AutoConnect.Value} " +
+        => $"active={!string.IsNullOrWhiteSpace(SlotName.Value)} " +
+           $"seed={(string.IsNullOrWhiteSpace(Seed.Value) ? "<none>" : Seed.Value)} " +
            $"host={Host.Value}:{Port.Value} tls={UseTls.Value} " +
            $"slot={(string.IsNullOrWhiteSpace(SlotName.Value) ? "<unset>" : SlotName.Value)} " +
-           $"password={ApLog.MaskSecret(Password.Value)} " +
-           $"deathLink={DeathLink.Value} game={Game.Value} " +
-           $"ui={UiEnabled.Value} hotkey={Hotkey.Value} " +
+           $"password=<not persisted set={ApSecrets.HasPassword}> required={PasswordRequired.Value} " +
+           $"game={Game.Value} " +
+           $"ui={UiEnabled.Value} hotkey={Hotkey.Value} settingsHotkey={SettingsHotkey.Value} " +
            $"showChip={ShowStatusChip.Value} showInRun={ShowInRunChip.Value} " +
            $"locationToasts={ShowLocationToasts.Value} nativeToasts={NativeToasts.Value} " +
            $"toastItem={ToastDurationItem.Value:0.#}s toastEvent={ToastDurationEvent.Value:0.#}s " +
@@ -342,6 +505,147 @@ public sealed class ApConfig
            $"verbosePacket={VerbosePacketLog.Value} verboseJs={VerboseJsLog.Value} " +
            $"logItems={LogItemStream.Value} uiSelfTest={UiSelfTest.Value} " +
            $"clientSelfTest={ClientSelfTest.Value}";
+
+    // Keys from the pre-#89 model. The password is session-only, AP is active when the
+    // slot is set, auto-connect is always on, and DeathLink comes from slot_data.
+    private static readonly Dictionary<string, HashSet<string>> LegacyEntries =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["General"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "EnableArchipelago",
+                "AutoConnect"
+            },
+            ["Client"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Password",
+                "DeathLink"
+            }
+        };
+
+    private void RemoveLegacyEntries()
+    {
+        try
+        {
+            if (!ScrubLegacyEntriesFile(File.ConfigFilePath, out var legacyPassword))
+                return;
+
+            ReloadQuietly();
+            ApLog.Info("Config", "removed legacy connection keys; login is now host:port + password + slot.");
+
+            if (legacyPassword && !PasswordRequired.Value)
+            {
+                // The old plaintext password is gone, but remember that the room needs
+                // one so the login screen auto-opens on the next launch.
+                PasswordRequired.Value = true;
+                File.Save();
+                ApLog.Info("Config", "marked the room as password-required after removing the legacy password.");
+            }
+        }
+        catch (Exception exception)
+        {
+            ApLog.Warn("Config", $"could not clean the legacy connection keys: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// F9 is the #89 login hotkey. #72's diagnostics-only self-test previously
+    /// defaulted to F9; move an old value out of the way so both cannot fire.
+    /// </summary>
+    private void MigrateClientSelfTestKey()
+    {
+        if (!string.Equals(ClientSelfTestKey.Value?.Trim(), "F9", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            ClientSelfTestKey.Value = "F12";
+            File.Save();
+            ApLog.Info("Config", "migrated Diagnostics/ClientSelfTestKey from F9 to F12 (F9 is the login hotkey).");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Warn("Config", $"could not migrate Diagnostics/ClientSelfTestKey: {exception.Message}");
+        }
+    }
+
+    private void ReloadQuietly()
+    {
+        try
+        {
+            File.Reload();
+            ApplyLoggingFlags();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Config", "config reload after save failed", exception);
+        }
+    }
+
+    private static bool ScrubLegacyEntriesFile(string path, out bool passwordPresent)
+    {
+        passwordPresent = false;
+
+        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+            return false;
+
+        var lines = System.IO.File.ReadAllLines(path);
+        var output = new List<string>(lines.Length);
+        var section = string.Empty;
+        var changed = false;
+
+        foreach (var line in lines)
+        {
+            var trimmed = line.Trim();
+
+            if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
+            {
+                section = trimmed[1..^1].Trim();
+                output.Add(line);
+                continue;
+            }
+
+            var separator = trimmed.IndexOf('=');
+            if (separator > 0
+                && LegacyEntries.TryGetValue(section, out var keys))
+            {
+                var key = trimmed[..separator].Trim();
+                if (keys.Contains(key))
+                {
+                    if (string.Equals(section, "Client", StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(key, "Password", StringComparison.OrdinalIgnoreCase)
+                        && separator + 1 < trimmed.Length
+                        && !string.IsNullOrWhiteSpace(trimmed[(separator + 1)..]))
+                    {
+                        passwordPresent = true;
+                    }
+
+                    changed = true;
+                    continue;
+                }
+            }
+
+            output.Add(line);
+        }
+
+        if (!changed)
+            return false;
+
+        var temporary = path + ".ap-tmp";
+        System.IO.File.WriteAllLines(temporary, output, new UTF8Encoding(false));
+
+        try
+        {
+            System.IO.File.Replace(temporary, path, null);
+        }
+        catch
+        {
+            System.IO.File.Copy(temporary, path, true);
+            System.IO.File.Delete(temporary);
+        }
+
+        return true;
+    }
 
     private void ApplyLoggingFlags()
     {

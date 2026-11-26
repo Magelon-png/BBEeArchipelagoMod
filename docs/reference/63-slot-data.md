@@ -22,10 +22,12 @@ never guesses a number.
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
 | `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
+| `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
 | `options.difficulty_model` | str | `native_heat` or `forced_max` |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
+| `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
 | `item_ids` | object | numeric AP item id (string) → canonical key, all 241 definitions |
 | `item_keys` | object | AP item name → canonical key, all 241 definitions |
@@ -50,11 +52,13 @@ Example (abridged):
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
   "dlc_characters": [100401, 101401, 102201, 103101],
+  "death_link": false,
   "options": {
     "accessibility": "full",
     "difficulty_model": "forced_max",
     "include_collab_characters": true,
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
+    "death_link": false,
     "trap_percentage": 50
   },
   "item_ids": {

@@ -34,7 +34,8 @@ public static class ApUiSelfTest
             Cycle,
             () => !ApUiBlocking.Blocking
                   && !ApUiBlocking.Transitioning
-                  && !ApUiHost.HasOpenDialog);
+                  && !ApUiHost.HasOpenDialog
+                  && !ApUiHost.IsSettingsOpen);
         ApLog.Warn("UI", $"UI self-test enabled on {key}; synthetic events only.");
     }
 

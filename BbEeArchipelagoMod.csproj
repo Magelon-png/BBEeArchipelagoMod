@@ -80,6 +80,10 @@
             <HintPath>$(BbeeInteropDir)UnityEngine.InputLegacyModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
+        <Reference Include="UnityEngine.IMGUIModule">
+            <HintPath>$(BbeeInteropDir)UnityEngine.IMGUIModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
         <Reference Include="UnityEngine.TextRenderingModule">
             <HintPath>$(BbeeInteropDir)UnityEngine.TextRenderingModule.dll</HintPath>
             <Private>false</Private>

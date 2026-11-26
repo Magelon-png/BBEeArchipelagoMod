@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Runtime;
+using BbEeArchipelagoMod.Saves;
 using Il2CppInterop.Runtime.Attributes;
 using NOAH.UI;
 using TMPro;
@@ -36,6 +38,7 @@ public sealed class ApUiHost : MonoBehaviour
 
     private ApUiStrings? _strings;
     private ApUiOverlay? _overlay;
+    private ApSettingsScreen? _settingsScreen;
     private ApUiDialogRequest? _activeDialog;
 
     private bool _built;
@@ -44,10 +47,14 @@ public sealed class ApUiHost : MonoBehaviour
     private bool _duplicate;
     private bool _dialogForceHidden;
     private bool _externalModal;
+    private bool _autoOpenDone;
+    private bool _loginOpenRequested;
+    private string _loginOpenReason = string.Empty;
 
     private double _nextBlockProbe;
     private double _nextStateSync;
     private double _nextDialogAt;
+    private double _nextAutoOpenAttempt;
     private bool _lastBlocking;
     private bool _lastTransitioning;
     private long _dialogSequence;
@@ -67,6 +74,9 @@ public sealed class ApUiHost : MonoBehaviour
 
     /// <summary>Loaded English table; exposed for #89's settings screen.</summary>
     public static ApUiStrings? Strings => _instance?._strings;
+
+    /// <summary>True while the #89 connection-settings screen owns the input.</summary>
+    public static bool IsSettingsOpen => _instance?._settingsScreen is { IsOpen: true };
 
     public bool IsBuilt => _built;
 
@@ -138,6 +148,22 @@ public sealed class ApUiHost : MonoBehaviour
                     ApUiEvents.Configure(config, _strings);
                 ApUiEvents.SyncEnvironment();
             }
+
+            // The settings screen has its own canvas and input isolation; it must keep
+            // working even when the display-only overlay is disabled.
+            if (_settingsScreen != null)
+            {
+                _settingsScreen.Tick(now);
+
+                if (!_settingsScreen.IsOpen)
+                {
+                    _settingsScreen.Dispose();
+                    _settingsScreen = null;
+                    SetExternalModal(false);
+                }
+            }
+
+            MaybeAutoOpenLogin(now);
 
             if (!config.UiEnabled.Value)
             {
@@ -216,12 +242,46 @@ public sealed class ApUiHost : MonoBehaviour
     {
         try
         {
+            if (apEvent.Type == ApEventType.Connected)
+                ClearPendingConnectionErrors();
+
             ApUiEvents.Apply(apEvent);
         }
         catch (Exception exception)
         {
             ApLog.Exception("UI", "UI event handler failed", exception);
         }
+    }
+
+    private static void ClearPendingConnectionErrors()
+    {
+        ApUiEvents.ClearNoticeKey("disconnected-fatal");
+
+        var instance = _instance;
+        if (instance == null)
+            return;
+
+        RemoveDialogsByKey(instance._fatalDialogs, "disconnected-fatal");
+        RemoveDialogsByKey(instance._normalDialogs, "disconnected-fatal");
+        instance._recentDialogKeys.Remove("disconnected-fatal");
+    }
+
+    [HideFromIl2Cpp]
+    private static void RemoveDialogsByKey(Queue<ApUiDialogRequest> queue, string key)
+    {
+        if (queue.Count == 0)
+            return;
+
+        var kept = new List<ApUiDialogRequest>(queue.Count);
+        while (queue.Count > 0)
+        {
+            var dialog = queue.Dequeue();
+            if (!string.Equals(dialog.Key, key, StringComparison.Ordinal))
+                kept.Add(dialog);
+        }
+
+        foreach (var dialog in kept)
+            queue.Enqueue(dialog);
     }
 
     /// <summary>
@@ -677,9 +737,309 @@ public sealed class ApUiHost : MonoBehaviour
                   && !ApUiBlocking.Blocking
                   && !ApUiBlocking.Transitioning);
 
+        if (!ApHotkeys.TryParse(config.SettingsHotkey.Value, out var settingsKey))
+        {
+            ApLog.Warn("UI", $"invalid UI/SettingsHotkey '{config.SettingsHotkey.Value}'; falling back to F9.");
+            settingsKey = KeyCode.F9;
+        }
+
+        ApHotkeys.Register(
+            "ui.settings",
+            settingsKey,
+            ToggleSettings,
+            () => IsSettingsOpen || (!_externalModal && ApSettingsScreen.CanOpen()));
+
         if (config.UiEnabled.Value)
             ApUiSelfTest.Register(config);
     }
+
+    private static void ToggleSettings()
+    {
+        var instance = _instance;
+        if (instance == null || instance._strings == null)
+            return;
+
+        if (instance._settingsScreen is { IsOpen: true })
+        {
+            instance._settingsScreen.RequestClose("hotkey");
+            return;
+        }
+
+        OpenSettingsScreen(autoOpened: false);
+    }
+
+    /// <summary>
+    /// First-run gate (#14): when no slot is configured, open the login screen as soon
+    /// as UIManager/TMP exist, before GameGlobal/title are interactive. The screen stays
+    /// open across the SceneEntry -> SceneLogin transition; it is not re-opened in the
+    /// same session after the player closes it.
+    /// </summary>
+    private void MaybeAutoOpenLogin(double now)
+    {
+        if (_autoOpenDone || _settingsScreen is { IsOpen: true })
+            return;
+
+        var config = Plugin.Configuration;
+        if (config != null && !_loginOpenRequested)
+        {
+            // "Configured" means a slot plus a valid server/port identity. A bad
+            // manual edit is exactly what the first-run screen should let the player fix.
+            var login = ApLoginSettings.FromConfig(config);
+            var needsPassword = config.PasswordRequired.Value && !ApSecrets.HasPassword;
+            if (login.IsActive && login.TryValidate(out _) && !needsPassword)
+            {
+                _autoOpenDone = true;
+                return;
+            }
+        }
+
+        if (now < _nextAutoOpenAttempt)
+            return;
+
+        _nextAutoOpenAttempt = now + 1.0;
+
+        if (!ApSettingsScreen.CanAutoOpen())
+            return;
+
+        if (OpenSettingsScreen(autoOpened: true))
+        {
+            ApLog.Info("UI", "auto-opened the login screen (login incomplete or password required)");
+        }
+
+        _autoOpenDone = true;
+    }
+
+    private static bool OpenSettingsScreen(bool autoOpened)
+    {
+        var instance = _instance;
+        if (instance == null || instance._strings == null)
+            return false;
+
+        if (instance._settingsScreen is { IsOpen: true })
+            return true;
+
+        if (instance._externalModal || instance._activeDialog != null)
+            return false;
+
+        if (!(autoOpened ? ApSettingsScreen.CanAutoOpen() : ApSettingsScreen.CanOpen()))
+            return false;
+
+        ApSettingsScreen? screen = null;
+
+        try
+        {
+            SetExternalModal(true);
+            screen = new ApSettingsScreen(
+                instance._strings,
+                Plugin.Configuration,
+                instance.ApplySettings);
+            instance._settingsScreen = screen;
+            screen.Open(autoOpened);
+            instance._autoOpenDone = true;
+            instance._loginOpenRequested = false;
+
+            if (!string.IsNullOrEmpty(instance._loginOpenReason))
+            {
+                screen.ShowError(instance._loginOpenReason);
+                instance._loginOpenReason = string.Empty;
+            }
+
+            ApUiEvents.SyncEnvironment();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("UI", "login screen could not be opened", exception);
+            screen?.Dispose();
+            if (instance._settingsScreen == screen)
+                instance._settingsScreen = null;
+            SetExternalModal(false);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Applies the three login fields. The seed is not part of this draft; the AP
+    /// client (#72) applies the server seed and requests the game reload after login.
+    /// Hidden from Il2Cpp: the injected wrapper cannot marshal <see cref="ApLoginSettings"/>.
+    /// </summary>
+    [HideFromIl2Cpp]
+    private string? ApplySettings(ApLoginSettings draft)
+    {
+        var config = Plugin.Configuration;
+        var strings = _strings;
+        if (config == null || strings == null)
+            return "The mod configuration is unavailable.";
+
+        var previous = config.ReadLoginSettings();
+        var previousCachedSeed = config.Seed.Value ?? string.Empty;
+        var previousModeEnabled = ApMode.Enabled;
+        var previousModeSeed = ApMode.Seed;
+        var activeChanged = draft.IsActive != ApMode.Enabled;
+        var identityChanged = !string.Equals(draft.NormalizedHost, previous.NormalizedHost, StringComparison.Ordinal)
+                              || draft.Port != previous.Port
+                              || draft.UseTls != previous.UseTls
+                              || !string.Equals(draft.NormalizedSlot, previous.NormalizedSlot, StringComparison.Ordinal);
+
+        if (!config.TryApplyLoginSettings(draft, out var errorKey))
+            return strings.Get(errorKey);
+
+        if (activeChanged || identityChanged)
+        {
+            // The login screen runs on the title before a save is loaded. Switching the
+            // namespace here makes the next Start use Ap/_pending/ (or the cached seed);
+            // the AP client then applies the real server seed and, if play already
+            // started, requests the in-process reload.
+            var targetSeed = draft.IsActive
+                ? (ApMode.IsValidSeed(config.Seed.Value, out _)
+                    ? (config.Seed.Value ?? string.Empty).Trim()
+                    : ApMode.PendingSeed)
+                : string.Empty;
+
+            if (!ApSaveIsolation.TrySwitchNamespace(draft.IsActive, targetSeed, out var reason))
+            {
+                config.RestoreLoginSettings(previous, out _);
+                config.SetCachedSeed(previousCachedSeed, out _);
+                return strings.Format("login.error.namespace", ("reason", reason));
+            }
+
+            if (!ApMode.TryApplyRuntimeSettings(draft.IsActive, targetSeed, out var modeReason))
+            {
+                ApSaveIsolation.TrySwitchNamespace(previousModeEnabled, previousModeSeed, out _);
+                ApMode.TryApplyRuntimeSettings(previousModeEnabled, previousModeSeed, out _);
+                config.RestoreLoginSettings(previous, out _);
+                config.SetCachedSeed(previousCachedSeed, out _);
+                return strings.Format("login.error.namespace", ("reason", modeReason));
+            }
+
+            ApLog.Info(
+                "UI",
+                draft.IsActive
+                    ? $"login switched the active namespace to {ApMode.Seed}; the next save load uses it."
+                    : "login disabled Archipelago; the next save load uses vanilla paths.");
+        }
+
+        var passwordChanged = !string.Equals(
+            draft.Password,
+            previous.Password,
+            StringComparison.Ordinal);
+        var currentSession = ApClient.Current?.Session;
+        var alreadyConnected = draft.IsActive
+                               && !identityChanged
+                               && !passwordChanged
+                               && currentSession?.IsConnected == true
+                               && string.Equals(
+                                   currentSession.Seed,
+                                   ApMode.Seed,
+                                   StringComparison.Ordinal);
+
+        if (!alreadyConnected)
+            ApRuntimeHost.RestartClient();
+
+        // A new login attempt supersedes any queued fatal dialog from the previous
+        // failed attempt (including the disable-AP path, which has no Connected event).
+        ClearPendingConnectionErrors();
+
+        ApUiEvents.SyncEnvironment();
+        return null;
+    }
+
+    /// <summary>
+    /// Asks the first-run gate to reopen the login screen after a rejected
+    /// slot/game/password. It waits for the error dialog to close and for the startup
+    /// scene; it never switches a loaded save.
+    /// </summary>
+    public static void RequestLoginOpen(string reason)
+    {
+        var instance = _instance;
+        if (instance == null)
+            return;
+
+        if (instance._settingsScreen is { IsOpen: true })
+            return;
+
+        instance._loginOpenRequested = true;
+        instance._loginOpenReason = reason ?? string.Empty;
+        instance._autoOpenDone = false;
+        instance._nextAutoOpenAttempt = 0;
+        ApLog.Info("UI", $"login screen requested: {reason}");
+    }
+
+    /// <summary>
+    /// Re-reads PlayerData/CloudData from the new namespace without reloading the game.
+    /// Used when the server seed changes on the title, before a save is loaded; the
+    /// next Start uses the new save tree. The full <see cref="RequestGameReload"/> is
+    /// the Boss Rush reset and is unsafe at the title.
+    /// </summary>
+    public static bool RequestGameReloadCaches(string reason)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => RequestGameReloadCaches(reason));
+            return true;
+        }
+
+        ApLog.Info("UI", $"account cache reload requested: {reason}");
+
+        if (!ApJsBridge.TryRequest("game.reloadCaches", null, out _))
+        {
+            ApMode.MarkRestartRequired("the account-cache reload is unavailable");
+            return false;
+        }
+
+        ApLog.Info("UI", "account caches reloaded from the server namespace");
+        ApUiEvents.ShowToast(
+            Strings?.Get("game.caches_reloaded")
+            ?? "Using the server save folder.",
+            force: true);
+        return true;
+    }
+
+    /// <summary>
+    /// Requests the game's in-process reset after the AP client switched the save
+    /// namespace (#72). The reset is the game's own Boss Rush path; it is not a process
+    /// restart. Returns false when the JS runtime cannot start it.
+    /// </summary>
+    public static bool RequestGameReload(string reason)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => RequestGameReload(reason));
+            return true;
+        }
+
+        ApLog.Info("UI", $"game reload requested: {reason}");
+
+        if (!ApJsBridge.TryRequest("game.reload", null, out _))
+        {
+            ApMode.MarkRestartRequired("the in-process game reset is unavailable");
+            ApUiEvents.ShowInfo(
+                Strings?.Get("game.reload_failed")
+                ?? "The game could not be reset. Restart it to use the new seed.",
+                key: "game-reload-failed");
+            return false;
+        }
+
+        ApUiEvents.ShowToast(
+            Strings?.Get("game.reload_started")
+            ?? "Resetting the game to the server save folder...",
+            force: true);
+        return true;
+    }
+
+    internal static void OnGameReloadFailed(string? reason)
+    {
+        var text = string.IsNullOrWhiteSpace(reason) ? "unknown error" : reason!;
+        ApMode.MarkRestartRequired($"the in-process game reset failed: {text}");
+        ApLog.Warn("UI", $"game reload failed: {text}");
+        ApUiEvents.ShowInfo(
+            Strings?.Format("game.reload_failed_detail", ("reason", text))
+            ?? "The game could not be reset. Restart it to use the new seed.",
+            key: "game-reload-failed");
+    }
+
+    internal static void OnSettingsReloadFailed(string? reason)
+        => OnGameReloadFailed(reason);
 
     private static void ToggleDetails()
     {
@@ -746,6 +1106,19 @@ public sealed class ApUiHost : MonoBehaviour
         try
         {
             ApLog.Info("UI", $"scene loaded {(string.IsNullOrEmpty(scene) ? "<unknown>" : scene)}");
+
+            if (_settingsScreen is { IsOpen: true, AutoOpened: true } && !IsStartupScene(scene))
+            {
+                ApLog.Warn("UI", $"auto-opened login screen closed in non-startup scene '{scene}'");
+                _settingsScreen.Close("scene-nonstartup");
+                _settingsScreen.Dispose();
+                _settingsScreen = null;
+                _externalModal = false;
+            }
+
+            if (_settingsScreen is { IsOpen: true })
+                ApUiInputIsolation.OnSceneChanged();
+
             ApUiBlocking.Refresh();
             _overlay?.OnSceneLoaded();
             ApUiEvents.SyncEnvironment();
@@ -757,12 +1130,36 @@ public sealed class ApUiHost : MonoBehaviour
         }
     }
 
+    internal static bool IsStartupScene(string? scene)
+        => string.IsNullOrEmpty(scene)
+           || scene.Contains("Entry", StringComparison.OrdinalIgnoreCase)
+           || scene.Contains("Login", StringComparison.OrdinalIgnoreCase)
+           || scene.Contains("Transition", StringComparison.OrdinalIgnoreCase)
+           || scene.Contains("Patch", StringComparison.OrdinalIgnoreCase);
+
     private void OnSceneUnloading(string scene)
     {
         try
         {
             AbandonActiveDialog("scene unload");
+
+            // The first-run login is built before SceneLogin exists and must survive
+            // the SceneEntry -> SceneLogin transition; the POC re-applied the input
+            // isolation after the title initialized. F9-opened screens still close.
+            if (_settingsScreen is { IsOpen: true, AutoOpened: true })
+            {
+                ApLog.Info("UI", "keeping the auto-opened login screen across the startup scene change");
+                _overlay?.ClosePanel();
+                _overlay?.SetDialogOpen(false);
+                ApUiBlocking.Refresh();
+                return;
+            }
+
+            _settingsScreen?.Close("scene-unload");
+            _settingsScreen?.Dispose();
+            _settingsScreen = null;
             _externalModal = false;
+
             _overlay?.ClosePanel();
             _overlay?.SetDialogOpen(false);
             ApUiBlocking.Refresh();
@@ -785,7 +1182,11 @@ public sealed class ApUiHost : MonoBehaviour
         {
             UnsubscribeScenes();
             ApHotkeys.Unregister("ui.details");
+            ApHotkeys.Unregister("ui.settings");
             ApUiSelfTest.Unregister();
+            _settingsScreen?.Dispose();
+            _settingsScreen = null;
+            ApUiInputIsolation.End();
         }
         catch (Exception exception)
         {

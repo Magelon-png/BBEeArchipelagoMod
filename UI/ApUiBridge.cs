@@ -159,4 +159,12 @@ public sealed class ApUiBridgeResult : Il2CppSystem.Object
 
     public static void Log(string level, string message)
         => ApJsBridge.OnJsLog(level, message);
+
+    /// <summary>Called by the JS reset promise when the in-process reload fails.</summary>
+    public static void GameReloadFailed(string reason)
+        => ApUiHost.OnGameReloadFailed(reason);
+
+    /// <summary>Backward-compatible alias for the first #89 JS name.</summary>
+    public static void SettingsReloadFailed(string reason)
+        => ApUiHost.OnGameReloadFailed(reason);
 }
