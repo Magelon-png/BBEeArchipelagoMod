@@ -11,6 +11,103 @@ Rules:
 
 ---
 
+## 2026-11-26 — AP world #50–#54/#63/#61: the catalog is generated, the contract is validated
+
+### Decision: generate `data.py` from the committed CSVs instead of reading them at runtime
+
+An `.apworld` is a zip, so the production world cannot assume a repository checkout,
+and shipping raw CSVs would blur the "no game tables in the artifact" rule. The
+committed CSVs stay the source of truth; `tools/apworld/generate_world_data.py`
+rewrites marked blocks in `worlds/bbee/data.py`, and the tests both re-read every CSV
+row and run the generator in `--check` mode. That gives one authority (the CSV), one
+runtime representation (Python tuples), and a loud failure when they drift. The world
+also validates counts, unique names/ids, zone-boss pairs and retired ids at import, so
+a bad table fails generation instead of producing a subtly broken seed.
+
+### Decision: victory is the completion rule, not a region
+
+Discovery 38 §3.2 lists a `victory` region, but it would own no location and no item.
+The #44 reference already implements the goal as `set_completion_rule`, which avoids an
+empty region and keeps the completion condition in one place. The production world
+does the same, so the region count is `58 + 6N` (160 at N=17) instead of 161. The
+topology is otherwise the §3.3 graph. This difference is documented in the reference
+doc rather than hidden in a count test.
+
+### Decision: `characters` means the placed item actors, not the entitled set
+
+The #44 reference published `characters = entitled_actors` (including the starting
+actor). Discovery 23 §10.1 is stricter and more useful to the mod: `characters` must
+contain exactly the N−1 placed character items and must **not** contain
+`starting_character`; the mod rejects a session otherwise. The production builder
+follows discovery 23, and UT restores the entitled set as
+`characters ∪ {starting_character}`. This also makes the "don't grant the starting
+actor as an item" rule visible on the wire.
+
+### Decision: the starting-character `random` sentinel is injected after class creation
+
+AP's `Choice` metaclass refuses a manually assigned `option_random`, but the built-in
+`random` resolver must not pick an unowned DLC actor. The option therefore uses value
+`0` as the sentinel and overrides `from_text("random")`; after the class is created
+the option lookup is given `0 -> "random"` so the generated template still shows
+`random`, `from_any(0)` works, and `current_key` is sensible. `generate_early` draws
+from the entitled set with `world.random`; the draw is deterministic per `(seed, slot)`
+and independent across slots. The result is precollected as a `code is None` event,
+which is the UT-compatible shape from discovery 37.
+
+### Decision: connect in `set_rules`, keep milestones event items
+
+The reference connects the graph in `set_rules` after locations and items exist, and
+the production world matches that order so the 100-seed fill is directly comparable.
+Every milestone is an ordinary event item (`Post First Run`, `Post Clear`), never a
+`can_reach` call inside an entrance rule. `can_reach` appears only in the completion
+rule, where it is evaluated after a sweep and cannot make the fill run-order dependent.
+The measured bands reproduce the reference almost exactly, which is the evidence that
+the production split did not change the graph.
+
+### Decision: `slot_data` is one strict builder and validator
+
+The contract has three audiences: the mod (numeric id maps), UT (options + random
+results), and the world tests. Keeping it in `slot_data.py` means the builder, the
+validator and the UT restore path cannot drift. The validator rejects extra fields,
+mistyped fields, version mismatches, incomplete maps and a `characters` set that does
+not match the options. `trap_percentage` is included in `options` even though it is
+logic-neutral: UT otherwise regenerates a different trap/filler split, and a resolved
+value is cheap. `item_keys`/`location_keys` are the documented name fallbacks. Unknown
+items stay a recorded `unmappedItems` mapping failure with the cursor advanced; unknown
+locations are a connect-time set comparison, because the server and UT will not catch
+them for us.
+
+### Decision: the release artifact is built and verified without importing AP
+
+`build_apworld.py` is dependency-free: it validates the manifest against `version.py`,
+strips test/`__pycache__` files, rejects assets and writes a deterministic zip with
+the `bbee/` prefix and `compatible_version: 7` that AP's own setup.py uses. A separate
+`verify_apworld.py` copies the zip into a clean AP world folder, runs a fresh process
+with `AP_TEST_WORLDS=bbee`, and asserts registration and the 241/360 maps. CI does the
+same and uploads the artifact. This keeps the release contract testable even though
+the plugin repository has no AP checkout.
+
+### Verification and limits
+
+AP 0.6.8 in a throwaway venv: `145 passed, 6,245 subtests passed`; the 100-seed matrix
+ran **1,200/1,200** generations across N=17/15/13 × full/minimal ×
+native_heat/forced_max. Sphere 1 was exactly 3 in every seed, `full` had zero
+unreachable locations and zero unreachable progression items, `minimal` always reached
+the goal, and item count always equalled location count. Goal spheres: full
+p50/p90/p95/max = 11/16/17/22; minimal = 11/15/17/21, matching discovery 38 §5.7. The
+built zip loaded from a clean world folder as world version 1.0.0.
+
+Not run: Universal Tracker v0.3.8 against a generated seed (source-verified design
+only), the mod's real connect check (#72/#73), multiworld progression balancing, and a
+runtime game playtest. The 3-clear goal remains fixed V1 policy. The generation CSV is
+a build artifact, not committed.
+
+References: [`docs/reference/50-54-apworld.md`](docs/reference/50-54-apworld.md),
+[`docs/reference/63-slot-data.md`](docs/reference/63-slot-data.md),
+[`docs/reference/61-apworld-packaging.md`](docs/reference/61-apworld-packaging.md).
+
+---
+
 ## 2026-11-26 — Issue #88: one UI consumer on the existing event bus
 
 ### Decision: the UI is a consumer of #70's bus, not a second bridge/queue

@@ -1,0 +1,223 @@
+"""Static catalog invariants (issue #50)."""
+
+from __future__ import annotations
+
+import csv
+import os
+import subprocess
+import sys
+import unittest
+from collections import Counter
+from pathlib import Path
+
+from worlds.bbee import data
+
+
+def _repo_data_dir() -> Path | None:
+    configured = os.environ.get("BBEE_DATA_DIR")
+    if configured:
+        candidate = Path(configured)
+        if (candidate / "23-item_catalog.csv").is_file():
+            return candidate
+    for base in (Path(__file__).resolve().parents[3], Path.cwd()):
+        candidate = base / "docs" / "data"
+        if (candidate / "23-item_catalog.csv").is_file():
+            return candidate
+    return None
+
+
+def _rows(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+class CatalogStaticTest(unittest.TestCase):
+    def test_counts_and_names(self) -> None:
+        self.assertEqual(len(data.ITEM_DEFS), 241)
+        self.assertEqual(len(data.LOCATION_DEFS), 360)
+        self.assertEqual(len(data.ITEM_NAME_TO_ID), 241)
+        self.assertEqual(len(data.LOCATION_NAME_TO_ID), 360)
+        self.assertEqual(len(data.ITEM_BY_KEY), 241)
+        self.assertEqual(len(data.LOCATION_BY_KEY), 360)
+        self.assertEqual(len(data.ACTORS), 17)
+        self.assertEqual(sum(len(v) for v in data.POTENTIAL_ITEMS_BY_ACTOR.values()), 171)
+        self.assertEqual(len(data.CRYSTAL_ITEM_BY_ID), 42)
+        self.assertEqual(len(data.ZONE_BOSS_LOCATIONS), 68)
+
+    def test_ids_are_unique_and_in_range(self) -> None:
+        item_ids = [item.item_id for item in data.ITEM_DEFS]
+        location_ids = [loc.location_id for loc in data.LOCATION_DEFS]
+        self.assertEqual(len(item_ids), len(set(item_ids)))
+        self.assertEqual(len(location_ids), len(set(location_ids)))
+        self.assertTrue(all(6_200_000 <= value < 6_300_000 for value in item_ids))
+        self.assertTrue(all(6_300_000 <= value < 6_400_000 for value in location_ids))
+
+    def test_maps_are_reversible(self) -> None:
+        self.assertEqual(
+            {value for value in data.ITEM_NAME_TO_ID.values()},
+            {item.item_id for item in data.ITEM_DEFS},
+        )
+        self.assertEqual(
+            {value for value in data.LOCATION_NAME_TO_ID.values()},
+            {loc.location_id for loc in data.LOCATION_DEFS},
+        )
+        for item in data.ITEM_DEFS:
+            self.assertEqual(data.ITEM_NAME_TO_ID[item.name], item.item_id)
+            self.assertEqual(data.ITEM_BY_KEY[item.key], item)
+        for location in data.LOCATION_DEFS:
+            self.assertEqual(data.LOCATION_NAME_TO_ID[location.name], location.location_id)
+            self.assertEqual(data.LOCATION_BY_KEY[location.key], location)
+
+    def test_entitled_sets(self) -> None:
+        self.assertEqual(len(data.entitled_actors(set(data.DLC_TAGS), True)), 17)
+        self.assertEqual(len(data.entitled_actors({"Hazama", "Bullet"}, True)), 15)
+        self.assertEqual(len(data.entitled_actors(set(), True)), 13)
+        self.assertEqual(len(data.entitled_actors(set(data.DLC_TAGS), False)), 15)
+        self.assertEqual(len(data.entitled_actors(set(), False)), 11)
+
+    def test_retired_ids_are_not_reused(self) -> None:
+        self.assertFalse(data.RETIRED_ITEM_IDS & {item.item_id for item in data.ITEM_DEFS})
+        self.assertFalse(
+            data.RETIRED_LOCATION_IDS & {loc.location_id for loc in data.LOCATION_DEFS}
+        )
+        self.assertFalse(data.RETIRED_ITEM_KEYS & set(data.ITEM_BY_KEY))
+        self.assertFalse(data.RETIRED_LOCATION_KEYS & set(data.LOCATION_BY_KEY))
+
+
+class CatalogMatchesCommittedCsvTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.data_dir = _repo_data_dir()
+        if cls.data_dir is None:
+            raise unittest.SkipTest("docs/data is not available next to the world")
+
+    def test_item_catalog_matches(self) -> None:
+        rows = _rows(self.data_dir / "23-item_catalog.csv")
+        self.assertEqual(len(rows), 241)
+        expected = {
+            (int(row["itemId"]), row["key"], row["itemName"], row["category"], int(row["maxCopies"]))
+            for row in rows
+        }
+        actual = {
+            (item.item_id, item.key, item.name, item.category, item.max_copies)
+            for item in data.ITEM_DEFS
+        }
+        self.assertEqual(actual, expected)
+
+    def test_location_catalog_matches(self) -> None:
+        rows = _rows(self.data_dir / "24-location_catalog.csv")
+        self.assertEqual(len(rows), 360)
+        expected = {
+            (
+                int(row["locationId"]),
+                row["key"],
+                row["locationName"],
+                row["family"],
+                int(row["character"]) if row["character"] else None,
+            )
+            for row in rows
+        }
+        actual = {
+            (loc.location_id, loc.key, loc.name, loc.family, loc.character)
+            for loc in data.LOCATION_DEFS
+        }
+        self.assertEqual(actual, expected)
+
+    def test_potential_catalog_matches(self) -> None:
+        rows = _rows(self.data_dir / "23-potential_items.csv")
+        expected = {
+            (int(row["actorId"]), int(row["orderId"]), row["itemKey"]) for row in rows
+        }
+        self.assertEqual(set(data.POTENTIAL_ROWS), expected)
+
+    def test_crystal_catalog_matches(self) -> None:
+        rows = _rows(self.data_dir / "23-mind_crystals.csv")
+        expected = {(int(row["crystalId"]), row["itemKey"]) for row in rows}
+        self.assertEqual(set(data.CRYSTAL_ROWS), expected)
+
+    def test_zone_boss_catalog_matches(self) -> None:
+        rows = _rows(self.data_dir / "24-zone_bosses.csv")
+        expected = set()
+        for row in rows:
+            expected.add((int(row["zone"]), int(row["bossId"])))
+            expected.add((int(row["zone"]), int(row["otherBossId"])))
+        self.assertEqual(set(data.ZONE_BOSS_ROWS), expected)
+
+    def test_generated_blocks_are_not_stale(self) -> None:
+        script = self.data_dir.parents[1] / "tools" / "apworld" / "generate_world_data.py"
+        if not script.is_file():
+            self.skipTest("world data generator is not available")
+        result = subprocess.run(
+            [sys.executable, str(script), "--check"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_dynamic_n_budget_from_csvs(self) -> None:
+        """Read the catalogs directly and check locations/items for N=17/15/13."""
+
+        items = _rows(self.data_dir / "23-item_catalog.csv")
+        potentials = _rows(self.data_dir / "23-potential_items.csv")
+        locations = _rows(self.data_dir / "24-location_catalog.csv")
+
+        character_items = {
+            int(row["key"].rsplit("_", 1)[1]): row["key"]
+            for row in items
+            if row["key"].startswith("bbee_item_character_")
+        }
+        zone_access_items = [
+            row for row in items if row["key"].startswith("bbee_item_zone_access_")
+        ]
+        mind_copies = [
+            int(row["maxCopies"])
+            for row in items
+            if row["key"] == "bbee_item_mind_upgrade"
+        ][0]
+        crystals = [
+            row for row in items if row["key"].startswith("bbee_item_mind_crystal_")
+        ]
+
+        potential_by_actor = Counter(int(row["actorId"]) for row in potentials)
+        locations_by_actor = Counter(
+            int(row["character"]) for row in locations if row["character"]
+        )
+        shared_locations = sum(1 for row in locations if not row["character"])
+
+        cases = (
+            (17, {"Rachel", "Hazama", "Bullet", "Naoto"}),
+            (15, {"Hazama", "Bullet"}),
+            (13, set()),
+        )
+        for expected_n, owned in cases:
+            with self.subTest(n=expected_n):
+                excluded = {
+                    actor
+                    for tag, actor in data.DLC_ACTOR_BY_TAG.items()
+                    if tag not in owned
+                }
+                entitled = [
+                    actor for actor in character_items if actor not in excluded
+                ]
+                self.assertEqual(len(entitled), expected_n)
+
+                excluded_lines = sum(potential_by_actor[actor] for actor in excluded)
+                location_count = (
+                    sum(locations_by_actor[actor] for actor in entitled)
+                    + shared_locations
+                )
+                self.assertEqual(location_count, 15 * expected_n + 105)
+
+                logic_items = (
+                    (expected_n - 1)
+                    + len(zone_access_items)
+                    + sum(potential_by_actor[actor] for actor in entitled)
+                    + mind_copies
+                    + len(crystals)
+                )
+                traps_and_filler = 14 * expected_n - 122 + excluded_lines
+                self.assertEqual(logic_items + traps_and_filler, location_count)
+
+
+if __name__ == "__main__":
+    unittest.main()

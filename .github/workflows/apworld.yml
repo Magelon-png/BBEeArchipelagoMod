@@ -1,0 +1,68 @@
+name: apworld
+
+on:
+  push:
+    paths:
+      - "worlds/bbee/**"
+      - "tools/apworld/**"
+      - "docs/data/**"
+      - ".github/workflows/apworld.yml"
+  pull_request:
+    paths:
+      - "worlds/bbee/**"
+      - "tools/apworld/**"
+      - "docs/data/**"
+      - ".github/workflows/apworld.yml"
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    env:
+      SKIP_REQUIREMENTS_UPDATE: "1"
+      PYTHONHASHSEED: "0"
+      AP_TEST_WORLDS: bbee
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Clone Archipelago 0.6.8
+        run: |
+          git clone --depth 1 --branch 0.6.8 \
+            https://github.com/ArchipelagoMW/Archipelago.git "$RUNNER_TEMP/Archipelago"
+
+      - name: Install headless generator requirements
+        run: |
+          python -m pip install --upgrade pip 'setuptools<81'
+          python -m pip install \
+            colorama==0.4.6 websockets==13.1 jellyfish==1.2.1 jinja2==3.1.6 \
+            schema==0.7.8 platformdirs==4.10.1 orjson==3.11.7 pathspec==1.0.4 \
+            certifi==2026.2.25 PyYAML==6.0.3 typing_extensions==4.15.0 \
+            bsdiff4==1.2.6 pytest
+
+      - name: Link the world into Archipelago
+        run: ln -s "$GITHUB_WORKSPACE/worlds/bbee" "$RUNNER_TEMP/Archipelago/worlds/bbee"
+
+      - name: Check catalog data is not stale
+        run: python tools/apworld/generate_world_data.py --check
+
+      - name: Run world tests
+        working-directory: ${{ runner.temp }}/Archipelago
+        run: python -m pytest worlds/bbee/test -q
+
+      - name: Build the apworld
+        run: python tools/apworld/build_apworld.py --out dist/bbee.apworld
+
+      - name: Verify the apworld loads in a clean world folder
+        run: |
+          rm "$RUNNER_TEMP/Archipelago/worlds/bbee"
+          python tools/apworld/verify_apworld.py \
+            --ap-path "$RUNNER_TEMP/Archipelago" --apworld dist/bbee.apworld
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bbee-apworld
+          path: dist/bbee.apworld
+          if-no-files-found: error

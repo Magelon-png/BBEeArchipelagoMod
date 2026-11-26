@@ -1,5 +1,9 @@
 # Seed simulation (issue #44)
 
+> The production world now lives in [`worlds/bbee/`](../../worlds/bbee); this reference
+> world and harness are kept for the #44 measured bands. The production acceptance
+> matrix is [`tools/apworld/run_generation_tests.py`](../apworld/run_generation_tests.py).
+
 Deterministic 100-seed simulation of the V1 BBEe region graph, run through the **real
 Archipelago 0.6.8 generator, fill and sphere code**. It replaces the design-target sphere
 bands in [discovery 38](../discovery/38-archipelago-regions.md) §5.2 with measured bands.
