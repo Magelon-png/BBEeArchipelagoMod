@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Saves;
 using UnityEngine;
 
 namespace BbEeArchipelagoMod.Runtime;
@@ -112,6 +113,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
 
         try
         {
+            ApSaveIsolation.Tick();
             ApHotkeys.Poll();
             DrainMainThreadQueue();
         }

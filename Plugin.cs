@@ -1,7 +1,9 @@
 ﻿using System;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Data;
+using BbEeArchipelagoMod.Hooks;
 using BbEeArchipelagoMod.Runtime;
+using BbEeArchipelagoMod.Saves;
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
@@ -38,9 +40,19 @@ public class Plugin : BasePlugin
         ApLog.Info("Core", Configuration.Summary());
         ApDataFiles.VerifyEmbedded();
 
-        // Must run before the game's account-path resolution reads anything. This
-        // issue only snapshots the mode; #71 installs the actual path hooks.
+        // Must run before the game's account-path resolution reads anything. The mode
+        // decides whether save IO is redirected; the hooks below implement the rewrite.
         ApMode.Initialize(Configuration);
+
+        // Installs the Ap/<seed>/ namespace decision and then the two account-path
+        // prefixes. Both must be in place before TsConfigDataManager.Start.
+        ApSaveIsolation.Initialize();
+        if (!SavePaths.Install() && ApMode.IsArmed)
+        {
+            ApSaveIsolation.NotifyHookUnavailable(
+                "the account writable-path hooks could not be installed; AP saves cannot " +
+                "be isolated and no AP state may be applied");
+        }
 
         ApRuntimeHost.Configure(Configuration);
 
@@ -67,6 +79,8 @@ public class Plugin : BasePlugin
     public override bool Unload()
     {
         ApLog.Info("Core", "unloading plugin");
+        SavePaths.Uninstall();
+        ApSaveIsolation.Shutdown();
         ApRuntimeHost.Shutdown();
         Host = null;
         return true;
