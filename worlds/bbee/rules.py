@@ -28,13 +28,13 @@ def character_rule(world: Any, actor: int) -> Rule:
     return has_item(world, data.CHARACTER_ITEM_BY_ACTOR[actor].name)
 
 
-def can_use_master(world: Any, state: CollectionState) -> bool:
+def can_use_advanced(world: Any, state: CollectionState) -> bool:
     if world.options.difficulty_model.value == DifficultyModel.option_forced_max:
         return True
     return state.has(data.POST_FIRST_RUN_EVENT, world.player)
 
 
-def can_use_expert(world: Any, state: CollectionState) -> bool:
+def can_use_extreme(world: Any, state: CollectionState) -> bool:
     if world.options.difficulty_model.value == DifficultyModel.option_forced_max:
         return True
     return state.has(data.POST_CLEAR_EVENT, world.player)
@@ -44,11 +44,11 @@ def zone_entry_rule(world: Any, zone: int) -> Rule:
     zone_access = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
     player = world.player
     if zone == 5:
-        return lambda state: state.has(zone_access, player) and can_use_master(
+        return lambda state: state.has(zone_access, player) and can_use_advanced(
             world, state
         )
     if zone == 6:
-        return lambda state: state.has(zone_access, player) and can_use_expert(
+        return lambda state: state.has(zone_access, player) and can_use_extreme(
             world, state
         )
     return has_item(world, zone_access)
@@ -111,8 +111,8 @@ def connect_all_regions(world: Any) -> None:
             f"{data.region_zone_name(actor, 5)} -> Susanoo",
         )
         world.zone_regions[(actor, 6)].connect(
-            world.expert_boss_region,
-            f"{data.region_zone_name(actor, 6)} -> Expert Bosses",
+            world.extreme_boss_region,
+            f"{data.region_zone_name(actor, 6)} -> Extreme Bosses",
         )
 
     for band, region in enumerate(world.mind_band_regions, start=1):

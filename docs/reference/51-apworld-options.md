@@ -26,19 +26,20 @@
 | `death_link` | `false` | standard AP mixin; never logic |
 
 `accessibility` is AP's standard common option with a V1 default of `minimal`.
-`native_heat` approximates the game's Master/Expert unlocks with first-run and
-first-clear milestones, so `full` is best-effort until the exact heat state is
-available. Players who select `forced_max` should normally also select `full`.
+`native_heat` approximates the game's Advanced/Extreme unlocks with first-run and
+clear milestones, so `full` is best-effort until the exact heat state is available.
+Players who select `forced_max` should normally also select `full`.
 
 ### Difficulty model
 
-- `native_heat`: Master is assumed to be unlocked after the first finished run, and
-  Expert after the first clear. In logic, zone 5 therefore needs `Post First Run` in
-  addition to `Zone 5 Access`, and zone 6 needs `Post Clear` in addition to
-  `Zone 6 Access`. The generator cannot read the exact heat level; this is the
-  documented approximation.
-- `forced_max`: Master and Expert are available from the start (the V1 soft maximum),
-  so zones 5 and 6 only need their `Zone 5/6 Access` items.
+- `native_heat`: **Advanced** is unlocked after the first finished run. **Extreme**
+  is unlocked after clearing an Advanced run with at least 30 heat. In logic, zone 5
+  needs `Post First Run` in addition to `Zone 5 Access`, and zone 6 needs `Post Clear`
+  in addition to `Zone 6 Access`. The generator cannot read the heat level or the
+  chosen difficulty, so it treats any finished run as the Advanced milestone and any
+  clear as the Extreme milestone; this is the documented approximation.
+- `forced_max`: Advanced and Extreme are available from the start (the V1 soft
+  maximum), so zones 5 and 6 only need their `Zone 5/6 Access` items.
 
 ## Entitled actor set
 

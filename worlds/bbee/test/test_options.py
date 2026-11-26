@@ -158,8 +158,12 @@ class TemplateYamlTest(unittest.TestCase):
         difficulty_block = raw.split("  difficulty_model:", 1)[1].split(
             "  starting_character:", 1
         )[0]
+        self.assertIn("Advanced", difficulty_block)
+        self.assertIn("Extreme", difficulty_block)
         self.assertIn("finished run", difficulty_block)
-        self.assertIn("first clear", difficulty_block)
+        self.assertIn("30 heat", difficulty_block)
+        self.assertNotIn("Master", raw)
+        self.assertNotIn("Expert", raw)
 
         starting_block = raw.split("  starting_character:", 1)[1].split(
             "  trap_percentage:", 1

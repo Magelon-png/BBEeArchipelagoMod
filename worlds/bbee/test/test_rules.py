@@ -81,7 +81,7 @@ class ForcedMaxRulesTest(BBeeTestBase):
             _reachable_names(self.world, state),
         )
 
-    def test_forced_max_opens_master_and_expert(self) -> None:
+    def test_forced_max_opens_advanced_and_extreme(self) -> None:
         state = _state(self.world)
         _collect_zone_access(self.world, state, 2, 3, 4, 5, 6)
         self.assertTrue(
@@ -94,7 +94,7 @@ class ForcedMaxRulesTest(BBeeTestBase):
             _region_reachable(self.world, state, "Susanoo")
         )
         self.assertTrue(
-            _region_reachable(self.world, state, "Expert Bosses")
+            _region_reachable(self.world, state, "Extreme Bosses")
         )
 
     def test_zone_five_and_six_still_need_their_access_items(self) -> None:
@@ -107,7 +107,7 @@ class ForcedMaxRulesTest(BBeeTestBase):
             _region_reachable(self.world, state, data.region_zone_name(self.world.starting_actor, 6))
         )
         self.assertFalse(_region_reachable(self.world, state, "Susanoo"))
-        self.assertFalse(_region_reachable(self.world, state, "Expert Bosses"))
+        self.assertFalse(_region_reachable(self.world, state, "Extreme Bosses"))
 
     def test_three_distinct_clears_are_the_goal(self) -> None:
         state = _state(self.world)
@@ -186,22 +186,22 @@ class ForcedMaxRulesTest(BBeeTestBase):
 class NativeHeatRulesTest(BBeeTestBase):
     options = options_for(difficulty_model="native_heat")
 
-    def test_master_and_expert_milestone_rules(self) -> None:
+    def test_advanced_and_extreme_milestone_rules(self) -> None:
         state = _state(self.world)
-        self.assertFalse(rules.can_use_master(self.world, state))
-        self.assertFalse(rules.can_use_expert(self.world, state))
+        self.assertFalse(rules.can_use_advanced(self.world, state))
+        self.assertFalse(rules.can_use_extreme(self.world, state))
         _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
-        self.assertTrue(rules.can_use_master(self.world, state))
-        self.assertFalse(rules.can_use_expert(self.world, state))
+        self.assertTrue(rules.can_use_advanced(self.world, state))
+        self.assertFalse(rules.can_use_extreme(self.world, state))
         _collect_event(self.world, state, data.POST_CLEAR_EVENT)
-        self.assertTrue(rules.can_use_expert(self.world, state))
+        self.assertTrue(rules.can_use_extreme(self.world, state))
 
 
 class ForcedMaxAlwaysAvailableTest(BBeeTestBase):
     def test_forced_max_rules_are_always_true(self) -> None:
         state = _state(self.world)
-        self.assertTrue(rules.can_use_master(self.world, state))
-        self.assertTrue(rules.can_use_expert(self.world, state))
+        self.assertTrue(rules.can_use_advanced(self.world, state))
+        self.assertTrue(rules.can_use_extreme(self.world, state))
 
 
 if __name__ == "__main__":

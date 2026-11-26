@@ -13,7 +13,7 @@
 
 ## Regions
 
-`Menu` plus six regions per entitled actor, `Susanoo`, `Expert Bosses`, ten mind bands,
+`Menu` plus six regions per entitled actor, `Susanoo`, `Extreme Bosses`, ten mind bands,
 42 crystal regions, `Tactics`, and the two milestone event regions.
 
 | Region | Count at N=17 | Contents |
@@ -21,7 +21,7 @@
 | `Menu` | 1 | no locations |
 | `<Actor> Zone 1..6` | 6N = 102 | zone check; zones 1–4 also two zone-boss checks; zone 4 also the clear |
 | `Susanoo` | 1 | `bbee_boss_503301` |
-| `Expert Bosses` | 1 | `bbee_boss_503601`, `bbee_boss_503401` |
+| `Extreme Bosses` | 1 | `bbee_boss_503601`, `bbee_boss_503401` |
 | `Mind Band 1..10` | 10 | five mind levels each |
 | `Mind Crystal <id>` | 42 | one crystal unlock each |
 | `Tactics` | 1 | ten tactics thresholds |
@@ -38,22 +38,23 @@ The topology is otherwise the §3.3 graph.
 | Edge / region | Rule |
 |---|---|
 | `Menu -> char_A_zone_1` | `has(character_item(A))` |
-| `char_A_zone_n -> char_A_zone_n+1` | `has(Zone <n+1> Access)`; zone 5 also `can_use_master`; zone 6 also `can_use_expert` |
+| `char_A_zone_n -> char_A_zone_n+1` | `has(Zone <n+1> Access)`; zone 5 also `can_use_advanced`; zone 6 also `can_use_extreme` |
 | any `zone_1 -> Post First Run` | no rule; event item |
 | any `zone_4 -> Post Clear` | no rule; event item |
 | any `zone_5 -> Susanoo` | no additional rule |
-| any `zone_6 -> Expert Bosses` | no additional rule |
+| any `zone_6 -> Extreme Bosses` | no additional rule |
 | `Menu -> mind_band_1` | 1 Progressive Mind Upgrade + `Post First Run` |
 | `mind_band_k-1 -> mind_band_k` | `has(Progressive Mind Upgrade, k)` |
 | `Menu -> crystal_<id>` | crystal item + `Post First Run` |
 | `Menu -> Tactics` | `Post Clear` |
 
-`can_use_master` is `forced_max or Post First Run`; `can_use_expert` is
-`forced_max or Post Clear`. In plain terms, `native_heat` assumes Master opens after
-the first finished run and Expert after the first clear; `forced_max` makes both
-available from the start. The zone-access chain is chained, not just checked at
-the zone: receiving `Zone 4 Access` without `Zone 2/3` does not bypass the missing
-zone.
+`can_use_advanced` is `forced_max or Post First Run`; `can_use_extreme` is
+`forced_max or Post Clear`. In plain terms, `native_heat` assumes Advanced opens after
+the first finished run and Extreme after clearing an Advanced run with at least 30
+heat. The generator cannot read heat or the chosen difficulty, so it treats any clear
+as the Extreme milestone. `forced_max` makes both available from the start. The
+zone-access chain is chained, not just checked at the zone: receiving `Zone 4 Access`
+without `Zone 2/3` does not bypass the missing zone.
 
 ## Completion
 
@@ -66,7 +67,7 @@ victory_reachable(state) =
 
 Any single character can clear Normal (zones 1–4), so the goal is equivalent to
 3 characters + `Zone 2/3/4 Access`. It never needs a boss, mind level, crystal, tactic,
-potential line, `Zone 5/6` or Expert.
+potential line, `Zone 5/6` or Extreme.
 
 ## Why no `can_reach` in entrance rules
 

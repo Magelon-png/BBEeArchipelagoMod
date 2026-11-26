@@ -16,8 +16,8 @@ _Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED
   `starting_character`, `trap_percentage`, DeathLink and the standard common options.
   N=17/15/13; the starting actor is drawn from the entitled set (never an unowned DLC
   actor) and precollected as a `code is None` event, never placed or `start_inventory`.
-- **#52** — six-zone chain per actor, shared `Zone 2..6 Access`, Master/Expert
-  proxies, ten mind bands, 42 crystal gates, tactics gate, shared bosses and the
+- **#52** — six-zone chain per actor, shared `Zone 2..6 Access`, Advanced/Extreme
+  milestone rules, ten mind bands, 42 crystal gates, tactics gate, shared bosses and the
   3-distinct-clear completion rule. No `can_reach` in entrance rules; `58 + 6N`
   regions (victory is the completion rule, not the empty victory region in §3.2).
 - **#53** — dynamic-N pool `(N−1) characters + 5 zone access + entitled potential

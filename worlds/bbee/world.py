@@ -46,7 +46,7 @@ class BbEeWorld(World):
     crystal_regions: dict[int, Region]
     tactics_region: Region
     susanoo_region: Region
-    expert_boss_region: Region
+    extreme_boss_region: Region
     post_first_run_region: Region
     post_clear_region: Region
     clear_locations: list[Any]

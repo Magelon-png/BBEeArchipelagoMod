@@ -52,10 +52,10 @@ def create_all_locations(world: Any) -> None:
         world, world.susanoo_region, data.SHARED_BOSS_LOCATIONS[503301]
     )
     _add_location(
-        world, world.expert_boss_region, data.SHARED_BOSS_LOCATIONS[503601]
+        world, world.extreme_boss_region, data.SHARED_BOSS_LOCATIONS[503601]
     )
     _add_location(
-        world, world.expert_boss_region, data.SHARED_BOSS_LOCATIONS[503401]
+        world, world.extreme_boss_region, data.SHARED_BOSS_LOCATIONS[503401]
     )
 
     for band, region in enumerate(world.mind_band_regions, start=1):

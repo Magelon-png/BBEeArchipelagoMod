@@ -11,6 +11,27 @@ Rules:
 
 ---
 
+## 2026-11-26 — AP world difficulty: player-facing Advanced/Extreme names
+
+### Decision: use the English localization, keep `native_heat` as a documented approximation
+
+The game's internal `EBreedDungeonMode` values are Master and Expert, but the English
+UI calls them **Advanced** and **Extreme**. The player template, reference docs,
+region name (`Extreme Bosses`) and rule helpers (`can_use_advanced`/`can_use_extreme`)
+now use the localization names. The discovery/design history keeps the internal names
+where it describes the game tables.
+
+The real unlock rule is also corrected: Extreme is unlocked by clearing an **Advanced
+run with at least 30 heat**, not by an arbitrary clear. The generator cannot read the
+heat level or the difficulty chosen for a run, so `native_heat` still uses the
+first-finished-run and clear milestones as approximations. The docs state both the
+real rule and the approximation explicitly; `forced_max` remains the deterministic
+path that makes Advanced and Extreme available from the start. A template test asserts
+the player-facing text contains Advanced/Extreme and the 30-heat condition and does
+not contain the internal names.
+
+---
+
 ## 2026-11-26 — AP world artifact: `.apworld`, not `.zip`; validate end to end
 
 ### Decision: the release artifact extension is `.apworld`, and the tools enforce it
@@ -60,8 +81,9 @@ production reference docs note the supersession.
 The generated template is the first thing a player reads. `dlc_owned` now lists the
 four valid values (Rachel, Hazama, Bullet, Naoto) in the option docstring, and the
 `difficulty_model` comment explains the actual game behaviour: `native_heat` assumes
-Master opens after the first finished run and Expert after the first clear;
-`forced_max` makes both available from the start. The word "proxy" is gone from the
+Advanced opens after the first finished run, and Extreme after clearing an Advanced
+run with at least 30 heat (approximated by any clear because the generator cannot read
+heat); `forced_max` makes both available from the start. The word "proxy" is gone from the
 player template and reference docs because it explained the implementation, not the
 game. A test asserts the template still contains the DLC names, the 50/50 default, and
 the plain-language difficulty explanation.

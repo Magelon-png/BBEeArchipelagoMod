@@ -79,7 +79,7 @@ class LocationCatalogTest(BBeeTestBase):
             location = self.world.multiworld.get_location(
                 data.SHARED_BOSS_LOCATIONS[boss_id].name, self.player
             )
-            self.assertEqual(location.parent_region.name, "Expert Bosses")
+            self.assertEqual(location.parent_region.name, "Extreme Bosses")
 
     def test_mind_levels_are_banded(self) -> None:
         for level in range(1, 51):

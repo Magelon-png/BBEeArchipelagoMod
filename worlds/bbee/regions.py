@@ -26,7 +26,7 @@ def create_all_regions(world: Any) -> None:
             )
 
     world.susanoo_region = Region("Susanoo", world.player, world.multiworld)
-    world.expert_boss_region = Region("Expert Bosses", world.player, world.multiworld)
+    world.extreme_boss_region = Region("Extreme Bosses", world.player, world.multiworld)
 
     world.mind_band_regions: list[Region] = []
     for band in range(1, data.MIND_BAND_COUNT + 1):
@@ -51,7 +51,7 @@ def create_all_regions(world: Any) -> None:
         menu,
         *world.zone_regions.values(),
         world.susanoo_region,
-        world.expert_boss_region,
+        world.extreme_boss_region,
         *world.mind_band_regions,
         *world.crystal_regions.values(),
         world.tactics_region,
