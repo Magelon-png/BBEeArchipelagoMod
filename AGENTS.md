@@ -78,3 +78,4 @@ summaries).
 ## Development directives
 
 - When you need the user to test the plugin, provide the user with instructions. Ask the user if they want the mod copied in the plugin folder before testing. Never launch the game by yourself.
+- Always make sure the current working branch is up-to-date with the remote state before starting to work.
