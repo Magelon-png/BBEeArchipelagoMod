@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Build the versioned ``bbee.apworld`` release artifact.
 
-The zip layout is the one Archipelago itself produces: every file lives under a
-top-level ``bbee/`` directory and ``bbee/archipelago.json`` carries the manifest.
-The build is intentionally dependency-free (no Archipelago import) so it can run
-in CI before the AP checkout is set up.
+The artifact is ``bbee.apworld`` (the ``.apworld`` extension is required; it is a ZIP
+container internally, never a ``.zip`` release file). The layout is the one
+Archipelago itself produces: every file lives under a top-level ``bbee/`` directory
+and ``bbee/archipelago.json`` carries the manifest. The build is intentionally
+dependency-free (no Archipelago import) so it can run in CI before the AP checkout is
+set up.
 
 Usage (from the repository root)::
 
@@ -99,6 +101,12 @@ def _iter_release_files() -> list[Path]:
 
 
 def build(out_path: Path) -> tuple[int, int]:
+    if out_path.suffix.lower() != ".apworld":
+        raise BuildError(
+            "the apworld artifact must use the .apworld extension, "
+            f"got {out_path.suffix or '<none>'}"
+        )
+
     manifest = json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
     constants = _read_version_constants()
     _validate_manifest(manifest, constants)

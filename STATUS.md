@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED on branch `feat/apworld-50-54-61-63` (AP 0.6.8: 147 tests / 6,251 subtests and 1,200/1,200 generations pass). The production `worlds/bbee/` package has the 241/360 static catalog, options/entitled set/starting character, region graph and rules, dynamic-N item pool, all 360 locations, `slot_data` v1 with strict validation, and a versioned `bbee.apworld` build/verify/CI artifact. Measured bands are within discovery 38 §5.7 (full goal p50 10 / p90 16 / max 21; sphere 1 = 3 in every seed). Previous: #88 UI DONE; #70/#71/#69 DONE; #72 AP client implemented (runtime pending) on `dev`._
+_Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED on branch `feat/apworld-50-54-61-63` (AP 0.6.8: 148 tests / 6,251 subtests and 1,200/1,200 generations pass). The production `worlds/bbee/` package has the 241/360 static catalog, options/entitled set/starting character, region graph and rules, dynamic-N item pool, all 360 locations, `slot_data` v1 with strict validation, and a versioned `bbee.apworld` build/validate/CI artifact. Measured bands are within discovery 38 §5.7 (full goal p50 10 / p90 16 / max 21; sphere 1 = 3 in every seed). Previous: #88 UI DONE; #70/#71/#69 DONE; #72 AP client implemented (runtime pending) on `dev`._
 
 ## Now
 
@@ -34,10 +34,12 @@ _Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED
   `trap_items` and `zone_access_items`. Strict validator + UT restore; unknown items
   are recorded mapping failures, unknown locations are caught at connect.
 - **#61** — `tools/apworld/build_apworld.py` emits a deterministic
-  `bbee.apworld` (top-level `bbee/`, `compatible_version: 7`, no assets/DLL/JS/CSV);
-  `verify_apworld.py` loads it in a clean AP 0.6.8 world folder; CI workflow builds,
-  tests, verifies and uploads the artifact.
-- Verification: `147 passed, 6,251 subtests`; `run_generation_tests.py --seeds 100`
+  `bbee.apworld` (`.apworld` extension enforced, top-level `bbee/`,
+  `compatible_version: 7`, no assets/DLL/JS/CSV); `validate_apworld.py` installs
+  only the artifact, runs the real `Generate.py`, starts a real `MultiServer` and
+  connects a real AP client (slot_data, 360 missing locations, one accepted
+  location check). CI builds, tests, validates and uploads the artifact.
+- Verification: `148 passed, 6,251 subtests`; `run_generation_tests.py --seeds 100`
   = 1,200/1,200, sphere 1 exactly 3, zero unreachable locations/progression under
   `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 10/16/18/21 (`full`)
   and 10/16/18/21 (`minimal`). References:
