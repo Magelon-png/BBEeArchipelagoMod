@@ -9,7 +9,7 @@ First production Archipelago world.
   `starting_character`, `trap_percentage`, `death_link`, standard AP common options.
 * Per-slot starting character drawn from the entitled set and precollected as a
   `code is None` event; never placed and never `start_inventory`.
-* Region graph: six-zone chain per entitled actor, shared zone access, Master/Expert
+* Region graph: six-zone chain per entitled actor, shared zone access, Advanced/Extreme
   milestone rules, mind bands, crystal gates, tactics gate, shared bosses and the
   3-distinct-clear completion rule.
 * Dynamic-N item pool: `14N − 122 + E` traps/filler (default 50/50 split); item count

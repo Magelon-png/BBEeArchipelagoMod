@@ -18,7 +18,7 @@
 | zones | 6N | the actor's zone region |
 | zone bosses | 8N (2 per zone 1–4) | the matching zone region |
 | clears | N | zone 4 region |
-| shared bosses | 3 | `Susanoo` (503301) or `Expert Bosses` (503601, 503401) |
+| shared bosses | 3 | `Susanoo` (503301) or `Extreme Bosses` (503601, 503401) |
 | mind levels | 50 | `Mind Band 1..10`, five levels each |
 | tactics | 10 | `Tactics` |
 | crystals | 42 | one `Mind Crystal <id>` region each |
@@ -45,7 +45,7 @@ a catalog location would be added twice.
 `Post First Run` and `Post Clear` are event locations created with
 `Region.add_event`: address `None`, a `code=None` event item, never in `itempool` and
 never in `slot_data.location_ids`. They gate crystals, mind band 1, tactics and the
-Expert unlock rule (see [regions/rules](52-apworld-regions.md)).
+Extreme unlock rule (see [regions/rules](52-apworld-regions.md)).
 
 ## Verification
 
@@ -55,7 +55,7 @@ The location tests build N=17/15/13 worlds and assert:
   the shared families;
 - each entitled actor has exactly 15 locations;
 - every zone/boss/clear/mind/crystal/tactics location is in the documented region;
-- the shared bosses are in `Susanoo`/`Expert Bosses`;
+- the shared bosses are in `Susanoo`/`Extreme Bosses`;
 - event locations have address `None`, are absent from the pool and are not counted as
   real locations;
 - N=15/13 omit the excluded actors' locations and regions, with no orphan region;
