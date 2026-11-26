@@ -59,4 +59,4 @@ Maintenance:
 
 ## Development directives
 
-- When you need the user to test the plugin, provide the user with instructions. Ask the user if they want the dll copied in the plugin folder. Never launch the game by yourself.
+- When you need the user to test the plugin, provide the user with instructions. Ask the user if they want the mod copied in the plugin folder before testing. Never launch the game by yourself.
