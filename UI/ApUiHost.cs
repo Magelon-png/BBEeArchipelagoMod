@@ -183,7 +183,7 @@ public sealed class ApUiHost : MonoBehaviour
                     now,
                     ApUiEvents.State,
                     GameGate.IsIndividualBreedRun,
-                    ApUiBlocking.Blocking,
+                    ApUiBlocking.Blocking && !ApUiBlocking.IsTitleInfoNonBlocking,
                     ApUiBlocking.Transitioning,
                     _dialogForceHidden || _externalModal);
             }
@@ -573,7 +573,9 @@ public sealed class ApUiHost : MonoBehaviour
             // JS callback (back/close input, scene teardown, engine edge cases). Once
             // it has had time to appear, a missing window means the dialog is gone;
             // clear the active slot so the overlay/F10 cannot stay blocked forever.
-            if (now - _activeDialog.StartedAt > 1.0 && !IsDialogBoxOpen())
+            // The 2.5 s grace leaves room for the JS poll to deliver a Yes/No result
+            // after RecycleWindow (the close animation is 600 ms).
+            if (now - _activeDialog.StartedAt > 2.5 && !IsDialogBoxOpen())
             {
                 ApLog.Warn("UI", $"native dialog '{_activeDialog.Key}' closed without a result; clearing");
                 FinishDialog(!_activeDialog.YesNo);
@@ -592,8 +594,34 @@ public sealed class ApUiHost : MonoBehaviour
         if (now < _nextDialogAt)
             return;
 
-        if (ApUiBlocking.Blocking || ApUiBlocking.Transitioning || _externalModal || !GameGate.IsGameReady || !ApJsBridge.IsReady)
+        // A fatal persistent dialog may surface over the title/login window when no
+        // game DialogBox is open; otherwise a blocking login/loading window would hide
+        // the DLC/save/identity error indefinitely.
+        var nextFatal = _fatalDialogs.Count > 0 ? _fatalDialogs.Peek() : null;
+        var fatalOverTitle = nextFatal is { Fatal: true, Persistent: true }
+                             && !ApUiBlocking.Transitioning
+                             && !IsDialogBoxOpen()
+                             && ApUiBlocking.IsTitleInfoWindow;
+
+        if (_externalModal || !GameGate.IsGameReady || !ApJsBridge.IsReady)
             return;
+
+        if ((ApUiBlocking.Blocking || ApUiBlocking.Transitioning) && !fatalOverTitle)
+        {
+            if (_fatalDialogs.Count > 0)
+            {
+                ApLog.RateLimited(
+                    "dialog-wait",
+                    TimeSpan.FromSeconds(10),
+                    "UI",
+                    $"dialog waiting: blocking={ApUiBlocking.Blocking} " +
+                    $"transitioning={ApUiBlocking.Transitioning} " +
+                    $"top={(string.IsNullOrEmpty(ApUiBlocking.TopWindowName) ? "none" : ApUiBlocking.TopWindowName)} " +
+                    $"fatal={_fatalDialogs.Count} box={IsDialogBoxOpen()}");
+            }
+
+            return;
+        }
 
         var request = DequeueDialog();
         if (request == null)
@@ -605,10 +633,24 @@ public sealed class ApUiHost : MonoBehaviour
 
         if (!ApUiBridge.TryShowDialog(request.Id, request.Text, request.YesNo))
         {
-            ApLog.Warn("UI", $"native dialog unavailable; showing fallback for '{request.Key}'");
             _dialogForceHidden = false;
             _activeDialog = null;
-            _nextDialogAt = now + 0.5;
+            _nextDialogAt = now + 2.0;
+
+            if (request.Fatal && request.Persistent && request.Attempts < 3)
+            {
+                request.Attempts++;
+                _fatalDialogs.Enqueue(request);
+                while (_fatalDialogs.Count > DialogQueueCap)
+                    _fatalDialogs.Dequeue();
+
+                ApLog.Warn(
+                    "UI",
+                    $"native dialog unavailable for '{request.Key}'; re-queued attempt {request.Attempts}");
+                return;
+            }
+
+            ApLog.Warn("UI", $"native dialog unavailable; showing fallback for '{request.Key}'");
             _overlay?.ShowFallbackToast(request.Text, 6f);
             request.OnResult?.Invoke(request.YesNo ? false : true);
             return;
@@ -650,6 +692,7 @@ public sealed class ApUiHost : MonoBehaviour
         _activeDialog = null;
         _dialogForceHidden = false;
         _nextDialogAt = Time.unscaledTimeAsDouble + 0.5;
+        ApLog.Info("UI", $"native dialog result id={result.RequestId} ok={result.Ok}");
 
         try
         {
@@ -1051,8 +1094,18 @@ public sealed class ApUiHost : MonoBehaviour
 
         if (instance._externalModal
             || instance._activeDialog != null
-            || ApUiBlocking.Blocking
             || ApUiBlocking.Transitioning)
+        {
+            return;
+        }
+
+        // A blocked session must remain inspectable even while the game's title/login
+        // window reports a blocking input lock. Title info windows (update log, audio
+        // tip, newbie settings) are also non-blocking when no real DialogBox is open.
+        var titleInfo = ApUiBlocking.IsTitleInfoNonBlocking;
+        if (ApUiBlocking.Blocking
+            && !titleInfo
+            && ApUiEvents.State.Connection != ApUiConnectionState.Blocked)
         {
             return;
         }

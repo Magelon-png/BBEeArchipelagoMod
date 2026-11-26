@@ -63,6 +63,10 @@ Useful flags:
 - `--extra-slot NAME` adds another slot with the same options (repeatable). A second
   slot is needed to drive a bounce probe; the mod itself only logs the option and the
   apply-death effect is a separate implementation issue.
+- `--dlc [TAG ...]` sets `dlc_owned` (default: all four PC packs). Use
+  `--dlc Rachel Hazama Bullet` when one pack is not installed on the test machine, or
+  `--dlc` for a seed with no DLC. The mod's #73 DLC gate blocks a seed that needs a
+  missing pack; the three-pack room is the happy path for that machine.
 
 Example two-slot DeathLink room:
 

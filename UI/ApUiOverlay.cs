@@ -119,7 +119,11 @@ public sealed class ApUiOverlay : IDisposable
         ApplyLayout();
 
         var enabled = _config.UiEnabled.Value;
-        var hide = blocked || transitioning || dialogOpen;
+        // A blocked AP session is actionable information: keep the chip/panel visible
+        // even while the game's title/login window reports blocking, unless a dialog or
+        // a real transition owns the screen.
+        var connectionBlocked = state.Connection == ApUiConnectionState.Blocked;
+        var hide = (blocked && !connectionBlocked) || transitioning || dialogOpen;
         var showPanel = enabled && !hide && _panelOpen;
         var showChip = enabled && !hide && !showPanel
                        && (inRun ? _config.ShowInRunChip.Value : _config.ShowStatusChip.Value);

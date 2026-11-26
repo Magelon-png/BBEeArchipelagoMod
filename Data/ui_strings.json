@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "default": "en",
   "strings": {
     "en": {
@@ -30,7 +30,9 @@
       "toast.disconnected": "AP disconnected: {reason}",
       "toast.reconnected": "AP reconnected",
       "toast.error": "AP error: {message}",
-      "toast.dlc_missing": "Missing DLC: {packs}",
+      "toast.dlc_missing": "Declared DLC is not installed: {packs}. This seed does not use it.",
+      "toast.world_version": "The seed uses apworld {server}; this mod was built for {installed}. Continuing because the major version matches.",
+      "toast.drift_locations": "Archipelago drift: {count} server location(s) are not in this seed's catalog; their checks are disabled.",
       "toast.zone_locked": "Zone {zone} locked - find Zone {zone} Access",
       "toast.adopt_accepted": "Save adopted. AP progression will be applied.",
       "toast.adopt_declined": "Adoption declined. AP state will not be applied to this save.",
@@ -39,7 +41,8 @@
       "toast.victory": "Victory! Cleared with {count} characters.",
       "dialog.adopt": "Existing save without an AP ledger. Adopt it? Progression will be rebuilt; effects will not be replayed.",
       "dialog.adopt_summary": "Adopted {locations} locations and skipped {effects} one-shot effects.",
-      "dialog.dlc": "Missing DLC: {packs}. This seed needs them.",
+      "dialog.dlc": "Missing character DLC\n\nThis seed includes characters from DLC that is not installed:\n{details}\n\nThe game cannot grant or use these characters. The seed may be unwinnable.\n\nYes opens the store page. No stays disconnected.",
+      "dialog.slot_data": "Archipelago slot data was rejected:\n\n{message}",
       "dialog.save_blocked": "AP save isolation is blocked: {reason}",
       "dialog.victory": "Victory! You cleared the seed with {count} characters.",
       "dialog.error": "Archipelago error: {message}",

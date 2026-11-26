@@ -3,8 +3,8 @@
 Implementation reference for the production transport layer around
 `Archipelago.MultiClient.Net` 6.7.1. It owns the socket lifecycle, the login handshake,
 the ordered item/check intake and the reconnect policy, and publishes state to the #70
-event bus. Item application, `slot_data` semantics, DLC checks, traps/DeathLink effects,
-victory and adoption remain #74/#73/#21/#85/#83/#90. The #89 login screen supplies the
+event bus. Item application, traps/DeathLink effects, victory and adoption remain
+#74/#85/#83/#90; the `slot_data` contract and DLC checks are #73. The #89 login screen supplies the
 session credentials and the server seed/DeathLink integration described below.
 
 ## 1. Source layout
@@ -249,8 +249,9 @@ Manual checks:
 
 ## 10. Known limits
 
-* No item application, `slot_data` semantics, DLC validation, trap effects, victory or
-  ledger reconciliation here; those are #73/#74/#81–#85.
+* No item application, trap effects, victory or
+  ledger reconciliation here; those are #74/#81–#85. The `slot_data` contract and
+  DLC validation moved to #73 ([`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md)).
 * `Foreign` namespaces can connect for diagnostics but `CheckLocation` is refused until
   #90 adopts the tree.
 * The 10 s watchdog cannot abort the library's blocking connect; the abandoned worker

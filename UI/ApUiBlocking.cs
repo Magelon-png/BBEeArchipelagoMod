@@ -26,6 +26,18 @@ public static class ApUiBlocking
         "PromptDetail"
     };
 
+    /// <summary>
+    /// Title-screen information windows. They can set an input lock but are not a real
+    /// modal DialogBox; the chip and F9 must stay available on the title (#89).
+    /// </summary>
+    private static readonly string[] TitleInfoWindows =
+    {
+        "Login",
+        "UpdateLog",
+        "MessageTipWithAudio",
+        "NewbieAudioSettings"
+    };
+
     /// <summary>True while a chip/panel must be hidden (dialog, loading, movie, cutscene).</summary>
     public static bool Blocking { get; private set; }
 
@@ -33,6 +45,30 @@ public static class ApUiBlocking
     public static bool Transitioning { get; private set; }
 
     public static string TopWindowName { get; private set; } = string.Empty;
+
+    /// <summary>True for the title/login windows that must not suppress the mod UI.</summary>
+    public static bool IsTitleInfoWindow
+        => Array.IndexOf(TitleInfoWindows, TopWindowName) >= 0;
+
+    /// <summary>
+    /// A title info window is non-blocking when no real game DialogBox is open. The
+    /// update log, audio tip and newbie settings can hold an input lock without being a
+    /// modal the player must dismiss first.
+    /// </summary>
+    public static bool IsTitleInfoNonBlocking
+        => IsTitleInfoWindow && !IsDialogBoxVisible();
+
+    private static bool IsDialogBoxVisible()
+    {
+        try
+        {
+            return UIManager.Instance != null && UIManager.Instance.FindWindow("DialogBox") != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     /// <summary>Main-thread probe. Called at 4 Hz by <see cref="ApUiHost"/>.</summary>
     public static void Refresh()

@@ -572,24 +572,120 @@ public static class ApUiEvents
         }
     }
 
-    /// <summary>DLC entitlement failure: a blocking native dialog (#21).</summary>
-    public static void ShowDlcMissing(string packs)
+    /// <summary>DLC entitlement failure: a blocking native dialog (#21/#73).</summary>
+    public static void ShowDlcMissing(string details, Action<bool>? onResult = null)
     {
         if (!ApRuntimeHost.IsMainThread)
         {
-            ApRuntimeHost.Post(() => ShowDlcMissing(packs));
+            ApRuntimeHost.Post(() => ShowDlcMissing(details, onResult));
             return;
         }
 
         if (_strings == null)
             return;
 
+        _connectionExplicit = true;
+        State.Connection = ApUiConnectionState.Blocked;
+        State.LastError = string.IsNullOrWhiteSpace(details)
+            ? "Missing character DLC"
+            : "Missing character DLC: " + details.Replace('\n', ' ').Trim();
+        State.Touch();
+
         Enqueue(ApUiNotice.Dialog(
-            _strings.Format("dialog.dlc", ("packs", packs)),
-            yesNo: false,
-            key: "dlc:" + packs,
+            _strings.Format("dialog.dlc", ("details", details ?? string.Empty)),
+            yesNo: onResult != null,
+            onResult: onResult,
+            key: "dlc:" + (details ?? string.Empty),
             fatal: true,
             persistent: true));
+    }
+
+    /// <summary>A declared DLC pack is missing but the seed does not use it (warning only).</summary>
+    public static void ShowDlcDeclaredMissing(string packs)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowDlcDeclaredMissing(packs));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        Enqueue(ApUiNotice.Toast(
+            _strings.Format("toast.dlc_missing", ("packs", packs ?? string.Empty)),
+            EventDuration(),
+            force: true,
+            key: "dlc-declared"));
+    }
+
+    /// <summary>slot_data contract rejection: a distinct blocking dialog (#73).</summary>
+    public static void ShowSlotDataError(string message)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowSlotDataError(message));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        _connectionExplicit = true;
+        State.Connection = ApUiConnectionState.Blocked;
+        State.LastError = message ?? string.Empty;
+        State.Touch();
+
+        Enqueue(ApUiNotice.Dialog(
+            _strings.Format("dialog.slot_data", ("message", message ?? string.Empty)),
+            yesNo: false,
+            key: "slot-data:" + (message ?? string.Empty),
+            fatal: true,
+            persistent: true));
+    }
+
+    /// <summary>Same-major world_version mismatch: visible but non-blocking (#73).</summary>
+    public static void ShowWorldVersionWarning(string server, string installed)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowWorldVersionWarning(server, installed));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        Enqueue(ApUiNotice.Toast(
+            _strings.Format(
+                "toast.world_version",
+                ("server", server ?? string.Empty),
+                ("installed", installed ?? string.Empty)),
+            EventDuration(),
+            force: true,
+            key: "world-version"));
+    }
+
+    /// <summary>Unknown server locations: log + visible banner; checks stay disabled (#73).</summary>
+    public static void ShowDriftWarning(int unknownLocations)
+    {
+        if (unknownLocations <= 0)
+            return;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowDriftWarning(unknownLocations));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        Enqueue(ApUiNotice.Toast(
+            _strings.Format("toast.drift_locations", ("count", unknownLocations)),
+            EventDuration(),
+            force: true,
+            key: "drift-locations"));
     }
 
     /// <summary>Fatal connection/identity error: a blocking native dialog.</summary>
