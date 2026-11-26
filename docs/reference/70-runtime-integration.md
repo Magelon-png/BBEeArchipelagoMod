@@ -48,7 +48,7 @@ blocking error (log + `Error` event) and the bridge stays inert.
 The install result is the JSON returned by the runtime:
 
 ```json
-{"ok":true,"already":false,"version":"1","schema":"1","env":0,
+{"ok":true,"already":false,"version":"2","schema":"1","env":0,
  "modules":0,"wrappers":true,"lateInstall":false,"bridge":true,
  "lifecycle":{"loaded":false,"isNew":null,"slot":"","loads":0,"unloads":0},
  "errors":[]}
@@ -58,7 +58,7 @@ A normal launch logs, before any save-load line:
 
 ```
 [AP:JS] [T1] js install start envs=1 (waiting for every environment)
-[AP:JS] [T1] js install env=0 version=1 already=False modules=0 wrappers=yes lateInstall=False eval=3ms sinceStart=812ms
+[AP:JS] [T1] js install env=0 version=2 already=False modules=0 wrappers=yes lateInstall=False eval=3ms sinceStart=812ms
 [AP:Gate] [T1] save loaded isNew=False slot=1
 ```
 
@@ -105,6 +105,8 @@ Supported methods:
 | `gate.snapshot` | Breed run snapshot (see §5) |
 | `lifecycle.state` | `{loaded,isNew,slot,loads,unloads,lateInstall}` |
 | `events.drain` | ordered JS outbox array; empties it |
+| `ui.toast` | native `WindowUtil.QueueMessages` toast (#88) |
+| `ui.dialog` | native `WindowUtil.ShowDialogOK`/`ShowDialogYesNo` callback dialog (#88) |
 | `modules.list` | registered feature module names |
 | `module.invoke` | calls `args.name` + `args.method` on a module API |
 
@@ -127,6 +129,7 @@ il2cpp`, observed on the first runtime test). JS resolves it through
 | `SaveState(json)` | immediate lifecycle signal (`loaded`, `isNew`, `slot`) |
 | `Runtime(json)` | install/health result (late-install detection) |
 | `Log(level, message)` | routed to `ApLog` |
+| `DialogResult(id, ok)` | #88 fallback when the dedicated UI bridge type is not visible |
 
 If the injected type is not visible to Puerts, every path degrades to the ordered
 outbox drained through `events.drain` **once per second** (the timer runs even when
@@ -192,6 +195,8 @@ Extensions used by this layer: `SaveLoaded`, `SaveUnloaded`, `SceneChanged`.
 producer thread id. `ApEventBus.Publish` is thread-safe, caps the queue at 4096 and
 reports drops. `Drain` refuses to run off the Unity thread and processes at most 64
 events per frame; a handler exception is logged without stopping the batch.
+The runtime host forwards each drained event to `ApUiHost.HandleEvent` (#88), so the
+UI observes the same ordered stream instead of opening a second bus.
 
 ## 8. Watcher base
 

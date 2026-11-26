@@ -1,10 +1,80 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #70 runtime integration framework DONE (runtime validated: `js install env=0 … bridge=yes eval=6ms sinceStart=3205ms` before `SceneLogin`/save load; `[AP:Gate] save loaded isNew=False slot=1`; `saveLoaded=True`; `breed=True` in individual `SceneFight`, `False` in lobby/non-Breed; one env, no reinstall). Previous: #71 save isolation DONE (runtime validated: `Ap/test71` and `Ap/test71b` trees, per-seed `PlayerData`, foreign and newer-schema blocks, game-version last-known-good copy; vanilla saves untouched; connected-seed validation deferred to #72); next #72. Previous state: issue #69 plugin foundation DONE (runtime validated); epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/`; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum; shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid; mod UI is English-only (the `chs` table and `UI.Language` were removed 2026-11-26)_
+_Last updated: 2026-11-26 — issue #88 in-game UI and native messaging DONE (runtime validated on title, lobby and Breed run: overlay built, JS v2 bridge registered, F1/F10 registered, self-test toasts/dialogs, location toast with `ShowLocationToasts=true`, chip hides and dot remains in a run, resolution/scale/anchor reflow, closure recovery and chip restore). The chip showed `AP: blocked` only when `General/Seed` was unset; with `seed=test71` the namespace is Ready and the chip returns after dialogs. Fixes after the first pass: only critical dialogs are re-queued after a scene unload; the self-test stops while a dialog is open; the JS dialog path now acquires `Window/DialogBox`, polls `windowResult`, and C# also clears the active dialog if `FindWindow("DialogBox")` disappears after one second; private UI methods are hidden from IL2CPP. New `UI/` layer: `ApUiEvents` state/notice processor, `ApUiHost` pump, `ApUiOverlay` display-only canvas (status chip/dot + F1 panel), `ApUiStrings`, `ApUiBlocking`, `ApUiBridge` + `ApUiBridgeResult`, and a diagnostics-only `ApUiSelfTest`; `js/bbee_runtime.js` version 2 adds `ui.toast`/`ui.dialog`; `ui_strings.json` is the English message catalog. No AP client yet, so an armed/Ready save shows idle and real toasts arrive with #72. Previous: #70 runtime integration DONE (runtime validated); #71 save isolation DONE (runtime validated); #69 plugin foundation DONE. Next #72 (AP client facade), then #73+ watchers and #89 settings screen._
 
 ## Now
 
-**Issue [#70](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/70) — runtime integration framework: DONE (runtime validated 2026-11-26).**
+**Issue [#88](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/88) — in-game UI and native messaging: DONE (runtime validated on title, lobby and Breed run, 2026-11-26).**
+
+- `UI/ApUiEvents.cs`: one Unity-thread event processor and notice queue fed by the
+  #70 `ApEventBus`. It owns the `ApUiState` snapshot (connection, seed/slot/team,
+  items/checks, AP path, save state, traps, filler buffer, last error, recent
+  items/checks, replay), replay suppression, item/location batching, adoption/save
+  prompts and the public `ShowDlcMissing`/`ShowFatalError`/`ShowIdentityMismatch`/
+  `ShowInfo`/`ShowDecision`/`ShowToast`/`ShowVictory`/`ShowAdoptionSummary`/
+  `ShowZoneLocked` facade for later issues.
+- `UI/ApUiHost.cs`: persistent `MonoBehaviour` created from `Plugin.Load`; waits
+  for `GameGlobal.IsReady`, `UIManager.Instance` and `TMP_Settings`; 4 Hz blocking
+  probe, 1 Hz environment sync, notice/dialog dispatch, F1 toggle, scene listeners
+  and `OnDestroy` cleanup. Serializes native dialogs (fatal first, 60 s key dedupe,
+  180 s timeout) and forwards `[AP:Diag] summary reason=ui.details` on F1.
+- `UI/ApUiOverlay.cs` / `UI/ApUiTheme.cs`: display-only `ScreenSpaceOverlay` canvas
+  (`sortingOrder=30000`, game reference resolution, `UI/Scale`, four-corner
+  `UI/Anchor`), status chip + coloured dot, in-run dot, read-only F1 panel and a
+  fallback toast. No `GraphicRaycaster`, no raycast targets, no second `EventSystem`,
+  TMP with `TMP_Settings.defaultFontAsset`, real white sprite/material on each image.
+- `UI/ApUiBlocking.cs`: known blocking windows (`DialogBox`, `Loading`,
+  `FullScreenMovie`, `MessageTipWithAudio`, `PromptDetail`), opaque black edge and
+  `AsyncLoading`/`GameLoading`/`Cinema`/`Dialog` input locks; also feeds
+  `ApGuards.ModalUiProbe`.
+- `UI/ApUiBridge.cs` + JS runtime version 2: reuses #70's per-`JsEnv` install and
+  `Eval<string>` host; `ui.toast` calls `WindowUtil.QueueMessages`, `ui.dialog`
+  acquires `Window/DialogBox` directly, shows it and polls its window/`windowResult`
+  (the callback/Promise paths were unreliable), resolving through
+  `ApUiBridgeResult.DialogResult` (with `ApJsBridgeResult.DialogResult` fallback).
+  No game-override JavaScript in C#.
+- `UI/ApUiStrings.cs` + `Data/ui_strings.json` v2: one `en` table, embedded default
+  with config override; connection/item/location/trap/DeathLink/victory/adoption/
+  DLC/error/toast keys and F1 panel labels.
+- Config additions: `UI/ShowLocationToasts` (off), `UI/ToastDurationItem` (2 s),
+  `UI/ToastDurationEvent` (3 s), `UI/MaxQueuedEvents` (64),
+  `Diagnostics/UiSelfTest` (off) and `Diagnostics/UiSelfTestKey` (F10). The
+  diagnostics-only self-test publishes synthetic bus events (including a replay item
+  that must not toast) to validate the surface before #72.
+- Runtime host: no longer registers the F1 diagnostics hotkey (the UI owns it) and
+  forwards each drained event to `ApUiHost.HandleEvent`; the F1 fallback remains if
+  `ApUiHost` could not be created. `ApDiagnostics` now reports `ui`, `uiQueue`,
+  `uiBlock` and `uiTop`.
+- Build: Debug and Release 0 warnings / 0 errors; JS passes `node --check`; JSON
+  parses. Reference: [`docs/reference/88-ui-and-messaging.md`](docs/reference/88-ui-and-messaging.md).
+- **Runtime evidence (2026-11-26, `LogOutput.log`):** `ui strings loaded count=64
+  language=en`; `C# dialog result bridge registered (ApUiBridgeResult)`; `js install
+  env=0 version=2 … bridge=yes`; `overlay built sort=30000 refRes=2560x1440
+  raycast=no`; `UI surface available`; `ui.details -> F1`, `ui.selftest -> F10`.
+  With `seed=test71` the namespace was `Ready`; the chip appeared on `SceneLogin` and
+  `SceneLobby`, hid for blocking transitions, and returned after them. Self-test
+  steps 1–12 ran; steps 2/3/6/7/8 toasts, step 5 toast with
+  `UI/ShowLocationToasts=true`, step 9 fatal dialog, step 10 victory and step 12
+  adoption summary all showed. After closing, `native dialog '…' closed without a
+  result; clearing` restored `visibility chip=True … dialog=False` and F10 resumed.
+  In an individual Breed run the chip hid and the dot remained; the chip returned in
+  the lobby. Resolution, `UI/Scale` and `UI/Anchor` changes reflowed without breaking
+  the overlay. The user confirmed all of these.
+- Follow-up fixes from the first pass: only `Persistent` critical dialogs re-queue
+  after a scene unload (the self-test fatal dialog no longer repeats across
+  `SceneLogin -> SceneLobby -> SceneLogin`), F10 is blocked while
+  `ApUiHost.HasOpenDialog`, the two private `EnqueueDialog`/`DequeueDialog` signatures
+  use `[HideFromIl2Cpp]`, and the JS dialog path now acquires `Window/DialogBox` and
+  polls `windowResult` (the callback/Promise paths did not reach C# reliably). The C#
+  `FindWindow("DialogBox")` closure check remains the safety net.
+- All #88 acceptance checks have now been exercised. Remaining work belongs to later
+  issues: the AP client (#72) must publish connection/item/check events; #89 owns the
+  settings screen and input isolation; #90 owns the full adoption ledger rebuild (the
+  #88 prompt records consent only and never accepts the sidecar itself).
+- Next: #72 (AP client facade), then #73+ watchers; #89 reuses this host/overlay/
+  strings layer.
+
+### Previously — issue [#70](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/70) — runtime integration framework: DONE (runtime validated 2026-11-26).
 
 - `Runtime/ApJsBridge.cs`: installs `js/bbee_runtime.js` in every `JsEnv.jsEnvs`
   entry after `GameGlobal.IsReady` (no fixed delay; 500 ms retry, 5 s failed-env
