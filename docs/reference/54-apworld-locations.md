@@ -45,7 +45,7 @@ a catalog location would be added twice.
 `Post First Run` and `Post Clear` are event locations created with
 `Region.add_event`: address `None`, a `code=None` event item, never in `itempool` and
 never in `slot_data.location_ids`. They gate crystals, mind band 1, tactics and the
-Expert proxy (see [regions/rules](52-apworld-regions.md)).
+Expert unlock rule (see [regions/rules](52-apworld-regions.md)).
 
 ## Verification
 

@@ -47,7 +47,7 @@ BlazBlue Entropy Effect:
 
   progression_balancing:
     # A system that can move progression earlier, to try and prevent the player from getting stuck and bored early.
-    # 
+    #
     # A lower setting means more getting stuck. A higher setting means less getting stuck.
     #
     # You can define additional values between the minimum and maximum values.
@@ -68,7 +68,9 @@ BlazBlue Entropy Effect:
 
   dlc_owned:
     # The PC DLC character packs the player owns.
-    # 
+    #
+    # Valid values: Rachel, Hazama, Bullet, Naoto.
+    #
     # An empty list means no DLC, so the four DLC actors and their 15 locations
     # each are excluded.  This is the player-declared half of discovery 21; the
     # mod still validates the actual install at connect.
@@ -76,28 +78,35 @@ BlazBlue Entropy Effect:
 
   include_collab_characters:
     # Include the collab characters ICEY (103701) and The Prisoner (103801).
-    # 
+    #
     # Both were verified to start a normal Breed run on 2026-11-25.  They are
     # unlockType=6 collab characters, not DLC packs.
     'false': 0
     'true': 50
 
   difficulty_model:
-    # How Master/Expert availability is modelled.
-    # 
-    # ``native_heat`` uses the conservative post-first-run / post-clear proxies.
-    # ``forced_max`` is the #20 soft maximum: Master/Expert are available from the
-    # start, but the mode is not forced.
+    # How Master and Expert difficulty are made available in logic.
+    #
+    # ``native_heat``: Master is treated as unlocked after your first finished
+    # run, and Expert after your first clear. The world models this with two
+    # milestone events: zone 5 requires a finished run, and zone 6 requires a
+    # clear. Exact heat levels are not available to the generator, so this is an
+    # approximation.
+    #
+    # ``forced_max``: Master and Expert are available from the start (the V1 soft
+    # maximum). Zones 5 and 6 then only need their Zone Access items.
     native_heat: 50
     forced_max: 0
 
   starting_character:
     # The per-slot starting character granted from ``slot_data``.
-    # 
-    # ``random`` is resolved by the world in ``generate_early`` from the *entitled*
-    # actor set.  Archipelago's built-in ``random`` resolver would also pick
-    # unowned DLC actors, so this class deliberately keeps ``random`` as the
-    # sentinel ``0``.
+    #
+    # ``random`` draws from the entitled actor set: a DLC actor is only eligible
+    # when its name is also listed in ``dlc_owned``, and the two collab actors are
+    # only eligible when ``include_collab_characters`` is on.
+    #
+    # Choosing a DLC actor explicitly without its ``dlc_owned`` entry stops
+    # generation with an error; the world never substitutes another actor.
     ragna: 0
     jin: 0
     noel: 0
@@ -118,15 +127,20 @@ BlazBlue Entropy Effect:
     random: 50
 
   trap_percentage:
-    # Share of the post-progression item budget that becomes traps.
-    # 
-    # The V1 default split is 61 traps / 55 filler at N=17, i.e. 53% at 116 slots.
-    # 0 turns every trap into filler; logic must be identical either way.
+    # Share of the remaining item slots that become traps.
+    #
+    # After characters, zone access, potential lines, mind upgrades and crystals
+    # are placed, the rest of the pool is traps and filler. This option sets the
+    # trap share; the rest becomes filler.
+    #
+    # The default is 50%, i.e. 58 traps and 58 filler at N=17. 0 turns every trap
+    # into filler; 100 turns every filler slot into a trap. Logic is identical
+    # either way.
     #
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
     # Maximum value is 100
-    53: 50
+    50: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values

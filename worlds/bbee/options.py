@@ -1,10 +1,10 @@
 """Player options for the BlazBlue Entropy Effect world.
 
-Option defaults follow discovery 38 §6.  ``accessibility`` is the standard AP
-option but its V1 default is ``minimal``: the ``native_heat`` Master/Expert
-proxies are conservative, so ``full`` is best-effort until the difficulty model
-is exact.  Players who select ``forced_max`` should normally also select
-``full``.
+``accessibility`` is the standard AP option but its V1 default is ``minimal``.
+The ``native_heat`` model approximates the game's Master/Expert unlocks with
+first-run and first-clear milestones, so ``full`` is best-effort until the
+exact heat state is available.  Players who select ``forced_max`` should
+normally also select ``full``.
 """
 
 from __future__ import annotations
@@ -33,6 +33,8 @@ class BBeeAccessibility(Accessibility):
 class DlcOwned(OptionSet):
     """The PC DLC character packs the player owns.
 
+    Valid values: Rachel, Hazama, Bullet, Naoto.
+
     An empty list means no DLC, so the four DLC actors and their 15 locations
     each are excluded.  This is the player-declared half of discovery 21; the
     mod still validates the actual install at connect.
@@ -53,11 +55,16 @@ class IncludeCollabCharacters(DefaultOnToggle):
 
 
 class DifficultyModel(Choice):
-    """How Master/Expert availability is modelled.
+    """How Master and Expert difficulty are made available in logic.
 
-    ``native_heat`` uses the conservative post-first-run / post-clear proxies.
-    ``forced_max`` is the #20 soft maximum: Master/Expert are available from the
-    start, but the mode is not forced.
+    ``native_heat``: Master is treated as unlocked after your first finished
+    run, and Expert after your first clear. The world models this with two
+    milestone events: zone 5 requires a finished run, and zone 6 requires a
+    clear. Exact heat levels are not available to the generator, so this is an
+    approximation.
+
+    ``forced_max``: Master and Expert are available from the start (the V1 soft
+    maximum). Zones 5 and 6 then only need their Zone Access items.
     """
 
     display_name = "Difficulty Model"
@@ -69,10 +76,12 @@ class DifficultyModel(Choice):
 class StartingCharacter(Choice):
     """The per-slot starting character granted from ``slot_data``.
 
-    ``random`` is resolved by the world in ``generate_early`` from the *entitled*
-    actor set.  Archipelago's built-in ``random`` resolver would also pick
-    unowned DLC actors, so this class deliberately keeps ``random`` as the
-    sentinel ``0``.
+    ``random`` draws from the entitled actor set: a DLC actor is only eligible
+    when its name is also listed in ``dlc_owned``, and the two collab actors are
+    only eligible when ``include_collab_characters`` is on.
+
+    Choosing a DLC actor explicitly without its ``dlc_owned`` entry stops
+    generation with an error; the world never substitutes another actor.
     """
 
     display_name = "Starting Character"
@@ -111,16 +120,21 @@ StartingCharacter.name_lookup[0] = "random"
 
 
 class TrapPercentage(Range):
-    """Share of the post-progression item budget that becomes traps.
+    """Share of the remaining item slots that become traps.
 
-    The V1 default split is 61 traps / 55 filler at N=17, i.e. 53% at 116 slots.
-    0 turns every trap into filler; logic must be identical either way.
+    After characters, zone access, potential lines, mind upgrades and crystals
+    are placed, the rest of the pool is traps and filler. This option sets the
+    trap share; the rest becomes filler.
+
+    The default is 50%, i.e. 58 traps and 58 filler at N=17. 0 turns every trap
+    into filler; 100 turns every filler slot into a trap. Logic is identical
+    either way.
     """
 
     display_name = "Trap Percentage"
     range_start = 0
     range_end = 100
-    default = 53
+    default = 50
 
 
 @dataclass

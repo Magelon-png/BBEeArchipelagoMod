@@ -11,6 +11,41 @@ Rules:
 
 ---
 
+## 2026-11-26 — AP world options: player-facing defaults and DLC guardrails
+
+### Decision: the production trap/filler default is 50/50
+
+The 53% split (61 traps / 55 filler at N=17) was a draft assumption from the
+discovery phase. The owner asked for a plain 50/50 default in the V1 template, so
+`TrapPercentage.default` is now 50: 58 traps / 58 filler at N=17, 55/55 at N=15 and
+51/51 at N=13. The total `T + F = 14N − 122 + E` is unchanged, the tier/filler
+weights are unchanged, and logic is unaffected. The #44 reference world keeps its
+53% simulation default and the committed discovery/CSV history is untouched; the
+production reference docs note the supersession.
+
+### Decision: option comments are player-facing, not internal shorthand
+
+The generated template is the first thing a player reads. `dlc_owned` now lists the
+four valid values (Rachel, Hazama, Bullet, Naoto) in the option docstring, and the
+`difficulty_model` comment explains the actual game behaviour: `native_heat` assumes
+Master opens after the first finished run and Expert after the first clear;
+`forced_max` makes both available from the start. The word "proxy" is gone from the
+player template and reference docs because it explained the implementation, not the
+game. A test asserts the template still contains the DLC names, the 50/50 default, and
+the plain-language difficulty explanation.
+
+### Decision: an unentitled starting character is a hard generation error
+
+`starting_character: random` already drew only from the entitled set, but an explicit
+DLC actor without its `dlc_owned` entry used to fail with a generic "not in the
+entitled set" message. The guardrail is now explicit and actionable: generation stops
+with an error naming the missing pack (`starting_character Rachel (100401) requires
+'Rachel' in dlc_owned`), and a collab actor with `include_collab_characters: false`
+names that option. The world never substitutes another actor. Tests cover all four DLC
+actors plus both collab actors.
+
+---
+
 ## 2026-11-26 — AP world #50–#54/#63/#61: the catalog is generated, the contract is validated
 
 ### Decision: generate `data.py` from the committed CSVs instead of reading them at runtime
@@ -89,12 +124,12 @@ the plugin repository has no AP checkout.
 
 ### Verification and limits
 
-AP 0.6.8 in a throwaway venv: `145 passed, 6,245 subtests passed`; the 100-seed matrix
+AP 0.6.8 in a throwaway venv: `147 passed, 6,251 subtests passed`; the 100-seed matrix
 ran **1,200/1,200** generations across N=17/15/13 × full/minimal ×
 native_heat/forced_max. Sphere 1 was exactly 3 in every seed, `full` had zero
 unreachable locations and zero unreachable progression items, `minimal` always reached
 the goal, and item count always equalled location count. Goal spheres: full
-p50/p90/p95/max = 11/16/17/22; minimal = 11/15/17/21, matching discovery 38 §5.7. The
+p50/p90/p95/max = 10/16/18/21; minimal = 10/16/18/21, within the discovery 38 §5.7 bands. The
 built zip loaded from a clean world folder as world version 1.0.0.
 
 Not run: Universal Tracker v0.3.8 against a generated seed (source-verified design

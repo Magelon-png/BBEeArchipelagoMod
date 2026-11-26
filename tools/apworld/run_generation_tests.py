@@ -371,7 +371,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seeds", type=int, default=100)
     parser.add_argument("--seed-start", type=int, default=1)
     parser.add_argument("--config", action="append", choices=[config.name for config in CONFIGS])
-    parser.add_argument("--trap-percentage", type=int, default=53)
+    parser.add_argument("--trap-percentage", type=int, default=50)
     parser.add_argument("--force-world-link", action="store_true")
     parser.add_argument("--keep-temp", action="store_true")
     return parser.parse_args(argv)

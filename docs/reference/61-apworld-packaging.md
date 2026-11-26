@@ -85,8 +85,9 @@ Known gaps:
 
 * UT v0.3.8 reports AP 0.6.9; a strict `compatibility: 0` room rejects the 0.6.8/0.6.9
   mix. Pin UT and the server together. The world supports `ut_can_gen_without_yaml`.
-* `native_heat` Master/Expert are conservative proxies (discovery 38 §2.4); `full`
-  is best-effort until the difficulty model is exact. `forced_max` is deterministic.
+* `native_heat` approximates Master/Expert unlocks with first-run and first-clear
+  milestones (discovery 38 §2.4); `full` is best-effort until the exact heat state is
+  available. `forced_max` is deterministic.
 * The 3-clear goal is a fixed V1 rule, not an option.
 * Multiworld progression balancing and cross-world logic are not part of the
   generation matrix (the reference #44 run documents the solo baseline).

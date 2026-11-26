@@ -186,7 +186,7 @@ class ForcedMaxRulesTest(BBeeTestBase):
 class NativeHeatRulesTest(BBeeTestBase):
     options = options_for(difficulty_model="native_heat")
 
-    def test_master_and_expert_proxies(self) -> None:
+    def test_master_and_expert_milestone_rules(self) -> None:
         state = _state(self.world)
         self.assertFalse(rules.can_use_master(self.world, state))
         self.assertFalse(rules.can_use_expert(self.world, state))
@@ -197,8 +197,8 @@ class NativeHeatRulesTest(BBeeTestBase):
         self.assertTrue(rules.can_use_expert(self.world, state))
 
 
-class ForcedMaxProxyTest(BBeeTestBase):
-    def test_proxies_are_always_true(self) -> None:
+class ForcedMaxAlwaysAvailableTest(BBeeTestBase):
+    def test_forced_max_rules_are_always_true(self) -> None:
         state = _state(self.world)
         self.assertTrue(rules.can_use_master(self.world, state))
         self.assertTrue(rules.can_use_expert(self.world, state))

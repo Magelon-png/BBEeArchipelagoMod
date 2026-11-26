@@ -35,9 +35,29 @@ class StartingCharacterOptionTest(unittest.TestCase):
         self.assertEqual(world.starting_actor, 100301)
         self.assertNotIn(100301, world.placed_characters)
 
-    def test_unowned_dlc_start_is_rejected(self) -> None:
-        with self.assertRaises(OptionError):
-            _world(1, options_for(dlc_owned=set(), starting_character=100401))
+    def test_every_unowned_dlc_start_is_rejected_with_the_pack_name(self) -> None:
+        for tag, actor in data.DLC_ACTOR_BY_TAG.items():
+            with self.subTest(tag=tag):
+                with self.assertRaises(OptionError) as context:
+                    _world(1, options_for(dlc_owned=set(), starting_character=actor))
+                self.assertIn(tag, str(context.exception))
+
+    def test_owned_dlc_start_is_accepted(self) -> None:
+        world = _world(1, options_for(starting_character=100401))
+        self.assertEqual(world.starting_actor, 100401)
+
+    def test_disabled_collab_start_is_rejected(self) -> None:
+        for actor in data.COLLAB_ACTORS:
+            with self.subTest(actor=actor):
+                with self.assertRaises(OptionError) as context:
+                    _world(
+                        1,
+                        options_for(
+                            include_collab_characters=False,
+                            starting_character=actor,
+                        ),
+                    )
+                self.assertIn("include_collab_characters", str(context.exception))
 
     def test_empty_entitled_set_is_rejected(self) -> None:
         with mock.patch.object(data, "entitled_actors", return_value=[]):
@@ -117,15 +137,35 @@ class TemplateYamlTest(unittest.TestCase):
             self.skipTest("player template is not available")
         import yaml
 
-        document = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+        raw = path.read_text(encoding="utf-8-sig")
+        document = yaml.safe_load(raw)
         section = document[data.GAME]
         self.assertEqual(set(section), set(BBeeOptions.type_hints))
         self.assertEqual(section["accessibility"]["minimal"], 50)
         self.assertEqual(section["difficulty_model"]["native_heat"], 50)
         self.assertEqual(section["starting_character"]["random"], 50)
-        self.assertEqual(section["trap_percentage"][53], 50)
+        self.assertEqual(section["trap_percentage"][50], 50)
         self.assertEqual(section["dlc_owned"], [])
         self.assertEqual(section["include_collab_characters"]["true"], 50)
+
+        # Player-facing comments must list the DLC values and explain the
+        # difficulty model without internal shorthand.
+        for tag in data.DLC_TAGS:
+            self.assertIn(tag, raw)
+        self.assertNotIn("proxy", raw.lower())
+        self.assertIn("50: 50", raw)
+
+        difficulty_block = raw.split("  difficulty_model:", 1)[1].split(
+            "  starting_character:", 1
+        )[0]
+        self.assertIn("finished run", difficulty_block)
+        self.assertIn("first clear", difficulty_block)
+
+        starting_block = raw.split("  starting_character:", 1)[1].split(
+            "  trap_percentage:", 1
+        )[0]
+        self.assertIn("dlc_owned", starting_block)
+        self.assertIn("include_collab_characters", starting_block)
 
 
 if __name__ == "__main__":

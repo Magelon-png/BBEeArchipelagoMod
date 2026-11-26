@@ -153,8 +153,8 @@ class N17BudgetTest(BudgetTestMixin, BBeeTestBase):
 
     def test_n17_default_split(self) -> None:
         counts = _counts(self.world)
-        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 61)
-        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 55)
+        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 58)
+        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 58)
 
 
 class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
