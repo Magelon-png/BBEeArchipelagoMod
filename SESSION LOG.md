@@ -11,6 +11,42 @@ Rules:
 
 ---
 
+## 2026-11-26 — Local test server in Docker, and a terminology lexicon
+
+### Decision: keep generation and serving separate
+
+`Generate.py` is the only seed generator; the Docker container only serves the
+multidata. The new `generate_test_world.py` installs the `.apworld`, runs the real
+generator, and leaves `multidata.archipelago` plus the generated `AP_<room-seed>.zip`
+in `build/test-world/`. The Docker Compose service mounts that multidata and the
+`.apworld` into a small `python:3.12-slim` image with the headless AP server
+dependencies. It does not build the full WebHost/Kivy image, which keeps local setup
+fast and reproducible.
+
+The room seed is the **hashed** name in `AP_<room-seed>.zip`, not the `--seed` input;
+the script prints it and the guide uses it for `General/Seed`. This matters because the
+mod keys its `Ap/<seed>/` namespace on `Connected.seed`.
+
+### Validation: the Docker room is a real AP room
+
+The workflow was run end to end: generated from `dist/bbee.apworld`, started the
+container, saw `docker-archipelago-1` become **healthy** on port `38281`, connected a
+real protocol client, saw `checked=0 missing=360` and 13 `slot_data` fields, sent
+location `6300001`, and reconnected with `checked=1 missing=359`. `validate_apworld.py`
+now has an `--address ws://host:port` mode so the same probe validates an
+already-running Docker room without regenerating or starting a local server. The
+guide is [`docs/guides/local-test-server.md`](docs/guides/local-test-server.md).
+
+### Decision: terminology is a shared contract
+
+`LEXICON.md` records confirmed internal-to-user-facing names (Master→Advanced,
+Expert→Extreme, plus the 30-heat Extreme unlock) and marks unverified project terms
+instead of inventing translations. `AGENTS.md` now lists the lexicon in the
+start-of-session reads and requires user-facing surfaces to use its names; internal
+names stay in code, AP ids/keys and discovery history.
+
+---
+
 ## 2026-11-26 — AP world difficulty: player-facing Advanced/Extreme names
 
 ### Decision: use the English localization, keep `native_heat` as a documented approximation

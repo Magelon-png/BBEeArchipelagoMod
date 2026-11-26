@@ -75,6 +75,11 @@ installed artifact afterwards.
 `verify_apworld.py` is the lighter load-only check: it asserts the game registers and
 the static maps are 241/360.
 
+For a persistent room that the mod can connect to, use the Docker test server:
+[`docs/guides/local-test-server.md`](../guides/local-test-server.md). The guide covers
+building the `.apworld`, generating a seed, starting the Docker `MultiServer`, and
+validating the room with `validate_apworld.py --address`.
+
 The build is reproducible: entries are sorted and use a fixed timestamp, and the
 `.apworld` contains only `.py`, `.json`, `.md`, `.txt`, `.yaml`/`.yml` files. It
 contains no game assets, extracted JavaScript, DLLs, game tables or saves.

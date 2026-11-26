@@ -11,11 +11,18 @@ server accepted it.
 
 Usage::
 
+    # full artifact validation (generates, starts a local server, connects)
     python tools/apworld/validate_apworld.py \\
         --ap-path /path/to/Archipelago --apworld dist/bbee.apworld
 
-The AP checkout must not contain a loose ``worlds/bbee`` directory; the script uses
-the artifact in isolation and removes it afterwards.
+    # validate an already-running server (for example the Docker test server)
+    python tools/apworld/validate_apworld.py \\
+        --ap-path /path/to/Archipelago --address ws://127.0.0.1:38281
+
+The AP checkout must not contain a loose ``worlds/bbee`` directory in the full mode;
+the script uses the artifact in isolation and removes it afterwards. The
+``--address`` mode only needs ``NetUtils.py``/``Utils.py`` from the AP checkout and
+does not touch the world source or artifact.
 """
 
 from __future__ import annotations
@@ -64,7 +71,7 @@ def _wait_for_port(port: int, process: subprocess.Popen, timeout: float) -> None
     raise ValidationError(f"MultiServer did not open port {port} within {timeout}s")
 
 
-def _write_player_yaml(path: Path) -> None:
+def _write_player_yaml(path: Path, slot_name: str) -> None:
     path.write_text(
         "name: {name}\n"
         "game: {game}\n"
@@ -76,17 +83,23 @@ def _write_player_yaml(path: Path) -> None:
         "  include_collab_characters: true\n"
         "  trap_percentage: 50\n"
         "  death_link: false\n"
-        "  starting_character: random\n".format(name=PLAYER_NAME, game=GAME),
+        "  starting_character: random\n".format(name=slot_name, game=GAME),
         encoding="utf-8",
     )
 
 
-def _run_generation(ap_path: Path, apworld_name: str, temp_root: Path, seed: int) -> Path:
+def _run_generation(
+    ap_path: Path,
+    apworld_name: str,
+    temp_root: Path,
+    seed: int,
+    slot_name: str,
+) -> Path:
     player_dir = temp_root / "players"
     output_dir = temp_root / "output"
     player_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
-    _write_player_yaml(player_dir / "bbee.yaml")
+    _write_player_yaml(player_dir / "bbee.yaml", slot_name)
 
     env = os.environ.copy()
     env["SKIP_REQUIREMENTS_UPDATE"] = "1"
@@ -158,7 +171,12 @@ async def _read_until(websocket, command: str, timeout: float) -> dict:
 
 
 async def _handshake(
-    websocket, timeout: float, *, send_check: int | None = None
+    websocket,
+    timeout: float,
+    *,
+    slot_name: str = PLAYER_NAME,
+    game: str = GAME,
+    send_check: int | None = None,
 ) -> dict:
     from NetUtils import decode, encode
     import Utils
@@ -167,12 +185,12 @@ async def _handshake(
     connect = {
         "cmd": "Connect",
         "password": None,
-        "name": PLAYER_NAME,
+        "name": slot_name,
         "version": Utils.version_tuple,
         "tags": [],
         "items_handling": 0b111,
         "uuid": Utils.get_unique_identifier(),
-        "game": GAME,
+        "game": game,
         "slot_data": True,
     }
     await websocket.send(encode([connect]))
@@ -193,35 +211,62 @@ async def _handshake(
     return connected
 
 
-async def _validate_session(port: int, timeout: float) -> dict:
+def _ws_url(address: str) -> str:
+    return address if "://" in address else f"ws://{address}"
+
+
+async def _validate_session(
+    address: str, timeout: float, *, slot_name: str = PLAYER_NAME, game: str = GAME
+) -> dict:
     import websockets
 
     async with websockets.connect(
-        f"ws://127.0.0.1:{port}",
+        _ws_url(address),
         ping_interval=None,
         ping_timeout=None,
         max_size=None,
     ) as websocket:
-        return await _handshake(websocket, timeout)
+        return await _handshake(
+            websocket, timeout, slot_name=slot_name, game=game
+        )
 
 
-async def _send_check_and_reconnect(port: int, location_id: int, timeout: float) -> dict:
+async def _send_check_and_reconnect(
+    address: str,
+    location_id: int,
+    timeout: float,
+    *,
+    slot_name: str = PLAYER_NAME,
+    game: str = GAME,
+) -> dict:
     import websockets
 
     async with websockets.connect(
-        f"ws://127.0.0.1:{port}",
+        _ws_url(address),
         ping_interval=None,
         ping_timeout=None,
         max_size=None,
     ) as websocket:
-        await _handshake(websocket, timeout, send_check=location_id)
-    return await _validate_session(port, timeout)
+        await _handshake(
+            websocket, timeout, slot_name=slot_name, game=game, send_check=location_id
+        )
+    return await _validate_session(
+        address, timeout, slot_name=slot_name, game=game
+    )
 
 
-def _validate_slot_data(connected: dict) -> int:
+def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
     slot_data = connected.get("slot_data")
     if not isinstance(slot_data, dict):
         raise ValidationError("Connected packet did not include slot_data")
+
+    slot = connected.get("slot")
+    slot_info = connected.get("slot_info") or {}
+    info = slot_info.get(str(slot), slot_info.get(slot))
+    if info is not None and len(info) > 1 and info[1] != game:
+        raise ValidationError(
+            f"Connected slot game is {info[1]!r}, expected {game!r}"
+        )
 
     required = {
         "schema_version",
@@ -266,14 +311,12 @@ def _validate_slot_data(connected: dict) -> int:
             "server checked ∪ missing does not equal slot_data.location_ids "
             f"({len(checked | missing_locations)} != {len(declared)})"
         )
-    if checked:
-        raise ValidationError(f"fresh seed already has checked locations: {sorted(checked)[:5]}")
-    if len(missing_locations) != 360:
-        raise ValidationError(
-            f"fresh seed has {len(missing_locations)} missing locations, expected 360"
-        )
+    if not missing_locations:
+        raise ValidationError("all locations are already checked; nothing to test")
+    if connected.get("checked_locations") is None:
+        raise ValidationError("Connected packet did not include checked_locations")
 
-    return int(next(iter(slot_data["location_ids"])))
+    return min(missing_locations)
 
 
 def _start_server(ap_path: Path, multidata: Path, port: int, env: dict) -> subprocess.Popen:
@@ -310,13 +353,76 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--timeout", type=float, default=60.0)
     parser.add_argument("--keep-temp", action="store_true")
+    parser.add_argument(
+        "--address",
+        help=(
+            "validate an already-running server instead of generating/starting one; "
+            "for example ws://127.0.0.1:38281"
+        ),
+    )
+    parser.add_argument("--slot-name", default=PLAYER_NAME)
+    parser.add_argument("--game", default=GAME)
     return parser.parse_args(argv)
+
+
+def _probe(address: str, args: argparse.Namespace, *, require_fresh: bool) -> None:
+    connected = _run_async(
+        _validate_session(
+            address, args.timeout, slot_name=args.slot_name, game=args.game
+        )
+    )
+    location_id = _validate_slot_data(connected, game=args.game)
+    checked_count = len(connected.get("checked_locations", ()))
+    missing_count = len(connected.get("missing_locations", ()))
+    if require_fresh and checked_count:
+        raise ValidationError(
+            "fresh generated seed already has checked locations: "
+            f"{sorted(connected['checked_locations'])[:5]}"
+        )
+
+    print(
+        "Connected: "
+        f"slot={connected['slot']} team={connected['team']} "
+        f"checked={checked_count} missing={missing_count} "
+        f"slot_data={len(connected['slot_data'])} fields"
+    )
+
+    reconnected = _run_async(
+        _send_check_and_reconnect(
+            address,
+            location_id,
+            args.timeout,
+            slot_name=args.slot_name,
+            game=args.game,
+        )
+    )
+    checked = set(reconnected.get("checked_locations", ()))
+    if location_id not in checked:
+        raise ValidationError(f"server did not record location check {location_id}")
+    print(
+        f"server accepted location check {location_id}; "
+        f"checked={len(checked)} missing={len(reconnected.get('missing_locations', ()))}"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     ap_path: Path = args.ap_path
     apworld: Path = args.apworld
+
+    if not (ap_path / "NetUtils.py").is_file():
+        print(f"{ap_path} is not an Archipelago checkout", file=sys.stderr)
+        return 1
+    sys.path.insert(0, str(ap_path))
+
+    if args.address:
+        try:
+            _probe(args.address, args, require_fresh=False)
+        except (ValidationError, OSError, subprocess.SubprocessError, asyncio.TimeoutError) as error:
+            print(f"validation failed: {error}", file=sys.stderr)
+            return 1
+        print(f"validated running Archipelago server at {args.address}")
+        return 0
 
     if apworld.suffix.lower() != ".apworld":
         print(
@@ -345,7 +451,6 @@ def main(argv: list[str] | None = None) -> int:
     env = os.environ.copy()
     env["SKIP_REQUIREMENTS_UPDATE"] = "1"
     env["PYTHONHASHSEED"] = "0"
-    sys.path.insert(0, str(ap_path))
 
     temp_root = Path(tempfile.mkdtemp(prefix="bbee-validate-"))
     server = None
@@ -354,34 +459,15 @@ def main(argv: list[str] | None = None) -> int:
 
         shutil.copyfile(apworld, installed)
         try:
-            multidata = _run_generation(ap_path, apworld.name, temp_root, args.seed)
+            multidata = _run_generation(
+                ap_path, apworld.name, temp_root, args.seed, args.slot_name
+            )
 
             port = _free_port()
             server = _start_server(ap_path, multidata, port, env)
             _wait_for_port(port, server, args.timeout)
 
-            connected = _run_async(_validate_session(port, args.timeout))
-            location_id = _validate_slot_data(connected)
-            print(
-                "Connected: "
-                f"slot={connected['slot']} team={connected['team']} "
-                f"checked={len(connected.get('checked_locations', ()))} "
-                f"missing={len(connected.get('missing_locations', ()))} "
-                f"slot_data={len(connected['slot_data'])} fields"
-            )
-
-            reconnected = _run_async(
-                _send_check_and_reconnect(port, location_id, args.timeout)
-            )
-            checked = set(reconnected.get("checked_locations", ()))
-            if location_id not in checked:
-                raise ValidationError(
-                    f"server did not record location check {location_id}"
-                )
-            print(
-                f"server accepted location check {location_id}; "
-                f"checked={len(checked)} missing={len(reconnected.get('missing_locations', ()))}"
-            )
+            _probe(f"ws://127.0.0.1:{port}", args, require_fresh=True)
         finally:
             installed.unlink(missing_ok=True)
     except (ValidationError, OSError, subprocess.SubprocessError, asyncio.TimeoutError) as error:

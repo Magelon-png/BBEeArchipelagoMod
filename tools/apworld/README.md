@@ -7,8 +7,10 @@ Scripts for the production world in [`worlds/bbee`](../../worlds/bbee):
 | `generate_world_data.py` | regenerate the static catalog blocks in `worlds/bbee/data.py` from `docs/data` |
 | `run_generation_tests.py` | run the 100-seed acceptance matrix through the real AP generator |
 | `build_apworld.py` | build a deterministic, asset-free `bbee.apworld` (`.apworld` extension enforced) |
-| `validate_apworld.py` | install only the `.apworld`, run the real `Generate.py`, start `MultiServer.py` and connect a real AP client |
+| `generate_test_world.py` | generate a real test world and `multidata.archipelago` from the `.apworld` |
+| `validate_apworld.py` | install only the `.apworld`, run the real `Generate.py`, start `MultiServer.py` and connect a real AP client; `--address` validates an already-running room |
 | `verify_apworld.py` | load-only registration check in a clean AP world folder |
+| `docker/` | Dockerfile and Compose file for a persistent local MultiServer room |
 | `templates/bbee.yaml` | committed player template (covered by a test) |
 
 ## Prerequisites
@@ -35,10 +37,26 @@ python tools/apworld/build_apworld.py --out dist/bbee.apworld
 python tools/apworld/validate_apworld.py \
   --ap-path /path/to/Archipelago --apworld dist/bbee.apworld
 
+# persistent Docker room (see the guide)
+python tools/apworld/generate_test_world.py \
+  --ap-path /path/to/Archipelago --apworld dist/bbee.apworld --out build/test-world
+cd tools/apworld/docker
+AP_PATH=/path/to/Archipelago \
+APWORLD=/absolute/path/to/dist/bbee.apworld \
+MULTIDATA=/absolute/path/to/build/test-world/multidata.archipelago \
+docker compose up --build -d
+
+# validate an already-running room
+python tools/apworld/validate_apworld.py \
+  --ap-path /path/to/Archipelago --address ws://127.0.0.1:38281
+
 # lighter load-only check
 python tools/apworld/verify_apworld.py \
   --ap-path /path/to/Archipelago --apworld dist/bbee.apworld
 ```
+
+The full local test-server walkthrough is
+[`docs/guides/local-test-server.md`](../../docs/guides/local-test-server.md).
 
 The release artifact must be named `bbee.apworld`; `.zip` is only the extension of
 the generated seed archive (`AP_*.zip`), not of the world. The generation CSV and the
