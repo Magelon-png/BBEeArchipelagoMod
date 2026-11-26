@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "default": "en",
   "strings": {
     "en": {
@@ -105,6 +105,7 @@
       "panel.checks": "Locations checked",
       "panel.traps": "Traps",
       "panel.filler": "Filler buffer",
+      "panel.filler_value": "Exchange Points (EP): {ep} | Repair Kits: {repair}",
       "panel.last_error": "Last error",
       "panel.recent_items": "Recent items",
       "panel.recent_checks": "Recent checks",

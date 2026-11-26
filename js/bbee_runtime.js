@@ -1,4 +1,4 @@
-// @version 3
+// @version 4
 // bbee_runtime.js — Archipelago runtime for BlazBlue Entropy Effect.
 //
 // Installed once per Puerts environment by Runtime/ApJsBridge.cs. This file owns:
@@ -17,7 +17,7 @@
 
 "use strict";
 
-var RUNTIME_VERSION = "3";
+var RUNTIME_VERSION = "4";
 var SCHEMA_VERSION = "1";
 var MAX_OUTBOX = 256;
 var MAX_ERRORS = 25;
@@ -91,6 +91,7 @@ var runtime = {
     moduleOrder: [],
     outbox: [],
     errors: [],
+    itemRefreshHooks: [],
     lifecycle: {
         loaded: false,
         isNew: null,
@@ -394,6 +395,236 @@ function gameReloadCaches() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Item ledger (#74). The save-resident authority is
+// ModelClientCustomData.customData["bbee_ap"]; C# owns the stream/prefix checks
+// and calls these two methods on the Unity main thread. No socket callback ever
+// reaches this code.
+// ---------------------------------------------------------------------------
+
+var ITEMS_LEDGER_KEY = "bbee_ap";
+
+// DataBinding.js exports DB as a named export (`exports.DB = DB`); there is no
+// default export. Resolving the module object directly leaves DB.ClientCustomData
+// undefined and silently skips the mirror refresh (#74 POC A clobber check).
+function itemsDbMirror() {
+    var DataBinding = tryRequire("DataBinding");
+    return DataBinding && DataBinding.DB && DataBinding.DB.ClientCustomData
+        ? DataBinding.DB
+        : null;
+}
+
+function itemsReadLedger() {
+    var ModelManager = unwrapDefault(tryRequire("Server/Model/ModelManager"));
+    var ServerModel = ModelManager && ModelManager.ServerModel;
+    var mirror = itemsDbMirror() ? "ok" : "missing";
+
+    if (!ServerModel || typeof ServerModel.LoadCustomData !== "function") {
+        return { ok: false, reason: "no-model-manager", mirror: mirror };
+    }
+
+    var present = null;
+    try {
+        present = typeof ServerModel.HasCustomData === "function"
+            ? ServerModel.HasCustomData(ITEMS_LEDGER_KEY)
+            : null;
+    } catch (error) {
+        recordError("items.ledger.present", error);
+        return {
+            ok: false,
+            reason: "ledger-presence-failed",
+            error: errorText(error),
+            mirror: mirror
+        };
+    }
+
+    if (present === false) {
+        return { ok: true, found: false, mirror: mirror };
+    }
+
+    try {
+        var data = ServerModel.LoadCustomData(ITEMS_LEDGER_KEY);
+        if (typeof data === "string") {
+            try {
+                data = JSON.parse(data);
+            } catch (ignored) {
+                return {
+                    ok: true,
+                    found: true,
+                    ledger: null,
+                    corrupt: true,
+                    reason: "the saved ledger is not valid JSON",
+                    mirror: mirror
+                };
+            }
+        }
+
+        if (!data) {
+            if (present === true) {
+                return {
+                    ok: true,
+                    found: true,
+                    ledger: null,
+                    corrupt: true,
+                    reason: "the saved ledger is empty or unreadable",
+                    mirror: mirror
+                };
+            }
+
+            return { ok: true, found: false, mirror: mirror };
+        }
+
+        if (typeof data !== "object" || Array.isArray(data)) {
+            return {
+                ok: true,
+                found: true,
+                ledger: null,
+                corrupt: true,
+                reason: "the saved ledger is not an object",
+                mirror: mirror
+            };
+        }
+
+        return { ok: true, found: true, ledger: data, mirror: mirror };
+    } catch (error) {
+        recordError("items.ledger.read", error);
+        if (present === true) {
+            return {
+                ok: true,
+                found: true,
+                ledger: null,
+                corrupt: true,
+                reason: "the saved ledger could not be decoded",
+                error: errorText(error),
+                mirror: mirror
+            };
+        }
+
+        // The game could not tell us whether the key exists; retry instead of
+        // misclassifying an existing save as a new one.
+        return {
+            ok: false,
+            reason: "ledger-read-failed",
+            error: errorText(error),
+            mirror: mirror
+        };
+    }
+}
+
+function itemsRefresh() {
+    var hooks = runtime.itemRefreshHooks || [];
+    var applied = 0;
+
+    for (var index = 0; index < hooks.length; index++) {
+        try {
+            hooks[index]();
+            applied += 1;
+        } catch (error) {
+            recordError("items.refresh", error);
+        }
+    }
+
+    return { ok: true, hooks: applied };
+}
+
+// Diagnostics-only: exercise the game's whole-object U.SetClientData path, then save.
+// This is the POC A clobber probe; it must never run in normal play.
+function itemsClobberProbe() {
+    var DSM = unwrapDefault(tryRequire("Manager/TsDataSaveManager"));
+    var Util = tryRequire("Core/Util");
+    var U = Util && (Util.U || (Util.default && Util.default.U)
+        || (typeof Util.SetClientData === "function" ? Util : null));
+
+    if (!DSM || !DSM.loaded || !DSM.Instance) {
+        return { ok: false, reason: "save-not-loaded" };
+    }
+
+    if (DSM.Instance._isSaving === true) {
+        return { ok: false, reason: "saving" };
+    }
+
+    if (!U || typeof U.SetClientData !== "function") {
+        return { ok: false, reason: "no-set-client-data" };
+    }
+
+    try {
+        var value = null;
+        U.SetClientData(function (data) {
+            data.isPlotDropAfterFinal = !data.isPlotDropAfterFinal;
+            value = data.isPlotDropAfterFinal;
+        });
+
+        DSM.Instance.ManualSave();
+        return { ok: true, field: "isPlotDropAfterFinal", value: !!value };
+    } catch (error) {
+        recordError("items.clobberProbe", error);
+        return { ok: false, reason: "probe-failed", error: errorText(error) };
+    }
+}
+
+function itemsCommit(args) {
+    var DSM = unwrapDefault(tryRequire("Manager/TsDataSaveManager"));
+    var ModelManager = unwrapDefault(tryRequire("Server/Model/ModelManager"));
+    var ServerModel = ModelManager && ModelManager.ServerModel;
+
+    if (!DSM || !DSM.loaded) {
+        return { ok: false, reason: "save-not-loaded" };
+    }
+
+    if (!DSM.Instance || typeof DSM.Instance.ManualSave !== "function") {
+        return { ok: false, reason: "no-save-manager" };
+    }
+
+    if (DSM.Instance._isSaving === true) {
+        return { ok: false, reason: "saving" };
+    }
+
+    if (!ServerModel || typeof ServerModel.SaveCustomData !== "function") {
+        return { ok: false, reason: "no-model-manager" };
+    }
+
+    // Never write the ledger without a live DB mirror: a later U.SetClientData would
+    // overwrite the model from the stale mirror and drop bbee_ap.
+    var DB = itemsDbMirror();
+    if (!DB) {
+        return { ok: false, reason: "db-mirror-missing" };
+    }
+
+    var ClientCustomData = unwrapDefault(tryRequire("Server/Model/ClientCustomData"));
+    var Model = ClientCustomData && ClientCustomData.ModelClientCustomData;
+    if (!Model || !Model.Instance || typeof Model.Instance.Copy !== "function") {
+        return { ok: false, reason: "no-model-copy" };
+    }
+
+    var ledger = args && args.ledger;
+    if (!ledger || typeof ledger !== "object") {
+        return { ok: false, reason: "missing-ledger" };
+    }
+
+    try {
+        // SaveCustomData updates the serialized model but not the DB mirror. Without
+        // this refresh a later U.SetClientData(whole object) can drop bbee_ap.
+        ServerModel.SaveCustomData(ITEMS_LEDGER_KEY, ledger);
+        DB.ClientCustomData.Value = Model.Instance.Copy();
+
+        if (args && args.refresh) {
+            try {
+                itemsRefresh();
+            } catch (error) {
+                recordError("items.refresh", error);
+            }
+        }
+
+        // One synchronous save per batch. The async autosave can snapshot a torn mix
+        // of models; ManualSave uses ServerModel.Save().
+        DSM.Instance.ManualSave();
+        return { ok: true, mirror: "ok" };
+    } catch (error) {
+        recordError("items.commit", error);
+        return { ok: false, reason: "commit-failed", error: errorText(error) };
+    }
+}
+
 function gameReload() {
     try {
         var TsGameGlobal = unwrapDefault(tryRequire("Manager/TsGameGlobal"));
@@ -576,6 +807,17 @@ runtime.getModule = function (name) {
 // Keep a stable alias for feature files that prefer registerModule().
 runtime.registerModule = runtime.register;
 
+// #75/#80 register a post-grant mirror refresh (RC.UpdateChanges/DB) here. The
+// applier calls it once per committed ledger batch, never per item.
+runtime.registerItemRefresh = function (hook) {
+    if (typeof hook !== "function") {
+        throw new Error("an item refresh hook must be a function");
+    }
+
+    runtime.itemRefreshHooks.push(hook);
+    return runtime.itemRefreshHooks.length;
+};
+
 // ---------------------------------------------------------------------------
 // TsDataSaveManager lifecycle wrappers
 // ---------------------------------------------------------------------------
@@ -665,6 +907,9 @@ function detectLateInstall() {
                 "runtime installed after the save was loaded; the load event was missed",
                 "late-install",
                 null);
+            // The C# gate must still learn that a save is loaded so #74 can enter
+            // its adoption fallback instead of waiting forever for a LoadData event.
+            notifySaveState();
         }
     } catch (error) {
         recordError("lateInstall", error);
@@ -790,6 +1035,18 @@ function handle(requestJson) {
                 break;
             case "ui.dialog":
                 result = uiDialog(request.args || {});
+                break;
+            case "items.ledger.read":
+                result = itemsReadLedger();
+                break;
+            case "items.commit":
+                result = itemsCommit(request.args || {});
+                break;
+            case "items.clobberProbe":
+                result = itemsClobberProbe();
+                break;
+            case "items.refresh":
+                result = itemsRefresh();
                 break;
             case "game.reloadCaches":
                 result = gameReloadCaches();

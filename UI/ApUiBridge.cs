@@ -72,11 +72,50 @@ public static class ApUiBridge
 
         ApLog.Js($"ui.toast '{ApUiTheme.Truncate(text, 100)}' duration={Math.Clamp(duration, 1f, 10f):0.#} force={force}");
 
-        if (ApJsBridge.TryRequest("ui.toast", args, out _))
-            return true;
+        if (!ApJsBridge.TryRequest("ui.toast", args, out var raw)
+            || string.IsNullOrEmpty(raw))
+        {
+            LogFailure("ui.toast");
+            return false;
+        }
 
-        LogFailure("ui.toast");
-        return false;
+        // ApJsBridge returns the inner method result, not the envelope. A toast can
+        // fail inside the game (WindowUtil/MessageRoller) while the request itself
+        // succeeded; treat that as a native failure so the overlay fallback runs.
+        if (!IsOkResult(raw, out var reason))
+        {
+            ApLog.Warn("UI", $"native toast rejected: {reason}");
+            return false;
+        }
+
+        ApLog.Info("UI", $"native toast queued '{ApUiTheme.Truncate(text, 80)}'");
+        return true;
+    }
+
+    private static bool IsOkResult(string raw, out string reason)
+    {
+        reason = string.Empty;
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+            if (root.TryGetProperty("ok", out var ok)
+                && ok.ValueKind == JsonValueKind.True)
+            {
+                return true;
+            }
+
+            reason = root.TryGetProperty("reason", out var reasonElement)
+                     && reasonElement.ValueKind == JsonValueKind.String
+                ? reasonElement.GetString() ?? "ok=false"
+                : "ok=false";
+            return false;
+        }
+        catch (Exception exception)
+        {
+            reason = $"invalid toast JSON: {exception.GetType().Name}: {exception.Message}";
+            return false;
+        }
     }
 
     /// <summary>

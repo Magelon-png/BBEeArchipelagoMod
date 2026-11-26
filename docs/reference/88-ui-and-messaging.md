@@ -18,7 +18,7 @@ adoption flow (#90) consume this layer; they do not build their own UI.
 | `UI/ApUiBlocking.cs` | Known blocking-window/transition/input-lock probe. |
 | `UI/ApUiBridge.cs` | UI side of the native bridge (`ui.toast`, `ui.dialog`) and the injected `ApUiBridgeResult`. |
 | `UI/ApUiSelfTest.cs` | Diagnostics-only synthetic event injector, disabled by default. |
-| `js/bbee_runtime.js` | External JS runtime (version 2) now exposes the `ui.toast` and `ui.dialog` host methods. |
+| `js/bbee_runtime.js` | External JS runtime (version 4) now exposes the `ui.toast` and `ui.dialog` host methods plus the #74 item ledger plumbing. |
 | `Data/ui_strings.json` | English-only message catalog and panel labels. |
 
 The runtime bridge remains `Runtime/ApJsBridge.cs`; the UI does **not** evaluate a
@@ -75,14 +75,25 @@ error, replay marker, recent items/checks and the Universal Tracker hint. `F1` (
 
 ## 4. Blocking-window rules
 
-`ApUiBlocking` treats these as blocking: `DialogBox`, `Loading`,
-`FullScreenMovie`, `MessageTipWithAudio`, `PromptDetail`, an opaque
-`WindowBlackEdge`, and the game input locks `AsyncLoading`, `GameLoading`, `Cinema`
-and `Dialog`. `InputLock` is acquired at boot, so it is tested by its flags rather
-than by window existence. `Transitioning` (loading/movie/black edge/cutscenes)
-excludes native dialogs and is used to delay/cancel dialogs; `Blocking` also hides
-the chip while a dialog is open. The title, save select and lobby are full-screen
-but are deliberately **not** blocking.
+`ApUiBlocking` treats these as blocking only when the window is **actually visible**
+(`activeInHierarchy`, `Inited`, not `Recycling`, and not faded out): `DialogBox`,
+`Loading`, `FullScreenMovie`, `PromptDetail`, an opaque `WindowBlackEdge`, and the
+game input locks `AsyncLoading`, `GameLoading` and `Cinema`. `InputLock` is acquired at
+boot, so it is tested by its flags rather than by window existence. `Transitioning`
+(loading/movie/black edge/cutscenes) excludes native dialogs and is used to
+delay/cancel dialogs; `Blocking` also hides the chip while a dialog is open.
+
+`MessageTipWithAudio` is a tutorial/audio tip, not a modal, so it does **not** hide
+the chip or block F1. A bare `LockFlag.Dialog` is likewise not enough: the game can
+leave it set after a story dialog while no visible `DialogBox` exists. The title, save
+select and lobby are full-screen but are deliberately **not** blocking. The probe
+logs `reason=` (`window:DialogBox`, `reason=input:transition`, or `reason=none`) so a
+false positive is identifiable.
+
+Runtime finding (2026-11-26): a stale `DialogBox` acquired during the story/lobby flow
+made the lobby report `blocking=True transitioning=False top=Lobby`, hiding the chip
+and refusing F1. The visible-window rule fixed it; the lobby now logs
+`blocking=False ... reason=none`, the chip is visible, and F1 opens.
 
 The probe also feeds `ApGuards.ModalUiProbe`, so other hotkeys share the same
 answer. `ApUiHost` hides the overlay before opening its own native dialog, so the
@@ -90,7 +101,7 @@ topmost custom canvas can never sit above the game's `DialogBox`.
 
 ## 5. Native bridge
 
-`js/bbee_runtime.js` (version 2) adds two `bbee.ap.host.handle` methods:
+`js/bbee_runtime.js` (version 4) adds the `bbee.ap.host.handle` UI methods:
 
 | Method | JS behaviour |
 |---|---|
@@ -115,7 +126,17 @@ logged and shown as a fallback overlay toast; a yes/no callback receives `false`
 (the safe default). `ApJsBridgeResult.DialogResult` is a secondary result channel in
 case the dedicated injected type is not visible to Puerts. Toasts use
 `QueueMessagesNoRepeat` unless `force` is set (DeathLink, disconnect, errors), and are
-queued while loading/transitioning/dialog state is active.
+queued while loading/transitioning/dialog state is active. The C# toast path parses
+the **inner** JS `{ok:...}` result: a native `WindowUtil.QueueMessages` failure now
+falls back to the overlay toast instead of being treated as success by the request
+envelope. Successful/failed/fallback toasts are logged (`native toast queued`,
+`native toast rejected`, `toast fallback`), and live item notices log
+`item toast queued`.
+
+Runtime finding (2026-11-26): a live item could be applied with no visible toast
+because the native toast result was not inspected. After the fix, a live
+`Filler: Exchange Points` logged `item toast queued` + `native toast queued` and the
+toast was confirmed on screen; replay items still produce no toast.
 
 `ApUiEvents` applies the message catalog and batching rules:
 

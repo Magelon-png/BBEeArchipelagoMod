@@ -18,7 +18,7 @@ Rules:
 | File | Purpose |
 |---|---|
 | `foundation.js` | Namespace/version marker that proves the external folder was packaged. |
-| `bbee_runtime.js` | Runtime integration (#70) + native UI bridge (#88): `bbee.ap.*` namespace, feature-module registry, `TsDataSaveManager` lifecycle wrappers, JSON host, Breed run snapshot, `ui.toast`/`ui.dialog`. |
+| `bbee_runtime.js` | Runtime integration (#70) + native UI bridge (#88) + item ledger save plumbing (#74): `bbee.ap.*` namespace, feature-module registry, `TsDataSaveManager` lifecycle wrappers, JSON host, Breed run snapshot, `ui.toast`/`ui.dialog`, `items.ledger.read`/`items.commit` (DB mirror required; missing mirror hard-fails) and the diagnostics-only `items.clobberProbe`. |
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health
@@ -38,3 +38,18 @@ bbee.ap.register("zones", function (ap) {
 ```
 
 Never keep a C# object reference in JS across scenes; re-resolve through `require`.
+
+## Item ledger (#74)
+
+`bbee_runtime.js` owns the only calls that touch
+`ModelClientCustomData.customData["bbee_ap"]`:
+
+- `items.ledger.read` returns `{found, ledger}` from `ServerModel.LoadCustomData`;
+- `items.commit` writes the ledger with `ServerModel.SaveCustomData`, refreshes
+  `DB.ClientCustomData.Value` from `ModelClientCustomData.Instance.Copy()`, runs the
+  registered refresh hooks once, then calls `TsDataSaveManager.Instance.ManualSave()`.
+  It refuses while `_isSaving` is true so C# can retry on the next tick.
+
+C# (`Items/ApItemApplier.cs`) owns the ordered stream, cursor, prefix hash and item
+handlers. Feature handlers register a post-batch mirror refresh with
+`bbee.ap.registerItemRefresh(fn)`; #75/#80 use that for `RC.UpdateChanges`.

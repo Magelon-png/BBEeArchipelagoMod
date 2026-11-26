@@ -1,0 +1,68 @@
+using BbEeArchipelagoMod.Items;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BbEeArchipelagoMod.Tests;
+
+[TestClass]
+public sealed class ItemKeyTests
+{
+    [DataTestMethod]
+    [DataRow("bbee_item_character_100101", ApItemFamily.Character, 100101, 0, 0, 0)]
+    [DataRow("bbee_item_potential_100101_5303", ApItemFamily.Potential, 100101, 5303, 0, 0)]
+    [DataRow("bbee_item_mind_upgrade", ApItemFamily.MindUpgrade, 0, 0, 0, 0)]
+    [DataRow("bbee_item_mind_crystal_2", ApItemFamily.MindCrystal, 0, 0, 2, 0)]
+    [DataRow("bbee_item_zone_access_2", ApItemFamily.ZoneAccess, 0, 0, 0, 2)]
+    public void CanonicalKeysAreParsed(
+        string key,
+        ApItemFamily family,
+        int actor,
+        int order,
+        int crystal,
+        int zone)
+    {
+        Assert.IsTrue(ApItemKey.TryParse(key, out var parsed));
+        Assert.AreEqual(family, parsed.Family);
+        Assert.AreEqual(actor, parsed.ActorId);
+        Assert.AreEqual(order, parsed.OrderId);
+        Assert.AreEqual(crystal, parsed.CrystalId);
+        Assert.AreEqual(zone, parsed.Zone);
+    }
+
+    [TestMethod]
+    public void TrapAndFillerSuffixesAreValidated()
+    {
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_trap_short", out var shortTrap));
+        Assert.AreEqual(ApItemFamily.Trap, shortTrap.Family);
+        Assert.AreEqual("short", shortTrap.TrapTier);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_trap_zone", out var zoneTrap));
+        Assert.AreEqual("zone", zoneTrap.TrapTier);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_trap_run", out var runTrap));
+        Assert.AreEqual("run", runTrap.TrapTier);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_filler_ep", out var ep));
+        Assert.AreEqual(ApItemFamily.Filler, ep.Family);
+        Assert.AreEqual("ep", ep.FillerKind);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_filler_heal", out var heal));
+        Assert.AreEqual("heal", heal.FillerKind);
+
+        Assert.IsFalse(ApItemKey.TryParse("bbee_item_trap_medium", out _));
+        Assert.IsFalse(ApItemKey.TryParse("bbee_item_filler_coin", out _));
+    }
+
+    [DataTestMethod]
+    [DataRow("")]
+    [DataRow("bbee_item_character_")]
+    [DataRow("bbee_item_character_0")]
+    [DataRow("bbee_item_potential_100101")]
+    [DataRow("bbee_item_zone_access_1")]
+    [DataRow("bbee_item_zone_access_7")]
+    [DataRow("bbee_item_bootstrap_character")]
+    public void InvalidKeysAreRejected(string key)
+    {
+        Assert.IsFalse(ApItemKey.TryParse(key, out var parsed));
+        Assert.AreEqual(ApItemFamily.Unknown, parsed.Family);
+    }
+}
