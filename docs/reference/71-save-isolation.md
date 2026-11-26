@@ -106,7 +106,7 @@ Gates for later issues:
 * `ValidateConnectedSeed(...)` — compares `Connected.seed` with the configured seed.
 * `AcceptForeignNamespace()` — adoption consent: creates the sidecar, `Foreign → Ready`.
 * `RecordSession(slotKey, slotName, team)` — updates `ap-session.json` after login.
-* `BlockingMessage` — pre-localized English fallback; #88 should prefer
+* `BlockingMessage` — fixed English fallback; #88 should prefer
   `dialog.save_blocked`.
 
 When the seed is missing/invalid, the prefix is never configured, so the acceptance

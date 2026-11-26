@@ -165,12 +165,6 @@ public sealed class ApConfig
             "top-right",
             "Overlay anchor: top-left, top-right, bottom-left, bottom-right.");
 
-        Language = file.Bind(
-            "UI",
-            "Language",
-            string.Empty,
-            "UI language override. Empty follows the game's LocalizationManager language; unknown values fall back to English.");
-
         NativeToasts = file.Bind(
             "UI",
             "NativeToasts",
@@ -227,7 +221,6 @@ public sealed class ApConfig
     public ConfigEntry<string> Hotkey { get; }
     public ConfigEntry<float> Scale { get; }
     public ConfigEntry<string> Anchor { get; }
-    public ConfigEntry<string> Language { get; }
     public ConfigEntry<bool> NativeToasts { get; }
 
     // Diagnostics

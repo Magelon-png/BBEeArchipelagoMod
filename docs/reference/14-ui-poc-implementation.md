@@ -664,7 +664,7 @@ Suggested file layout:
 - The log panel can be split into a non-modal read-only log and a modal hint picker, so reading
   the log does not stop input.
 - Keep the status chip hidden for Breed runs (`BattleBase` predicate) and visible in the lobby.
-- Use a small `ui_strings.json` for mod strings; use AP item names or the game's localization for
+- Use a small English-only `ui_strings.json` for mod strings; use AP item names or the game's localization for
   item names. Do not inject keys into the game's localization table.
 
 ### 14.3 Build, security, performance
@@ -755,4 +755,4 @@ The user confirmed the following POC behaviour:
 - Runtime `Image` rendering, input isolation, and toast bridge all work after the fixes above.
 
 Still production work (not POC blockers): real AP session wiring, server hints, gamepad text
-input, localization table, DLC/adoption/victory dialogs, and the non-modal log split.
+input, English string table, DLC/adoption/victory dialogs, and the non-modal log split.
