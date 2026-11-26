@@ -11,6 +11,88 @@ Rules:
 
 ---
 
+## 2026-11-26 — Issue #71: the namespace is a boot contract, not a folder toggle
+
+### Decision: patch both account-path statics, and keep the rewrite a no-op unless armed
+
+The save tree has exactly one choke point, but it is two methods: `TryGet` resolves
+every absent save key, while `TryMake` is the variant that materializes `PlayerData`
+and `Save/CloudData` at boot. Patching only `TryGet` would leave the active archive in
+vanilla, so both prefixes are installed unconditionally at `Plugin.Load` and the
+relative-key rewrite decides per call. Installing them even when AP mode is off costs
+nothing and means a config path edit cannot produce a half-patched launch; the prefix
+returns the key unchanged unless a safe seed armed the namespace. A rewrite exception
+is swallowed to the original key because save IO must never fail because of a mod bug.
+
+### Decision: invalid seed means no rewrite, not a fallback namespace
+
+`ApSavePaths.Configure` is the second validation (after `ApMode`), and it is the only
+place that builds the prefix. With a missing or unsafe seed there is no prefix at all,
+so the acceptance rule "no path rewrite, no AP save" is structural: the game keeps
+using vanilla paths and the mod enters `Blocked`. Redirecting to `Ap/blocked/` would
+create a tree the player never asked for and violate discovery 06's "never fall back
+to vanilla or a shared Ap/". The blocking dialog belongs to #88; #71 owns the state
+and `BlockingMessage` so no caller can silently proceed.
+
+### Decision: `ap-session.json` is provenance only, and slot detection is not `Save/*`
+
+The sidecar records which room/slot a seed folder was used with; it never becomes the
+progress authority (the in-save `bbee_ap` ledger from #17 does). Two details came out
+of the save model and drive the state machine: `Save/CloudData` is a boot file, not a
+save slot, and slot files are `1`..`10` (plus the `.bak` fallback). Checking `Save/*`
+literally would mark every fresh namespace foreign because the game creates
+`CloudData` before the mod bootstraps. The foreign case is therefore specifically
+"slot files without a sidecar"; a newer schema or a seed mismatch is `Blocked` so the
+existing file is never overwritten.
+
+### Decision: the last-known-good copy is taken at bootstrap, before the first write
+
+The save format has no version field, and the game treats an undecodable file as a new
+save after `ValidateArchive` had its chance. Waiting for "the first save after the
+update" would need a save-completion hook from #74 and could race the write. The
+bootstrap already knows the account root and runs before the login screen, so it
+compares the sidecar's `gameVersion` with `AssetManager.FullVersion` and snapshots
+`Save/` + `PlayerData` + the sidecar into `LastKnownGood/<utc>/`. A failed copy leaves
+the sidecar version untouched so the next launch retries; a version change is a
+warning, not a blocker.
+
+### Decision: per-slot import fingerprints wait for #90
+
+Discovery 06 §4.6 suggested a per-slot fingerprint to catch a save imported into an
+existing namespace. A fingerprint is only meaningful if it is recorded at the game's
+save-completion edge; otherwise every legitimate autosave would look imported. That
+edge belongs to the ledger/save-ordering work (#74/#90), so #71 implements the
+sidecar-less foreign case and leaves the fingerprint map to adoption. This is recorded
+as a known limit rather than guessed from timestamps.
+
+### Verification
+
+`dotnet build -c Debug` and `-c Release` both succeed with 0 warnings/0 errors. The
+packaging check now also rejects a copied `NOAH.*.dll` interop assembly.
+
+Runtime validation on 2026-11-26 (`LogOutput-test*-apsave.log`) confirmed the main
+contract:
+
+* seed `test71` created `Ap/test71/Save/1`, `Backup/1`, `Save/Backup/1`,
+  `PlayerData` and `ap-session.json`; seed `test71b` (and `test`) stayed independent;
+* the vanilla `Save/1`, `Backup/1` and `Save/Backup/1` kept their pre-test timestamps;
+* deleting `ap-session.json` while keeping `Save/1` produced `save=Foreign` and no
+  sidecar overwrite;
+* `schemaVersion: 99` produced `save=Blocked` and left the file untouched;
+* editing `gameVersion` to `0.0.0` created
+  `LastKnownGood/20261126T082400Z/{Save/1,PlayerData,ap-session.json}` and updated the
+  sidecar to `1.1.2.147452.0`;
+* an empty seed produced `save=Blocked apDir=<unset>` with no AP rewrite.
+
+Not covered yet: connected-seed mismatch (the gate is `ValidateConnectedSeed`; it is
+wired when #72 lands), corrupt-slot repair, and an explicit AP-off baseline launch. The
+missing-seed launches did exercise the no-rewrite path and wrote vanilla
+`PlayerData`/`CloudData`, which is the documented behavior for that state.
+
+Deliverable: [`docs/reference/71-save-isolation.md`](docs/reference/71-save-isolation.md).
+
+---
+
 ## 2026-11-25 — Issue #69: the foundation is a boot-time contract, not a feature
 
 ### Decision: `ApMode` is snapshotted before the game can resolve account paths

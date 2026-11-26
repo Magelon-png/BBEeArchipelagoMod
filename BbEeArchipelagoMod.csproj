@@ -100,6 +100,15 @@
             <HintPath>$(BbeeInteropDir)Localization.dll</HintPath>
             <Private>false</Private>
         </Reference>
+        <!-- Save-path hook targets: NOAH.Asset.AssetManagerBase and its SingletonBehaviour base. -->
+        <Reference Include="NOAH.Asset.Runtime">
+            <HintPath>$(BbeeInteropDir)NOAH.Asset.Runtime.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="NOAH.Core.Runtime">
+            <HintPath>$(BbeeInteropDir)NOAH.Core.Runtime.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
     </ItemGroup>
 
     <ItemGroup>
@@ -121,6 +130,8 @@
                Text="The external js/ folder was not copied to $(OutDir); check the None Update glob."/>
         <Error Condition="Exists('$(OutDir)Assembly-CSharp.dll')"
                Text="A game interop assembly was copied to $(OutDir); every game reference must use Private=false."/>
+        <Error Condition="Exists('$(OutDir)NOAH.*.dll')"
+               Text="A NOAH game interop assembly was copied to $(OutDir); every game reference must use Private=false."/>
     </Target>
 
 </Project>

@@ -52,6 +52,18 @@ public static class ApMode
     }
 
     /// <summary>
+    /// True when the live config already names a different seed than the one this
+    /// process armed. The namespace cannot move mid-session; #89 uses this for the
+    /// "restart required" warning.
+    /// </summary>
+    public static bool IsSeedChanged(string? configuredSeed)
+        => Enabled
+           && !string.Equals(
+               (configuredSeed ?? string.Empty).Trim(),
+               Seed,
+               StringComparison.Ordinal);
+
+    /// <summary>
     /// Validates a seed as a single, safe path segment. The strict whitelist also
     /// rejects Windows-reserved names because the game ships a Windows build.
     /// </summary>
