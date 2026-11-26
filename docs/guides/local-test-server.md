@@ -107,6 +107,21 @@ server listening on 0.0.0.0:38281
 
 The room is exposed at `ws://127.0.0.1:38281`.
 
+### Server console
+
+The compose service keeps stdin open so the real server console can be used for runtime
+tests (send items, inspect players, save):
+
+```bash
+docker attach "$(docker compose ps -q archipelago)"
+# /players
+# /send BBEETest Filler: Exchange Points
+# Ctrl-P Ctrl-Q to detach without stopping the container
+```
+
+The server console uses `/` commands. A player's in-game chat/commands use `!` (the
+distinction matters; `/send` typed into a player client is only chat).
+
 ### What the compose file does
 
 - Builds a small Python image with the AP server dependencies (not the full WebHost).

@@ -41,6 +41,18 @@ public sealed class ApSessionSlot
 
     [JsonPropertyName("lastSeen")]
     public string LastSeen { get; set; } = string.Empty;
+
+    /// <summary>Diagnostic mirror of the save ledger cursor. Never the authority (#74).</summary>
+    [JsonPropertyName("lastAppliedMirror")]
+    public int? LastAppliedMirror { get; set; }
+
+    /// <summary>Diagnostic mirror of the save ledger prefix hash. Never the authority.</summary>
+    [JsonPropertyName("lastAppliedHash")]
+    public string? LastAppliedHash { get; set; }
+
+    /// <summary>True when the save ledger was adopted by #90; diagnostic only.</summary>
+    [JsonPropertyName("ledgerAdopted")]
+    public bool? LedgerAdopted { get; set; }
 }
 
 /// <summary>
@@ -252,6 +264,36 @@ public static class ApSessionSidecar
         slot.SlotName = slotName ?? string.Empty;
         slot.Team = team;
         slot.LastSeen = UtcNow();
+    }
+
+    /// <summary>
+    /// Mirrors the save-resident ledger cursor for support diagnostics (#74). The
+    /// sidecar is machine/save-namespace scoped and can be stale after a rollback; the
+    /// applier never reads this value back as authority.
+    /// </summary>
+    public static void RecordLedgerMirror(
+        ApSessionFile file,
+        string? slotKey,
+        int lastAppliedIndex,
+        string? appliedHash,
+        bool adopted)
+    {
+        if (file == null)
+            return;
+
+        slotKey = NormalizeSlotKey(slotKey);
+        if (file.Slots == null)
+            file.Slots = new Dictionary<string, ApSessionSlot>(StringComparer.Ordinal);
+
+        if (!file.Slots.TryGetValue(slotKey, out var slot) || slot == null)
+        {
+            slot = new ApSessionSlot();
+            file.Slots[slotKey] = slot;
+        }
+
+        slot.LastAppliedMirror = Math.Max(0, lastAppliedIndex);
+        slot.LastAppliedHash = string.IsNullOrEmpty(appliedHash) ? null : appliedHash;
+        slot.LedgerAdopted = adopted;
     }
 
     public static string UtcNow() => DateTimeOffset.UtcNow.ToString("O");

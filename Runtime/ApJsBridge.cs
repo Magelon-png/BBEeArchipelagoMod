@@ -186,6 +186,58 @@ public static class ApJsBridge
     }
 
     /// <summary>
+    /// Sends one request to the installed environments until a payload is accepted.
+    /// Use this for operations that must run in the game environment (for example the
+    /// item ledger commit) when a non-game environment may answer first with an inner
+    /// <c>ok:false</c> payload. <paramref name="resultJson"/> keeps the last envelope-ok
+    /// payload when nothing is accepted, so the caller can report its reason.
+    /// </summary>
+    public static bool TryRequestAny(
+        string method,
+        string? argsJson,
+        Func<string?, bool> accept,
+        out string? resultJson,
+        out int envIndex,
+        int timeoutMs = DefaultTimeoutMs)
+    {
+        if (accept == null)
+            throw new ArgumentNullException(nameof(accept));
+
+        resultJson = null;
+        envIndex = -1;
+        if (!IsReady)
+            return false;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            if (!_offThreadReported)
+            {
+                _offThreadReported = true;
+                ApLog.Error("JS", $"request '{method}' was attempted off the Unity thread and ignored.");
+            }
+
+            return false;
+        }
+
+        foreach (var env in ResolveEnvs())
+        {
+            if (!InstalledEnvs.Contains(env.Idx))
+                continue;
+
+            var response = Invoke(env, method, argsJson, timeoutMs);
+            if (response is not { Ok: true })
+                continue;
+
+            resultJson = response.Result;
+            envIndex = env.Idx;
+            if (accept(response.Result))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Sends the same request to every installed environment and returns the successful
     /// payloads (used by <c>events.drain</c>, where each env owns its own outbox).
     /// </summary>
