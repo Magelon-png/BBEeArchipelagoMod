@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+
+namespace BbEeArchipelagoMod.Client;
+
+/// <summary>Client status sent to the server (discovery 22 §4.6/#10).</summary>
+public enum ApClientStatus
+{
+    Connected,
+    Ready,
+    Playing,
+    Goal
+}
+
+/// <summary>Hint status used by the raw hint packets.</summary>
+public enum ApHintStatus
+{
+    Unspecified,
+    NoPriority,
+    Avoid,
+    Priority,
+    Found
+}
+
+/// <summary>
+/// Read-only session information for the UI and diagnostics. It is a snapshot: it
+/// never exposes the library session, a socket, item objects or the password.
+/// </summary>
+public interface ISessionInfo
+{
+    ApClientState State { get; }
+    bool IsConnected { get; }
+    string Seed { get; }
+    string SlotName { get; }
+    int Team { get; }
+    int Slot { get; }
+    string Game { get; }
+    string WorldVersion { get; }
+    string Host { get; }
+    int Port { get; }
+    bool UseTls { get; }
+    int ItemsReceived { get; }
+    int LocationsChecked { get; }
+    int PendingChecks { get; }
+    long LastItemIndex { get; }
+    string LastError { get; }
+    int BackoffSeconds { get; }
+    DateTimeOffset? ConnectedAt { get; }
+    long Generation { get; }
+
+    /// <summary>
+    /// Shallow copy of the login <c>slot_data</c> for #73. It is data, not the library
+    /// session; values may be primitives or Newtonsoft JTokens.
+    /// </summary>
+    IReadOnlyDictionary<string, object?>? SlotData { get; }
+
+    string Describe();
+}
+
+/// <summary>Immutable <see cref="ISessionInfo"/> snapshot.</summary>
+public sealed class ApSessionInfo : ISessionInfo
+{
+    public ApSessionInfo(
+        ApClientState state,
+        bool isConnected,
+        string seed,
+        string slotName,
+        int team,
+        int slot,
+        string game,
+        string worldVersion,
+        string host,
+        int port,
+        bool useTls,
+        int itemsReceived,
+        int locationsChecked,
+        int pendingChecks,
+        long lastItemIndex,
+        string lastError,
+        int backoffSeconds,
+        DateTimeOffset? connectedAt,
+        long generation,
+        IReadOnlyDictionary<string, object?>? slotData)
+    {
+        State = state;
+        IsConnected = isConnected;
+        Seed = seed ?? string.Empty;
+        SlotName = slotName ?? string.Empty;
+        Team = team;
+        Slot = slot;
+        Game = game ?? string.Empty;
+        WorldVersion = worldVersion ?? string.Empty;
+        Host = host ?? string.Empty;
+        Port = port;
+        UseTls = useTls;
+        ItemsReceived = itemsReceived;
+        LocationsChecked = locationsChecked;
+        PendingChecks = pendingChecks;
+        LastItemIndex = lastItemIndex;
+        LastError = lastError ?? string.Empty;
+        BackoffSeconds = backoffSeconds;
+        ConnectedAt = connectedAt;
+        Generation = generation;
+        SlotData = slotData;
+    }
+
+    public ApClientState State { get; }
+    public bool IsConnected { get; }
+    public string Seed { get; }
+    public string SlotName { get; }
+    public int Team { get; }
+    public int Slot { get; }
+    public string Game { get; }
+    public string WorldVersion { get; }
+    public string Host { get; }
+    public int Port { get; }
+    public bool UseTls { get; }
+    public int ItemsReceived { get; }
+    public int LocationsChecked { get; }
+    public int PendingChecks { get; }
+    public long LastItemIndex { get; }
+    public string LastError { get; }
+    public int BackoffSeconds { get; }
+    public DateTimeOffset? ConnectedAt { get; }
+    public long Generation { get; }
+    public IReadOnlyDictionary<string, object?>? SlotData { get; }
+
+    public string Describe()
+        => $"state={State} connected={IsConnected} generation={Generation} " +
+           $"seed={(string.IsNullOrEmpty(Seed) ? "<unset>" : Seed)} " +
+           $"slot={(string.IsNullOrEmpty(SlotName) ? "<unset>" : SlotName)} " +
+           $"team={Team} slotNumber={Slot} world={WorldVersion} " +
+           $"items={ItemsReceived} checks={LocationsChecked} pendingChecks={PendingChecks} " +
+           $"backoff={BackoffSeconds}s " +
+           $"lastError={(string.IsNullOrEmpty(LastError) ? "none" : LastError)}";
+}
+
+/// <summary>
+/// The mod's only Archipelago transport facade (issue #72). Feature modules and the
+/// UI use this interface; the <c>Archipelago.MultiClient.Net</c> session remains
+/// private to <see cref="ApClient"/>.
+/// </summary>
+public interface IApClient
+{
+    /// <summary>Read-only session snapshot.</summary>
+    ISessionInfo Session { get; }
+
+    /// <summary>Forces a reconnect after a manual disconnect or a terminal block.</summary>
+    bool Reconnect();
+
+    /// <summary>Stops the current session and suppresses auto-connect until <see cref="Reconnect"/>.</summary>
+    void Disconnect(string reason);
+
+    /// <summary>
+    /// Queues one location check. The id stays pending across a disconnect and is
+    /// re-sent after the next login; duplicates are absorbed locally and by the server.
+    /// </summary>
+    bool CheckLocation(long locationId);
+
+    /// <summary>Queues a batch of location checks with the same rules as <see cref="CheckLocation"/>.</summary>
+    bool CheckLocations(IEnumerable<long> locationIds);
+
+    /// <summary>Sends the goal status packet after the clear location (#83).</summary>
+    bool SendGoalAchieved();
+
+    /// <summary>Sends a client status update.</summary>
+    bool SendClientStatus(ApClientStatus status);
+
+    /// <summary>Creates hints through the bounded sender (#89).</summary>
+    bool CreateHints(IReadOnlyCollection<long> locations, int playerSlot, ApHintStatus status = ApHintStatus.Unspecified);
+
+    /// <summary>Sends a DeathLink bounce. Never queued across a disconnect (#85).</summary>
+    bool SendDeathLink(string? cause = null);
+
+    /// <summary>Sends a chat line through the bounded sender.</summary>
+    bool Say(string text);
+}

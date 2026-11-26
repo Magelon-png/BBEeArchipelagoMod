@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
@@ -357,6 +358,75 @@ public static class ApUiEvents
         {
             state.Game = config.Game.Value;
             changed = true;
+        }
+
+        // The facade is the authority for connection state once it exists. Reading the
+        // snapshot also repairs a startup event that arrived before the UI strings were
+        // loaded (#72).
+        var client = ApClient.Current;
+        if (client != null)
+        {
+            var session = client.Session;
+            var connection = Map(session.State);
+            if (state.Connection != connection)
+            {
+                state.Connection = connection;
+                changed = true;
+            }
+
+            if (state.BackoffSeconds != session.BackoffSeconds)
+            {
+                state.BackoffSeconds = session.BackoffSeconds;
+                changed = true;
+            }
+
+            if (!string.IsNullOrEmpty(session.Seed)
+                && !string.Equals(state.Seed, session.Seed, StringComparison.Ordinal))
+            {
+                state.Seed = session.Seed;
+                changed = true;
+            }
+
+            if (!string.IsNullOrEmpty(session.SlotName)
+                && !string.Equals(state.Slot, session.SlotName, StringComparison.Ordinal))
+            {
+                state.Slot = session.SlotName;
+                changed = true;
+            }
+
+            if (session.Team >= 0 && state.Team != session.Team)
+            {
+                state.Team = session.Team;
+                changed = true;
+            }
+
+            if (session.ItemsReceived > 0 && state.ItemsReceived != session.ItemsReceived)
+            {
+                state.ItemsReceived = session.ItemsReceived;
+                changed = true;
+            }
+
+            if (session.LocationsChecked >= 0 && state.LocationsChecked != session.LocationsChecked)
+            {
+                state.LocationsChecked = session.LocationsChecked;
+                changed = true;
+            }
+
+            if (!string.IsNullOrEmpty(session.LastError)
+                && !string.Equals(state.LastError, session.LastError, StringComparison.Ordinal))
+            {
+                state.LastError = session.LastError;
+                changed = true;
+            }
+            else if (string.IsNullOrEmpty(session.LastError)
+                     && connection is ApUiConnectionState.Connected or ApUiConnectionState.Connecting
+                     && !string.IsNullOrEmpty(state.LastError))
+            {
+                state.LastError = string.Empty;
+                changed = true;
+            }
+
+            _connectionExplicit = true;
         }
 
         if (state.SaveState != ApSaveIsolation.State)
@@ -1057,6 +1127,17 @@ public static class ApUiEvents
 
     private static float EventDuration()
         => _config?.ToastDurationEvent.Value ?? 3f;
+
+    private static ApUiConnectionState Map(ApClientState state)
+        => state switch
+        {
+            ApClientState.Disabled => ApUiConnectionState.Disabled,
+            ApClientState.Idle => ApUiConnectionState.Idle,
+            ApClientState.Connecting => ApUiConnectionState.Connecting,
+            ApClientState.Connected => ApUiConnectionState.Connected,
+            ApClientState.Backoff => ApUiConnectionState.Backoff,
+            _ => ApUiConnectionState.Blocked
+        };
 
     private static ApUiConnectionState? ParseConnection(JsonElement root, bool hasRoot)
     {

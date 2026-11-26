@@ -29,7 +29,7 @@ public sealed class ApConfig
             "General",
             "Seed",
             string.Empty,
-            "Archipelago room seed. Becomes the Ap/<seed>/ save folder. Must be a single safe path segment; changing it requires a game restart.");
+            "Archipelago room seed name as reported by the server (Connected.seed), not the generator's --seed value. Becomes the Ap/<seed>/ save folder. Must be a single safe path segment; changing it requires a game restart.");
 
         AutoConnect = file.Bind(
             "General",
@@ -231,6 +231,30 @@ public sealed class ApConfig
             "F10",
             "Hotkey for the diagnostics-only UI event injector (UnityEngine.KeyCode name).");
 
+        ClientSelfTest = file.Bind(
+            "Diagnostics",
+            "ClientSelfTest",
+            false,
+            "Diagnostics only: enable a hotkey that queues a numeric AP location check to exercise the client sender, pending-check and timeout paths.");
+
+        ClientSelfTestKey = file.Bind(
+            "Diagnostics",
+            "ClientSelfTestKey",
+            "F9",
+            "Hotkey for the diagnostics-only client location check (UnityEngine.KeyCode name).");
+
+        ClientSelfTestTimeoutKey = file.Bind(
+            "Diagnostics",
+            "ClientSelfTestTimeoutKey",
+            "F8",
+            "Hotkey for the diagnostics-only send-timeout probe (a large Say packet through the bounded sender).");
+
+        ClientSelfTestLocationId = file.Bind(
+            "Diagnostics",
+            "ClientSelfTestLocationId",
+            6300001L,
+            "First numeric AP location id sent by the diagnostics-only client hotkey; each press increments by one. The ChecksFinder test room uses 81000+, for example 81002 for Tile 3.");
+
         ApplyLoggingFlags();
     }
 
@@ -275,6 +299,10 @@ public sealed class ApConfig
     public ConfigEntry<bool> LogItemStream { get; }
     public ConfigEntry<bool> UiSelfTest { get; }
     public ConfigEntry<string> UiSelfTestKey { get; }
+    public ConfigEntry<bool> ClientSelfTest { get; }
+    public ConfigEntry<string> ClientSelfTestKey { get; }
+    public ConfigEntry<string> ClientSelfTestTimeoutKey { get; }
+    public ConfigEntry<long> ClientSelfTestLocationId { get; }
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns
@@ -312,7 +340,8 @@ public sealed class ApConfig
            $"toastItem={ToastDurationItem.Value:0.#}s toastEvent={ToastDurationEvent.Value:0.#}s " +
            $"maxUiQueue={MaxQueuedEvents.Value} " +
            $"verbosePacket={VerbosePacketLog.Value} verboseJs={VerboseJsLog.Value} " +
-           $"logItems={LogItemStream.Value} uiSelfTest={UiSelfTest.Value}";
+           $"logItems={LogItemStream.Value} uiSelfTest={UiSelfTest.Value} " +
+           $"clientSelfTest={ClientSelfTest.Value}";
 
     private void ApplyLoggingFlags()
     {

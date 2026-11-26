@@ -1,8 +1,42 @@
 # STATUS
 
-_Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED on branch `feat/apworld-50-54-61-63` (AP 0.6.8: 148 tests / 6,251 subtests and 1,200/1,200 generations pass). The production `worlds/bbee/` package has the 241/360 static catalog, options/entitled set/starting character, region graph and rules, dynamic-N item pool, all 360 locations, `slot_data` v1 with strict validation, and a versioned `bbee.apworld` build/validate/CI artifact. A Docker MultiServer test room and the `LEXICON.md` terminology contract were added. Measured bands are within discovery 38 §5.7 (full goal p50 10 / p90 16 / max 21; sphere 1 = 3 in every seed). Previous: #88 UI DONE; #70/#71/#69 DONE; #72 AP client implemented (runtime pending) on `dev`._
+_Last updated: 2026-11-26 — issue #72 AP client and session facade IMPLEMENTED and runtime-validated against a local AP 0.6.8 ChecksFinder room for connect/login, full `index:0` replay, live item tail, forced disconnect/backoff, reconnect replay and queued checks (Debug/Release 0 warnings / 0 errors). The production AP world (#50–#54, #63, #61) is IMPLEMENTED and tested against AP 0.6.8: 148 tests / 6,251 subtests, 1,200/1,200 generations, `.apworld` packaging, a Docker MultiServer test room and the `LEXICON.md` terminology contract. Previous: #88 in-game UI DONE; #70 runtime integration DONE; #71 save isolation DONE; #69 plugin foundation DONE. Next #73 (`slot_data`) and #74 (item ledger)._
 
 ## Now
+
+**Issue [#72](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/72) — Archipelago client and session facade: IMPLEMENTED; runtime-validated for connect/login, replay, live tail, reconnect and queued checks (2026-11-26).**
+
+- Runtime evidence from the local AP 0.6.8 ChecksFinder room:
+  `login ok ... seed=36489069557933308751 slotName=PocPlayer team=0 slot=1`,
+  `sender worker started`, `connected ...`, `index=0 replay=True ...` (full replay),
+  `index=N replay=False` (live tail), `session identity recorded`, Join/Tutorial
+  `PrintJson`, chip visible, and native item toasts in the lobby.
+- Forced disconnect: one `backoff 1s` (the double `SocketClosed`/error pair is
+  generation-guarded), retries at `1, 2, 4, 6, 16, 29 s` with jitter, then
+  `login ok generation=13`, `checked=3 missing=22`, `queued checks=3 pending=3`,
+  `sent location-checks`, replay `index=0..2 replay=True`, then live `index=3..5
+  replay=False`. Server state survived `/save` + restart (`Loaded save file ...`).
+- Queue test: three F9 checks while `Backoff` were accepted (`pending` 2/3/4) and all
+  three were sent after reconnect. Toast test: F9 in the lobby produced real item toasts;
+  earlier “no toast” presses were duplicate ids (`accepted=False`) or a blocking game
+  window, not a client failure.
+- Runtime finding: `General/Seed` must be the server-reported `seed_name`
+  (`Connected.seed`), not the `ArchipelagoGenerate --seed` value. The first test used
+  `424242` and correctly blocked with a mismatch; the config and reference were fixed.
+- Send timeout: the frozen-server probe showed that the library's `SendPacketAsync` task
+  can remain pending while `Task.Wait(timeout)` does not return. Added a main-thread send
+  watchdog (`SendTimeoutSeconds + 2`) that invalidates the session and enters `Backoff`
+  even if the library task never completes. The 2 MB F8 probe still completed into the OS
+  socket buffers, so the watchdog was not forced in-game; a true black hole or a much
+  larger payload is needed. Code-level guarantee: no unbounded wait on the Unity thread.
+- `ApClient/ApClientSelfTest.cs` + `Diagnostics/ClientSelfTest*`: optional F9/F8
+  diagnostics injectors used for this pass (one location check per press, incrementing;
+  large `Say` timeout probe). Disabled by default.
+- Still to run: terminal slot/game/password/version mapping and the sidecar identity
+  mismatch (seed mismatch was observed and is blocking). Instructions:
+  `docs/reference/72-ap-client.md` §9.
+- Next: #73 (`slot_data`/DLC/drift) and #74 (item ledger) consume this facade; #89
+  owns the settings screen/input isolation and the restart-to-reconnect path.
 
 **Issues [#50](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/50)–[#54](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/54), [#63](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/63), [#61](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/61) — production AP world: DONE (tested against AP 0.6.8, 2026-11-26).**
 
