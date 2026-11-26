@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Regenerate the static catalog blocks in ``worlds/bbee/data.py``.
 
-The world must ship without reading files at runtime (an ``.apworld`` is a zip),
-so the committed CSVs in ``docs/data`` are embedded as Python tuples.  This
+The world must ship without reading files at runtime (an ``.apworld`` is a ZIP
+container), so the committed CSVs in ``docs/data`` are embedded as Python tuples.  This
 script is the single bridge between the documentation catalogs and the world;
 ``--check`` is what the test suite uses to detect drift.
 

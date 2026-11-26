@@ -46,6 +46,7 @@ class ApworldBuildTest(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(out.suffix, ".apworld")
             with zipfile.ZipFile(out) as archive:
                 names = set(archive.namelist())
                 self.assertIn("bbee/__init__.py", names)
@@ -56,6 +57,18 @@ class ApworldBuildTest(unittest.TestCase):
                 self.assertEqual(manifest["game"], data.GAME)
                 self.assertEqual(manifest["world_version"], version.WORLD_VERSION)
                 self.assertEqual(manifest["minimum_ap_version"], version.MINIMUM_AP_VERSION)
+
+    def test_build_rejects_a_zip_extension(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            out = Path(temp_dir) / "bbee.zip"
+            result = subprocess.run(
+                [sys.executable, str(self.repo / "tools" / "apworld" / "build_apworld.py"), "--out", str(out)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(".apworld", result.stderr)
+            self.assertFalse(out.exists())
 
 
 if __name__ == "__main__":

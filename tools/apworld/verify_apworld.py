@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Verify that a built ``.apworld`` loads in an Archipelago 0.6.8 checkout.
+"""Load-only verification of a built ``bbee.apworld`` in an Archipelago 0.6.8 checkout.
 
-The loose ``worlds/bbee`` directory must not be present; the script copies the
-artifact into ``<ap>/worlds/bbee.apworld``, runs a fresh Python process with the
-world filter scoped to ``bbee``, and removes the artifact afterwards.
+The artifact must use the ``.apworld`` extension. The loose ``worlds/bbee`` directory
+must not be present; the script copies the artifact into ``<ap>/worlds/bbee.apworld``,
+runs a fresh Python process with the world filter scoped to ``bbee``, and removes the
+artifact afterwards. For real generation/server/client validation use
+``validate_apworld.py``.
 
 Usage::
 
@@ -63,6 +65,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if not apworld.is_file():
         print(f"missing apworld: {apworld}", file=sys.stderr)
+        return 1
+    if apworld.suffix.lower() != ".apworld":
+        print(
+            "the artifact must use the .apworld extension, "
+            f"not {apworld.suffix or '<none>'}",
+            file=sys.stderr,
+        )
         return 1
 
     loose = ap_path / "worlds" / "bbee"

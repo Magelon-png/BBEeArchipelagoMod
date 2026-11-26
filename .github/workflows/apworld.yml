@@ -55,10 +55,10 @@ jobs:
       - name: Build the apworld
         run: python tools/apworld/build_apworld.py --out dist/bbee.apworld
 
-      - name: Verify the apworld loads in a clean world folder
+      - name: Validate the apworld with a real generator and client
         run: |
           rm "$RUNNER_TEMP/Archipelago/worlds/bbee"
-          python tools/apworld/verify_apworld.py \
+          python tools/apworld/validate_apworld.py \
             --ap-path "$RUNNER_TEMP/Archipelago" --apworld dist/bbee.apworld
 
       - uses: actions/upload-artifact@v4

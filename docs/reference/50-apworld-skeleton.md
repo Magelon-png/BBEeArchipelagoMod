@@ -54,8 +54,9 @@ actors.
 }
 ```
 
-`compatible_version: 7` is required by the AP 0.6.8 zip loader (see
-[packaging](61-apworld-packaging.md)). The build script asserts that
+`compatible_version: 7` is required by the AP 0.6.8 `.apworld` loader (see
+[packaging](61-apworld-packaging.md); the artifact extension is `.apworld`, not
+`.zip`). The build script asserts that
 `world_version` and `minimum_ap_version` match
 [`worlds/bbee/version.py`](../../worlds/bbee/version.py), so the manifest cannot drift
 from the code.
@@ -73,8 +74,8 @@ from the code.
 | `docs/data/24-zone_bosses.csv` | 8 | zone 1–4 boss pairs |
 
 The generated blocks are Python tuples rather than runtime CSV reads: an `.apworld` is
-a zip and must not depend on a repository checkout. The committed CSVs remain the
-source of truth:
+a ZIP container with the `.apworld` extension and must not depend on a repository
+checkout. The committed CSVs remain the source of truth:
 
 ```bash
 python tools/apworld/generate_world_data.py --write   # regenerate
@@ -93,7 +94,7 @@ compares every item/location/potential/crystal/zone-boss row; the generator
 - The static maps are exactly **241 items / 360 locations**, all names and numeric ids
   unique and inside the documented ranges.
 - The tests assert retired ids are not reused and the generated blocks are not stale.
-- The full world suite is **147 tests / 6,251 subtests** on AP 0.6.8.
+- The full world suite is **148 tests / 6,251 subtests** on AP 0.6.8.
 
 ## Boundaries
 

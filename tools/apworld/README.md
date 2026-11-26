@@ -6,8 +6,9 @@ Scripts for the production world in [`worlds/bbee`](../../worlds/bbee):
 |---|---|
 | `generate_world_data.py` | regenerate the static catalog blocks in `worlds/bbee/data.py` from `docs/data` |
 | `run_generation_tests.py` | run the 100-seed acceptance matrix through the real AP generator |
-| `build_apworld.py` | build a deterministic, asset-free `bbee.apworld` |
-| `verify_apworld.py` | load the artifact in a clean AP 0.6.8 world folder |
+| `build_apworld.py` | build a deterministic, asset-free `bbee.apworld` (`.apworld` extension enforced) |
+| `validate_apworld.py` | install only the `.apworld`, run the real `Generate.py`, start `MultiServer.py` and connect a real AP client |
+| `verify_apworld.py` | load-only registration check in a clean AP world folder |
 | `templates/bbee.yaml` | committed player template (covered by a test) |
 
 ## Prerequisites
@@ -29,10 +30,18 @@ AP_TEST_WORLDS=bbee PYTHONHASHSEED=0 python -m pytest worlds/bbee/test -q
 python tools/apworld/run_generation_tests.py --seeds 100
 
 python tools/apworld/build_apworld.py --out dist/bbee.apworld
+
+# real end-to-end validation (generator + server + client)
+python tools/apworld/validate_apworld.py \
+  --ap-path /path/to/Archipelago --apworld dist/bbee.apworld
+
+# lighter load-only check
 python tools/apworld/verify_apworld.py \
   --ap-path /path/to/Archipelago --apworld dist/bbee.apworld
 ```
 
-The generation CSV and the apworld are build artifacts (`build/`, `dist/`, ignored by
-git). The release checklist is in
+The release artifact must be named `bbee.apworld`; `.zip` is only the extension of
+the generated seed archive (`AP_*.zip`), not of the world. The generation CSV and the
+apworld are build artifacts (`build/`, `dist/`, ignored by git). The release checklist
+is in
 [`docs/reference/61-apworld-packaging.md`](../../docs/reference/61-apworld-packaging.md).

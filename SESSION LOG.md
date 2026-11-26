@@ -11,6 +11,38 @@ Rules:
 
 ---
 
+## 2026-11-26 — AP world artifact: `.apworld`, not `.zip`; validate end to end
+
+### Decision: the release artifact extension is `.apworld`, and the tools enforce it
+
+An `.apworld` is a ZIP container internally, but Archipelago identifies and loads it
+by the `.apworld` extension. The earlier docs and scripts casually called it "the
+zip", which is ambiguous with the generated seed archive (`AP_*.zip`). The build and
+verify scripts now reject any output/input path that is not `.apworld`; the
+`.apworld` is the world artifact, while `AP_*.zip` is the generated game seed.
+`validate_apworld.py` prints that distinction explicitly.
+
+### Decision: validation must use the real generator and a real client, from the artifact
+
+Registration and in-process `Generate.main`/`Main.main` runs proved the world code, but
+not the distributed `.apworld` in a real Archipelago session. `validate_apworld.py`
+now:
+1. installs only `bbee.apworld` in a clean `worlds/` folder (no source checkout);
+2. runs the real `Generate.py` CLI and checks the generated seed archive (spoiler +
+   `.archipelago` multidata);
+3. starts the real `MultiServer.py` on that multidata;
+4. connects a real AP protocol client (`Connect`/`Connected`), checks the complete
+   `slot_data` (241 item ids, 360 location ids, 16 placed characters, versions),
+   verifies `checked ∪ missing == location_ids` (360 missing on a fresh seed);
+5. sends one valid location check, reconnects, and verifies the server recorded it.
+
+The manual run on 2026-11-26 (seed 777) produced `AP_63564604658444247939.zip`,
+reported `checked=0 missing=360`, accepted location `6300001`, and reconnected with
+`checked=1 missing=359`. CI runs the same validation instead of the load-only smoke
+check; `verify_apworld.py` remains available for a quick registration check.
+
+---
+
 ## 2026-11-26 — AP world options: player-facing defaults and DLC guardrails
 
 ### Decision: the production trap/filler default is 50/50
@@ -124,7 +156,7 @@ the plugin repository has no AP checkout.
 
 ### Verification and limits
 
-AP 0.6.8 in a throwaway venv: `147 passed, 6,251 subtests passed`; the 100-seed matrix
+AP 0.6.8 in a throwaway venv: `148 passed, 6,251 subtests passed`; the 100-seed matrix
 ran **1,200/1,200** generations across N=17/15/13 × full/minimal ×
 native_heat/forced_max. Sphere 1 was exactly 3 in every seed, `full` had zero
 unreachable locations and zero unreachable progression items, `minimal` always reached
