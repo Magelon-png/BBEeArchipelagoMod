@@ -11,6 +11,88 @@ Rules:
 
 ---
 
+## 2026-11-26 — Issue #70: one runtime seam, one gate, one event stream
+
+### Decision: install from the frame pump, not from `Plugin.Load` or a timer
+
+`Plugin.Load` runs before the game creates any `JsEnv`, so the only correct install
+trigger is `GameGlobal.IsReady` observed from `ApRuntimeHost.Update`. Polling the
+readiness flag each frame with a 500 ms retry (not a fixed delay) makes the install
+land before the save-select screen is interactive on a normal launch, while still
+surviving a late env. The install log carries both the `Eval` time and the elapsed
+time since host `Awake`, because "before the save loaded" is the acceptance property,
+not a wall-clock target. A missed load is detected by
+`TsDataSaveManager.loaded == true` with zero observed loads and surfaced as
+`lateInstall`; the #72 applier must adopt, never guess `isNew`.
+
+### Decision: JS owns `LoadData`/`UnloadData`, C# owns the gate
+
+The lifecycle is a JS prototype seam (`TsDataSaveManager` is a TypeScript module with
+no C# counterpart), and the multi-env problem means a wrapper must be installed in
+every isolate. Keeping that code in `js/bbee_runtime.js` also honours the repository
+rule that no game-override JS is inline in C#. The C# side stays the authority for
+the per-battle gate because `BattleJsClass` is a C# string on every battle and exists
+even before/without JS. The two gates have different scopes: exact
+`GamePlay/Battle/BattleBreed` for a room, `BattleBreedRun.SilentInstance` (with Co-op
+and Team excluded) for the run window that starts before the first battle. A 1 Hz
+poll is the fallback, not the primary signal, so a missed wrapper cannot silently
+disable feature logic for long.
+
+### Decision: the JS bridge is request/response with an ordered outbox, not direct calls
+
+`Eval<object>` is known to fail in this Puerts build, so every request is an
+`Eval<string>` returning JSON. The injected `ApJsBridgeResult` static type is the
+fast JS→C# channel, but it is treated as an optimization: every event is also
+appended to a per-env outbox drained by `events.drain`. That keeps ordering and makes
+a missing/invisible injected type a latency problem (one tick) instead of a
+correctness problem. The injected type is still registered with `ClassInjector` as
+required; whether Puerts resolves injected statics needs a live check.
+
+### Decision: events are queued, never executed, by producers
+
+The item client and socket workers will publish from background threads. `ApEventBus`
+therefore only enqueues; `Drain` runs on the Unity thread with a 64-event budget and
+refuses off-thread calls with an error. This is the same guarantee the item applier
+(#72) and DeathLink (#82) depend on, and the reason the bus is a standalone type
+instead of a callback list.
+
+### Decision: the watcher base is narrow on purpose
+
+#73+ all need the same four mechanics (install once, baseline/adopt, poll fallback,
+dedupe), but they differ too much to share a state machine. `WatcherBase` provides
+only those mechanics plus the save-reset hooks, and `ApWatchers` owns registration and
+the 1 Hz tick. A failed install is explicit (`InstallFailed`) and requires
+`RetryInstall`, so a watcher never half-installs silently.
+
+### First runtime evidence corrected two assumptions
+
+The first launch (2026-11-26) installed the runtime in `SceneEntry` at 3268 ms, before
+`SceneLogin`, and the Breed gate already reported `True` for an individual
+`SceneFight` run and `False` for a non-Breed one. It also showed two wrong assumptions:
+
+1. **A plain managed class cannot be injected.** `ClassInjector` failed with
+   `ArgumentException: Class System.Object does not inherit from a class registered
+   in il2cpp`. Injected types must derive from an IL2CPP-backed type;
+   `ApJsBridgeResult` now derives from `Il2CppSystem.Object`. This is why the static
+   bridge requires a runtime test and cannot be treated as pure C# plumbing.
+2. **A fallback that is only woken by the primary channel is not a fallback.** The
+   JS outbox was populated (`SaveLoaded`) while the bridge was unavailable, but C#
+   only drained on `Push`, so `saveLoaded` stayed `False` for the whole session. The
+   bridge now drains `events.drain` on a 1 Hz timer regardless of the injected type;
+   the fast channel is an optimization, not a dependency.
+
+The install log now includes `bridge=yes|no` to distinguish the two paths.
+
+The second run (2026-11-26) validated the fixes: `C# result bridge registered
+(ApJsBridgeResult)`, `js install … bridge=yes` at 3205 ms in `SceneEntry` (before
+`SceneLogin`), `save loaded isNew=False slot=1` immediately after the login archive
+load, F1 `saveLoaded=True jsReady=True jsEnvs=1/1`, and `breed=True` in an individual
+`SceneFight` run / `False` in the lobby and a non-Breed fight. No second install was
+attempted across scene changes. The injected bridge works, so the 1 Hz outbox drain
+remains the safety net rather than the normal path.
+
+---
+
 ## 2026-11-26 — Issue #71: the namespace is a boot contract, not a folder toggle
 
 ### Decision: patch both account-path statics, and keep the rewrite a no-op unless armed

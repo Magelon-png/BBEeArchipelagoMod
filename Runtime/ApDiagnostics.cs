@@ -28,7 +28,11 @@ public static class ApDiagnostics
             $"save={ApSaveIsolation.State} " +
             $"apDir={(string.IsNullOrEmpty(ApSaveIsolation.ApRoot) ? "<unset>" : ApSaveIsolation.ApRoot)} " +
             $"saveBlock={(string.IsNullOrEmpty(ApSaveIsolation.BlockReason) ? "none" : ApSaveIsolation.BlockReason)} " +
-            $"js={js?.Count ?? 0} scene={scene} " +
+            $"jsFiles={js?.Count ?? 0} scene={scene} " +
+            $"jsReady={ApJsBridge.IsReady} jsEnvs={ApJsBridge.InstalledEnvCount}/{ApJsBridge.KnownEnvCount} " +
+            $"jsBlock={(string.IsNullOrEmpty(ApJsBridge.BlockingError) ? "none" : ApJsBridge.BlockingError)} " +
+            $"lateInstall={ApJsBridge.LateInstall} events={ApEventBus.PendingCount} " +
+            $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +
             $"gameReady={ApGuards.Describe(ApGuards.GameReadyProbe, nameof(ApGuards.GameReadyProbe))} " +
