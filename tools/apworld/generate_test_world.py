@@ -40,6 +40,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--seed", type=int, default=12345)
     parser.add_argument("--slot-name", default=validator.PLAYER_NAME)
+    parser.add_argument(
+        "--death-link",
+        action="store_true",
+        help="generate the room with death_link enabled for every slot",
+    )
+    parser.add_argument(
+        "--extra-slot",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="add another player slot with the same options (repeatable)",
+    )
     return parser.parse_args(argv)
 
 
@@ -76,7 +88,13 @@ def main(argv: list[str] | None = None) -> int:
     shutil.copyfile(apworld, installed)
     try:
         multidata = validator._run_generation(
-            ap_path, apworld.name, out, args.seed, args.slot_name
+            ap_path,
+            apworld.name,
+            out,
+            args.seed,
+            args.slot_name,
+            death_link=args.death_link,
+            extra_slots=args.extra_slot,
         )
     finally:
         installed.unlink(missing_ok=True)

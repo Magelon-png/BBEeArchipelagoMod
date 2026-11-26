@@ -5,10 +5,11 @@ using BbEeArchipelagoMod.Config;
 namespace BbEeArchipelagoMod.Client;
 
 /// <summary>
-/// Immutable snapshot of the <c>Client</c> BepInEx section (#69) used by the AP
-/// facade. The live <see cref="ApConfig"/> remains the only editor; the client reads
-/// this snapshot once at boot so a mid-session file edit cannot move an active
-/// session. #89 writes the same file and asks for a restart.
+/// Immutable snapshot of the <c>Client</c> section used by the AP facade. The login
+/// screen (#89) writes host/port/slot; the password comes from <see cref="ApSecrets"/>
+/// and the seed is the server-provided cache in <see cref="ApMode"/>. The client is
+/// restarted after a login/config change, so this snapshot never moves under a live
+/// session.
 /// </summary>
 public sealed class ApClientConfig
 {
@@ -41,17 +42,19 @@ public sealed class ApClientConfig
         return new ApClientConfig
         {
             Enabled = ApMode.Enabled,
-            AutoConnect = config.AutoConnect.Value,
+            AutoConnect = true,
             Seed = ApMode.Seed,
             Host = (config.Host.Value ?? string.Empty).Trim(),
             Port = config.Port.Value,
             UseTls = config.UseTls.Value,
             SlotName = (config.SlotName.Value ?? string.Empty).Trim(),
-            Password = config.Password.Value ?? string.Empty,
+            Password = ApSecrets.Password,
             Game = string.IsNullOrWhiteSpace(config.Game.Value)
                 ? ApConfig.DefaultGame
                 : config.Game.Value.Trim(),
-            DeathLink = config.DeathLink.Value,
+            // Always subscribe to the DeathLink tag so the server's slot_data can enable
+            // it after login. Actual send/receive is gated on slot_data.death_link.
+            DeathLink = true,
             ConnectTimeoutSeconds = config.ConnectTimeoutSeconds.Value,
             SendTimeoutSeconds = config.SendTimeoutSeconds.Value,
             MaxPacketsPerFrame = config.MaxPacketsPerFrame.Value,
@@ -148,7 +151,7 @@ public sealed class ApClientConfig
     public string Describe()
         => $"host={Host}:{Port} tls={UseTls} slot={SlotName} game={Game} " +
            $"seed={(string.IsNullOrEmpty(Seed) ? "<unset>" : Seed)} " +
-           $"autoConnect={AutoConnect} deathLink={DeathLink} " +
+           $"autoConnect={AutoConnect} deathLinkTag=always deathLinkSlot=server " +
            $"connectTimeout={ConnectTimeoutSeconds}s sendTimeout={SendTimeoutSeconds}s " +
            $"maxPacketsPerFrame={MaxPacketsPerFrame} " +
            $"backoff={ReconnectInitialSeconds}-{ReconnectMaxSeconds}s " +

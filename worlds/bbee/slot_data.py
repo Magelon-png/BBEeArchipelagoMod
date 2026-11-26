@@ -34,6 +34,7 @@ OPTION_FIELDS = (
     "difficulty_model",
     "include_collab_characters",
     "dlc_owned",
+    "death_link",
     "trap_percentage",
 )
 
@@ -47,6 +48,7 @@ REQUIRED_FIELDS = (
     "starting_character",
     "characters",
     "dlc_characters",
+    "death_link",
     "options",
     "item_ids",
     "item_keys",
@@ -99,11 +101,13 @@ def build_slot_data(world: Any) -> dict[str, Any]:
         "starting_character": int(world.starting_actor),
         "characters": sorted(int(actor) for actor in world.placed_characters),
         "dlc_characters": sorted(int(actor) for actor in world.dlc_characters),
+        "death_link": bool(options.death_link.value),
         "options": {
             "accessibility": options.accessibility.current_key,
             "difficulty_model": options.difficulty_model.current_key,
             "include_collab_characters": bool(options.include_collab_characters.value),
             "dlc_owned": sorted(options.dlc_owned.value),
+            "death_link": bool(options.death_link.value),
             "trap_percentage": int(options.trap_percentage.value),
         },
         "item_ids": _expected_item_ids(),
@@ -198,6 +202,8 @@ def validate_slot_data(slot_data: Any) -> None:
         if actor not in data.DLC_ACTORS:
             raise SlotDataError(f"dlc_characters: {actor} is not a DLC actor")
 
+    _require_exact_type(slot_data["death_link"], bool, "death_link")
+
     options = slot_data["options"]
     _require_keys(options, OPTION_FIELDS, "options")
 
@@ -213,6 +219,11 @@ def validate_slot_data(slot_data: Any) -> None:
 
     include_collab = options["include_collab_characters"]
     _require_exact_type(include_collab, bool, "options.include_collab_characters")
+
+    death_link = options["death_link"]
+    _require_exact_type(death_link, bool, "options.death_link")
+    if death_link != slot_data["death_link"]:
+        raise SlotDataError("death_link: options and top-level values disagree")
 
     dlc_owned = options["dlc_owned"]
     if not isinstance(dlc_owned, list):
@@ -276,6 +287,7 @@ def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
     ]
     world.options.include_collab_characters.value = int(options["include_collab_characters"])
     world.options.dlc_owned.value = set(options["dlc_owned"])
+    world.options.death_link.value = int(options["death_link"])
     world.options.trap_percentage.value = int(options["trap_percentage"])
 
     world.starting_actor = int(slot_data["starting_character"])

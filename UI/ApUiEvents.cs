@@ -323,7 +323,8 @@ public static class ApUiEvents
         var state = State;
         var changed = false;
 
-        if (string.IsNullOrEmpty(state.Seed) && !string.IsNullOrEmpty(ApMode.Seed))
+        if (!_connectionExplicit
+            && !string.Equals(state.Seed, ApMode.Seed, StringComparison.Ordinal))
         {
             state.Seed = ApMode.Seed;
             changed = true;
@@ -527,6 +528,39 @@ public static class ApUiEvents
     {
         lock (Sync)
             return Notices.TryDequeue(out notice);
+    }
+
+    /// <summary>
+    /// Drops queued notices with one key. Used when a reconnect makes an earlier fatal
+    /// disconnect/error dialog stale.
+    /// </summary>
+    public static void ClearNoticeKey(string key)
+    {
+        if (string.IsNullOrEmpty(key))
+            return;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ClearNoticeKey(key));
+            return;
+        }
+
+        lock (Sync)
+        {
+            if (Notices.Count == 0)
+                return;
+
+            var kept = new List<ApUiNotice>(Notices.Count);
+            while (Notices.Count > 0)
+            {
+                var notice = Notices.Dequeue();
+                if (!string.Equals(notice.Key, key, StringComparison.Ordinal))
+                    kept.Add(notice);
+            }
+
+            foreach (var notice in kept)
+                Notices.Enqueue(notice);
+        }
     }
 
     public static int PendingCount

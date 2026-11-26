@@ -87,6 +87,42 @@ public static class ApSavePaths
         return true;
     }
 
+    /// <summary>
+    /// Switches the namespace at runtime after the login/server seed changed (#89/#72).
+    /// The caller must be on the Unity main thread, before the game reload reads the
+    /// new tree.
+    /// </summary>
+    public static bool Reconfigure(string? seed, out string reason)
+    {
+        seed = seed?.Trim();
+
+        if (!ApMode.IsValidSeed(seed, out var invalid))
+        {
+            reason = $"invalid seed ({invalid})";
+            return false;
+        }
+
+        _seed = seed!;
+        _prefix = $"{NamespaceRoot}/{_seed}/";
+        _configured = true;
+        reason = string.Empty;
+
+        ApLog.Info("Save", $"save namespace reconfigured: {_prefix} (relative to the account root).");
+        return true;
+    }
+
+    /// <summary>Returns to vanilla paths when AP mode is disabled in-process.</summary>
+    public static void Disable()
+    {
+        if (!_configured)
+            return;
+
+        ApLog.Info("Save", "save namespace disabled; relative paths use the vanilla tree.");
+        _configured = false;
+        _seed = string.Empty;
+        _prefix = string.Empty;
+    }
+
     /// <summary>Drops the namespace. Only used on plugin unload.</summary>
     public static void Reset()
     {
@@ -131,22 +167,37 @@ public static class ApSavePaths
         if (!_configured)
             return false;
 
+        if (!TryResolveAccountRoot(out var accountRoot))
+            return false;
+
+        // The seed is a validated single path segment, so Path.Combine cannot
+        // escape the account root. The account root itself is game-owned.
+        apRoot = Path.Combine(accountRoot, NamespaceRoot, _seed);
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves the game's account root (the parent of <c>Ap/</c>) with the same
+    /// helper the game uses, so the caller can mirror the vanilla save skeleton.
+    /// </summary>
+    public static bool TryResolveAccountRoot(out string accountRoot)
+    {
+        accountRoot = string.Empty;
+
         try
         {
-            if (!AssetManagerBase.TryGetAccountWritablePath(string.Empty, out var accountRoot)
-                || string.IsNullOrEmpty(accountRoot))
+            if (!AssetManagerBase.TryGetAccountWritablePath(string.Empty, out var root)
+                || string.IsNullOrEmpty(root))
             {
                 return false;
             }
 
-            // The seed is a validated single path segment, so Path.Combine cannot
-            // escape the account root. The account root itself is game-owned.
-            apRoot = Path.Combine(accountRoot, NamespaceRoot, _seed);
+            accountRoot = root;
             return true;
         }
         catch (Exception exception)
         {
-            ApLog.Exception("Save", "failed to resolve the AP save root", exception);
+            ApLog.Exception("Save", "failed to resolve the account root", exception);
             return false;
         }
     }

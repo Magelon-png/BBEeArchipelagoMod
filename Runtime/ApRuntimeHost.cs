@@ -146,6 +146,30 @@ public sealed class ApRuntimeHost : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Recreates the AP client from the current config/secret/mode snapshot. Used by
+    /// the login screen after a credential change and by the server-seed switch (#89/#72).
+    /// </summary>
+    public static void RestartClient()
+    {
+        if (!IsMainThread)
+        {
+            Post(RestartClient);
+            return;
+        }
+
+        try
+        {
+            ApClientSelfTest.Unregister();
+            ApClient.Shutdown();
+            InitializeClient();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Runtime", "AP client restart failed", exception);
+        }
+    }
+
     private void Update()
     {
         if (_disposed || _duplicate)

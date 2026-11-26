@@ -49,6 +49,8 @@ class SlotDataBuildTest(unittest.TestCase):
                     sorted([payload["starting_character"], *payload["characters"]]),
                     sorted(world.entitled_actors),
                 )
+                self.assertIsInstance(payload["death_link"], bool)
+                self.assertEqual(payload["death_link"], payload["options"]["death_link"])
 
     def test_maps_are_complete_and_reversible(self) -> None:
         _, payload = _build(1, options_for())
@@ -131,6 +133,14 @@ class SlotDataSchemaFailureTest(unittest.TestCase):
     def test_unknown_dlc_tag(self) -> None:
         self._assert_invalid(
             lambda payload: payload["options"].__setitem__("dlc_owned", ["Unknown"])
+        )
+
+    def test_mistyped_death_link(self) -> None:
+        self._assert_invalid(lambda payload: payload.__setitem__("death_link", "false"))
+
+    def test_death_link_mismatch(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["options"].__setitem__("death_link", not payload["death_link"])
         )
 
     def test_characters_contain_starting_character(self) -> None:

@@ -67,18 +67,15 @@ The file is `BepInEx/config/BbEeArchipelagoMod.cfg` (the plugin GUID).
 
 ```ini
 [General]
-EnableArchipelago = false
-Seed =
-AutoConnect = true
+Seed =                 ; hidden server-seed cache (written after login)
+PasswordRequired = false
 
 [Client]
 Host = archipelago.gg
 Port = 38281
-UseTls = false
-SlotName =
-Password =
+UseTls = true
+SlotName =             ; empty disables Archipelago
 Game = BlazBlue Entropy Effect
-DeathLink = false
 ConnectTimeoutSeconds = 10
 SendTimeoutSeconds = 3
 ReconnectInitialSeconds = 1
@@ -163,7 +160,11 @@ Normal lines (abridged):
 [AP:Diag] [T1] summary reason=first frame ...
 ```
 
-Password is always `<unset>` or `<set>`, never the value.
+The password is **not** a config entry since #89: it is session-only in
+`Config/ApSecrets.cs`, and the summary reports only
+`password=<not persisted set=True|False>`. AP is active when `Client/SlotName` is set;
+`Seed` is a hidden cache written by the AP client. Auto-connect is always on and
+DeathLink comes from the server's `slot_data`.
 
 ## 7. Acceptance checklist
 

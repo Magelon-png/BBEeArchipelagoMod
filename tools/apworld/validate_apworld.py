@@ -38,6 +38,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+from typing import Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_AP_PATH = Path(os.environ.get("AP_PATH", "/tmp/opencode/Archipelago"))
@@ -71,7 +72,7 @@ def _wait_for_port(port: int, process: subprocess.Popen, timeout: float) -> None
     raise ValidationError(f"MultiServer did not open port {port} within {timeout}s")
 
 
-def _write_player_yaml(path: Path, slot_name: str) -> None:
+def _write_player_yaml(path: Path, slot_name: str, death_link: bool = False) -> None:
     path.write_text(
         "name: {name}\n"
         "game: {game}\n"
@@ -82,8 +83,12 @@ def _write_player_yaml(path: Path, slot_name: str) -> None:
         "  dlc_owned: [Rachel, Hazama, Bullet, Naoto]\n"
         "  include_collab_characters: true\n"
         "  trap_percentage: 50\n"
-        "  death_link: false\n"
-        "  starting_character: random\n".format(name=slot_name, game=GAME),
+        "  death_link: {death_link}\n"
+        "  starting_character: random\n".format(
+            name=slot_name,
+            game=GAME,
+            death_link="true" if death_link else "false",
+        ),
         encoding="utf-8",
     )
 
@@ -94,12 +99,16 @@ def _run_generation(
     temp_root: Path,
     seed: int,
     slot_name: str,
+    death_link: bool = False,
+    extra_slots: Sequence[str] = (),
 ) -> Path:
     player_dir = temp_root / "players"
     output_dir = temp_root / "output"
     player_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
-    _write_player_yaml(player_dir / "bbee.yaml", slot_name)
+    _write_player_yaml(player_dir / "bbee.yaml", slot_name, death_link)
+    for index, extra in enumerate(extra_slots, start=1):
+        _write_player_yaml(player_dir / f"bbee-{index}.yaml", extra, death_link)
 
     env = os.environ.copy()
     env["SKIP_REQUIREMENTS_UPDATE"] = "1"
@@ -275,6 +284,7 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
         "starting_character",
         "characters",
         "dlc_characters",
+        "death_link",
         "options",
         "item_ids",
         "item_keys",
@@ -302,6 +312,8 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
         )
     if not isinstance(slot_data["starting_character"], int):
         raise ValidationError("starting_character is not an integer")
+    if not isinstance(slot_data["death_link"], bool):
+        raise ValidationError("death_link is not a boolean")
 
     checked = set(connected.get("checked_locations", ()))
     missing_locations = set(connected.get("missing_locations", ()))
