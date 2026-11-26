@@ -11,6 +11,21 @@ Rules:
 
 ---
 
+## 2026-11-26 — English-only mod UI
+
+### Decision: no Chinese table, no language switcher
+
+The mod UI is English-only by scope. The `chs` table in `ui_strings.json` was an
+unvalidated partial translation that added a font/glyph check, two string sets and a
+language lookup the project does not support; it is removed together with the
+`UI.Language` config entry. `ApUiStrings` (#88) will always load the `en` table.
+Game-provided names (characters, items, resources) still come from the game's own
+localization, so they can appear in Chinese on a `chs` client; that is game content, not
+mod UI text. This supersedes the discovery-14 decision that keyed the table by
+`LocalizationManager.Instance.Language`.
+
+---
+
 ## 2026-11-26 — Issue #70: one runtime seam, one gate, one event stream
 
 ### Decision: install from the frame pump, not from `Plugin.Load` or a timer
@@ -1444,6 +1459,9 @@ keyed by `LocalizationManager.Instance.Language` (observed `chs`) with an Englis
 Raw toasts are formatted by the mod; game names (characters, resources) can use the game's
 `ResourceUtil.GetName` through the JS bridge, and the AP world may publish display names in
 `slot_data`.
+
+> Superseded 2026-11-26: the mod UI is English-only (single `en` table, no `UI.Language`);
+> see the newest session-log entry.
 
 ### Decision: the V1 surface is deliberately small
 

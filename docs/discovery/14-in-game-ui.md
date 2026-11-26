@@ -27,7 +27,7 @@
 | Is there an existing mod/plugin UI pattern in this codebase? | **No.** `Plugin.cs` is the bare BepInEx IL2CPP stub; there is no MonoBehaviour host, no UI folder, no config, no game-assembly references and no assets. This document defines the pattern; the implementation issue adds it. |
 | How are mod-provided panels added safely? | Build a **runtime uGUI canvas** (`Canvas` + `CanvasScaler` + TMP) on a `DontDestroyOnLoad` root, with `ScreenSpaceOverlay` and a sorting order above the game's canvases. Do **not** ship a game prefab (`UIWindowBase`) in V1: that needs an AssetBundle, a prefab path in the game's asset manager and a Puerts `BindingObject`. Do **not** use IMGUI for the user-facing layer. |
 | How to overlay notifications without breaking input? | Use the game's own **`WindowUtil.QueueMessages` toast roller** for transients and **`WindowUtil.ShowDialogOK/YesNo` (`DialogBox`)** for decisions. Both are already input-safe and gamepad-ready. The custom canvas is **display-only**: no `GraphicRaycaster`, no raycast targets, no second `EventSystem`, no custom gamepad navigation in V1. |
-| Scaling, localization, fonts? | `CanvasScaler` with `UIManager.GetReferenceResolution()` and `MatchWidthOrHeight`; TMP with `TMP_Settings.defaultFontAsset` (the same font the game uses); mod strings in a small `ui_strings.json` keyed by `LocalizationManager.Instance.Language`; game names via the game's own localization. |
+| Scaling, localization, fonts? | `CanvasScaler` with `UIManager.GetReferenceResolution()` and `MatchWidthOrHeight`; TMP with `TMP_Settings.defaultFontAsset` (the same font the game uses); mod strings in a small English-only `ui_strings.json`; game names via the game's own localization (they may follow the game language). |
 | Where should persistent elements live? | Title/save-select and lobby: a small AP status chip. In-run: a status **dot** only (default), with toasts as the primary feedback. Pause menu: **not injected in V1** (it is a native window and would need prefab/JS patching); the F1 details panel is separate. |
 | How to show item / location / trap / DeathLink messages? | Native toasts with a **2–4 s** lifetime, deduped and batched; **no toast for the #17 replay**; deterministic strings for DeathLink (`DeathLink received from {source}`) and traps (`Trap: {name}`); blocking problems use a native `DialogBox` that stays until confirmed. |
 | What are the scene-change risks? | Game windows are cached, recycled and destroyed per scene; `FloatingUI` explicitly clears its children on `PreSceneUnload`; `CloseAllFloatingWindowsOnSceneSwitch` recycles top windows. A root `DontDestroyOnLoad` canvas survives, but must be revalidated/rebuilt on `NOAH.Scene.SceneManager.PostSceneLoad`, must not hold scene references, and must hide itself while a blocking dialog/loading/movie window is on top (a topmost custom canvas may be above the native `DialogBox`). |
@@ -154,19 +154,19 @@ Consequences for a mod overlay:
   show the input-block indicator; `LogView` does. For V1, avoid this entirely: the F1 panel
   is display-only.
 
-### 1.5 Localization and fonts
+### 1.5 Strings and fonts
 
 | Piece | Evidence | Use |
 |---|---|---|
-| `Localization.LocalizationManager` | `GetString(key)`, `IsExist`, `Language`, `Reload`, `LoadLocaleData(byte[])` | The game's localization table. Read `Language` (observed `chs` in `Login`); do not try to inject mod keys into it in V1. |
+| `Localization.LocalizationManager` | `GetString(key)`, `IsExist`, `Language`, `Reload`, `LoadLocaleData(byte[])` | The game's localization table. The game language is observed as `chs` in `Login`; the mod does not read it for its own strings and does not inject mod keys into it in V1. |
 | `NOAH.UI.UILocale` | `m_localeKey`, `RefreshText` | A component that localizes a TMP text from a key. |
 | `U.GetLocale(key, ...)` | `core/util.js` | The JS accessor used everywhere; returns the key if missing. |
 | `TMPro.TMP_Settings` | `defaultFontAsset`, `fallbackFontAssets`, `instance`, `GetSettings()` | Use the game's default TMP font asset for the custom canvas. |
 | `NOAH.UI.UIStyleSheet` | TMP style tiers, `languages`, font size/scale tiers | The game's text styling; the custom canvas can stay on the default font/size. |
 | `MessageSlot` | `TextContent.TextAuto(t.text)` | Native toasts use the game's TMP text auto-fit; pass plain text, not a localization key. |
 
-The mod must ship its own strings. Proposed `ui_strings.json` (embedded default + config
-override):
+The mod must ship its own strings and **supports English only**. `ui_strings.json` is an
+embedded default with an optional config override and contains a single `en` table:
 
 ```json
 {
@@ -183,17 +183,18 @@ override):
       "dialog.adopt": "Existing save without an AP ledger. Adopt it? Progression will be rebuilt; effects will not be replayed.",
       "dialog.dlc": "Missing DLC: {packs}. This seed needs them.",
       "dialog.victory": "Victory! You cleared the seed with {count} characters."
-    },
-    "chs": { "status.connected": "AP：种子 {seed} | 存档位 {slot}" }
+    }
   }
 }
 ```
 
-Use `LocalizationManager.Instance.Language` to pick the table; unknown languages fall back
-to `en`. Do **not** hard-code Chinese/Japanese strings in C#. For game names (characters,
-items, resources), prefer the game's own localization via the JS bridge
-(`ResourceUtil.GetName(EResourceType, id)`) or show the AP item name as the world sends it.
-The AP world can publish `slot_data` display names if localized names are wanted; see §11.
+There is no language switcher and no game-language lookup: `ApUiStrings` always loads
+`en`. Do **not** add translated tables or hard-code non-English strings in C# unless the
+English-only scope is deliberately changed. Game-provided names (characters, items,
+resources) still use the game's own localization via the JS bridge
+(`ResourceUtil.GetName(EResourceType, id)`), so they may render in the game's language
+(for example Chinese on a `chs` client); that is game content, not mod UI text. The AP
+world may publish stable English display names in `slot_data`; see §11.
 
 ### 1.6 Native notifications: MessageRoller and DialogBox
 
@@ -333,8 +334,8 @@ Guidance:
 - **Scale** with `UIManager.GetReferenceResolution()`; test 1280×800 (Steam Deck), 1920×1080,
   2560×1440, 3840×2160 and 21:9.
 - **Font**: `TMP_Settings.defaultFontAsset`; the game's font asset covers the game's
-  languages. For CJK mod strings, verify the glyphs (or keep V1 strings ASCII and localize
-  item names through the game).
+  languages. The mod's own strings are English/ASCII, so no CJK glyph check is needed for
+  mod text; game names use the game's font.
 - **Color**: a translucent panel (`Image.color = ...`) behind the text. A runtime `Image` with
   `sprite = null` did **not** render in this build (the POC's blocker, panel and field
   backgrounds were invisible until each `Image` was given a real sprite). Create a 1×1 white
@@ -503,8 +504,8 @@ Rules:
   DeathLink/victory/connection transitions.
 - **Do not toast while the `Loading` window or a full-screen movie is active**; queue and
   flush on `PostSceneLoad`.
-- **Localization**: toasts take raw text; format with the mod's `ui_strings.json`. Item names
-  are AP names; game resource names can be resolved via the JS bridge if desired.
+- **Strings**: toasts take raw text; format with the mod's English `ui_strings.json`. Item
+  names are AP names; game resource names can be resolved via the JS bridge if desired.
 - **Length**: keep to one line; TMP may wrap, but the roller slot is small. Truncate long
   names with an ellipsis and keep the full text in F1.
 - **Timing**: the roller can start a new slot every 1 s and keeps each message for 2–4 s, so
@@ -574,10 +575,10 @@ Rules:
 | **IMGUI behind the game UI** | `OnGUI` is composited before Screen Space - Overlay. | Do not use IMGUI for the V1 surface; use uGUI. |
 | **Input interception** | A stray `GraphicRaycaster`/raycast target can swallow clicks or break gamepad navigation. | Display-only: no raycaster, `raycastTarget = false`. No second `EventSystem`. Native dialogs for decisions. |
 | **Gamepad navigation** | A plain `UnityEngine.UI.Button` outside the game's `InputGroup` is not navigable. | V1 has no custom buttons; native `DialogBox` handles gamepad. If a custom menu is added, join `InputGroup`/`InputGroupRoot` and push the sort order. |
-| **Fonts/CJK** | TMP shows boxes for missing glyphs. | Use `TMP_Settings.defaultFontAsset` and its fallbacks; keep V1 mod strings ASCII; localize item names via the game. |
+| **Fonts/CJK** | TMP shows boxes for missing glyphs. | Use `TMP_Settings.defaultFontAsset` and its fallbacks; the mod's own strings are English/ASCII, and game names use the game's font. |
 | **Scaling/aspect** | Fixed pixel positions break on Steam Deck/ultrawide/4K. | `CanvasScaler` with the game's reference resolution, normalized anchors, configurable margins; test 16:10/21:9/4K. |
 | **Safe area** | Notches/rounded corners on some devices. | PC is safe; optionally add `NOAH.UI.UISafeAreaFitter` or use `Screen.safeArea`; keep margins generous. |
-| **Localization** | The game's keys do not include mod strings; hard-coded translations rot. | `ui_strings.json` keyed by `LocalizationManager.Instance.Language`; English fallback; no game-table injection in V1. |
+| **Localization** | The game's keys do not include mod strings; translated tables add unsupported maintenance. | V1 is English-only: one `ui_strings.json` `en` table; no game-table injection and no language switching. |
 | **Dialog behind the overlay** | Native `DialogBox` may be below a topmost custom canvas. | Hide the overlay on known blocking-window detection; restore after close. Serialize dialogs. |
 | **Cursor/pointer** | The game's cursor is a game UI element and can be below a large opaque custom panel. | Keep the chip/F1 panel small and translucent; no full-screen opaque overlay in V1. If a future panel is interactive, draw its own cursor or hide the game cursor while it is open. |
 | **Runtime `Image` invisible** | A runtime-created `Image` with no sprite rendered nothing in the POC; only TMP text was visible. | Give every runtime `Image` a real sprite (1×1 white `Texture2D`/`Sprite`) and optionally a game UI material; tint with `Image.color`. |
@@ -735,7 +736,7 @@ Still production work (not POC blockers):
    fall back when the bridge is unavailable; register the static result bridge with
    `ClassInjector`.
 5. Add `UI/ApUiStrings.cs` + `ui_strings.json` (embedded default + config override);
-   select by `LocalizationManager.Instance.Language`, English fallback.
+   always load the single `en` table (English-only V1).
 6. Add `UI/ApUiConfig.cs`: `Enabled`, `ShowStatusChip`, `ShowInRunChip`, `ShowLocationToasts`,
    `Hotkey`, `Scale`, `Anchor`, `ToastDurationItem`, `ToastDurationEvent`,
    `MaxQueuedEvents`, `Language`, `NativeToasts`.
@@ -775,6 +776,6 @@ Still production work (not POC blockers):
   "disconnect" choice; do not rely on a custom canvas for a decision.
 - **#6 (save isolation)** can show the AP namespace/save path in the F1 panel; no per-slot
   label in V1 (that needs a `WidgetArchive` patch).
-- **AP world**: keep item names stable. If localized UI is desired, publish display names or
-  stable item ids in `slot_data`; the mod should not guess localizations from arbitrary AP
+- **AP world**: keep item names stable. The mod UI is English-only; publish stable English
+  display names in `slot_data` if needed; the mod should not guess names from arbitrary AP
   names.

@@ -20,7 +20,7 @@ issues (#70–#90).
 | `Runtime/ApPaths.cs` | Plugin, `js/` and `BepInEx/config/BbEeArchipelagoMod/` locations. |
 | `Data/ApDataFiles.cs` | Embedded default + config override reader for data JSON. |
 | `Data/traps.json` | Embedded trap catalog (pool-1 debuffs); #78 owns the game effect. |
-| `Data/ui_strings.json` | Embedded UI strings (`en`, `chs`); #88 owns rendering. |
+| `Data/ui_strings.json` | Embedded UI strings (English `en` table only); #88 owns rendering. |
 | `js/foundation.js` | External namespace/version marker; proves the external-JS path. |
 
 `ApRuntimeHost` also exposes `ApRuntimeHost.Post(Action)` so socket workers can
@@ -93,7 +93,6 @@ ShowInRunChip = false
 Hotkey = F1
 Scale = 1
 Anchor = top-right
-Language =
 NativeToasts = true
 
 [Diagnostics]
@@ -117,7 +116,7 @@ file and a fallback to the embedded copy when the override cannot be read.
 The data catalog is intentionally not parsed in this issue. `traps.json` lists the 15
 pool-1 individual debuffs from discovery 13; the AP world owns trap item names and
 weights, the mod owns the game `buffId`s. `ui_strings.json` carries the message keys
-from discovery 14 with English and Chinese tables.
+from discovery 14 with the English (`en`) table only.
 
 ## 5. Hotkeys and guards
 

@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issue #70 runtime integration framework DONE (runtime validated: `js install env=0 … bridge=yes eval=6ms sinceStart=3205ms` before `SceneLogin`/save load; `[AP:Gate] save loaded isNew=False slot=1`; `saveLoaded=True`; `breed=True` in individual `SceneFight`, `False` in lobby/non-Breed; one env, no reinstall). Previous: #71 save isolation DONE (runtime validated: `Ap/test71` and `Ap/test71b` trees, per-seed `PlayerData`, foreign and newer-schema blocks, game-version last-known-good copy; vanilla saves untouched; connected-seed validation deferred to #72); next #72. Previous state: issue #69 plugin foundation DONE (runtime validated); epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/`; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum; shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid_
+_Last updated: 2026-11-26 — issue #70 runtime integration framework DONE (runtime validated: `js install env=0 … bridge=yes eval=6ms sinceStart=3205ms` before `SceneLogin`/save load; `[AP:Gate] save loaded isNew=False slot=1`; `saveLoaded=True`; `breed=True` in individual `SceneFight`, `False` in lobby/non-Breed; one env, no reinstall). Previous: #71 save isolation DONE (runtime validated: `Ap/test71` and `Ap/test71b` trees, per-seed `PlayerData`, foreign and newer-schema blocks, game-version last-known-good copy; vanilla saves untouched; connected-seed validation deferred to #72); next #72. Previous state: issue #69 plugin foundation DONE (runtime validated); epic #68 with 23 atomic issues #69–#91 (V1 C# runtime; AP world remains #66/#50–#65); save isolation adjusted to `Ap/<seed>/`; §5.2 sphere targets replaced with measured bands (sphere 1 = 3, goal p50 11/p90 16, all locations p95 26); #16 Co-op Breed exclusion VERIFIED at runtime (Team deferred to #48); #37 Universal Tracker support designed (YAML-less, world-side); #20 difficulty model done and POC validated; V1 `forced_max` is a soft maximum; shared 10-step Heat Regulator floor (Expert, Master after 5) for V1.1 reserves `6207001`; #38's zone-4 goal stays valid; mod UI is English-only (the `chs` table and `UI.Language` were removed 2026-11-26)_
 
 ## Now
 
@@ -51,6 +51,13 @@ _Last updated: 2026-11-26 — issue #70 runtime integration framework DONE (runt
   path, and a plugin reload. The injected bridge worked, so the 1 Hz fallback was not
   forced in the happy path.
 - Next: #72 (AP client facade), then #73+ watchers.
+
+### Correction — English-only mod UI (2026-11-26)
+
+Scope is English-only. `Data/ui_strings.json` now contains only the `en` table, the
+`UI.Language` config entry is removed, and issues #88/#89/#91 plus docs 14/69/71 were
+updated to match. Game-provided names still use the game's localization and may appear in
+Chinese on a `chs` client.
 
 ### Previously — issue [#71](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/71) — save isolation under `Ap/<seed>/`: DONE (runtime validated 2026-11-26).
 
