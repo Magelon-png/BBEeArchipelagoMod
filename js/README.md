@@ -18,7 +18,7 @@ Rules:
 | File | Purpose |
 |---|---|
 | `foundation.js` | Namespace/version marker that proves the external folder was packaged. |
-| `bbee_runtime.js` | Runtime integration (#70): `bbee.ap.*` namespace, feature-module registry, `TsDataSaveManager` lifecycle wrappers, JSON host, Breed run snapshot. |
+| `bbee_runtime.js` | Runtime integration (#70) + native UI bridge (#88): `bbee.ap.*` namespace, feature-module registry, `TsDataSaveManager` lifecycle wrappers, JSON host, Breed run snapshot, `ui.toast`/`ui.dialog`. |
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health

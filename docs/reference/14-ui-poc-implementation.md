@@ -629,28 +629,28 @@ Suggested file layout:
 | POC | Production |
 |---|---|
 | `UiPocHost` | `UI/ApUiHost.cs` (MonoBehaviour pump, scene/lifetime) |
-| canvas/config/log construction | `UI/ApOverlay.cs` + `UI/ApUiTheme.cs` |
-| `PocLogUi` | `UI/ApLogUi.cs` (received/sent/hints model + API) |
-| toast bridge | `UI/ApJsBridge.cs` (Eval<string>, dialogs, toasts) |
-| `PocConfig` | `ApConfig`/BepInEx config; server/slot only, no password |
-| demo strings | `ui_strings.json` + `ApUiStrings` |
-| hint candidates | AP `DataPackage`-driven candidates |
-| demo seed | remove; data comes from #22 |
+| canvas/config/log construction | `UI/ApUiOverlay.cs` + `UI/ApUiTheme.cs` |
+| `PocLogUi` | `UI/ApUiEvents.cs` (state/history; the V1 panel is read-only, no hint search) |
+| toast bridge | `UI/ApUiBridge.cs` + `js/bbee_runtime.js` (`ui.toast`/`ui.dialog`) |
+| `PocConfig` | `ApConfig`; the in-game editor is #89 |
+| demo strings | `Data/ui_strings.json` + `UI/ApUiStrings.cs` |
+| hint candidates | not V1; reachability is Universal Tracker (#37) |
+| demo seed | `UI/ApUiSelfTest.cs` (diagnostics-only, default off) |
+
+The #88 implementation reference is
+[`docs/reference/88-ui-and-messaging.md`](88-ui-and-messaging.md).
 
 ### 14.1 AP session integration
 
 - **Received**: subscribe to the #17 packet-level `ReceivedItems` stream; map
-  `ItemClassification` to `PocItemType` (Trap > Progression > Useful > Filler; Unknown fallback)
-  and call `ApLogUi.ReceivedItem(item, from, type)`. Show a toast for live items, but **not** for
-  the full replay or adoption. Batch bursts.
-- **Sent**: call `ApLogUi.SentItem(location, item, to, type)` when a check is sent (after the
-  server accepts it), not on every attempted check.
+  `ItemClassification` to the UI item type (Trap > Progression > Useful > Filler; Unknown fallback)
+  and publish an `ItemReceived` `ApEvent` (see #88's payload contract). The UI toasts live items
+  but **not** the full replay or adoption, and batches bursts.
+- **Sent**: publish a `LocationChecked` `ApEvent` when a check is sent (after the server accepts
+  it), not on every attempted check.
 - **Hints**:
-  - Populate candidates from the DataPackage (all item/location pairs that can be hinted).
-  - The Hints tab's text box filters locally, as the POC does.
-  - `HintRequested` should send the hint through the AP session (the exact API belongs to
-    #22/the AP client), then render the server hint state when it returns.
-  - Render `found`/`not found` from the server; the POC's local hint is a simulation.
+  - V1 does not implement a hint search; reachability is Universal Tracker (#37).
+  - A later interactive hint picker can use the game's `UniversalTextInput`/`InputGroup` model.
 - **Victory/DeathLink/traps**: use the native dialogs/toasts from the V1 surface; the POC log is
   for items/hints only.
 
