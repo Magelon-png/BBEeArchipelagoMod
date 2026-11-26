@@ -18,17 +18,27 @@
 | Option | Default | Notes |
 |---|---|---|
 | `accessibility` | `minimal` | V1 conservative default; `full` is recommended with `forced_max` |
-| `dlc_owned` | `[]` | player-declared PC DLC tags: Rachel, Hazama, Bullet, Naoto |
+| `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
-| `difficulty_model` | `native_heat` | or `forced_max` (#20) |
+| `difficulty_model` | `native_heat` | or `forced_max` (#20); see below |
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
-| `trap_percentage` | `53` | weights traps vs filler; never logic |
+| `trap_percentage` | `50` | weights traps vs filler; never logic |
 | `death_link` | `false` | standard AP mixin; never logic |
 
-`accessibility` is AP's standard common option with a V1 default of `minimal`: the
-`native_heat` Master/Expert proxies are conservative, so `full` is best-effort until
-the difficulty model is exact. Players who select `forced_max` should normally also
-select `full`.
+`accessibility` is AP's standard common option with a V1 default of `minimal`.
+`native_heat` approximates the game's Master/Expert unlocks with first-run and
+first-clear milestones, so `full` is best-effort until the exact heat state is
+available. Players who select `forced_max` should normally also select `full`.
+
+### Difficulty model
+
+- `native_heat`: Master is assumed to be unlocked after the first finished run, and
+  Expert after the first clear. In logic, zone 5 therefore needs `Post First Run` in
+  addition to `Zone 5 Access`, and zone 6 needs `Post Clear` in addition to
+  `Zone 6 Access`. The generator cannot read the exact heat level; this is the
+  documented approximation.
+- `forced_max`: Master and Expert are available from the start (the V1 soft maximum),
+  so zones 5 and 6 only need their `Zone 5/6 Access` items.
 
 ## Entitled actor set
 
@@ -58,9 +68,13 @@ sentinel:
   template still shows `random` and `current_key` behaves like a normal choice;
 - `generate_early` draws from the **entitled** set with `world.random`.
 
-An explicit actor outside the entitled set raises `OptionError`. The draw is
-deterministic for the same `(seed, slot)` and independent across slots; two slots may
-draw the same actor (the guarantee is independence, not uniqueness).
+Choosing a DLC actor explicitly without its `dlc_owned` entry stops generation with
+an error that names the missing pack; the world never substitutes another actor. The
+same guardrail applies to ICEY/The Prisoner when
+`include_collab_characters` is off. `random` never picks either kind of ineligible
+actor. The draw is deterministic for the same `(seed, slot)` and independent across
+slots; two slots may draw the same actor (the guarantee is independence, not
+uniqueness).
 
 ## Starting character is an event, never an item
 
@@ -88,8 +102,8 @@ drift rules are in [`63-slot-data.md`](63-slot-data.md).
 The committed template is
 [`tools/apworld/templates/bbee.yaml`](../../tools/apworld/templates/bbee.yaml). A test
 asserts it covers every option in `BBeeOptions.type_hints` and the intended defaults
-(`minimal` accessibility, `native_heat`, `random` starting character, 53% traps, both
-collab characters).
+(`minimal` accessibility, `native_heat`, `random` starting character, 50% traps, both
+collab characters). The `dlc_owned` comment lists the four valid pack names.
 
 ## Verification
 
@@ -97,7 +111,10 @@ collab characters).
 - 100 seeds per N never start an unowned DLC actor and always start an entitled actor.
 - The same `(seed, slot)` produces the same starting actor; two slots are reproducible
   per slot.
-- An explicit unowned actor and an (impossible) empty entitled set raise `OptionError`.
+- All four DLC actors without their `dlc_owned` tag raise `OptionError` naming the
+  pack; an owned DLC actor is accepted.
+- An explicit collab actor with `include_collab_characters: false` raises
+  `OptionError`; an (impossible) empty entitled set also raises.
 - The starting item is `code=None`, is absent from `itempool`, and `start_inventory`
   stays empty.
 - `slot_data` is JSON-serializable and matches the schema test.

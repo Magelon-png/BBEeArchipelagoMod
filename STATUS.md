@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED on branch `feat/apworld-50-54-61-63` (AP 0.6.8: 145 tests / 6,245 subtests and 1,200/1,200 generations pass). The production `worlds/bbee/` package has the 241/360 static catalog, options/entitled set/starting character, region graph and rules, dynamic-N item pool, all 360 locations, `slot_data` v1 with strict validation, and a versioned `bbee.apworld` build/verify/CI artifact. Measured bands reproduce discovery 38 §5.7 (full goal p50 11 / p90 16 / max 22; sphere 1 = 3 in every seed). Previous: #88 UI DONE; #70/#71/#69 DONE; #72 AP client implemented (runtime pending) on `dev`._
+_Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED on branch `feat/apworld-50-54-61-63` (AP 0.6.8: 147 tests / 6,251 subtests and 1,200/1,200 generations pass). The production `worlds/bbee/` package has the 241/360 static catalog, options/entitled set/starting character, region graph and rules, dynamic-N item pool, all 360 locations, `slot_data` v1 with strict validation, and a versioned `bbee.apworld` build/verify/CI artifact. Measured bands are within discovery 38 §5.7 (full goal p50 10 / p90 16 / max 21; sphere 1 = 3 in every seed). Previous: #88 UI DONE; #70/#71/#69 DONE; #72 AP client implemented (runtime pending) on `dev`._
 
 ## Now
 
@@ -21,9 +21,9 @@ _Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED
   3-distinct-clear completion rule. No `can_reach` in entrance rules; `58 + 6N`
   regions (victory is the completion rule, not the empty victory region in §3.2).
 - **#53** — dynamic-N pool `(N−1) characters + 5 zone access + entitled potential
-  lines + 10 mind copies + 42 crystals + traps/filler = 14N − 122 + E`; item count
-  equals the location count (360/330/300 at N=17/15/13). Mind/crystals are
-  `progression | useful`.
+  lines + 10 mind copies + 42 crystals + traps/filler = 14N − 122 + E`; default
+  traps/filler is **50/50** (58/58 at N=17); item count equals the location count
+  (360/330/300 at N=17/15/13). Mind/crystals are `progression | useful`.
 - **#54** — all 360 catalog locations assigned to exactly one region; excluded actors
   leave no location or region; `Post First Run` / `Post Clear` are address-`None`
   event locations.
@@ -37,10 +37,10 @@ _Last updated: 2026-11-26 — AP world issues #50–#54, #63 and #61 IMPLEMENTED
   `bbee.apworld` (top-level `bbee/`, `compatible_version: 7`, no assets/DLL/JS/CSV);
   `verify_apworld.py` loads it in a clean AP 0.6.8 world folder; CI workflow builds,
   tests, verifies and uploads the artifact.
-- Verification: `145 passed, 6,245 subtests`; `run_generation_tests.py --seeds 100`
+- Verification: `147 passed, 6,251 subtests`; `run_generation_tests.py --seeds 100`
   = 1,200/1,200, sphere 1 exactly 3, zero unreachable locations/progression under
-  `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 11/16/17/22 (`full`)
-  and 11/15/17/21 (`minimal`). References:
+  `full`, goal reachable under `minimal`; goal p50/p90/p95/max = 10/16/18/21 (`full`)
+  and 10/16/18/21 (`minimal`). References:
   [`docs/reference/50-apworld-skeleton.md`](docs/reference/50-apworld-skeleton.md),
   [`docs/reference/51-apworld-options.md`](docs/reference/51-apworld-options.md),
   [`docs/reference/52-apworld-regions.md`](docs/reference/52-apworld-regions.md),

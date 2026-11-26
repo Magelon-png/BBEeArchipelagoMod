@@ -16,7 +16,7 @@ def options_for(
     difficulty_model: str = "forced_max",
     accessibility: str = "full",
     starting_character: int | str = "random",
-    trap_percentage: int = 53,
+    trap_percentage: int = 50,
 ) -> dict[str, object]:
     return {
         "dlc_owned": dlc_owned,

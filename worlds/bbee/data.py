@@ -567,6 +567,9 @@ DLC_ACTOR_BY_TAG: dict[str, int] = {
 }
 DLC_TAGS: tuple[str, ...] = tuple(DLC_ACTOR_BY_TAG)
 DLC_ACTORS: frozenset[int] = frozenset(DLC_ACTOR_BY_TAG.values())
+DLC_TAG_BY_ACTOR: dict[int, str] = {
+    actor: tag for tag, actor in DLC_ACTOR_BY_TAG.items()
+}
 COLLAB_ACTORS: frozenset[int] = frozenset((103701, 103801))
 
 ZONE_ACCESS_ITEM_BY_ZONE: dict[int, ItemDef] = {

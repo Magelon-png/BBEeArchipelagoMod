@@ -32,19 +32,20 @@ the pool because the actor is owned.
 
 The formula follows from `locations = 15N + 105`:
 
-| N | Locations | Item pool | Traps + filler | Default traps/filler |
+| N | Locations | Item pool | Traps + filler | Default traps/filler (50/50) |
 |---:|---:|---:|---:|---:|
-| 17 | 360 | 360 | 116 | 61 / 55 |
-| 15 | 330 | 330 | 110 | 58 / 52 |
-| 13 | 300 | 300 | 102 | 54 / 48 |
+| 17 | 360 | 360 | 116 | 58 / 58 |
+| 15 | 330 | 330 | 110 | 55 / 55 |
+| 13 | 300 | 300 | 102 | 51 / 51 |
 
 Excluding an actor removes its 15 locations, its character item and its potential
 lines together. The trap/filler copies absorb the remainder, so the pool length is
 always the real location count. A negative remainder is an explicit `OptionError`.
 
-The V1 default `trap_percentage` is 53, which yields the 61/55 split at 116 slots.
-`trap_percentage=0` makes every remaining slot filler; `100` makes every slot a trap.
-Neither changes logic.
+The production default `trap_percentage` is **50**, which yields a 58/58 split at 116
+slots (and 55/55 at 110, 51/51 at 102). This supersedes the 53% draft in the discovery
+documents. `trap_percentage=0` makes every remaining slot filler; `100` makes every
+slot a trap. Neither changes logic.
 
 ## Splits and classifications
 

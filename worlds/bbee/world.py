@@ -87,9 +87,23 @@ class BbEeWorld(World):
         elif chosen in self.entitled_actors:
             self.starting_actor = chosen
         else:
+            dlc_tag = data.DLC_TAG_BY_ACTOR.get(chosen)
+            if dlc_tag is not None:
+                raise OptionError(
+                    f"starting_character {dlc_tag} ({chosen}) requires "
+                    f"'{dlc_tag}' in dlc_owned; add it or choose another actor. "
+                    f"Entitled actors: {sorted(self.entitled_actors)}"
+                )
+            if chosen in data.COLLAB_ACTORS:
+                raise OptionError(
+                    f"starting_character {data.ACTOR_NAMES[chosen]} ({chosen}) "
+                    "requires include_collab_characters: true; enable it or "
+                    "choose another actor. "
+                    f"Entitled actors: {sorted(self.entitled_actors)}"
+                )
             raise OptionError(
-                f"starting_character {chosen} is not in the entitled actor set "
-                f"{sorted(self.entitled_actors)}"
+                f"starting_character {chosen} is not a known entitled actor. "
+                f"Entitled actors: {sorted(self.entitled_actors)}"
             )
 
         self.placed_characters = [

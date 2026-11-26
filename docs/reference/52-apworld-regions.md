@@ -49,8 +49,11 @@ The topology is otherwise the §3.3 graph.
 | `Menu -> Tactics` | `Post Clear` |
 
 `can_use_master` is `forced_max or Post First Run`; `can_use_expert` is
-`forced_max or Post Clear`. The zone-access chain is chained, not just checked at the
-zone: receiving `Zone 4 Access` without `Zone 2/3` does not bypass the missing zone.
+`forced_max or Post Clear`. In plain terms, `native_heat` assumes Master opens after
+the first finished run and Expert after the first clear; `forced_max` makes both
+available from the start. The zone-access chain is chained, not just checked at
+the zone: receiving `Zone 4 Access` without `Zone 2/3` does not bypass the missing
+zone.
 
 ## Completion
 
@@ -74,7 +77,7 @@ completion rule, where it is evaluated after a sweep and cannot gate an entrance
 
 ## Verification
 
-Rule unit tests cover the character gate, every zone edge, both difficulty proxies,
+Rule unit tests cover the character gate, every zone edge, both difficulty rules,
 mind bands, crystals, tactics, shared bosses and victory. The independence test removes
 every trap/filler item from `get_all_state()` and asserts the reachable set is
 unchanged, so no rule references trap/filler items.
@@ -85,8 +88,8 @@ The acceptance matrix (`tools/apworld/run_generation_tests.py --seeds 100`) ran
 - sphere 1 is exactly **3 checks** in every seed;
 - `full`: **0** unreachable locations and **0** unreachable progression items;
 - `minimal`: the goal is reachable in every seed;
-- measured goal spheres: full p50/p90/p95/max = **11 / 16 / 17 / 22**, minimal
-  **11 / 15 / 17 / 21**, matching discovery 38 §5.7.
+- measured goal spheres: full p50/p90/p95/max = **10 / 16 / 18 / 21**, minimal
+  **10 / 16 / 18 / 21**, within the discovery 38 §5.7 bands.
 
 The old §5.2 bands (goal by sphere 8, all locations by 15) are superseded; the script
 reports them and fails only on graph regressions.

@@ -55,7 +55,7 @@ Example (abridged):
     "difficulty_model": "forced_max",
     "include_collab_characters": true,
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
-    "trap_percentage": 53
+    "trap_percentage": 50
   },
   "item_ids": {
     "6200001": "bbee_item_character_100101",
