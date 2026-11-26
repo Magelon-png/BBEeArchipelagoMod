@@ -69,6 +69,23 @@ Any single character can clear Normal (zones 1–4), so the goal is equivalent t
 3 characters + `Zone 2/3/4 Access`. It never needs a boss, mind level, crystal, tactic,
 potential line, `Zone 5/6` or Extreme.
 
+## Reading the spoiler: "Unreachable Progression Items"
+
+Under `accessibility: minimal` (the world's default), Archipelago only guarantees that
+the **goal** is reachable. Its spoiler can therefore contain an "Unreachable
+Progression Items" section. This is expected AP behavior, not a broken seed: optional
+advancement items (extra characters, mind crystals, Progressive Mind Upgrades,
+`Zone 5/6 Access`) may be placed in locations outside the goal path.
+
+A minimal seed is valid when the playthrough contains the goal items — at least three
+characters plus `Zone 2/3/4 Access` — and the completion rule is reachable. The
+unreachable list may contain extra characters and optional content; it must not
+contain the `Zone 2/3/4 Access` items needed for the 3-clear goal.
+
+For a completionist seed, use `accessibility: full` (preferably with
+`difficulty_model: forced_max`). The 100-seed matrix has zero unreachable locations and
+zero unreachable progression items under `full`.
+
 ## Why no `can_reach` in entrance rules
 
 Discovery 44 proved that `state.can_reach(...)` inside an entrance rule without AP
