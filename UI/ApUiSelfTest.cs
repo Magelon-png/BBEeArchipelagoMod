@@ -35,7 +35,9 @@ public static class ApUiSelfTest
             () => !ApUiBlocking.Blocking
                   && !ApUiBlocking.Transitioning
                   && !ApUiHost.HasOpenDialog
-                  && !ApUiHost.IsSettingsOpen);
+                  && !ApUiHost.IsSettingsOpen
+                  && !ApUiHost.IsLogOpen
+                  && !ApUiHost.IsChatOpen);
         ApLog.Warn("UI", $"UI self-test enabled on {key}; synthetic events only.");
     }
 
@@ -43,7 +45,7 @@ public static class ApUiSelfTest
 
     private static void Cycle()
     {
-        _step = _step % 12 + 1;
+        _step = _step % 14 + 1;
         ApLog.Info("UI", $"self-test step {_step}");
 
         switch (_step)
@@ -118,9 +120,69 @@ public static class ApUiSelfTest
                 Publish(ApEventType.Disconnected, "self-test", "selftest disconnect",
                     new { state = "Backoff", reason = "selftest", seconds = 4 });
                 break;
-            default:
+            case 12:
                 Publish(ApEventType.Adopted, "self-test", "selftest adopted",
                     new { locations = 10, effects = 5 });
+                break;
+            case 13:
+                Publish(ApEventType.PrintJson, "self-test", "selftest chat",
+                    new
+                    {
+                        kind = "Chat",
+                        kindRaw = "Chat",
+                        text = "SelfTest: hello from the server",
+                        message = "hello from the server",
+                        sender = "SelfTest",
+                        senderSlot = 99,
+                        item = string.Empty,
+                        itemId = -1,
+                        location = string.Empty,
+                        locationId = -1,
+                        found = (bool?)null,
+                        spans = new[]
+                        {
+                            new { text = "SelfTest", color = "Yellow", bold = false, underline = false, background = false },
+                            new { text = ": hello from the server", color = "Default", bold = false, underline = false, background = false }
+                        }
+                    });
+                break;
+            default:
+                Publish(ApEventType.HintsChanged, "self-test", "selftest hints",
+                    new
+                    {
+                        count = 2,
+                        hints = new object[]
+                        {
+                            new
+                            {
+                                item = "Selftest Progression",
+                                itemId = 6200001L,
+                                location = "Selftest Location",
+                                locationId = 6300001L,
+                                receivingPlayer = "SelfTest",
+                                receivingSlot = 99,
+                                findingPlayer = "SelfTest",
+                                findingSlot = 99,
+                                status = "Priority",
+                                found = false,
+                                classification = "progression"
+                            },
+                            new
+                            {
+                                item = "Selftest Filler",
+                                itemId = 6200002L,
+                                location = "Selftest Location 2",
+                                locationId = 6300002L,
+                                receivingPlayer = "SelfTest",
+                                receivingSlot = 99,
+                                findingPlayer = "SelfTest",
+                                findingSlot = 99,
+                                status = "Unspecified",
+                                found = true,
+                                classification = "filler"
+                            }
+                        }
+                    });
                 break;
         }
     }
