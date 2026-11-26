@@ -1,4 +1,4 @@
-// @version 2
+// @version 3
 // bbee_runtime.js — Archipelago runtime for BlazBlue Entropy Effect.
 //
 // Installed once per Puerts environment by Runtime/ApJsBridge.cs. This file owns:
@@ -17,7 +17,7 @@
 
 "use strict";
 
-var RUNTIME_VERSION = "2";
+var RUNTIME_VERSION = "3";
 var SCHEMA_VERSION = "1";
 var MAX_OUTBOX = 256;
 var MAX_ERRORS = 25;
@@ -351,6 +351,100 @@ function uiDialog(args) {
 
         recordError("ui.dialog", error);
         return { ok: false, reason: "dialog-failed", error: errorText(error) };
+    }
+}
+
+// ---------------------------------------------------------------------------
+// In-process game reset (#89/#72). After login the AP client applies the
+// server seed and needs the next login to read the new Ap/<seed>/ tree. The
+// game already has a supported full reset used by Boss Rush: reset bindings, reload the
+// account-scoped caches, invalidate the cached active slot, then
+// TsGameGlobal.ForceReloadGame() -> SceneLogin + Login.StartGame().
+// ---------------------------------------------------------------------------
+
+// The title-first login only needs the account caches re-read from the new
+// namespace. ForceReloadGame() is the Boss Rush full reset and can leave the
+// title/update-log/start flow waiting; do not use it before the save is loaded.
+function gameReloadCaches() {
+    try {
+        var TsConfigDataManager = unwrapDefault(tryRequire("Manager/TsConfigDataManager"));
+        var ArchiveEnv = unwrapDefault(tryRequire("Archive/ArchiveEnv"));
+
+        if (!TsConfigDataManager || !TsConfigDataManager.Instance
+            || typeof TsConfigDataManager.Instance.ReloadAccountScopedCaches !== "function") {
+            throw new Error("no-cache-reload-api");
+        }
+
+        TsConfigDataManager.Instance.ReloadAccountScopedCaches();
+
+        // ActiveSlot is a JS-side cache backed by PlayerData; the cache points at
+        // the old namespace until it is cleared.
+        if (ArchiveEnv && typeof ArchiveEnv.InvalidateActiveSlotCache === "function") {
+            ArchiveEnv.InvalidateActiveSlotCache();
+        }
+
+        return { ok: true, caches: true };
+    } catch (error) {
+        recordError("game.reloadCaches", error);
+        throw error;
+    }
+}
+
+function gameReload() {
+    try {
+        var TsGameGlobal = unwrapDefault(tryRequire("Manager/TsGameGlobal"));
+        var TsConfigDataManager = unwrapDefault(tryRequire("Manager/TsConfigDataManager"));
+        var ArchiveEnv = unwrapDefault(tryRequire("Archive/ArchiveEnv"));
+        var DataBinding = tryRequire("DataBinding");
+        var TsDataSaveManager = unwrapDefault(tryRequire("Manager/TsDataSaveManager"));
+
+        if (!TsGameGlobal || !TsGameGlobal.Instance
+            || typeof TsGameGlobal.Instance.ForceReloadGame !== "function") {
+            throw new Error("no-reload-api");
+        }
+
+        if (TsDataSaveManager && TsDataSaveManager.loaded) {
+            throw new Error("save-loaded");
+        }
+
+        if (DataBinding && typeof DataBinding.ResetDataBinding === "function") {
+            DataBinding.ResetDataBinding();
+        }
+
+        if (TsConfigDataManager && TsConfigDataManager.Instance
+            && typeof TsConfigDataManager.Instance.ReloadAccountScopedCaches === "function") {
+            TsConfigDataManager.Instance.ReloadAccountScopedCaches();
+        }
+
+        // ActiveSlot is a JS-side cache backed by PlayerData; the cache points at
+        // the old namespace until it is cleared.
+        if (ArchiveEnv && typeof ArchiveEnv.InvalidateActiveSlotCache === "function") {
+            ArchiveEnv.InvalidateActiveSlotCache();
+        }
+
+        var promise = TsGameGlobal.Instance.ForceReloadGame();
+        if (promise && typeof promise.catch === "function") {
+            promise.catch(function (error) {
+                recordError("game.reload", error);
+
+                // The scene load has already started; C# must surface the restart
+                // fallback instead of pretending the namespace switch is live.
+                try {
+                    var target = resolveUiBridge();
+                    if (target && typeof target.GameReloadFailed === "function") {
+                        target.GameReloadFailed(errorText(error));
+                    } else if (target && typeof target.SettingsReloadFailed === "function") {
+                        target.SettingsReloadFailed(errorText(error));
+                    }
+                } catch (ignored) {
+                }
+            });
+        }
+
+        return { ok: true, started: true };
+    } catch (error) {
+        recordError("game.reload", error);
+        throw error;
     }
 }
 
@@ -692,6 +786,13 @@ function handle(requestJson) {
                 break;
             case "ui.dialog":
                 result = uiDialog(request.args || {});
+                break;
+            case "game.reloadCaches":
+                result = gameReloadCaches();
+                break;
+            case "game.reload":
+            case "settings.reload":
+                result = gameReload();
                 break;
             case "modules.list":
                 result = runtime.moduleOrder.slice(0);

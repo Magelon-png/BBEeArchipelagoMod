@@ -4,7 +4,8 @@ Implementation reference for the production transport layer around
 `Archipelago.MultiClient.Net` 6.7.1. It owns the socket lifecycle, the login handshake,
 the ordered item/check intake and the reconnect policy, and publishes state to the #70
 event bus. Item application, `slot_data` semantics, DLC checks, traps/DeathLink effects,
-victory and the settings UI remain #74/#73/#21/#85/#83/#89/#90.
+victory and adoption remain #74/#73/#21/#85/#83/#90. The #89 login screen supplies the
+session credentials and the server seed/DeathLink integration described below.
 
 ## 1. Source layout
 
@@ -29,7 +30,7 @@ the namespace in consuming files.
 ## 2. State machine
 
 ```
-Disabled ──enable──> Idle ──namespace Ready/Foreign + AutoConnect──> Connecting
+Disabled ──slot set──> Idle ──namespace Ready/Foreign──> Connecting
    ^                  ^                                                │
    │                  │                                                ├─ login ok -> Connected
    │                  └──── terminal error <──────────────────────────┤
@@ -38,15 +39,16 @@ Disabled ──enable──> Idle ──namespace Ready/Foreign + AutoConnect─
    └──────────────────── stop/disable <──────────────────────────── Backoff ──> Connecting
 ```
 
-* `Disabled`: AP mode is off at boot.
-* `Idle`: configuration is usable but `ApSaveIsolation` is still `Pending`, `AutoConnect`
-  is off, or the player disconnected manually.
+* `Disabled`: no slot is configured, so AP is inactive at boot.
+* `Idle`: configuration is usable but `ApSaveIsolation` is still `Pending`, the server
+  seed has not been applied, or the player disconnected manually. Auto-connect is on.
 * `Connecting`: one worker attempt under `Client/ConnectTimeoutSeconds` (10 s default).
 * `Connected`: session alive, sender running.
 * `Backoff`: transient failure; retry sequence `1, 2, 4, 8, 15, 30 s` (±20 % jitter),
   bounded by `Client/ReconnectInitialSeconds`/`ReconnectMaxSeconds`, reset on success.
 * `Blocked`: terminal config/auth/game/version/identity error; no retry until
-  `IApClient.Reconnect()` (the #89 settings screen will call it after a restart/write).
+  `IApClient.Reconnect()`. The #89 login screen restarts the client after a credential
+  change, and the server-seed switch restarts it before the in-process game reload.
 
 Every attempt increments a generation. Socket callbacks and worker results carry their
 generation; stale results are ignored, and a late successful login is closed instead of
@@ -77,8 +79,8 @@ TryConnectAndLogin(
     name: config.SlotName,
     itemsHandlingFlags: ItemsHandlingFlags.AllItems, // 7
     version: new Version(0, 6, 8),
-    tags: config.DeathLink ? ["DeathLink"] : [],
-    password: ...,
+    tags: ["DeathLink"],          // always subscribed; slot_data.death_link gates use
+    password: ApSecrets.Password, // session-only, never persisted
     requestSlotData: true);
 ```
 
@@ -97,10 +99,13 @@ classification (`progression`/`useful`/`trap`/`filler`).
 
 Before the session is installed, the client checks:
 
-1. `ApSaveIsolation.ValidateConnectedSeed(RoomState.Seed)` (configured seed, namespace
-   `Ready`/`Foreign`).
-2. `ap-session.json` `game`, `slotName`, `team`, `slot` against the login result. A
-   mismatch blocks with a distinct message; the save tree is not touched.
+1. `ApSaveIsolation.TryApplyConnectedSeed(RoomState.Seed)`. The server is the seed
+   authority: the first login usually moves `Ap/_pending/` to `Ap/<serverSeed>/`. A
+   changed namespace is not installed as a session: the client closes it, caches the
+   seed, posts a client restart and requests `game.reload`.
+2. Otherwise, `ap-session.json` `game`, `slotName`, `team`, `slot` is checked against
+   the login result. A mismatch blocks with a distinct message; the save tree is not
+   touched.
 3. On success, `ApSaveIsolation.RecordSessionIdentity` writes the top-level identity and,
    when a game save slot is known, the `slots[<save slot>]` entry.
 
@@ -140,9 +145,10 @@ terminal failures publish `Disconnected` with `state=Blocked` and `fatal=true`, 
   duplicate packets; the sent set is cleared on connect/backoff.
 * `SendGoalAchieved`, `SendClientStatus`, `CreateHints` and `Say` build raw packets and
   go through the bounded sender.
-* `SendDeathLink` builds a raw `BouncePacket` (`DeathLink` tag) and returns `false` while
-  disconnected; it is never queued across a disconnect. Incoming `BouncePacket`s with the
-  tag publish a `DeathLink` event for #85.
+* The client always subscribes to the `DeathLink` tag, but `SendDeathLink` and incoming
+  bounces only act when `slot_data.death_link` is true; otherwise they are ignored. The
+  world publishes `death_link` top-level and in `options`. Sends are never queued across
+  a disconnect.
 * Incoming `PrintJson` publishes a `PrintJson` event (the UI ignores it for now).
 
 ## 8. Diagnostics
@@ -152,7 +158,8 @@ items=... checks=... pendingChecks=... inbox=... dropped=... error=...`.
 Per-packet logs use `Diagnostics/VerbosePacketLog`; item-stream logs use
 `Diagnostics/LogItemStream`.
 
-`Diagnostics/ClientSelfTest` (default off), `ClientSelfTestKey` (default F9) and
+`Diagnostics/ClientSelfTest` (default off), `ClientSelfTestKey` (default F12; F9 is the
+login hotkey since #89) and
 `ClientSelfTestLocationId` (default `6300001`) add a diagnostics-only hotkey that queues
 one location check and increments the id on each press. `ClientSelfTestTimeoutKey`
 (default F8) sends a large `SayPacket` through the bounded sender so a frozen/closed
@@ -179,14 +186,13 @@ requires: { version: 0.6.8 }
 ChecksFinder: { progression_balancing: 50, accessibility: full }
 ```
 
-Generate and host it on `127.0.0.1:38281`, then set the mod config (restart after editing
-`Seed`, because it selects the save namespace):
+Generate and host it on `127.0.0.1:38281`, then use the in-game login (`F9` on the
+title, or the first-run auto-open) to enter the server, optional password and slot:
 
 ```ini
 [General]
-EnableArchipelago = true
-Seed = <the seed_name reported by the server>   ; selects Ap/<seed>/, restart required
-AutoConnect = true
+Seed =                 ; hidden server-seed cache, written after login
+PasswordRequired = false
 
 [Client]
 Host = 127.0.0.1
@@ -200,18 +206,12 @@ VerbosePacketLog = true
 LogItemStream = true
 ```
 
-Important: `General/Seed` must match the server's `seed_name`, which is what
-`RoomState.Seed` / `Connected` reports. It is **not** necessarily the
-`ArchipelagoGenerate --seed` argument. In the first runtime test the generator was
-run with `--seed 424242` (the spoiler says `Seed: 424242`), but the room reported
-`36489069557933308751`; configuring `424242` produced:
-
-```text
-BLOCKED: connected seed '36489069557933308751' does not match the configured seed '424242'
-```
-
-Use the value the server reports (the AP room/seed name), then restart the game
-because the seed is also the `Ap/<seed>/` folder and is read at boot.
+The seed is **not** a user setting. The client reads `RoomState.Seed` (the room/seed
+name, not the `ArchipelagoGenerate --seed` argument), caches it and moves the save
+namespace from `Ap/_pending/` to `Ap/<serverSeed>/`; the game reloads
+(`game.reload`). The password is session-only (`Config/ApSecrets.cs`); the
+`PasswordRequired` flag only reminds the login screen to reopen when it is missing.
+DeathLink is enabled from `slot_data.death_link`, not a local config field.
 
 Expected log lines:
 

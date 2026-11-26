@@ -32,17 +32,18 @@ the mod only rewrites the account-relative key.
 
 | Moment | What happens |
 |---|---|
-| `Plugin.Load` | `ApConfig` is read; `ApMode.Initialize` snapshots `EnableArchipelago` + `Seed`. |
-| `Plugin.Load` | `ApSaveIsolation.Initialize` validates the seed and calls `ApSavePaths.Configure`. An invalid/empty seed leaves the prefix empty and enters `Blocked`. |
+| `Plugin.Load` | `ApConfig` is read; `ApMode.Initialize` activates AP when `Client/SlotName` is set. The seed is a hidden cache: a valid value selects `Ap/<seed>/`; an empty/invalid value selects `Ap/_pending/` until #72 learns the server seed. |
+| `Plugin.Load` | `ApSaveIsolation.Initialize` validates the active seed and calls `ApSavePaths.Configure`. No slot leaves the prefix empty (vanilla). |
 | `Plugin.Load` | `Hooks.SavePaths.Install` installs the two Harmony prefixes. A failure with a valid seed is a blocking error. |
 | `TsConfigDataManager.Start` | The game resolves `PlayerData` and `Save/CloudData` through the patched statics; both land in `Ap/<seed>/`. |
 | `ApRuntimeHost.Update` | `ApSaveIsolation.Tick` polls (4 Hz) until `GameGlobal.IsReady`. |
 | First ready tick | Resolves the account root via `AssetManagerBase.TryGetAccountWritablePath("")`, creates `Save`, `Backup` and `ColdBackup`, then reads/creates the sidecar. |
-| Login | #72 calls `ApSaveIsolation.ValidateConnectedSeed(Connected.seed)` before any item/check. |
+| Login | #72 calls `ApSaveIsolation.TryApplyConnectedSeed(Connected.seed, out changed, ...)`, persists the cache with `ApConfig.SetCachedSeed`, restarts the client and calls `ApUiHost.RequestGameReload` when the namespace moved. |
 
-The namespace is decided before the game can touch `PlayerData`/save paths, so a seed
-change requires a restart. `ApMode.IsSeedChanged(liveSeed)` is provided for the #89
-"restart required" warning.
+The boot namespace is decided before the game can touch `PlayerData`/save paths. #89
+changed the pre-login behavior: `Ap/_pending/` stages the account files until the
+server seed is known, and the in-process reset (`game.reload`) moves the process to
+`Ap/<serverSeed>/` without a restart.
 
 ## 3. Source layout
 
@@ -53,7 +54,7 @@ change requires a restart. `ApMode.IsSeedChanged(liveSeed)` is provided for the 
 | `Saves/ApSaveIsolation.cs` | Namespace lifecycle, bootstrap, foreign/adoption state, game-version backup, connected-seed validation. |
 | `Hooks/SavePaths.cs` | Harmony prefixes on `NOAH.Asset.AssetManagerBase.TryGetAccountWritablePath` and `TryMakeAccountWritablePath`. |
 | `Runtime/ApDiagnostics.cs` | F1/startup summary now includes `save=`, `apDir=` and `saveBlock=`. |
-| `Config/ApMode.cs` | Boot snapshot (from #69) plus `IsSeedChanged`. |
+| `Config/ApMode.cs` | Slot-based active state, cached/pending seed and runtime seed updates. |
 
 The namespace class is `Saves/ApSavePaths` rather than the issue's `ApPaths` because
 `Runtime/ApPaths` already owns the plugin/config folders (from #69). `Data/ui_strings.json`
@@ -103,7 +104,10 @@ Gates for later issues:
 
 * `ApSaveIsolation.IsSafeForApState` — only `Ready` allows ledger/applier mutations.
 * `RequiresAdoption` — true in `Foreign`.
-* `ValidateConnectedSeed(...)` — compares `Connected.seed` with the configured seed.
+* `TryApplyConnectedSeed(...)` — applies the server seed: switches/bootstraps the
+  namespace and updates `ApMode`; the caller persists the cache and requests the reset.
+* `TrySwitchNamespace(...)` — live enable/disable or seed switch used by the login
+  screen and the AP client.
 * `AcceptForeignNamespace()` — adoption consent: creates the sidecar, `Foreign → Ready`.
 * `RecordSession(slotKey, slotName, team)` — updates `ap-session.json` after login.
 * `BlockingMessage` — fixed English fallback; #88 should prefer
@@ -179,8 +183,8 @@ Runtime launch matrix (each mode/seed change is a separate launch), run on
 | 2 | AP on, seed `test71`: AP slots only; `Save/1` + `PlayerData` written under `Ap/test71` | **Verified.** `namespace ready ... (seed 'test71', sidecar created)`; `Ap/test71/Save/1`, `Backup/1`, `Save/Backup/1`, `PlayerData` and `ap-session.json` exist. |
 | 3 | Relaunch reloads the same tree | **Verified.** The following `test71` launch found `Ap/test71/Save/1` and reported `save=Foreign` only because the sidecar had been deleted for test 8. |
 | 4 | Two seeds side by side | **Verified.** `Ap/test71`, `Ap/test71b` and `Ap/test` each have their own `Save/`, `PlayerData` and sidecar. |
-| 5 | Missing seed | **Verified.** `BLOCKED: configured seed is unusable (missing)`, `save=Blocked apDir=<unset>`, no `Ap/` rewrite. |
-| 6 | Connected seed mismatch | Pending #72; `ValidateConnectedSeed` is the gate. |
+| 5 | Missing seed | #71 behavior: `BLOCKED: configured seed is unusable (missing)`. **Superseded by #89:** a configured slot with no cached seed now uses `Ap/_pending/`. |
+| 6 | Connected seed mismatch | #89 switches to `Ap/<serverSeed>/`, caches it and requests `game.reload`; #72 owns the login call. |
 | 7 | Corrupt slot repair | Not exercised; the hook does not interfere with the game's `ValidateArchive`. |
 | 8 | Foreign tree: slot files, no sidecar | **Verified.** `FOREIGN: ... contains save slots but no ap-session.json`, `save=Foreign`. |
 | 9 | Game version change with existing saves | **Verified.** `last-known-good copy before version change 0.0.0 -> 1.1.2.147452.0`, `LastKnownGood/20261126T082400Z/Save/1` + `PlayerData` + old sidecar. |

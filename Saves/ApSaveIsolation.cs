@@ -40,6 +40,7 @@ public static class ApSaveIsolation
     private static bool _initialized;
     private static bool _bootstrapped;
     private static long _lastBootstrapAttempt;
+    private const int FallbackColdBackupSlots = 10;
 
     public static ApSaveState State { get; private set; } = ApSaveState.Disabled;
 
@@ -132,40 +133,146 @@ public static class ApSaveIsolation
     }
 
     /// <summary>
-    /// Validates the seed reported by the AP server before any item or check is
-    /// applied. A mismatch is a connection-level block; the namespace itself is fine.
+    /// Applies the seed reported by the AP server (#72). The server is the seed
+    /// authority: the first login usually moves the process from
+    /// <c>Ap/_pending/</c> to <c>Ap/&lt;serverSeed&gt;/</c>. When
+    /// <paramref name="namespaceChanged"/> is true, the caller must persist the seed
+    /// with <c>ApConfig.SetCachedSeed</c> and call <c>ApUiHost.RequestGameReload</c>.
     /// </summary>
-    public static bool ValidateConnectedSeed(string? connectedSeed, out string reason)
+    public static bool TryApplyConnectedSeed(
+        string? connectedSeed,
+        out bool namespaceChanged,
+        out string reason)
     {
+        namespaceChanged = false;
+
         if (!ApMode.Enabled)
         {
-            reason = "AP mode is disabled";
+            reason = "no slot is configured; Archipelago is inactive";
             return false;
         }
 
-        if (!ApMode.IsArmed)
+        if (GameGate.IsSaveLoaded)
         {
-            reason = $"the configured seed is unusable ({ApMode.InvalidReason})";
-            return false;
-        }
-
-        if (State != ApSaveState.Ready && State != ApSaveState.Foreign)
-        {
-            reason = $"the save namespace is {State} ({BlockReason})";
+            reason = "a save is already loaded; the server seed can only be applied before play";
             return false;
         }
 
         var normalized = (connectedSeed ?? string.Empty).Trim();
-        if (!string.Equals(normalized, ApMode.Seed, StringComparison.Ordinal))
+        if (string.Equals(normalized, ApMode.PendingSeed, StringComparison.Ordinal))
         {
-            reason =
-                $"connected seed '{normalized}' does not match the configured seed '{ApMode.Seed}'";
-            ApLog.Error("Save", $"BLOCKED: {reason}. No item or check will be applied.");
+            reason = "the staging seed is reserved";
             return false;
         }
 
-        reason = string.Empty;
+        if (!ApMode.IsValidSeed(normalized, out var invalid))
+        {
+            reason = $"the connected seed is unusable ({invalid})";
+            ApLog.Error("Save", $"connected seed refused: {reason}.");
+            return false;
+        }
+
+        if (string.Equals(normalized, ApMode.Seed, StringComparison.Ordinal)
+            && (State == ApSaveState.Ready || State == ApSaveState.Foreign))
+        {
+            reason = string.Empty;
+            return true;
+        }
+
+        if (!TrySwitchNamespace(true, normalized, out reason))
+            return false;
+
+        if (!ApMode.TryApplyRuntimeSettings(true, normalized, out reason))
+        {
+            ApLog.Error("Save", $"connected seed '{normalized}' could not be applied: {reason}.");
+            return false;
+        }
+
+        namespaceChanged = true;
+        ApLog.Info(
+            "Save",
+            $"server seed '{normalized}' applied; the game must be reloaded before play.");
         return true;
+    }
+
+    /// <summary>
+    /// Switches the active namespace after the login screen or the AP client changed
+    /// the seed/enable state. The caller must be on the Unity main thread and must
+    /// reload the game afterwards if a save is already loaded.
+    /// </summary>
+    public static bool TrySwitchNamespace(bool enabled, string? seed, out string reason)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            reason = "the namespace can only be switched on the Unity main thread";
+            ApLog.Error("Save", $"namespace switch refused: {reason}.");
+            return false;
+        }
+
+        lock (Sync)
+        {
+            var snapshot = Capture();
+
+            if (!enabled)
+            {
+                ApSavePaths.Disable();
+                _initialized = true;
+                _bootstrapped = true;
+                State = ApSaveState.Disabled;
+                BlockReason = string.Empty;
+                ApRoot = string.Empty;
+                reason = string.Empty;
+                ApLog.Info("Save", "namespace disabled at runtime; the next game reset uses vanilla paths.");
+                return true;
+            }
+
+            if (!ApSavePaths.Reconfigure(seed, out reason))
+            {
+                Restore(snapshot);
+                return false;
+            }
+
+            _initialized = true;
+            _bootstrapped = false;
+            State = ApSaveState.Pending;
+            BlockReason = string.Empty;
+            ApRoot = string.Empty;
+
+            try
+            {
+                TryBootstrap();
+            }
+            catch (Exception exception)
+            {
+                Block($"runtime namespace switch failed: {exception.GetType().Name}: {exception.Message}");
+            }
+
+            if (State is ApSaveState.Ready or ApSaveState.Foreign)
+            {
+                reason = string.Empty;
+                return true;
+            }
+
+            if (State == ApSaveState.Pending)
+            {
+                // The first-run login can be saved before GameGlobal.IsReady. The
+                // prefix is already live; Tick() bootstraps the sidecar as soon as the
+                // account root/game is ready, still before the first save load.
+                reason = string.Empty;
+                ApLog.Info(
+                    "Save",
+                    $"namespace '{ApSavePaths.Seed}' armed; bootstrap deferred until GameGlobal.IsReady.");
+                return true;
+            }
+
+            reason = State == ApSaveState.Blocked
+                ? BlockReason
+                : "the account root is not ready yet; the game cannot switch namespaces";
+
+            ApLog.Warn("Save", $"namespace switch to '{seed}' failed ({State}): {reason}; restoring the previous namespace.");
+            Restore(snapshot);
+            return false;
+        }
     }
 
     /// <summary>
@@ -182,7 +289,7 @@ public static class ApSaveIsolation
             return false;
         }
 
-        var load = ApSessionSidecar.Load(ApRoot, ApMode.Seed);
+        var load = ApSessionSidecar.Load(ApRoot, ApSavePaths.Seed);
         if (load.Status != ApSidecarStatus.Ok || load.File == null)
         {
             ApLog.Warn("Save", $"session not recorded: sidecar is {load.Status} ({load.Detail}).");
@@ -221,7 +328,7 @@ public static class ApSaveIsolation
             return false;
         }
 
-        var load = ApSessionSidecar.Load(ApRoot, ApMode.Seed);
+        var load = ApSessionSidecar.Load(ApRoot, ApSavePaths.Seed);
         if (load.Status != ApSidecarStatus.Ok || load.File == null)
         {
             ApLog.Warn(
@@ -273,7 +380,7 @@ public static class ApSaveIsolation
             return false;
         }
 
-        var created = ApSessionSidecar.Create(ApMode.Seed, GameVersion);
+        var created = ApSessionSidecar.Create(ApSavePaths.Seed, GameVersion);
         if (!ApSessionSidecar.Write(ApRoot, created))
         {
             Block($"cannot write {ApSessionSidecar.FileName} while adopting {ApRoot}.");
@@ -281,7 +388,7 @@ public static class ApSaveIsolation
         }
 
         State = ApSaveState.Ready;
-        ApLog.Info("Save", $"namespace adopted: {ApRoot} (seed '{ApMode.Seed}').");
+        ApLog.Info("Save", $"namespace adopted: {ApRoot} (seed '{ApSavePaths.Seed}').");
         return true;
     }
 
@@ -320,9 +427,7 @@ public static class ApSaveIsolation
 
         try
         {
-            Directory.CreateDirectory(Path.Combine(apRoot, "Save"));
-            Directory.CreateDirectory(Path.Combine(apRoot, "Backup"));
-            Directory.CreateDirectory(Path.Combine(apRoot, "ColdBackup"));
+            EnsureGameSkeleton(apRoot);
         }
         catch (Exception exception)
         {
@@ -334,9 +439,68 @@ public static class ApSaveIsolation
         BootstrapNamespace(apRoot);
     }
 
+    /// <summary>
+    /// Creates the save-tree folders and the per-slot skeleton the game expects.
+    /// </summary>
+    /// <remarks>
+    /// <c>ArchiveStrategy.HasColdBackup</c> calls
+    /// <c>Directory.GetFiles(ColdBackup/&lt;slot&gt;)</c> without an <c>Exists</c> check.
+    /// A namespace with an empty <c>ColdBackup</c> therefore throws on the title's
+    /// Start click, and because that throw happens inside <c>InitMenuItems</c> the
+    /// menu never comes back (reported softlock after a fresh seed login). Mirroring
+    /// the vanilla slot folders keeps the game's own enumeration valid.
+    /// </remarks>
+    private static void EnsureGameSkeleton(string apRoot)
+    {
+        var saveRoot = Path.Combine(apRoot, "Save");
+        var backupRoot = Path.Combine(apRoot, "Backup");
+        var coldBackupRoot = Path.Combine(apRoot, "ColdBackup");
+
+        Directory.CreateDirectory(saveRoot);
+        Directory.CreateDirectory(backupRoot);
+        Directory.CreateDirectory(coldBackupRoot);
+
+        if (ApSavePaths.TryResolveAccountRoot(out var accountRoot))
+        {
+            MirrorSlotDirectories(Path.Combine(accountRoot, "Backup"), backupRoot);
+            var mirrored = MirrorSlotDirectories(Path.Combine(accountRoot, "ColdBackup"), coldBackupRoot);
+            if (mirrored > 0)
+            {
+                ApLog.Info("Save", $"save skeleton ready at {apRoot} (ColdBackup slots mirrored={mirrored}).");
+                return;
+            }
+        }
+
+        for (var slot = 1; slot <= FallbackColdBackupSlots; slot++)
+            Directory.CreateDirectory(Path.Combine(coldBackupRoot, slot.ToString()));
+
+        ApLog.Info(
+            "Save",
+            $"save skeleton ready at {apRoot} (ColdBackup fallback slots={FallbackColdBackupSlots}).");
+    }
+
+    private static int MirrorSlotDirectories(string sourceRoot, string destinationRoot)
+    {
+        if (!Directory.Exists(sourceRoot))
+            return 0;
+
+        var created = 0;
+        foreach (var source in Directory.EnumerateDirectories(sourceRoot))
+        {
+            var name = Path.GetFileName(source);
+            if (string.IsNullOrEmpty(name))
+                continue;
+
+            Directory.CreateDirectory(Path.Combine(destinationRoot, name));
+            created++;
+        }
+
+        return created;
+    }
+
     private static void BootstrapNamespace(string apRoot)
     {
-        var load = ApSessionSidecar.Load(apRoot, ApMode.Seed);
+        var load = ApSessionSidecar.Load(apRoot, ApSavePaths.Seed);
 
         switch (load.Status)
         {
@@ -354,6 +518,26 @@ public static class ApSaveIsolation
                     "Use a matching plugin version or back up the seed folder.");
                 return;
 
+            case ApSidecarStatus.SeedMismatch when
+                string.Equals(ApSavePaths.Seed, ApMode.PendingSeed, StringComparison.Ordinal)
+                && load.File != null
+                && string.IsNullOrWhiteSpace(load.File.Seed):
+                // Early #89 builds created the staging sidecar before ApMode/ ApSavePaths
+                // held "_pending", leaving seed "". The staging tree has no server
+                // identity to protect, so repair it instead of blocking the first login.
+                load.File.Seed = ApMode.PendingSeed;
+                if (!ApSessionSidecar.Write(apRoot, load.File))
+                {
+                    Block($"cannot repair the staging sidecar at {apRoot}.");
+                    return;
+                }
+
+                State = ApSaveState.Ready;
+                ApLog.Warn(
+                    "Save",
+                    $"repaired the staging sidecar at {apRoot} (empty seed -> '{ApMode.PendingSeed}').");
+                return;
+
             case ApSidecarStatus.SeedMismatch:
                 Block(
                     $"{load.Detail}. The folder was renamed/moved or another seed wrote it; " +
@@ -365,7 +549,7 @@ public static class ApSaveIsolation
                 State = ApSaveState.Ready;
                 ApLog.Info(
                     "Save",
-                    $"namespace ready: {apRoot} (seed '{ApMode.Seed}', " +
+                    $"namespace ready: {apRoot} (seed '{ApSavePaths.Seed}', " +
                     $"game={DescribeVersion(GameVersion)}, slots={load.File.Slots.Count}, " +
                     $"sidecar={ApSessionSidecar.FileName}).");
                 return;
@@ -389,7 +573,7 @@ public static class ApSaveIsolation
             return;
         }
 
-        var created = ApSessionSidecar.Create(ApMode.Seed, GameVersion);
+        var created = ApSessionSidecar.Create(ApSavePaths.Seed, GameVersion);
         if (!ApSessionSidecar.Write(apRoot, created))
         {
             Block($"cannot create {ApSessionSidecar.FileName} in {apRoot}.");
@@ -399,7 +583,7 @@ public static class ApSaveIsolation
         State = ApSaveState.Ready;
         ApLog.Info(
             "Save",
-            $"namespace ready: {apRoot} (seed '{ApMode.Seed}', " +
+            $"namespace ready: {apRoot} (seed '{ApSavePaths.Seed}', " +
             $"game={DescribeVersion(GameVersion)}, sidecar created).");
     }
 
@@ -572,6 +756,42 @@ public static class ApSaveIsolation
 
     private static string DescribeVersion(string version)
         => string.IsNullOrEmpty(version) ? "<unknown>" : version;
+
+    private static NamespaceSnapshot Capture()
+        => new(
+            State,
+            BlockReason,
+            ApRoot,
+            GameVersion,
+            _initialized,
+            _bootstrapped,
+            ApSavePaths.IsConfigured,
+            ApSavePaths.Seed);
+
+    private static void Restore(NamespaceSnapshot snapshot)
+    {
+        if (snapshot.PathsConfigured)
+            ApSavePaths.Reconfigure(snapshot.PathSeed, out _);
+        else
+            ApSavePaths.Disable();
+
+        State = snapshot.State;
+        BlockReason = snapshot.BlockReason;
+        ApRoot = snapshot.ApRoot;
+        GameVersion = snapshot.GameVersion;
+        _initialized = snapshot.Initialized;
+        _bootstrapped = snapshot.Bootstrapped;
+    }
+
+    private sealed record NamespaceSnapshot(
+        ApSaveState State,
+        string BlockReason,
+        string ApRoot,
+        string GameVersion,
+        bool Initialized,
+        bool Bootstrapped,
+        bool PathsConfigured,
+        string PathSeed);
 
     private static void Block(string reason)
     {

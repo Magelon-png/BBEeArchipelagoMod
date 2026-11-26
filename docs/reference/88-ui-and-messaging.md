@@ -3,7 +3,7 @@
 Implementation reference for the V1 in-game surface: a display-only uGUI status
 chip/dot, a read-only F1 details panel, native `WindowUtil` toasts/dialogs, an
 English-only string table and the blocking-window rules. The AP client (#72), the
-item ledger (#74), the feature watchers (#73+), the settings screen (#89) and the
+item ledger (#74), the feature watchers (#73+), the login screen (#89) and the
 adoption flow (#90) consume this layer; they do not build their own UI.
 
 ## 1. Source layout
@@ -238,7 +238,7 @@ Known limits / next owners:
   foreign save before it is adopted.
 - DLC/missing-pack and identity-mismatch dialogs are exposed but have no caller
   until #21/#72.
-- #89 owns the settings screen and input isolation; it can call
+- #89 owns the login screen and input isolation; it can call
   `ApUiHost.SetExternalModal(true/false)` to hide this overlay while its own modal
   screen is open and reuse `ApUiTheme`/`ApUiStrings` for construction and text.
 - A scene unload abandons an active dialog without calling its callback; native

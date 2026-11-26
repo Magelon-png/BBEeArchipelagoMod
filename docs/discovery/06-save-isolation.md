@@ -350,10 +350,13 @@ Both `TryGet` and `TryMake` must be patched; patching only `TryGet` would leave
 * The mode must be fixed before `TsConfigDataManager.Start` runs (it loads `PlayerData`
   and `Save/CloudData`). `BasePlugin.Load()` is early enough — verified: patches were
   active before the first `Settings/` lookup.
-* No mid-session toggle. Switching mode or seed requires a game restart; a runtime switch
-  would make the in-memory `DB.PlayerData` and the loaded models belong to different
-  namespaces. If a toggle is ever wanted, `TsConfigDataManager.ReloadAccountScopedCaches()`
-  exists but reloading the *save* is not safe while a run is loaded.
+* **Superseded by #89 (2026-11-26):** the seed is no longer a boot-time user setting.
+  AP is active when `Client/SlotName` is set; with no cached server seed the mod boots
+  into the `Ap/_pending/` staging tree, the AP client reads `RoomState.Seed` at login,
+  caches it, and switches to `Ap/<serverSeed>/` with the in-process `game.reload` reset.
+  Vanilla is still never mixed with an AP tree; `_pending` is the only shared pre-login
+  namespace. A mid-session switch is only safe before a save is loaded; the client
+  refuses it after `TsDataSaveManager.loaded` and surfaces the restart fallback.
 * Multiple seeds coexist as sibling folders. A slot identity (seed/team/slot name) is
   recorded per save in the #17 ledger; the per-seed sidecar records the room/slot it was
   used with. A different slot name inside the same seed is allowed and still shares the
