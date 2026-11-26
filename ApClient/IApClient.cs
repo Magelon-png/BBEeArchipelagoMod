@@ -54,6 +54,12 @@ public interface ISessionInfo
     /// </summary>
     IReadOnlyDictionary<string, object?>? SlotData { get; }
 
+    /// <summary>
+    /// The validated <c>slot_data</c> contract. Null while disconnected or in a legacy
+    /// test room that does not publish slot_data; feature modules use its id maps.
+    /// </summary>
+    ApSlotData? SlotDataModel { get; }
+
     string Describe();
 }
 
@@ -80,7 +86,8 @@ public sealed class ApSessionInfo : ISessionInfo
         int backoffSeconds,
         DateTimeOffset? connectedAt,
         long generation,
-        IReadOnlyDictionary<string, object?>? slotData)
+        IReadOnlyDictionary<string, object?>? slotData,
+        ApSlotData? slotDataModel)
     {
         State = state;
         IsConnected = isConnected;
@@ -102,6 +109,7 @@ public sealed class ApSessionInfo : ISessionInfo
         ConnectedAt = connectedAt;
         Generation = generation;
         SlotData = slotData;
+        SlotDataModel = slotDataModel;
     }
 
     public ApClientState State { get; }
@@ -124,6 +132,7 @@ public sealed class ApSessionInfo : ISessionInfo
     public DateTimeOffset? ConnectedAt { get; }
     public long Generation { get; }
     public IReadOnlyDictionary<string, object?>? SlotData { get; }
+    public ApSlotData? SlotDataModel { get; }
 
     public string Describe()
         => $"state={State} connected={IsConnected} generation={Generation} " +

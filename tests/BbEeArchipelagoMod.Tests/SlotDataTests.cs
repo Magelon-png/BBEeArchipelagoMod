@@ -1,0 +1,425 @@
+using System.Collections.Generic;
+using System.Linq;
+using BbEeArchipelagoMod.Client;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json.Linq;
+
+namespace BbEeArchipelagoMod.Tests;
+
+[TestClass]
+public sealed class SlotDataTests
+{
+    private static readonly ApWorldVersion ContractWorld = new(1, 0, 0);
+
+    [DataTestMethod]
+    [DataRow("slot_data.json", 16, 4)]
+    [DataRow("slot_data-n16.json", 15, 3)]
+    [DataRow("slot_data-n13.json", 12, 0)]
+    public void EveryEntitledShapeParses(string file, int characterCount, int dlcCount)
+    {
+        var slot = TestFixtures.ParseFixture(file);
+
+        Assert.AreEqual(characterCount, slot.Characters.Count);
+        Assert.AreEqual(dlcCount, slot.DlcCharacters.Count);
+        Assert.AreEqual(17, slot.KnownActors.Count);
+        Assert.AreEqual(241, slot.ItemIds.Count);
+        Assert.AreEqual(360, slot.LocationIds.Count);
+        Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
+    }
+
+    [TestMethod]
+    public void ShippedFixtureParsesAndValidates()
+    {
+        Assert.IsTrue(TestFixtures.TryParseFixture(out var slot, out var error, out var warning), error.ToString());
+
+        Assert.AreEqual(1, slot.SchemaVersion);
+        Assert.AreEqual(1, slot.CatalogVersion);
+        Assert.AreEqual(ContractWorld, slot.WorldVersion);
+        Assert.IsNull(warning);
+        Assert.AreEqual(241, slot.ItemIds.Count);
+        Assert.AreEqual(360, slot.LocationIds.Count);
+        Assert.AreEqual(17, slot.KnownActors.Count);
+        Assert.AreEqual(16, slot.Characters.Count);
+        Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
+        Assert.AreEqual(4, slot.DlcCharacters.Count);
+        Assert.IsFalse(slot.DeathLink);
+        Assert.IsFalse(slot.Options.DeathLink);
+        Assert.AreEqual(5, slot.ZoneAccessItems.Count);
+        Assert.AreEqual(3, slot.TrapItems.Count);
+        Assert.IsTrue(slot.TryGetItemKey(6200001, out var ragna));
+        Assert.AreEqual("bbee_item_character_100101", ragna);
+        Assert.IsTrue(slot.TryGetLocationKey(6300001, out var zone));
+        Assert.AreEqual("bbee_100101_zone_1", zone);
+        Assert.IsFalse(slot.ContainsLocation(9999999));
+    }
+
+    [TestMethod]
+    public void ShippedFixtureParsesFromPlainClrValues()
+    {
+        var root = TestFixtures.Slot();
+        var raw = root.Properties().ToDictionary(
+            property => property.Name,
+            property => ToClr(property.Value));
+
+        Assert.IsTrue(
+            ApSlotData.TryParse(raw, TestFixtures.Dlc, out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(241, slot.ItemIds.Count);
+        Assert.IsFalse(slot.DeathLink);
+    }
+
+    [TestMethod]
+    public void MissingSlotDataIsRejected()
+    {
+        Assert.IsFalse(
+            ApSlotData.TryParse(
+                (IReadOnlyDictionary<string, object>?)null,
+                TestFixtures.Dlc,
+                out _,
+                out var error,
+                out _));
+        Assert.AreEqual("missing", error.Code);
+    }
+
+    [TestMethod]
+    public void MissingFieldIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root.Remove("location_ids");
+        AssertRejected(root, "location_ids");
+    }
+
+    [TestMethod]
+    public void ExtraFieldIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["unexpected"] = 1;
+        AssertRejected(root, "slot_data");
+    }
+
+    [TestMethod]
+    public void SchemaVersionMismatchIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["schema_version"] = 2;
+        AssertRejected(root, "schema_version");
+    }
+
+    [TestMethod]
+    public void CatalogVersionMismatchIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["catalog_version"] = 2;
+        AssertRejected(root, "catalog_version");
+    }
+
+    [TestMethod]
+    public void WorldMajorMismatchIsRejectedWithBothVersions()
+    {
+        Assert.IsFalse(
+            TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(2, 0, 0), out _, out var error, out _));
+        Assert.AreEqual("world_version", error.Code);
+        StringAssert.Contains(error.Message, "2.0.0");
+        StringAssert.Contains(error.Message, "1.0.0");
+        StringAssert.Contains(error.Message, "Major versions must match");
+    }
+
+    [TestMethod]
+    public void WorldMinorMismatchWarnsAndPasses()
+    {
+        Assert.IsTrue(
+            TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(1, 4, 2), out var slot, out var error, out var warning),
+            error.ToString());
+        Assert.IsNotNull(warning);
+        StringAssert.Contains(warning, "1.0.0");
+        StringAssert.Contains(warning, "1.4.2");
+        Assert.AreEqual(ContractWorld, slot.WorldVersion);
+    }
+
+    [TestMethod]
+    public void WorldPatchMismatchWarnsAndPasses()
+    {
+        Assert.IsTrue(
+            TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(1, 0, 1), out _, out var error, out var warning),
+            error.ToString());
+        Assert.IsNotNull(warning);
+    }
+
+    [TestMethod]
+    public void StartingCharacterMustNotBeInCharacters()
+    {
+        var root = TestFixtures.Slot();
+        var starting = root["starting_character"]!.Value<int>();
+        var characters = (JArray)root["characters"]!;
+        characters[0] = starting;
+
+        AssertRejected(root, "starting_character");
+    }
+
+    [TestMethod]
+    public void UnknownActorInCharactersIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var characters = (JArray)root["characters"]!;
+        characters[0] = 999999;
+
+        AssertRejected(root, "characters");
+    }
+
+    [TestMethod]
+    public void ItemIdOutsideTheCatalogRangeIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["item_ids"]!;
+        ids["6299999"] = "bbee_item_trap_short";
+
+        AssertRejected(root, "item_ids");
+    }
+
+    [TestMethod]
+    public void ItemKeyFamilyMismatchIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["item_ids"]!;
+        var characterKey = ids["6200001"]!.Value<string>();
+        var fillerKey = ids["6205001"]!.Value<string>();
+        ids["6200001"] = fillerKey;
+        ids["6205001"] = characterKey;
+
+        AssertRejected(root, "item_ids");
+    }
+
+    [TestMethod]
+    public void DuplicateItemKeyIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["item_ids"]!;
+        var duplicate = ids["6200002"]!.Value<string>();
+        ids["6200003"] = duplicate;
+
+        AssertRejected(root, "item_ids");
+    }
+
+    [TestMethod]
+    public void RetiredItemIdIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["item_ids"]!;
+        var key = ids["6200001"]!.Value<string>();
+        ids.Remove("6200001");
+        ids["6200018"] = key;
+
+        AssertRejected(root, "retired");
+    }
+
+    [TestMethod]
+    public void LocationIdOutsideTheCatalogRangeIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["location_ids"]!;
+        ids["6399999"] = "bbee_boss_503301";
+
+        AssertRejected(root, "location_ids");
+    }
+
+    [TestMethod]
+    public void DuplicateLocationKeyIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["location_ids"]!;
+        ids["6300001"] = "bbee_boss_503301";
+
+        AssertRejected(root, "location_ids");
+    }
+
+    [TestMethod]
+    public void LocationKeyFamilyMismatchIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["location_ids"]!;
+        var zoneKey = ids["6300001"]!.Value<string>();
+        var bossKey = ids["6303001"]!.Value<string>();
+        ids["6300001"] = bossKey;
+        ids["6303001"] = zoneKey;
+
+        AssertRejected(root, "location_ids");
+    }
+
+    [TestMethod]
+    public void ItemKeysMustMatchItemIds()
+    {
+        var root = TestFixtures.Slot();
+        var keys = (JObject)root["item_keys"]!;
+        keys.Remove(keys.Properties().First().Name);
+
+        AssertRejected(root, "item_keys");
+    }
+
+    [TestMethod]
+    public void LocationKeysMustMatchLocationIds()
+    {
+        var root = TestFixtures.Slot();
+        var keys = (JObject)root["location_keys"]!;
+        keys.Remove(keys.Properties().First().Name);
+
+        AssertRejected(root, "location_keys");
+    }
+
+    [TestMethod]
+    public void UnknownDlcTagIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var owned = (JArray)root["options"]!["dlc_owned"]!;
+        owned.Add("Tsubaki");
+
+        AssertRejected(root, "options.dlc_owned");
+    }
+
+    [TestMethod]
+    public void StartingCharacterAsAnUnownedDlcActorIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var dlcCharacters = (JArray)root["dlc_characters"]!;
+        var unlucky = dlcCharacters[0]!.Value<int>();
+        var tag = TestFixtures.Dlc.Packs.First(pack => pack.ActorId == unlucky).Tag;
+
+        root["starting_character"] = unlucky;
+        var characters = (JArray)root["characters"]!;
+        var entry = characters.First(item => item.Value<int>() == unlucky);
+        characters.Remove(entry);
+        dlcCharacters.Remove(dlcCharacters.First(item => item.Value<int>() == unlucky));
+
+        var owned = (JArray)root["options"]!["dlc_owned"]!;
+        owned.Remove(owned.First(item => item.Value<string>() == tag));
+
+        AssertRejected(root, "starting_character");
+    }
+
+    [TestMethod]
+    public void DlcCharactersMustMatchDeclaredTags()
+    {
+        var root = TestFixtures.Slot();
+        var dlc = (JArray)root["dlc_characters"]!;
+        dlc.RemoveAt(0);
+
+        AssertRejected(root, "dlc_characters");
+    }
+
+    [TestMethod]
+    public void CollabOptionMustMatchEntitledSet()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["include_collab_characters"] = false;
+
+        AssertRejected(root, "characters");
+    }
+
+    [TestMethod]
+    public void TrapItemsMustMatchTheCatalog()
+    {
+        var root = TestFixtures.Slot();
+        var traps = (JObject)root["trap_items"]!;
+        traps.Remove(traps.Properties().First().Name);
+
+        AssertRejected(root, "trap_items");
+    }
+
+    [TestMethod]
+    public void ZoneAccessItemsMustCoverZones2To6()
+    {
+        var root = TestFixtures.Slot();
+        var zones = (JObject)root["zone_access_items"]!;
+        zones.Remove("6");
+
+        AssertRejected(root, "zone_access_items");
+    }
+
+    [TestMethod]
+    public void MissingDeathLinkDefaultsToFalse()
+    {
+        var root = TestFixtures.Slot();
+        root.Remove("death_link");
+        ((JObject)root["options"]!).Remove("death_link");
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.IsFalse(slot.DeathLink);
+        Assert.IsFalse(slot.Options.DeathLink);
+    }
+
+    [TestMethod]
+    public void OptionsDeathLinkAloneIsAccepted()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["death_link"] = true;
+        root.Remove("death_link");
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.IsTrue(slot.DeathLink);
+    }
+
+    [TestMethod]
+    public void DeathLinkAndOptionsMustAgree()
+    {
+        var root = TestFixtures.Slot();
+        var value = root["death_link"]!.Value<bool>();
+        root["options"]!["death_link"] = !value;
+
+        AssertRejected(root, "death_link");
+    }
+
+    [TestMethod]
+    public void WrongDeathLinkTypeIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["death_link"] = 1;
+
+        AssertRejected(root, "death_link");
+    }
+
+    [TestMethod]
+    public void WrongZoneAccessKeyIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var zones = (JObject)root["zone_access_items"]!;
+        zones["6"] = zones["2"]!.Value<string>();
+
+        AssertRejected(root, "zone_access_items");
+    }
+
+    [TestMethod]
+    public void MissingMindUpgradeKeyIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["item_ids"]!;
+        var mindId = ids.Properties().First(property => property.Value.Value<string>() == "bbee_item_mind_upgrade").Name;
+        ids[mindId] = "bbee_item_mind_crystal_2";
+
+        AssertRejected(root, "item_ids");
+    }
+
+    private static void AssertRejected(JObject root, string expectedField)
+    {
+        Assert.IsFalse(
+            TestFixtures.TryParse(root, ContractWorld, out _, out var error, out _),
+            "the payload was accepted but should have been rejected");
+        StringAssert.Contains(error.ToString().ToLowerInvariant(), expectedField.ToLowerInvariant());
+    }
+
+    /// <summary>Converts JTokens to the plain CLR shapes a JSON serializer may produce.</summary>
+    private static object ToClr(JToken token)
+        => token.Type switch
+        {
+            JTokenType.Object => ((JObject)token).Properties()
+                .ToDictionary(property => property.Name, property => ToClr(property.Value)),
+            JTokenType.Array => ((JArray)token).Select(ToClr).ToArray(),
+            JTokenType.Integer => token.Value<long>(),
+            JTokenType.Boolean => token.Value<bool>(),
+            JTokenType.String => token.Value<string>()!,
+            JTokenType.Null => null!,
+            _ => token
+        };
+}

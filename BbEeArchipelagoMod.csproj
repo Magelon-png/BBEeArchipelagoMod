@@ -120,8 +120,15 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- The test project has its own csproj under tests/; keep it out of the plugin. -->
+        <Compile Remove="tests/**/*.cs"/>
+        <None Remove="tests/**"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <EmbeddedResource Include="Data/traps.json"/>
         <EmbeddedResource Include="Data/ui_strings.json"/>
+        <EmbeddedResource Include="Data/dlc.json"/>
     </ItemGroup>
 
     <ItemGroup>

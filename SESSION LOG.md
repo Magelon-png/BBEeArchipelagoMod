@@ -11,6 +11,132 @@ Rules:
 
 ---
 
+## 2026-11-26 — Issue #73: slot_data is a strict versioned contract, DLC is an authoritative check
+
+### Decision: hard family counts are gated by `catalog_version`, not by the mod's best effort
+
+The world publishes complete, reversible id maps. The mod could accept any map shape,
+but then a renamed key or an id in the wrong family would only fail much later, in an
+item or location watcher, after the save has changed. `ApSlotData` therefore validates
+the full catalog shape for catalog version `1`: 241 items / 360 locations, per-family
+counts, documented id ranges, canonical key patterns, name-map reversibility and no
+retired id. A future catalog bumps `catalog_version`; the mod blocks until it learns
+the new shape. This is deliberately brittle at the wire boundary and safe afterwards.
+
+The entitled actor set is cross-checked instead of trusted: `characters` +
+`starting_character` must have the size implied by `dlc_owned` and
+`include_collab_characters`, `dlc_characters` must equal the declared DLC actors, and
+ICEY/The Prisoner must appear iff the collab option is on. The world validates the
+same thing on its side, but a stale mod data file or a hand-edited payload must not
+reach the game.
+
+### Decision: world_version follows semver, not exact equality
+
+The owner's rule is the usual semantic-version rule: a major mismatch is breaking, a
+minor or patch is not. The mod blocks with both versions on a major mismatch and shows
+a toast with both versions for a minor/patch difference. `schema_version` and
+`catalog_version` stay exact because they describe the payload shape and the ids.
+
+This is why `death_link` is optional in the mod parser even though the current world
+always publishes it: #89 added the field without bumping `schema_version`, and a seed
+from the earlier build of the same major must still load (with DeathLink off). A
+top-level/`options` disagreement is still rejected.
+
+### Discovery: the raw `slot_data` values are `JToken`s
+
+#89 gated DeathLink on `value is bool` after reading `Dictionary<string, object>`. The
+library deserializes the values through Newtonsoft into `JObject`/`JValue`, so that
+type check is always false and DeathLink would never enable. The typed contract now
+owns the value; `ServerDeathLinkEnabled` reads `SlotDataModel.DeathLink`. This was
+found while validating the fixture, not by a game launch.
+
+### Decision: check DLC before the #89 namespace switch
+
+#89 switches `Ap/_pending/` to the server seed and reloads the game inside
+`TryValidateIdentity`. A missing pack must be caught before that, otherwise the mod
+would create and load the AP save for a seed it cannot complete. `OnConnectSuccess`
+now parses `slot_data`, checks DLC and only then calls `TryValidateIdentity`. The
+seed-switch reload reconnects and re-runs the cheap check, so a valid seed pays one
+parse/4 native calls per login.
+
+PC store data only: Steam (and Steam China, which uses the Steam id), WeGame and
+Taptap PC have ids in the game tables. PlayStation/Switch/Xbox ids are absent from the
+PC build, so "cannot verify" warns and allows; it is never treated as "not installed".
+A missing pack that the seed actually uses is blocking; a declared-but-unused pack is
+a warning toast. The check never grants an actor; `IsActorEntitled` is the #75 seam.
+
+### Decision: unknown locations are fatal to the check, unknown items are not fatal to the stream
+
+The AP server never iterates our location set and UT is silent about unknown ids, so a
+server id outside `slot_data.location_ids` is the dangerous drift. It is logged and
+banner-flagged, and `CheckLocations` refuses it. `declared - server` is normal for a
+seed with excluded actors (N=15/13) and is informational. An unknown **item** is a
+mapping failure: it is recorded once in `ApDrift` and the cursor advances, so #74 can
+apply it later without corrupting the stream.
+
+### Runtime finding: the fatal DLC dialog must not be hidden by the title/login window
+
+The first blocking test (4-pack room, Naoto missing) proved the decision path
+(`[AP:DLC] missing character DLC ...`, `BLOCKED`, no `Connected`), but the DLC dialog
+never surfaced. It was queued behind `_externalModal`/`ApUiBlocking.Blocking` while the
+game's `Login` window was open, and closing the mod login screen left the chip and F1
+hidden because `Blocking` stayed true. The client looked dead even though it was
+correctly blocked. The UI now treats a `Blocked` AP state as actionable: the chip and
+F1 remain available while the title/login window blocks (but not during transitions or
+an active dialog), a fatal persistent dialog may show over `top=Login` when no game
+`DialogBox` is open, a failed native dialog is re-queued instead of dropped, and a
+rate-limited `dialog waiting: …` line explains why a fatal dialog is held. The DLC
+details also go into the F1 `Last error`. This is a #88/#89 interaction discovered by
+#73, not a contract failure.
+
+### Runtime evidence: both paths worked after the UI fix
+
+Blocking room `530…`: `[AP:DLC] missing character DLC platform=Steam packs=[Steam
+4212180] actors=[103101]`, `BLOCKED`, `dialog waiting … box=False`, then a native
+Yes/No dialog naming Naoto, the pack and Steam 4212180. It was abandoned on a scene
+unload and re-queued once (expected), then shown again; the chip stayed `blocked=True`.
+Happy room `189…`: `DLC entitlement ok`, `slot_data accepted … characters=15 dlc=3`,
+the seed switch/reload, `Connected … missing=345`, `drift: 15 catalog location(s) are
+not placed`, and F1 `slotData=ok … absentFromServer=15 unhandled=360 unmappedItems=0`.
+The dialog was closed without a result, so the Yes → store-page action and F1 while
+blocked remain the only unexercised UI seams.
+
+### Runtime finding: title info windows must not disable the mod UI
+
+A normal boot on `SceneLogin` opened `UpdateLog`/`MessageTipWithAudio`/
+`NewbieAudioSettings`. Those windows hold an input lock but are not a real modal
+`DialogBox`. `ApUiBlocking.Blocking` became true, so #89's `CanOpen` refused F9 and
+the chip was hidden; the player could not reach the configuration screen. The title
+info windows are now treated as non-blocking when no `DialogBox` is open, so the chip,
+F1 and F9 stay available; a real game `DialogBox` still blocks them. This is a
+#88/#89 interaction discovered while validating #73.
+
+### Runtime finding: the native Yes/No result is still not delivered; the warning is
+
+The first store-page test logged `native dialog '…' closed without a result`. The JS
+`ui.dialog` poll read `box.windowResult` only after `FindWindow(DialogBox)` returned
+null; `DialogBox.OnYesClick` sets `windowResult` **before** the 600 ms close animation
+and the C# safety net could clear the dialog first. The poll now reads `windowResult` on
+every tick and finishes immediately, and the C# no-result grace is 2.5 s. The second
+runtime pass still logged `closed without a result` and
+`DLC dialog result ok=False`: the game's DialogBox path never delivered the button
+result to C#. The DLC warning, the block and the chip are unaffected; only the
+"open the store page" convenience is missing. A custom dialog button that calls
+`SdkManager.LaunchSdkBrowser` from JS, or a separate store hotkey, is a follow-up. The
+issue's acceptance-critical part (the missing-character warning and the blocked
+session) is validated.
+
+### Tests: pure files + a real checked-in fixture
+
+The mod has no game assemblies in the repository, so the test project compiles only
+`ApSlotData.cs`, `ApDrift.cs` and `ApDlcCatalog.cs` and reads a real `slot_data`
+payload plus `Data/dlc.json`. The fixture is generated by
+`tools/apworld/export_slot_data_fixture.py` from the production world and checked in;
+the tests never import Archipelago. `51` tests pass, including the JToken and plain-CLR
+payload shapes.
+
+---
+
 ## 2026-11-26 — Issue #89 delivered as PR #99
 
 Branch `feat/89-login-screen`, PR [#99](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/99)

@@ -11,8 +11,10 @@ using Archipelago.MultiClient.Net.Enums;
 using Archipelago.MultiClient.Net.Models;
 using Archipelago.MultiClient.Net.Packets;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Dlc;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.UI;
 using Newtonsoft.Json.Linq;
 
 namespace BbEeArchipelagoMod.Client;
@@ -67,6 +69,10 @@ public sealed class ApClient : IApClient
     private ApSender? _sender;
     private ApSessionIdentity? _identity;
     private IReadOnlyDictionary<string, object?>? _slotData;
+    private ApSlotData? _slotDataModel;
+    private HashSet<long>? _declaredLocationIds;
+    private ApDriftReport? _drift;
+    private int _dlcRetryCount;
     private int _itemsReceived;
     private int _locationsChecked;
     private long _lastItemIndex = -1;
@@ -132,6 +138,9 @@ public sealed class ApClient : IApClient
                $"items={client._itemsReceived} checks={client._locationsChecked} " +
                $"pendingChecks={client._pendingChecks.Count} " +
                $"inbox={client._inboxCount} dropped={client._droppedInbox} " +
+               $"slotData={(client._slotDataModel == null ? "none" : "ok")} " +
+               $"drift={(client._drift == null ? "none" : client._drift.Describe())} " +
+               $"unmappedItems={ApDrift.UnmappedItemCount} " +
                $"error={(string.IsNullOrEmpty(client._lastError) ? "none" : client._lastError)}";
     }
 
@@ -156,7 +165,8 @@ public sealed class ApClient : IApClient
             _backoffSeconds,
             _connectedAt,
             _generation,
-            _slotData);
+            _slotData,
+            _slotDataModel);
 
     private static IReadOnlyDictionary<string, object?>? CopySlotData(Dictionary<string, object>? slotData)
     {
@@ -190,6 +200,7 @@ public sealed class ApClient : IApClient
             CloseSession(_session);
             _session = null;
             _slotData = null;
+            _slotDataModel = null;
             ClearBuffered();
             _connectedAt = null;
             _streamReplayOpen = false;
@@ -213,6 +224,7 @@ public sealed class ApClient : IApClient
         CloseSession(_session);
         _session = null;
         _slotData = null;
+        _slotDataModel = null;
         ClearBuffered();
         _connectedAt = null;
         _streamReplayOpen = false;
@@ -249,6 +261,20 @@ public sealed class ApClient : IApClient
         {
             if (id <= 0)
                 continue;
+
+            // #73: a validated BbEe seed only accepts ids from its own location map.
+            // The null branch is a defensive fallback; a room without slot_data is
+            // blocked before the session becomes Connected.
+            var declared = _declaredLocationIds;
+            if (declared != null && !declared.Contains(id))
+            {
+                ApLog.RateLimited(
+                    $"unknown-location:{id}",
+                    TimeSpan.FromSeconds(10),
+                    "Client",
+                    $"refused location {id}: it is not in slot_data.location_ids for this seed.");
+                continue;
+            }
 
             if (_serverChecked.Contains(id))
                 continue;
@@ -704,13 +730,32 @@ public sealed class ApClient : IApClient
             return;
         }
 
-        if (!TryValidateIdentity(success, out var reason))
+        // The login credentials were accepted. Any later contract/DLC failure must not
+        // open the login screen; the specific dialog owns that failure.
+        _everConnected = true;
+
+        // #73: the slot_data contract and DLC entitlement are validated before any
+        // save-namespace switch, reload or item application. A seed with a missing pack
+        // must not create or load the AP save.
+        var activation = TryActivateSlotContract(success, out var reason, out var slot);
+        if (activation != ApSlotActivation.Ok)
+        {
+            CloseSession(success.Session);
+
+            if (activation == ApSlotActivation.Retry)
+                ScheduleBackoff(reason);
+            else
+                Block(reason, publish: false);
+
+            return;
+        }
+
+        if (!TryValidateIdentity(success, out reason))
         {
             CloseSession(success.Session);
 
             if (_seedSwitchPending)
             {
-                _everConnected = true;
                 ClearBuffered();
                 ApplyServerSeedAndReload(success.Identity.Seed);
                 return;
@@ -720,10 +765,11 @@ public sealed class ApClient : IApClient
             return;
         }
 
-        _everConnected = true;
         _session = success.Session;
         _identity = success.Identity;
         _slotData = CopySlotData(success.SlotData);
+        _slotDataModel = slot;
+        _declaredLocationIds = new HashSet<long>(slot!.LocationIds.Keys);
         _state = ApClientState.Connected;
         _lastError = string.Empty;
         _backoffSeconds = -1;
@@ -737,6 +783,15 @@ public sealed class ApClient : IApClient
         PersistPasswordRequirement(!string.IsNullOrEmpty(_config.Password));
 
         ApplyServerChecks(success.CheckedLocations);
+
+        _drift = ApDrift.Compare(
+            slot,
+            success.CheckedLocations,
+            success.MissingLocations,
+            ApWatchers.HandledLocationKeys());
+        LogDrift(_drift);
+        if (_drift.HasUnknownServerLocations)
+            ApUiEvents.ShowDriftWarning(_drift.UnknownServerLocations.Count);
 
         try
         {
@@ -774,6 +829,11 @@ public sealed class ApClient : IApClient
             ("team", success.Identity.Team),
             ("game", success.Identity.Game),
             ("worldVersion", success.Identity.WorldVersion),
+            ("slotSchema", slot!.SchemaVersion),
+            ("slotWorld", slot.WorldVersion.ToString()),
+            ("slotCatalog", slot.CatalogVersion),
+            ("startingCharacter", slot.StartingCharacter),
+            ("dlcCharacters", slot.DlcCharacters.Count),
             ("items", _itemsReceived),
             ("checks", _locationsChecked),
             ("host", _config.Host),
@@ -940,8 +1000,23 @@ public sealed class ApClient : IApClient
         var player = ResolvePlayerName(item.PlayerId);
         var classification = Classify(item.Flags);
 
+        string? key = null;
+        if (_slotDataModel != null && _slotDataModel.TryGetItemKey(item.ItemId, out var mapped))
+            key = mapped;
+
+        var unmapped = _slotDataModel != null && string.IsNullOrEmpty(key);
+        if (unmapped)
+        {
+            ApDrift.RecordUnmappedItem(item.ItemId, name, streamIndex);
+            ApLog.Warn(
+                "Client",
+                $"unmapped item id {item.ItemId} ('{name}') at index {streamIndex}; the cursor " +
+                "advances and the id is recorded for a later mod version.");
+        }
+
         ApLog.ItemStream(
             $"index={streamIndex} replay={replay} item={name} ({item.ItemId}) " +
+            $"key={(string.IsNullOrEmpty(key) ? "<unmapped>" : key)} " +
             $"location={item.LocationId} player={item.PlayerId} flags={item.Flags}");
 
         Publish(
@@ -952,6 +1027,8 @@ public sealed class ApClient : IApClient
             seconds: -1,
             ("item", name),
             ("itemId", item.ItemId),
+            ("itemKey", key ?? string.Empty),
+            ("unmapped", unmapped),
             ("locationId", item.LocationId),
             ("player", player),
             ("classification", classification),
@@ -977,10 +1054,7 @@ public sealed class ApClient : IApClient
     }
 
     private bool ServerDeathLinkEnabled
-        => _slotData != null
-           && _slotData.TryGetValue("death_link", out var value)
-           && value is bool enabled
-           && enabled;
+        => _slotDataModel?.DeathLink == true;
 
     private void OnDeathLink(ApDeathLinkData data)
     {
@@ -1034,6 +1108,7 @@ public sealed class ApClient : IApClient
         CloseSession(_session);
         _session = null;
         _slotData = null;
+        _slotDataModel = null;
         ClearBuffered();
         _connectedAt = null;
         _streamReplayOpen = false;
@@ -1069,6 +1144,7 @@ public sealed class ApClient : IApClient
         CloseSession(_session);
         _session = null;
         _slotData = null;
+        _slotDataModel = null;
         ClearBuffered();
         _connectedAt = null;
         _streamReplayOpen = false;
@@ -1157,6 +1233,116 @@ public sealed class ApClient : IApClient
 
         reason = string.Empty;
         return true;
+    }
+
+    private enum ApSlotActivation
+    {
+        Ok,
+        Retry,
+        Block
+    }
+
+    /// <summary>
+    /// Parses and validates the login slot_data, checks DLC entitlement and decides
+    /// whether the session may become Connected (#73). It runs on the Unity main
+    /// thread; the caller closes the session and applies the returned action.
+    /// </summary>
+    private ApSlotActivation TryActivateSlotContract(
+        ApConnectSuccess success,
+        out string reason,
+        out ApSlotData? slot)
+    {
+        slot = null;
+        reason = string.Empty;
+
+        if (!ApDlcEntitlement.EnsureCatalog())
+        {
+            reason = $"the DLC data file is invalid: {ApDlcEntitlement.LoadError}";
+            ApUiEvents.ShowSlotDataError(reason);
+            return ApSlotActivation.Block;
+        }
+
+        if (!ApSlotData.TryParse(
+                success.SlotData,
+                ApDlcEntitlement.Catalog!,
+                out var parsed,
+                out var error,
+                out var warning))
+        {
+            reason = $"slot_data rejected ({error.Code}): {error.Message}";
+            ApLog.Error("Client", reason);
+            ApUiEvents.ShowSlotDataError(error.Message);
+            return ApSlotActivation.Block;
+        }
+
+        if (!string.IsNullOrEmpty(warning))
+        {
+            ApLog.Warn("Client", warning);
+            ApUiEvents.ShowWorldVersionWarning(
+                parsed.WorldVersion.ToString(),
+                ApSlotDataContract.InstalledWorldVersion.ToString());
+        }
+
+        var dlc = ApDlcEntitlement.Check(parsed);
+        switch (dlc.Status)
+        {
+            case ApDlcCheckStatus.Missing:
+                reason = $"blocked: {dlc.Message}";
+                ApLog.Error("Client", reason);
+                ApDlcEntitlement.ShowBlockingDialog(dlc);
+                return ApSlotActivation.Block;
+
+            case ApDlcCheckStatus.NotReady:
+            case ApDlcCheckStatus.CheckFailed:
+            {
+                _dlcRetryCount++;
+                var limit = dlc.Status == ApDlcCheckStatus.NotReady ? 5 : 3;
+                if (_dlcRetryCount >= limit)
+                {
+                    reason = $"{dlc.Message} (after {_dlcRetryCount} attempts)";
+                    ApUiEvents.ShowFatalError(reason);
+                    return ApSlotActivation.Block;
+                }
+
+                reason = dlc.Message;
+                ApLog.Warn("Client", $"DLC check retry {_dlcRetryCount}/{limit}: {reason}");
+                return ApSlotActivation.Retry;
+            }
+        }
+
+        _dlcRetryCount = 0;
+        slot = parsed;
+        ApLog.Info("DLC", dlc.Message);
+        ApLog.Info("Client", $"slot_data accepted {parsed.Describe()}");
+        return ApSlotActivation.Ok;
+    }
+
+    private static void LogDrift(ApDriftReport drift)
+    {
+        if (drift.UnknownServerLocations.Count > 0)
+        {
+            var preview = string.Join(",", drift.UnknownServerLocations.Take(20));
+            ApLog.Warn(
+                "Client",
+                $"drift: {drift.UnknownServerLocations.Count} server location(s) are not in " +
+                $"slot_data.location_ids: {preview}. These checks are disabled.");
+        }
+
+        if (drift.DeclaredLocationsAbsentFromServer.Count > 0)
+        {
+            ApLog.Info(
+                "Client",
+                $"drift: {drift.DeclaredLocationsAbsentFromServer.Count} catalog location(s) " +
+                "are not placed in this seed (excluded actors); they are disabled.");
+        }
+
+        if (drift.UnhandledCount > 0)
+        {
+            ApLog.Info(
+                "Client",
+                $"drift: {drift.UnhandledCount}/{drift.DeclaredLocationCount} declared " +
+                "locations have no watcher yet.");
+        }
     }
 
     private void PersistPasswordRequirement(bool required)
@@ -1628,6 +1814,11 @@ public sealed class ApClient : IApClient
         _session = null;
         _identity = null;
         _slotData = null;
+        _slotDataModel = null;
+        _declaredLocationIds = null;
+        _drift = null;
+        _dlcRetryCount = 0;
+        ApDrift.Reset();
         ClearBuffered();
         _inbox.Clear();
         _inboxCount = 0;
