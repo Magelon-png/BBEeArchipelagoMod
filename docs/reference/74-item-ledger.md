@@ -38,7 +38,7 @@ changed hash, corrupt ledger, unknown item) remain covered by the pure suite.
 | `Items/ApItemApplyEngine.cs` | Pure cursor/hash gate and ordered tail walk; returns an outcome instead of touching Unity/JS/save. |
 | `Items/ApLedgerStartPolicy.cs` | Pure new-save/adoption/block/wait decision for a missing ledger. |
 | `Items/ApLedgerReadResult.cs` | Pure parser for the `items.ledger.read` payloads (missing/found/corrupt/retry, multi-env, mirror state). |
-| `Items/ApItemHandlers.cs` | `IItemHandler` + one no-op handler per V1 family; #75–#80 replace one family at a time. The `Character` family is `Items/ApCharacterItemHandler.cs` since #75. |
+| `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77). |
 | `Items/ApItemApplier.cs` | Main-thread scheduler: ledger read/policy, engine call, commit/save, adoption/block notices. |
 | `Items/ApClobberProbe.cs` | Diagnostics-only F7 probe: `U.SetClientData` + `ManualSave` for the POC A mirror/clobber check. |
 | `ApClient/ApClient.cs` | Packet-level `ApItemStream` feed, gap → `SyncPacket` with the next replay flagged, `ItemStreamReady` for reconnect safety. |

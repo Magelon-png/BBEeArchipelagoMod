@@ -326,6 +326,24 @@ public sealed class ApConfig
             "F5",
             "Hotkey for the diagnostics-only character token probe (UnityEngine.KeyCode name).");
 
+        MindCurrencyProbe = file.Bind(
+            "Diagnostics",
+            "MindCurrencyProbe",
+            false,
+            "Diagnostics only: enable a hotkey that grants the mind level-up/crystal currency so the #77 crystal gate can be tested. Never enable in normal play.");
+
+        MindCurrencyProbeKey = file.Bind(
+            "Diagnostics",
+            "MindCurrencyProbeKey",
+            "F2",
+            "Hotkey for the diagnostics-only mind currency probe (UnityEngine.KeyCode name).");
+
+        MindCurrencyAmount = file.Bind(
+            "Diagnostics",
+            "MindCurrencyAmount",
+            10000,
+            "Amount granted by the diagnostics-only mind currency probe for each currency resource.");
+
         ApplyLoggingFlags();
         MigrateClientSelfTestKey();
         ValidateUiHotkeys();
@@ -387,6 +405,9 @@ public sealed class ApConfig
     public ConfigEntry<string> CharacterRepairProbeKey { get; }
     public ConfigEntry<bool> CharacterTokenProbe { get; }
     public ConfigEntry<string> CharacterTokenProbeKey { get; }
+    public ConfigEntry<bool> MindCurrencyProbe { get; }
+    public ConfigEntry<string> MindCurrencyProbeKey { get; }
+    public ConfigEntry<int> MindCurrencyAmount { get; }
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns
@@ -675,6 +696,7 @@ public sealed class ApConfig
         AddHotkey(used, ClientSelfTestKey);
         AddHotkey(used, ClientSelfTestTimeoutKey);
         AddHotkey(used, ClobberProbeKey);
+        AddHotkey(used, MindCurrencyProbeKey);
 
         var changed = false;
         changed |= EnsureHotkey(LogHotkey, "F3", "UI/LogHotkey", used);

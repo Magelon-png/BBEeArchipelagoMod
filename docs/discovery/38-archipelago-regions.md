@@ -71,7 +71,8 @@ as an existing item family.
 4. Default `accessibility: minimal` until #20 lands; `full` once forced-max difficulty is
    implemented.
 5. Optional checks use **conservative gates**: a crystal location requires its crystal item; the
-   tactics thresholds require a post-clear milestone; mind bands require the progressive copies.
+   tactics thresholds require a post-clear milestone; the mind-level checks follow raw in-game
+   progression and open after the first run (copies only cap the effective effects).
 6. The graph is generated from a **dynamic entitled actor set** (`N`), excluding unowned DLC.
    ICEY and The Prisoner stay included (verified to start a Breed run).
 
@@ -232,7 +233,7 @@ while the default remains `minimal` until #20 removes the uncertainty.
 | `char_<actorId>_zone_<n>` | 6N = 102 | zone n + its two zone-boss checks (n=1..4) or zone n only (n=5..6); zone 4 also has the clear | character item for `zone_1`; the previous zone for n>1 |
 | `boss_susanoo` | 1 | `bbee_boss_503301` | any character’s zone 5 |
 | `boss_expert` | 1 | `bbee_boss_503601`, `bbee_boss_503401` | any character’s zone 6 |
-| `mind_band_<k>` | 10 | 5 mind levels each (1–5, 6–10, …, 46–50) | Progressive Mind Upgrade copy k |
+| `mind_band_<k>` | 10 | 5 raw mind levels each (1–5, 6–10, …, 46–50) | post-first-run; copies do not gate the checks |
 | `crystal_<crystalId>` | 42 | one crystal unlock check | the matching crystal item + post-first-run |
 | `tactics` | 1 | 10 thresholds | post-clear |
 | `post_first_run` | 1 | event only | any zone 1 reachable |
@@ -268,7 +269,7 @@ Menu
 |---|---:|---|
 | Region per zone-boss check | 136 | Rejected: both bosses in a zone share the same gate; repeat runs are unlimited. |
 | Region per character (all six zones) | 17 | Rejected: the zone chain is a real sequential gate; one region would make zones 2–6 reachable as soon as the character is owned. |
-| Region per mind level | 50 | Rejected: the 10 progressive copies already define ten natural bands; 10 × 5 is the smallest faithful model. |
+| Region per mind level | 50 | Rejected: the ten 5-level bands are a compact display grouping; they all share the post-first-run rule because raw level drives the checks. |
 | Region per crystal | 42 | Adopted only because each crystal has its own item gate; if crystals are ungated, collapse to one region. |
 | Region per tactic threshold | 10 | Rejected: the thresholds have no distinct item gates; one post-clear region is enough. |
 
@@ -892,7 +893,7 @@ original 4–6 targets fail at the stated rates, which is why §5.7 replaces the
   locations, one per-slot starting character).
 - Starting character: one per-slot draw (`random | <actorId>`).
 - Accessibility: `minimal` default until #20; `full` after.
-- Optional checks: conservative gates (crystal item, post-clear tactics, mind copies).
+- Optional checks: crystal item, post-clear tactics; mind checks follow raw progression.
 - Actor set: dynamic N (exclude unowned DLC and unusable collab characters).
 
 ### 10.2 Open
