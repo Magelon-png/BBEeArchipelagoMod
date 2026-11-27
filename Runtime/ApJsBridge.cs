@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.UI;
 using Il2CppInterop.Runtime.Injection;
@@ -22,6 +23,7 @@ public static class ApJsBridge
 {
     public const string RuntimeFile = "bbee_runtime.js";
     public const string CharacterRuntimeFile = "bbee_characters.js";
+    public const string BootstrapRuntimeFile = "bbee_bootstrap.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -35,6 +37,7 @@ public static class ApJsBridge
     private static ApJsLoader? _loader;
     private static string? _runtimeScript;
     private static string? _characterScript;
+    private static string? _bootstrapScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -57,6 +60,7 @@ public static class ApJsBridge
         _loader = loader;
         _runtimeScript = null;
         _characterScript = null;
+        _bootstrapScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -110,6 +114,28 @@ public static class ApJsBridge
                 "js",
                 "The character firewall script is missing; character ownership is not AP-controlled.",
                 key: "js-characters-missing");
+        }
+
+        try
+        {
+            _bootstrapScript = loader.Require(BootstrapRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"bootstrap script ready ({BootstrapRuntimeFile}, {_bootstrapScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            // Tutorial skip and the fully-open lobby are disabled; the rest of the mod
+            // remains usable and the bootstrap service reports the missing script.
+            ApLog.Error(
+                "JS",
+                $"{BootstrapRuntimeFile} is missing or unreadable; tutorial skip and the " +
+                $"open-lobby bootstrap are disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The bootstrap script is missing; the tutorial and the fully open lobby are not AP-controlled.",
+                key: "js-bootstrap-missing");
         }
     }
 
@@ -301,6 +327,7 @@ public static class ApJsBridge
         _loader = null;
         _runtimeScript = null;
         _characterScript = null;
+        _bootstrapScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -653,6 +680,18 @@ public static class ApJsBridge
                 .Append("}\n");
         }
 
+        if (!string.IsNullOrEmpty(_bootstrapScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_bootstrapScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeBootstrapError) {\n")
+                .Append("try { console.error('[AP-JS] bootstrap module install failed: ' + ")
+                .Append("String((__bbeeBootstrapError && (__bbeeBootstrapError.stack || ")
+                .Append("__bbeeBootstrapError.message)) || __bbeeBootstrapError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
         builder.Append("return __bbeeRuntimeJson;\n")
             .Append("} catch (e) { return JSON.stringify({ok:false,reason:'error',error:String((e&&e.stack)||e)}); }\n")
             .Append("})(typeof require === 'function' ? require : null)");
@@ -946,4 +985,13 @@ public sealed class ApJsBridgeResult : Il2CppSystem.Object
     /// </summary>
     public static string CharacterPolicy(string requestJson)
         => ApCharacterPolicy.Evaluate(requestJson);
+
+    /// <summary>
+    /// Synchronous bootstrap decision used by <c>js/bbee_bootstrap.js</c> at the login
+    /// seam and on the post-login ensure pass (#86). The JS side gathers the gameplay
+    /// facts; the decision table and its unit tests live in
+    /// <see cref="ApBootstrapPolicy"/>.
+    /// </summary>
+    public static string BootstrapPolicy(string requestJson)
+        => ApBootstrapPolicy.Evaluate(requestJson);
 }

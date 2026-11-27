@@ -58,7 +58,7 @@ class DifficultyModel(Choice):
     """How Advanced and Extreme difficulty are made available in logic.
 
     ``native_heat``: the game unlocks Advanced after your first finished run,
-    and Extreme after clearing an Advanced run with at least 30 heat. The
+    and Extreme after clearing an Advanced run with at least 50 heat. The
     generator cannot read the heat level, so the world approximates this with
     two milestones: zone 5 requires a finished run, and zone 6 requires a
     clear.
