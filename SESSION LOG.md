@@ -80,8 +80,9 @@ details:
   visibly unlocked; the AP item only gates equipping. `GetDesc`/`GetDescWithNextLevel`
   show `AP item required to equip`, the equip click is refused client-side, and the
   authoritative `ModifyCrystalSlot` returns the same message. The slot list is also
-  re-locked from the effective cap; a raw-unlocked but cap-locked slot is refused before
-  the original `OnEquipClick` mutates the local map, removing the HTTP error noise from a
+  re-locked from the effective cap (including the `ConsciousSlot` overview and
+  `ConsciousLevelUp` strip); a raw-unlocked but cap-locked slot is refused before the
+  original `OnEquipClick` mutates the local map, removing the HTTP error noise from a
   0-copy/high-raw save.
 * The AP-side crystal names use the game's `ConsciousCrystal_<id>` localization. The
   table is hash-keyed and the hash is native, so the 42 names were captured with a runtime

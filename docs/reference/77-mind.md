@@ -45,8 +45,10 @@ effectiveMindLevel = min(consciousInfo.level, 5 × mindUpgradeCopies, 50)
   empty list at 0).
 * `ConsciousCrystalSlotConf.unlockLevel` checks use the effective level. A slot above the
   cap stays locked even if the raw level is high. The slot list is re-locked from the
-  effective level after the vanilla `SetSelect`, and an equip click into a raw-unlocked but
-  cap-locked slot is refused client-side with
+  effective level after the vanilla `SetSelect`; the `ConsciousSlot` overview and
+  `ConsciousLevelUp` slot strip are re-locked after their native refresh too, so every
+  screen agrees. An equip click into a raw-unlocked but cap-locked slot is refused
+  client-side with
   `Crystal slot <n> needs effective mind level <unlock> (AP cap <effective>)`, so it never posts the
   request that would log an HTTP error or mutate the local slot map.
 

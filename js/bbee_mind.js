@@ -1,4 +1,4 @@
-// @version 2
+// @version 3
 // bbee_mind.js — V1 "Conscious" mind cap and mind-crystal usability (#77).
 //
 // The item ledger is the authority: Progressive Mind Upgrade copies and the AP mind
@@ -75,6 +75,8 @@
                 crystalUi: false,
                 crystalDesc: false,
                 slotUi: false,
+                slotOverview: false,
+                levelUpSlots: false,
                 equipUi: false
             }
         };
@@ -266,11 +268,15 @@
                 || null;
         }
 
-        function consciousEquipType() {
-            var module = tryRequire("Window/Conscious/ConsciousEquip");
+        function windowDefault(name) {
+            var module = tryRequire(name);
             if (!module)
                 return null;
             return module.default || module;
+        }
+
+        function consciousEquipType() {
+            return windowDefault("Window/Conscious/ConsciousEquip");
         }
 
         function selectedCrystalType() {
@@ -1204,6 +1210,91 @@
                 && Equip.prototype.SetSelect
                 && Equip.prototype.SetSelect.__bbeeMindWrapper);
 
+            // The slot overview window (all equipped crystals) and the level-up
+            // window both read the raw level for their lock state. Re-apply the
+            // effective level after their native refresh so every screen agrees.
+            var SlotWindow = windowDefault("Window/Conscious/ConsciousSlot");
+            if (SlotWindow && SlotWindow.prototype
+                && typeof SlotWindow.prototype.refreshUI === "function"
+                && !SlotWindow.prototype.refreshUI.__bbeeMindWrapper) {
+                var originalSlotRefresh = SlotWindow.prototype.refreshUI;
+                SlotWindow.prototype.refreshUI = function () {
+                    var result = originalSlotRefresh.apply(this, arguments);
+                    if (state.armed && this.listRefSlot) {
+                        var effective = effectiveLevel();
+                        var unlocked = 0;
+                        var equipped = 0;
+                        for (var index = 0; index < this.listRefSlot.length; index++) {
+                            var slot = this.listRefSlot[index];
+                            if (!slot)
+                                continue;
+                            if (typeof slot.UpdateSlotLockState === "function")
+                                slot.UpdateSlotLockState(effective);
+                            if (typeof slot.UpdateEquipCC === "function")
+                                slot.UpdateEquipCC(slot.equipCCId);
+                            if (slot.unlock)
+                                unlocked += 1;
+                            if (asId(slot.equipCCId, 0) > 0)
+                                equipped += 1;
+                        }
+
+                        var binding = db();
+                        var total = binding && binding.ConsciousCrystal
+                            && typeof binding.ConsciousCrystal.Size === "function"
+                            ? binding.ConsciousCrystal.Size()
+                            : 0;
+                        if (typeof this.refreshEmptyCanEquipTip === "function") {
+                            this.refreshEmptyCanEquipTip(
+                                unlocked > equipped && total > equipped);
+                        }
+                    }
+                    return result;
+                };
+                SlotWindow.prototype.refreshUI.__bbeeMindWrapper = true;
+            }
+            state.patches.slotOverview = !!(SlotWindow && SlotWindow.prototype
+                && SlotWindow.prototype.refreshUI
+                && SlotWindow.prototype.refreshUI.__bbeeMindWrapper);
+
+            var LevelUpWindow = windowDefault("Window/Conscious/ConsciousLevelUp");
+            if (LevelUpWindow && LevelUpWindow.prototype
+                && typeof LevelUpWindow.prototype.refreshListSlot === "function"
+                && !LevelUpWindow.prototype.refreshListSlot.__bbeeMindWrapper) {
+                var originalLevelRefresh = LevelUpWindow.prototype.refreshListSlot;
+                LevelUpWindow.prototype.refreshListSlot = function () {
+                    var result = originalLevelRefresh.apply(this, arguments);
+                    if (state.armed && this.listRef) {
+                        var binding = db();
+                        var map = binding && binding.Player
+                            && binding.Player.Conscious && binding.Player.Conscious.Value
+                            ? binding.Player.Conscious.Value.slotCrystalMap
+                            : null;
+                        var effective = effectiveLevel();
+                        for (var index = 0; index < this.listRef.length; index++) {
+                            var ref = this.listRef[index];
+                            if (!ref || typeof ref.SetSlot !== "function")
+                                continue;
+                            var crystalId = map
+                                ? asId(map[String(ref.slotId)], 0)
+                                : 0;
+                            ref.SetSlot(crystalId > 0, ref.unlockLevel > effective);
+                        }
+
+                        // The original return is the 0-based slot that just unlocked;
+                        // suppress the "unlocked" toast when the AP cap still blocks it.
+                        if (result >= 0 && this.listRef[result]
+                            && this.listRef[result].unlockLevel > effective) {
+                            result = -1;
+                        }
+                    }
+                    return result;
+                };
+                LevelUpWindow.prototype.refreshListSlot.__bbeeMindWrapper = true;
+            }
+            state.patches.levelUpSlots = !!(LevelUpWindow && LevelUpWindow.prototype
+                && LevelUpWindow.prototype.refreshListSlot
+                && LevelUpWindow.prototype.refreshListSlot.__bbeeMindWrapper);
+
             if (Equip && Equip.prototype
                 && typeof Equip.prototype.OnEquipClick === "function"
                 && !Equip.prototype.OnEquipClick.__bbeeMindWrapper) {
@@ -1345,6 +1436,10 @@
                 parts.push("crystalDesc");
             if (state.patches.slotUi)
                 parts.push("slotUi");
+            if (state.patches.slotOverview)
+                parts.push("slotOverview");
+            if (state.patches.levelUpSlots)
+                parts.push("levelUpSlots");
             if (state.patches.equipUi)
                 parts.push("equipUi");
             return parts.length > 0 ? parts.join(",") : "none";
@@ -1356,6 +1451,7 @@
             // are present even when the first arm happened before the module existed.
             if (state.armed && (!state.patches.crystalUi
                 || !state.patches.crystalDesc || !state.patches.slotUi
+                || !state.patches.slotOverview || !state.patches.levelUpSlots
                 || !state.patches.equipUi)) {
                 try {
                     installPatches();

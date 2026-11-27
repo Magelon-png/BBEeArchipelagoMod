@@ -6,7 +6,7 @@ _Last updated: 2026-11-27 — issue #77 (mind levels and mind crystals) IMPLEMEN
 
 **Issue [#77](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/77) — mind levels and mind crystals: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).**
 
-- `js/bbee_mind.js` (new, `@version 2`): installed by `ApJsBridge` after
+- `js/bbee_mind.js` (new, `@version 3`): installed by `ApJsBridge` after
   `bbee_difficulty.js`. It patches the `ModelPlayer` prototypes:
   - `GetConsciousLevelAttr`: returns the attrs for
     `min(consciousInfo.level, 5 × copies, 50)`; 0 copies returns no attrs;
@@ -81,9 +81,10 @@ _Last updated: 2026-11-27 — issue #77 (mind levels and mind crystals) IMPLEMEN
   `slotCrystalMap`/`DB.ConsciousCrystal.equiped` state. Receiving the item restores the
   native description and makes the crystal equippable.
 - **Slot-cap error fix:** the vanilla slot list unlocks from the raw level; it is now
-  re-locked from the effective cap after `SetSelect`, and `OnEquipClick` refuses a
-  raw-unlocked but cap-locked slot before the original mutates the local map/posts the
-  request. This removes the `Crystal slot 1 needs effective mind level 5 (AP cap 0)` HTTP error
+  re-locked from the effective cap after `SetSelect`, the `ConsciousSlot` overview and
+  `ConsciousLevelUp` slot strip are re-locked after their native refresh, and
+  `OnEquipClick` refuses a raw-unlocked but cap-locked slot before the original mutates
+  the local map/posts the request. This removes the `Crystal slot 1 needs effective mind level 5 (AP cap 0)` HTTP error
   when a high-raw/0-copy save tries to equip; the player gets a toast instead.
 - **Upgrade currency:** `ConsciousCrystalFrag` is upgrade-only; level 2 costs **2** and
   level 3 costs **3** (maximum). F2 grants the live upgrade cost; it does not model the
