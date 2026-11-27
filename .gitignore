@@ -11,6 +11,8 @@ CONFIG.md
 *.apworld
 __pycache__/
 *.py[cod]
+# Machine-specific Docker compose inputs (APWORLD/MULTIDATA paths)
+tools/apworld/docker/.env
 
 # Local interop inputs (game assemblies and their scan caches)
 /dlls/

@@ -116,7 +116,12 @@ public sealed class ApUiTheme : IDisposable
     }
 
     /// <summary>Escapes TMP rich-text delimiters and flattens line breaks in game text.</summary>
-    public static string Escape(string? value)
+    public static string Escape(string? value) => EscapeCore(value, keepLineBreaks: false);
+
+    /// <summary>Escapes TMP rich-text delimiters but preserves <c>\n</c> (login errors).</summary>
+    public static string EscapeMultiline(string? value) => EscapeCore(value, keepLineBreaks: true);
+
+    private static string EscapeCore(string? value, bool keepLineBreaks)
     {
         if (string.IsNullOrEmpty(value))
             return string.Empty;
@@ -125,7 +130,7 @@ public sealed class ApUiTheme : IDisposable
             .Replace("<", "\u2039", StringComparison.Ordinal)
             .Replace(">", "\u203A", StringComparison.Ordinal)
             .Replace("\r", " ", StringComparison.Ordinal)
-            .Replace("\n", " ", StringComparison.Ordinal);
+            .Replace("\n", keepLineBreaks ? "\n" : " ", StringComparison.Ordinal);
     }
 
     public static string Truncate(string? value, int max)

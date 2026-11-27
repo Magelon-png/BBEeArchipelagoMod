@@ -41,7 +41,6 @@ python tools/apworld/validate_apworld.py \
 python tools/apworld/generate_test_world.py \
   --ap-path /path/to/Archipelago --apworld dist/bbee.apworld --out build/test-world
 cd tools/apworld/docker
-AP_PATH=/path/to/Archipelago \
 APWORLD=/absolute/path/to/dist/bbee.apworld \
 MULTIDATA=/absolute/path/to/build/test-world/multidata.archipelago \
 docker compose up --build -d

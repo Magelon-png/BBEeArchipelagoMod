@@ -19,6 +19,16 @@ Rules:
 |---|---|
 | `foundation.js` | Namespace/version marker that proves the external folder was packaged. |
 | `bbee_runtime.js` | Runtime integration (#70) + native UI bridge (#88) + item ledger save plumbing (#74): `bbee.ap.*` namespace, feature-module registry, `TsDataSaveManager` lifecycle wrappers, JSON host, Breed run snapshot, `ui.toast`/`ui.dialog`, `items.ledger.read`/`items.commit` (DB mirror required; missing mirror hard-fails) and the diagnostics-only `items.clobberProbe`. |
+| `bbee_characters.js` | Character ownership firewall and starting-character grant (#75): `ModelPlayer.AddResource` firewall, `Item 4001/4091/4092` cleanup, `HandleApiResourceConvert(.Status)` block, login-seam grant and the idempotent per-item character grant. It registers the `characters` module and asks C# (`ApJsBridgeResult.CharacterPolicy`) for the decision. |
+
+`bbee_characters.js` is evaluated by `ApJsBridge` **after** `bbee_runtime.js`, in the same
+wrapper and environment, so it reuses the runtime's module registry and the existing
+`require`. A character-file failure is logged and leaves the core runtime healthy; the C#
+`ApCharacterService` reports the missing firewall in F1 instead of silently leaking
+characters.
+
+The module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and the
+diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`).
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health
