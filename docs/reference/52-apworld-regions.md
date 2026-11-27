@@ -50,7 +50,7 @@ The topology is otherwise the §3.3 graph.
 
 `can_use_advanced` is `forced_max or Post First Run`; `can_use_extreme` is
 `forced_max or Post Clear`. In plain terms, `native_heat` assumes Advanced opens after
-the first finished run and Extreme after clearing an Advanced run with at least 30
+the first finished run and Extreme after clearing an Advanced run with at least 50
 heat. The generator cannot read heat or the chosen difficulty, so it treats any clear
 as the Extreme milestone. `forced_max` makes both available from the start. The
 zone-access chain is chained, not just checked at the zone: receiving `Zone 4 Access`

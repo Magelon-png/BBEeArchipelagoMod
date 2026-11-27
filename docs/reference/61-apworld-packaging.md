@@ -112,7 +112,7 @@ Known gaps:
 * UT v0.3.8 reports AP 0.6.9; a strict `compatibility: 0` room rejects the 0.6.8/0.6.9
   mix. Pin UT and the server together. The world supports `ut_can_gen_without_yaml`.
 * `native_heat` approximates Advanced/Extreme unlocks: Advanced after the first
-  finished run, Extreme after clearing an Advanced run with at least 30 heat. The
+  finished run, Extreme after clearing an Advanced run with at least 50 heat. The
   generator cannot read heat, so it uses first-run/clear milestones (discovery 38
   §2.4); `full` is best-effort until the exact heat state is available. `forced_max`
   is deterministic.

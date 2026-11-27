@@ -33,7 +33,7 @@ Players who select `forced_max` should normally also select `full`.
 ### Difficulty model
 
 - `native_heat`: **Advanced** is unlocked after the first finished run. **Extreme**
-  is unlocked after clearing an Advanced run with at least 30 heat. In logic, zone 5
+  is unlocked after clearing an Advanced run with at least 50 heat. In logic, zone 5
   needs `Post First Run` in addition to `Zone 5 Access`, and zone 6 needs `Post Clear`
   in addition to `Zone 6 Access`. The generator cannot read the heat level or the
   chosen difficulty, so it treats any finished run as the Advanced milestone and any
