@@ -344,6 +344,44 @@ public sealed class ApConfig
             10000,
             "Amount granted by the diagnostics-only mind currency probe for each currency resource.");
 
+        GodMode = file.Bind(
+            "Diagnostics",
+            "GodMode",
+            false,
+            "Diagnostics only: Breed God mode for testing long runs (no player HP loss, scaled monster damage). Never enable in normal play. An empty godmode.off file in BepInEx/config/BbEeArchipelagoMod/ disables it instantly.");
+
+        GodModeKey = file.Bind(
+            "Diagnostics",
+            "GodModeKey",
+            "F8",
+            "Hotkey toggling the diagnostics-only Breed God mode (UnityEngine.KeyCode name).");
+
+        GodModeDamageMultiplier = file.Bind(
+            "Diagnostics",
+            "GodModeDamageMultiplier",
+            5,
+            new ConfigDescription(
+                "Monster HP/shield loss multiplier while the diagnostics-only Breed God mode is active.",
+                new AcceptableValueRange<int>(1, 100)));
+
+        ZoneRepairProbe = file.Bind(
+            "Diagnostics",
+            "ZoneRepairProbe",
+            false,
+            "Diagnostics only: enable a hotkey that removes one zone from the ledger so the #78 restore gate can be tested. Never enable in normal play.");
+
+        ZoneRepairProbeKey = file.Bind(
+            "Diagnostics",
+            "ZoneRepairProbeKey",
+            "F7",
+            "Hotkey for the diagnostics-only zone repair probe (UnityEngine.KeyCode name). Do not enable together with ClobberProbe, which also defaults to F7.");
+
+        ZoneRepairZone = file.Bind(
+            "Diagnostics",
+            "ZoneRepairZone",
+            0,
+            "Zone removed by the diagnostics-only repair probe; 0 removes the highest unlocked zone.");
+
         ApplyLoggingFlags();
         MigrateClientSelfTestKey();
         ValidateUiHotkeys();
@@ -408,6 +446,12 @@ public sealed class ApConfig
     public ConfigEntry<bool> MindCurrencyProbe { get; }
     public ConfigEntry<string> MindCurrencyProbeKey { get; }
     public ConfigEntry<int> MindCurrencyAmount { get; }
+    public ConfigEntry<bool> GodMode { get; }
+    public ConfigEntry<string> GodModeKey { get; }
+    public ConfigEntry<int> GodModeDamageMultiplier { get; }
+    public ConfigEntry<bool> ZoneRepairProbe { get; }
+    public ConfigEntry<string> ZoneRepairProbeKey { get; }
+    public ConfigEntry<int> ZoneRepairZone { get; }
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns
@@ -617,7 +661,8 @@ public sealed class ApConfig
            $"maxUiQueue={MaxQueuedEvents.Value} " +
            $"verbosePacket={VerbosePacketLog.Value} verboseJs={VerboseJsLog.Value} " +
            $"logItems={LogItemStream.Value} uiSelfTest={UiSelfTest.Value} " +
-           $"clientSelfTest={ClientSelfTest.Value}";
+           $"clientSelfTest={ClientSelfTest.Value} godmode={GodMode.Value} " +
+           $"zoneRepair={ZoneRepairProbe.Value}";
 
     // Keys from the pre-#89 model. The password is session-only, AP is active when the
     // slot is set, auto-connect is always on, and DeathLink comes from slot_data.

@@ -27,6 +27,7 @@ public static class ApJsBridge
     public const string DifficultyRuntimeFile = "bbee_difficulty.js";
     public const string MindRuntimeFile = "bbee_mind.js";
     public const string PotentialRuntimeFile = "bbee_potential.js";
+    public const string ZonesRuntimeFile = "bbee_zones.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -44,6 +45,7 @@ public static class ApJsBridge
     private static string? _difficultyScript;
     private static string? _mindScript;
     private static string? _potentialScript;
+    private static string? _zonesScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -207,6 +209,26 @@ public static class ApJsBridge
                 "js",
                 "The potential script is missing; Breed potential offers are not AP-controlled.",
                 key: "js-potential-missing");
+        }
+
+        try
+        {
+            _zonesScript = loader.Require(ZonesRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"zones script ready ({ZonesRuntimeFile}, {_zonesScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{ZonesRuntimeFile} is missing or unreadable; zone checks and zone-access " +
+                $"gating are disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The zones script is missing; zone checks and zone access are not AP-controlled.",
+                key: "js-zones-missing");
         }
     }
 
@@ -402,6 +424,7 @@ public static class ApJsBridge
         _difficultyScript = null;
         _mindScript = null;
         _potentialScript = null;
+        _zonesScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -799,6 +822,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] potential module install failed: ' + ")
                 .Append("String((__bbeePotentialError && (__bbeePotentialError.stack || ")
                 .Append("__bbeePotentialError.message)) || __bbeePotentialError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_zonesScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_zonesScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeZonesError) {\n")
+                .Append("try { console.error('[AP-JS] zones module install failed: ' + ")
+                .Append("String((__bbeeZonesError && (__bbeeZonesError.stack || ")
+                .Append("__bbeeZonesError.message)) || __bbeeZonesError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 
