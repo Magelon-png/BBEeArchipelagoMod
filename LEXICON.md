@@ -20,7 +20,7 @@ game's code and data use internal names that are not the names shown in the Engl
 | Internal / design name | User-facing English | Notes |
 |---|---|---|
 | `Master` (`EBreedDungeonMode.Master`, `modeId=2`) | **Advanced** | The game's English UI name. |
-| `Expert` (`EBreedDungeonMode.Expert`, `modeId=4`) | **Extreme** | The game's English UI name. Extreme is unlocked by clearing an Advanced run with at least 30 heat. |
+| `Expert` (`EBreedDungeonMode.Expert`, `modeId=4`) | **Extreme** | The game's English UI name. Extreme is unlocked by clearing an Advanced run with at least 50 heat. |
 | `Normal` (`EBreedDungeonMode.Normal`, `modeId=1`) | **Normal** | Same name in the UI. |
 
 Do **not** use `Master` or `Expert` in the player template or user-facing docs. The

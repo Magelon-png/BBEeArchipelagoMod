@@ -1,3 +1,4 @@
+using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
@@ -39,6 +40,7 @@ public static class ApDiagnostics
             $"client={ApClient.Describe()} " +
             $"ledger={ApItemApplier.Describe()} " +
             $"characters={ApCharacterService.Describe()} " +
+            $"bootstrap={ApBootstrapService.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +

@@ -1,10 +1,91 @@
 # STATUS
 
-_Last updated: 2026-11-27 — issue #75 (character ownership firewall + starting-character grant) IMPLEMENTED, unit-tested and runtime-validated: `js/bbee_characters.js` adds the `AddResource`/conversion firewall, the login-seam cleanup + one-time starting-character grant, and the idempotent character-item grant; `Characters/ApCharacterStartPolicy` is the pure decision table (with a JS fail-safe mirror); the #74 `Character` family is handled with a DLC re-check. All acceptance checks were exercised: fresh save, live/duplicate items, relaunch, DLC/unowned-DLC, repair, different-actor refusal, ledger-less offline, conversion click and a vanilla save. Runtime fixes: first-live-item toast, grant-vs-owned log, F9/same-seed reconnect, blocked-conversion UI. Debug/Release 0 warnings / 0 errors; `dotnet test` = **171 passed, 0 failed**; both JS files pass `node --check`. Previous: #101–#103 log/hints/chat; #74 ledger (runtime validated); #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime integration; #71 save isolation; #69 foundation. Next: #76–#80 register the remaining item families; #90 owns ledger adoption._
+_Last updated: 2026-11-27 — issue #86 (tutorial skip, fully open lobby and pedestal) IMPLEMENTED; unit-tested and built; fresh-save passes validated on a new seed `77736814537648744499` (restart duplicate check pending). `js/bbee_bootstrap.js` post-fixes `GuideManager.GetStatusFromServer` (whole-map guide write, no partial post), writes the owner-validated lobby chain `[1,2,3,4,5,6,61,7,8]` + `2000` to `Reward` and finishes dialogue `30000`, refreshes the client quest DB, flushes with `ManualSave`, forces the pedestal (`GetTotalBreedTimes` max(1) + `IModeSelect`/`DecorationFloorPlat`), adds Normal/Master/Expert, guards the prep room until #75's starting character and falls back to `BattleTutorial.SkipTutorial` on a late install. The new-seed pass logged `login=True tutorial=done lobby=open guide=1 newbie=True lock=[] quest8=Reward item4001=0 errors=0 lastError=none`, starting actor 102501, no tutorial battle. `Bootstrap/ApBootstrapPolicy` is the pure decision table (14 new tests, **185 passed**); the C# service arms/polls/ensures and F1 shows `bootstrap=…`. Debug/Release 0 warnings / 0 errors; `bbee_bootstrap.js` passes `node --check`. Previous: #75 character firewall/grant (runtime validated); #101–#103 log/hints/chat; #74 ledger; #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: restart duplicate check; #87 difficulty lock; #76–#80 remaining item families; #90 ledger adoption._
 
 ## Now
 
-**Issue [#75](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/75) — character ownership firewall and starting-character grant: IMPLEMENTED; unit-tested and partially runtime-validated (2026-11-27).**
+**Issue [#86](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/86) — tutorial skip, fully open lobby and pedestal: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).**
+
+- `js/bbee_bootstrap.js` (new, `@version 1`): installed by `ApJsBridge` **after**
+  `bbee_characters.js` in the same wrapper/environment. It registers the `bootstrap` module
+  and patches:
+  - `GuideManager.prototype.GetStatusFromServer` (postfix, awaited, return/error
+    unchanged). When armed it sets `loginSeen` and runs the bootstrap pass before
+    `enterLobbyAct91Plot`;
+  - tutorial skip only when `GetGuideProgByIndex("GuideNewbie") < 1`:
+    `TaskUtil.CheckTask(All, FinishNewbieTutorial, 1)`, `U.SetPlayerData("NewbieTutorial",
+    true)`, then `await SetAndSendGuideProg("GuideNewbie", 1)` (whole `CurProgs` map, never
+    a partial post);
+  - fully open lobby only on a fresh save (`normal_try_times == 0`, once per save load):
+    main chain `[1,2,3,4,5,6,61,7,8]` and side quest `2000` created/forced to
+    `EQuestState.Reward` **in order** with `needFinishPrompt=false`; dialogue `30000`
+    unlocked/finished; `await QuestNetWorkHandler.GetQuests()`;
+    `TsDataSaveManager.Instance.ManualSave()` (retried when `_isSaving`);
+  - `GuideUtils.GetTotalBreedTimes` client-only wrapper `max(1, value)`; the real record is
+    untouched and still reported by diagnostics;
+  - `BattleLobbyLockSwitch.prototype.RefreshStage` postfix force-enables the
+    `IModeSelect` interactable and `DecorationFloorPlat`;
+  - `Normal`, `Master`, `Expert` added to `availableMode` when missing. #86 only makes them
+    available; #87 owns max heat/Expert default/read-only heat;
+  - `ModuleEnterPrepare.BreedPrepareEndRun` and `BreedPrepareStartRun` refuse to enter the
+    prep room/start the run while no base actor is owned; the C# pump toasts the existing
+    “waiting for Archipelago” character message once per increment;
+  - late install: if `BattleJs.Instance.BattleClassName == "BattleTutorial"`, call
+    `BattleTutorial.SkipTutorial()` (the lobby story write then waits for the next login;
+    one restart may be needed and is documented).
+  Every patch is gated by the live `armed` flag, so a vanilla save is inert.
+- `Bootstrap/ApBootstrapPolicy.cs` (pure): compiled by the MSTest project. Decision order
+  disabled → wait-for-save → late-tutorial → wait-for-login → tutorial → lobby →
+  prep-blocked → ready. The JS calls it through `ApJsBridgeResult.BootstrapPolicy` and
+  keeps a local fail-safe mirror for a Puerts marshalling failure.
+- `Bootstrap/ApBootstrapBridge.cs` + `ApBootstrapService.cs`: main-thread pump pushes the
+  AP plan (`bootstrap.arm`) before login, polls `bootstrap.state` (1 Hz), logs changed
+  diagnostics (`GuideLockStatus`, available modes, heat level, owned actors, `stdTryTimes`,
+  `elevator2fRequireTask`, quest 8, `GetTotalBreedTimes`, `Item 4001`, `NewbieTutorial`),
+  runs `bootstrap.ensure` once per save/plan/diagnostic key and reports the prep block.
+- `Runtime/ApJsBridge.cs` / `ApRuntimeHost.cs` / `ApDiagnostics.cs`: new bootstrap script
+  load/install slot, `BootstrapPolicy` bridge entry, service init/reset/tick/shutdown and
+  the F1/startup `bootstrap=…` row.
+- Diagnostics-only surface (no new feature): `Bootstrap/ApBootstrapSnapshot` includes
+  `patchParts` (`tutorial,pedestal,lobbyLock,prep`), `loginSeen`, `tutorialSkipped`,
+  `lobbyApplied`, counters and the pre/post story facts, so a stuck save is explainable.
+- Tests: `dotnet test` = **185 passed, 0 failed** (14 new bootstrap-policy cases: disabled,
+  wait-for-save/login, tutorial+lobby, lobby-only, no-op restart, progressed save, prep guard,
+  active tutorial battle precedence, malformed JSON). Debug build 0 warnings / 0 errors;
+  `node --check js/bbee_bootstrap.js` passes (node:22 Docker).
+- **First in-game pass (2026-11-27, existing 3-DLC room, fresh save slot 7):** `save
+  loaded isNew=True slot=7`; `bootstrap state … login=True tutorial=done lobby=open
+  guide=1 newbie=True owned=1 modes=[Normal,Master,Expert] lock=[] quest8=Reward
+  totalRuns=0 item4001=0 saves=1`; `lastAction=tutorial+lobby skipped lobby modes saved`.
+  No tutorial battle was observed. The C# `BootstrapPolicy` bridge was not reachable
+  (`policyFallback=True`), so the local mirror ran (same as #75).
+- **Diagnostic fix after the pass:** `lockStatus()` now returns neutral defaults until
+  `loginSeen && saveLoaded`; the pre-login `GuideUtils.GetGuideLockStatus()` call was
+  reading `DB.Quest.QuestData.FinishedList` before it existed and recording a false
+  `bootstrap.diagnostics` error.
+- **New-seed runtime pass (2026-11-27):** room seed `77736814537648744499` (input
+  `8675309`, `Starting Character: Kokonoe`, 3 DLC packs, `ws://127.0.0.1:38281`).
+  `login ok … seed=77736814537648744499`, namespace `Ap/77736814537648744499/` created,
+  `connected … checked=0 missing=345`, `save loaded isNew=True slot=1`, ledger identity
+  created `starting=102501`; `bootstrap state … login=True tutorial=done lobby=open
+  guide=1 newbie=True owned=1 modes=[Normal,Master,Expert] lock=[] quest8=Reward
+  totalRuns=0 item4001=0 saves=1 policyFallback=True errors=0 lastAction=tutorial+lobby
+  skipped lobby modes saved lastError=none`. No `BattleTutorial` appeared; the
+  diagnostic fix is confirmed (`errors=0`).
+- **Runtime checks remaining (new seed):** restart the same save → no tutorial and no
+  duplicate quest/dialogue write; vanilla save → `armed=False`; late install during the
+  tutorial. The fresh-save acceptance items (lobby, locks, quests 8/2000, dialogue
+  30000, modes/pedestal, starting actor, `Item 4001=0`) are confirmed by the state above.
+- Local server: the new 3-DLC room `77736814537648744499` (slot `BBEETest`) on
+  `ws://127.0.0.1:38281`; `tools/apworld/docker/.env` points at
+  `build/test-world-86/multidata.archipelago`. The old `18976423399140763701` room is
+  replaced for the clean pass; a fresh save in the new namespace is required (no old
+  ledger).
+- Reference: [`docs/reference/86-bootstrap.md`](docs/reference/86-bootstrap.md).
+- Next: #87 (difficulty lock) shares the pedestal/mode state; #76–#80 register the
+  remaining item families; #90 owns ledger adoption.
+
+## Previously — issue [#75](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/75) — character ownership firewall and starting-character grant: IMPLEMENTED; unit-tested and partially runtime-validated (2026-11-27).
 
 - `js/bbee_characters.js` (new, `@version 1`): installed by `ApJsBridge` **after**
   `bbee_runtime.js` in the same wrapper/environment, so it shares `require` and the

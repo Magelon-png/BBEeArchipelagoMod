@@ -161,7 +161,7 @@ class TemplateYamlTest(unittest.TestCase):
         self.assertIn("Advanced", difficulty_block)
         self.assertIn("Extreme", difficulty_block)
         self.assertIn("finished run", difficulty_block)
-        self.assertIn("30 heat", difficulty_block)
+        self.assertIn("50 heat", difficulty_block)
         self.assertNotIn("Master", raw)
         self.assertNotIn("Expert", raw)
 

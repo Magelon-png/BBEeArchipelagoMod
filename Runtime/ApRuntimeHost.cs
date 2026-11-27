@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
@@ -136,6 +137,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         // no-op handler because the client failed to start.
         ApItemHandlers.Register(new ApCharacterItemHandler());
         ApCharacterService.Initialize();
+        ApBootstrapService.Initialize();
 
         var config = _configuration;
         if (config == null)
@@ -181,6 +183,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterTokenProbe.Unregister();
             ApItemApplier.Reset();
             ApCharacterService.Reset();
+            ApBootstrapService.Reset();
             ApClient.Shutdown();
             InitializeClient();
         }
@@ -210,6 +213,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApHotkeys.Poll();
             ApClient.Tick();
             ApCharacterService.Tick();
+            ApBootstrapService.Tick();
             ApItemApplier.Tick();
             ApEventBus.Drain(HandleApEvent);
             DrainMainThreadQueue();
@@ -262,6 +266,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         {
             ApItemApplier.Shutdown();
             ApCharacterService.Shutdown();
+            ApBootstrapService.Shutdown();
             ApCharacterRepairProbe.Unregister();
             ApCharacterTokenProbe.Unregister();
             ApClobberProbe.Unregister();
