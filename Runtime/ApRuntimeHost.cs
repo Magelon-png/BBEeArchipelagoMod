@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Dlc;
@@ -130,6 +131,12 @@ public sealed class ApRuntimeHost : MonoBehaviour
 
     private static void InitializeClient()
     {
+        // Character ownership is independent of the AP socket: the ledger can be
+        // applied offline from the save and the login grant must never fall back to a
+        // no-op handler because the client failed to start.
+        ApItemHandlers.Register(new ApCharacterItemHandler());
+        ApCharacterService.Initialize();
+
         var config = _configuration;
         if (config == null)
         {
@@ -145,6 +152,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApClient.Initialize(ApClientConfig.From(config));
             ApClientSelfTest.Register(config);
             ApClobberProbe.Register(config);
+            ApCharacterRepairProbe.Register(config);
+            ApCharacterTokenProbe.Register(config);
         }
         catch (Exception exception)
         {
@@ -168,7 +177,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
         {
             ApClientSelfTest.Unregister();
             ApClobberProbe.Unregister();
+            ApCharacterRepairProbe.Unregister();
+            ApCharacterTokenProbe.Unregister();
             ApItemApplier.Reset();
+            ApCharacterService.Reset();
             ApClient.Shutdown();
             InitializeClient();
         }
@@ -197,6 +209,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApWatchers.Tick(Time.unscaledTimeAsDouble);
             ApHotkeys.Poll();
             ApClient.Tick();
+            ApCharacterService.Tick();
             ApItemApplier.Tick();
             ApEventBus.Drain(HandleApEvent);
             DrainMainThreadQueue();
@@ -248,6 +261,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
         try
         {
             ApItemApplier.Shutdown();
+            ApCharacterService.Shutdown();
+            ApCharacterRepairProbe.Unregister();
+            ApCharacterTokenProbe.Unregister();
             ApClobberProbe.Unregister();
             ApClient.Shutdown();
             ApJsBridge.Shutdown();

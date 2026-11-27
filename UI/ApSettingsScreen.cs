@@ -84,8 +84,10 @@ public sealed class ApSettingsScreen : IDisposable
     public bool AutoOpened { get; private set; }
 
     /// <summary>
-    /// Title-only entry gate from the validated #14 POC. It also excludes a loaded
-    /// save, dialogs, loading and the settings/save-select windows.
+    /// Title-only entry gate from the validated #14 POC. A loaded save is allowed:
+    /// the game can return to <c>SceneLogin</c> without calling <c>UnloadData</c>
+    /// (observed after a blocked reconnect), and F9 must still open the login screen
+    /// to reconnect. The scene/Login-window/dialog checks below keep it title-only.
     /// </summary>
     public static bool CanOpen()
     {
@@ -94,7 +96,7 @@ public sealed class ApSettingsScreen : IDisposable
             if (!ApRuntimeHost.IsMainThread)
                 return false;
 
-            if (!GameGate.IsGameReady || GameGate.IsSaveLoaded)
+            if (!GameGate.IsGameReady)
                 return false;
 
             var ui = UIManager.Instance;
@@ -443,7 +445,7 @@ public sealed class ApSettingsScreen : IDisposable
             new Vector2(0f, 1f),
             new Vector2(0f, 1f),
             new Vector2(LabelLeft, -264f),
-            new Vector2(PanelWidth - LabelLeft * 2f, 34f));
+            new Vector2(PanelWidth - LabelLeft * 2f, 44f));
 
         var hintGo = _theme.CreateUi("Hint", panel);
         var hint = _theme.AddText(hintGo, 14f, TextAlignmentOptions.MidlineLeft);
@@ -454,7 +456,7 @@ public sealed class ApSettingsScreen : IDisposable
             new Vector2(0f, 1f),
             new Vector2(0f, 1f),
             new Vector2(0f, 1f),
-            new Vector2(LabelLeft, -300f),
+            new Vector2(LabelLeft, -316f),
             new Vector2(PanelWidth - LabelLeft * 2f, 22f));
 
         AddButton("Save", "login.save", SaveColor, SaveFocused, ValueLeft, -342f);
@@ -1082,7 +1084,7 @@ public sealed class ApSettingsScreen : IDisposable
         _hasError = true;
         if (_errorText != null)
         {
-            _errorText.text = ApUiTheme.Escape(message);
+            _errorText.text = ApUiTheme.EscapeMultiline(message);
             _errorText.color = new Color(1f, 0.38f, 0.38f, 1f);
         }
 

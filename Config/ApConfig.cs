@@ -302,6 +302,30 @@ public sealed class ApConfig
             "F7",
             "Hotkey for the diagnostics-only ledger clobber probe (UnityEngine.KeyCode name).");
 
+        CharacterRepairProbe = file.Bind(
+            "Diagnostics",
+            "CharacterRepairProbe",
+            false,
+            "Diagnostics only: enable a hotkey that removes the save ledger's starting character from the live pack so the #75 repair grant can be exercised. Never enable in normal play.");
+
+        CharacterRepairProbeKey = file.Bind(
+            "Diagnostics",
+            "CharacterRepairProbeKey",
+            "F6",
+            "Hotkey for the diagnostics-only character repair probe (UnityEngine.KeyCode name).");
+
+        CharacterTokenProbe = file.Bind(
+            "Diagnostics",
+            "CharacterTokenProbe",
+            false,
+            "Diagnostics only: enable a hotkey that grants one character unlock token (Item 4001) through the mod's allow flag, so the hero-select conversion block can be tested. Never enable in normal play.");
+
+        CharacterTokenProbeKey = file.Bind(
+            "Diagnostics",
+            "CharacterTokenProbeKey",
+            "F5",
+            "Hotkey for the diagnostics-only character token probe (UnityEngine.KeyCode name).");
+
         ApplyLoggingFlags();
         MigrateClientSelfTestKey();
         ValidateUiHotkeys();
@@ -359,6 +383,10 @@ public sealed class ApConfig
     public ConfigEntry<long> ClientSelfTestLocationId { get; }
     public ConfigEntry<bool> ClobberProbe { get; }
     public ConfigEntry<string> ClobberProbeKey { get; }
+    public ConfigEntry<bool> CharacterRepairProbe { get; }
+    public ConfigEntry<string> CharacterRepairProbeKey { get; }
+    public ConfigEntry<bool> CharacterTokenProbe { get; }
+    public ConfigEntry<string> CharacterTokenProbeKey { get; }
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns

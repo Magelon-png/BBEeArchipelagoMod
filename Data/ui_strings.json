@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 9,
   "default": "en",
   "strings": {
     "en": {
@@ -34,6 +34,8 @@
       "toast.world_version": "The seed uses apworld {server}; this mod was built for {installed}. Continuing because the major version matches.",
       "toast.drift_locations": "Archipelago drift: {count} server location(s) are not in this seed's catalog; their checks are disabled.",
       "toast.zone_locked": "Zone {zone} locked - find Zone {zone} Access",
+      "toast.character_wait": "Waiting for Archipelago: no starting character has been granted yet.",
+      "toast.character_blocked": "Character unlocks are item-controlled by Archipelago.",
       "toast.adopt_accepted": "Save adopted. AP progression will be applied.",
       "toast.adopt_declined": "Adoption declined. AP state will not be applied to this save.",
       "toast.adopt_pending": "Adoption consented. Progression will be rebuilt by the adoption flow.",
@@ -138,6 +140,7 @@
       "log.label.adoption": "Adoption",
       "log.label.hints": "Hints",
       "log.label.dlc": "DLC",
+      "log.label.character": "Character",
       "log.label.warning": "Warning",
       "log.label.zone": "Zone",
       "log.label.chat": "Chat",
