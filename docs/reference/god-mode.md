@@ -5,7 +5,8 @@
 > signals.
 >
 > Verified on 2026-11-23 in three in-game sessions (see §8). The throwaway POC was removed
-> afterwards.
+> afterwards. The same probe was re-added deliberately as a **diagnostics-only** in-mod
+> feature for the #78 zone-access pass; see §11 for its config, hotkey and kill switch.
 
 ## 1. What it does
 
@@ -349,3 +350,33 @@ archived outside the repository.
 - [ ] Keep a `godmode.off` file fallback.
 - [ ] Log `blockedHpLoss` and `scaledHpLoss` so a wrong player test is visible immediately.
 - [ ] Remove the cheat before normal play.
+
+## 11. In-mod diagnostics probe (re-added for the #78 pass)
+
+The production mod now contains the same cheat as `Diagnostics/BreedGodMode.cs`, kept
+deliberately as a **test aid** and disabled by default. It exists because the #78 zone-gate
+acceptance needs full Normal/Advanced/Extreme runs.
+
+| Item | Value |
+|---|---|
+| Config switch | `[Diagnostics] GodMode` (default `false`) |
+| Damage multiplier | `[Diagnostics] GodModeDamageMultiplier` (default `5`, range 1–100) |
+| Runtime toggle | `[Diagnostics] GodModeKey` (default `F8`) |
+| Kill switch | empty file `<BepInEx>/config/BbEeArchipelagoMod/godmode.off` |
+| Logs | `GODMODE toggled ON/OFF (hotkey)`, `GODMODE active breed=1 …`, counters in F1 `godmode=…` |
+
+Implementation notes:
+
+* the hook is installed only when the config switch is on at startup;
+* `ActorAttrMgr.ChangeHPBy(Fp delta)` uses a prefix returning `false` for a `MainHero`
+  HP loss and multiplies a monster loss by the configured value;
+* `ActorAttrMgr.ChangeShieldBy` is `(Fp delta, out Fp changeResult_out)` in this build,
+  not the single-argument shape shown in §4; the probe uses the real signature;
+* the Breed gate is `GameGate.IsIndividualBreedBattle` (the live
+  `BattleBase.Cur.BattleContextBase.BattleJsClass == "GamePlay/Battle/BattleBreed"`);
+* the kill-switch file is checked at most once per second;
+* F8 is the same default as the diagnostics-only client send-timeout probe. Do not enable
+  both at once.
+
+This probe changes real HP loss; it does not touch the save, statistics or achievements.
+Disable it (`GodMode=false` or the kill-switch file) for normal play.

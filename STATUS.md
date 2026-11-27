@@ -1,10 +1,97 @@
 # STATUS
 
-_Last updated: 2026-11-27 — issue #76 (potential line gating) IMPLEMENTED; unit-tested and built; in-game pass validated for the zero-line and positive line-offer paths (no Jin line → no potential room; one Jin line → a single correct line-2 card, no damage filler). `js/bbee_potential.js` filters the Breed offer pool to the ledger-owned `(actorId, orderId)` line set, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. `Potential/ApPotentialCatalog` (171 lines), `ApPotentialItemHandler`, `ApPotentialBridge`, `ApPotentialWatcher` and `ApItemApplier.PotentialLines` add the C# side; 9 new tests (**205 passed**). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_potential.js` and a Node mock harness pass. Decisions: damage filler is line-gated (amends discovery 23 §4.5), ICEY/Prisoner `init` rows stay character identity, no adoption from `potentialSelectList`. Previous: #77 mind levels/crystals (in-game pass pending); #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #76 pass; in-game #77 pass; #86 restart duplicate check; #78–#80 remaining item families; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-27 — issues #81 (zone location watcher) and #78 (zone access gate) IMPLEMENTED; unit-tested and built; in-game pass validated for the locked zone-1 transition and the Zone 2 Access entry. Zone 3–6 and the restore probe are deferred by the owner. `js/bbee_zones.js` observes the three completion seams + `FinishPhase` + the 1 Hz poll and emits one `Zone` check per `(actorId, phaseIndex)`; the same module gates `FinishPhase`/`RequestEnterNextPhase`/`breedStageInit` from the ledger-owned shared zone set and forces `Quit(LoseQuit)` after the finished-zone check instead of entering a locked zone. `Zones/` adds the 102-key catalog, the pure decision table, the `ZoneAccess` handler, the bridge/watcher and a diagnostics-only repair probe; the documented God mode was re-added as a diagnostics-only F8 probe for this pass. 15 new tests (**220 passed**). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_zones.js` and a Node harness pass. Previous: #76 potential line gating (in-game pass validated); #77 mind levels/crystals (in-game pass pending); #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #82/#79/#80 remaining families; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issue [#76](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/76) — potential line gating: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).**
+**Issues [#81](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/81) — zone location watcher — and [#78](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/78) — zone access gate: IMPLEMENTED; unit-tested and built; in-game pass validated for the locked zone-1 transition and the Zone 2 Access entry (2026-11-27).**
+
+- `js/bbee_zones.js` (new, `@version 1`), installed by `ApJsBridge` after
+  `bbee_potential.js`. It registers the `zones` module and installs five idempotent
+  wrappers, all inert while `armed=false`:
+  - **#81 observer** (observe-only, return values unchanged):
+    `BattleBreedRun.prototype.RequestFinishStageData` (after resolve),
+    `BattleBreedRunUtil.RequestSelectBlessReward` (after resolve, where `finished` flips
+    for reward phases), `BattleBreedRunUtil.RequestEnterNextPhase` (previous phase
+    snapshotted before the call because the response scrubs it), `FinishPhase` (backstop)
+    and the 1 Hz `zones.state` poll. The emit function sends one `Zone` completion event
+    per `(actorId, phaseIndex)` with `theme`, `dungeonId`, `maxPhase` and `source`.
+    Individual Breed only (`BattleBreedRun.SilentInstance` + live
+    `BattleClassName === "BattleBreed"`); Co-op/Team are excluded. Restoring an
+    already-finished phase emits once (adoption); the AP client/server checked set absorbs
+    reconnect/reload duplicates.
+  - **#78 gate**: `FinishPhase` and `RequestEnterNextPhase` emit the finished zone's check
+    first, then send a forced-loss `Zone` event and call `BattleBreedRun.Quit(LoseQuit)`
+    instead of creating/loading the next phase. `breedStageInit` forces the same loss when
+    a restored current zone (`>= 2`) has no item. Zone 1 is free; the run's final phase is
+    a vanilla clear, so a Normal run ends at zone 4 without Zone 5 Access. One loss per run
+    (run sequence marker); no `dungeon.finished`, no victory, no DeathLink signal, no save
+    write.
+- `Zones/ApZoneCatalog.cs`: the frozen 102 V1 keys (17 actors × zones 1–6) for #73 drift
+  and the key format. `ApZonePolicy.cs` (pure): zone 1 free,
+  `Allow/Clear/Locked` transition table, restore rule, canonical set and `zones:…` arm
+  signature (empty enabled set is real, not `""`). `ApZoneAccessItemHandler.cs` validates
+  zones 2–6 and lets #74 advance the ledger. `ApZonesBridge.cs` wraps
+  `zones.arm`/`zones.state`. `ApZonesWatcher.cs` (1 Hz) pushes the ledger set, sends zone
+  checks on the drained `Zone` event and re-sends the module completion list as the
+  fallback. `ApItemApplier.ZoneAccess` exposes the set.
+- `Runtime/ApRuntimeHost.cs` forwards drained `Zone` events to
+  `ApZonesWatcher.HandleEvent` **before** the UI consumer, so the finished-zone check is
+  queued before the forced loss. `UI/ApUiEvents.cs` renders the forced-loss event with the
+  prepared `ShowZoneLocked` / `toast.zone_locked` string; completion events are already
+  reported by `LocationChecked`.
+- Diagnostics-only **God mode** re-added for this pass: `Diagnostics/BreedGodMode.cs`,
+  config `Diagnostics/GodMode` (default false), `GodModeKey` (F8),
+  `GodModeDamageMultiplier` (5), kill switch
+  `BepInEx/config/BbEeArchipelagoMod/godmode.off`, F1 `godmode=…` row. It uses the real
+  `ChangeShieldBy(Fp delta, out Fp changeResult_out)` signature (the old doc showed a
+  single-argument shape) and `PlayerObjType.MainHero`/`IsMonster`, Breed-only.
+- Diagnostics-only **zone repair probe** (`Zones/ApZoneRepairProbe.cs`,
+  `Diagnostics/ZoneRepairProbe` default off, `ZoneRepairProbeKey` F7,
+  `ZoneRepairZone` 0 = highest): removes one zone from the live ledger and lets the next
+  applier tick commit it, so a run can be restored in a zone whose item is gone. Do not
+  enable together with `ClobberProbe` (also F7).
+- Tests: `dotnet test` **220 passed** (15 new catalog/policy/handler cases: zone 1 free,
+  Normal/Master/Extreme boundaries, sequence, restore, normalization/signature, handler
+  validation). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_zones.js` and a
+  Node mock harness pass (locked/unlocked transitions, Normal/Master clear, restore,
+  enter-phase return value, same-run dedupe, disarmed, Co-op/Team exclusion).
+- Docs: [`docs/reference/81-zone-watcher.md`](docs/reference/81-zone-watcher.md),
+  [`docs/reference/78-zone-access-gate.md`](docs/reference/78-zone-access-gate.md),
+  [`docs/reference/god-mode.md`](docs/reference/god-mode.md) §11, `js/README.md`.
+- Local test setup: Release build copied to `BepInEx/plugins/BbEeArchipelagoMod/`
+  (DLL + `js/bbee_zones.js`); `BepInEx/config/BbEeArchipelagoMod.cfg` has
+  `Diagnostics/GodMode=true` and `Diagnostics/ZoneRepairProbe=false` (F7; default off in the
+  mod). Room `94346551831541302589` on `ws://127.0.0.1:38281`, slot `BBEETest`, 3 DLC,
+  `difficulty_model: normal`; no world change, so the room/multidata were not regenerated.
+  A game restart is required for config/JS changes.
+- **In-game pass (2026-11-27):**
+  - Master run with only Zone 5 Access (a `Zone 5 Access` send, not Zone 2): finishing
+    zone 1 logged `zone check queued actor=100201 phase=1 location=6300007 source=reward`,
+    `zones armed unlocked=[5]`, the native `Zone 2 locked - find Zone 2 Access` toast, and
+    a forced loss (`forced=1 lastZone=2 lastFrom=1 lastSource=finishPhase`). No zone-2
+    room, no clear. This is the expected acceptance for a missing item.
+  - After a **test-room restart**, the save ledger (cursor 7) was ahead of the new
+    `--disable_save` server stream (1–2 items) and the applier correctly blocked
+    (`BLOCK_AHEAD`/`BLOCKED`). A `Zone 2 Access` sent in that state toasted but was not
+    applied; this is #74 anti-rewind behaviour, not a gate defect. A fresh save slot
+    (cursor 0) resolved it.
+  - Fresh save + `Zone 2 Access`: F1 `zones=[2,5]`, `ledger … z2`; finishing zone 1
+    entered zone 2 normally (`zones run … phase:2`, no forced loss). Zone 1 was checked
+    once (`sent=1`). God mode was active (`blockedHpLoss=17 scaledHpLoss=390`).
+  - **Log-error fix:** the 1 Hz poll touched `BattleBreedRun.Instance`, whose getter
+    `console.assert`s and logged `BattleBreedRun not initialize. Call CreateBattleBreed()
+    firts.` every second in the lobby. The poll now reads `SilentInstance` only (null
+    outside a run); the Node harness covers the no-run poll.
+  - Deferred by the owner: zones 3–6 and the restore probe. They are not known failures.
+    The two restore tests (**R1** #81 adoption, **R2** #78 gate) are tracked in
+    [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83) as “Deferred restore
+    tests”, because they share the clear/restore flow.
+- Next: in-game #77 pass; #86 restart duplicate check;
+  #82/#79/#80 remaining families; #83–#85 clear/victory/DeathLink (must ignore the #78
+  forced loss); #90 ledger adoption; #108 V1.1 heat lock.
+
+## Previously — issue [#76](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/76) — potential line gating: IMPLEMENTED; unit-tested and built; in-game pass validated for the zero-line and positive line-offer paths (no Jin line → no potential room; one Jin line → a single correct line-2 card, no damage filler).
 
 - `js/bbee_potential.js` (new, `@version 1`), installed by `ApJsBridge` after
   `bbee_mind.js`. It registers the `potential` module and patches:

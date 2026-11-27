@@ -24,6 +24,7 @@ Rules:
 | `bbee_difficulty.js` | Mode availability (#87): adds Normal/Advanced/Extreme to `baseInfo.availableMode` and mirrors the list into `DB.Heat.AvailableMode`; read-only diagnostics only. Heat forcing, the Extreme default and the read-only heat menu are V1.1 (#108). |
 | `bbee_mind.js` | Mind levels/crystals (#77): raw-level checks vs `min(raw, 5 × copies, 50)` effective attrs; crystal slot/effects/score/equip-click gates; purchased crystals stay unlocked and show `AP item required to equip` until the item arrives; the slot list, overview and level-up strip are re-locked from the effective cap to avoid raw-level HTTP errors; login sanitize (slot map + `DB.ConsciousCrystal.equiped`); one-time localized crystal-name dump; diagnostics-only currency grant. The item ledger owns the copies/crystal set; C# pushes it through `mind.arm`/`mind.apply`. |
 | `bbee_potential.js` | Breed potential-line gating (#76): wraps `OrderPotentialRandomGenerator.RandomAllOrderPotential` with a temporary `ActorPotentialPool` swap, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. The item ledger owns the `actorId → orderId` line set; C# pushes it through `potential.arm`. |
+| `bbee_zones.js` | Zone completion checks (#81) and the shared zone-access gate (#78): observe-only wrappers on `RequestFinishStageData`/`RequestSelectBlessReward`/`RequestEnterNextPhase`/`FinishPhase`, one `Zone` event per `(actor, phase)`, and the `FinishPhase`/`RequestEnterNextPhase`/`breedStageInit` gate that forces a loss instead of entering a zone without its `Zone N Access` item. The ledger owns the unlocked-zone set; C# pushes it through `zones.arm`. |
 
 `bbee_characters.js` is evaluated by `ApJsBridge` **after** `bbee_runtime.js`, in the same
 wrapper and environment, so it reuses the runtime's module registry and the existing
@@ -51,12 +52,17 @@ the Breed offer-pool filter; C# arms it with the ledger-owned potential-line set
 potential-file failure leaves the rest of the mod healthy and `ApPotentialWatcher`
 reports the missing gate in F1.
 
+`bbee_zones.js` is evaluated after `bbee_potential.js` in the same wrapper. It installs
+the zone completion observers and the shared zone-access gate; C# arms it with the
+ledger-owned zone set. A zones-file failure leaves the rest of the mod healthy and
+`ApZonesWatcher` reports the missing checks/gate in F1.
+
 The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
 `ensure` and `state`. The mind module API is `arm`, `apply`, `state` and the
 diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply` and
-`state`.
+`state`. The zones module API is `arm`, `apply` and `state`.
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health
