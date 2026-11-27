@@ -1335,6 +1335,21 @@ public static class ApUiEvents
                 break;
             }
 
+            case ApEventType.Zone:
+            {
+                // The completion itself is reported by the LocationChecked event when
+                // the check is queued. This event only carries the #78 forced loss, so
+                // the player sees which zone access was missing.
+                var outcome = String(root, hasRoot, "outcome") ?? string.Empty;
+                if (!string.Equals(outcome, "forced-loss", StringComparison.Ordinal))
+                    break;
+
+                var lockedZone = Int(root, hasRoot, "zone") ?? 0;
+                if (lockedZone > 0)
+                    ShowZoneLocked(lockedZone);
+                break;
+            }
+
             case ApEventType.TrapQueued:
             {
                 var trap = String(root, hasRoot, "trap") ?? apEvent.Message;

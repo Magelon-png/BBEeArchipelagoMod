@@ -88,6 +88,38 @@ public static class ApItemApplier
     public static IReadOnlyList<ApLedgerPotentialLine> PotentialLines
         => _ledger == null ? Array.Empty<ApLedgerPotentialLine>() : _ledger.PotentialLines;
 
+    /// <summary>AP-granted shared zone-access zones (#78; 2..6, zone 1 is implicit).</summary>
+    public static IReadOnlyList<int> ZoneAccess
+        => _ledger == null ? Array.Empty<int>() : _ledger.ZoneAccess;
+
+    /// <summary>
+    /// Diagnostics-only (#78 restore probe): removes one zone from the live ledger so a
+    /// restored run in that zone exercises the forced loss. The next applier tick commits
+    /// the change. Returns true when an entry was actually removed.
+    /// </summary>
+    public static bool RemoveZoneForDiagnostics(int zone)
+    {
+        if (zone is < 2 or > 6)
+            return false;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => RemoveZoneForDiagnostics(zone));
+            return false;
+        }
+
+        lock (Sync)
+        {
+            if (_ledger == null || !_ledger.ZoneAccess.Remove(zone))
+                return false;
+
+            // Desired state is not part of the cursor/hash; committing it is enough for
+            // the next login/restore to see the zone as locked.
+            _dirty = true;
+            return true;
+        }
+    }
+
     /// <summary>Unity main-thread pump; called once per frame by <see cref="ApRuntimeHost"/>.</summary>
     public static void Tick()
     {

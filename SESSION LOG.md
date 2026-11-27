@@ -11,6 +11,78 @@ Rules:
 
 ---
 
+## 2026-11-27 — Issues #81/#78: zone checks and the shared zone-access gate
+
+### Why the checks and the gate share one module
+
+Both features need the same phase-transition knowledge and the same run facts
+(`actorId`, `dungeonId`, `currentPhase`, `maxPhase`). Splitting them into two JS files would
+have meant two wrapper chains on `RequestEnterNextPhase`, with an ordering question nobody
+wants to debug in-game. One module installs five wrappers and keeps them separate:
+observe-only for the checks, conditional for the gate. C# still owns the ledger, the
+family handler, `slot_data` mapping, sending and diagnostics, matching the #76/#77 split.
+
+### Why the transition gate is on `FinishPhase` and `RequestEnterNextPhase`
+
+`FinishPhase` is the earliest point where the phase is finished and the next virtual stage
+has not been created; gating there means the locked phase's room-select/theme UI never
+appears. `RequestEnterNextPhase` is the actual server transition and also covers a restore
+at a phase boundary, where `FinishPhase` is not re-run. Both call sites end in
+`Quit(LoseQuit)`, so the run ends through the vanilla loss path (result screen, dead flag)
+instead of a custom scene teardown. The final phase is deliberately allowed through: the
+dungeon's own `maxPhase` is the clear boundary, which is why a Normal run never needs
+Zone 5 Access.
+
+### Why the restore gate is `breedStageInit`
+
+A mid-phase restore goes `RestoreFromHalfWay → RestoreFromStage → EnterPhaseStage`, which
+creates the battle before the room starts. The issue names `breedStageInit`; it runs after
+the battle exists (so `OnBreedQuitNormal`/the result screen are reliable) and before the
+fight matters. Calling `Quit` from `EnterPhaseStage` was rejected because it can run with
+no battle yet. The gate keeps the current-zone check (`currentPhase`, not the saved
+inventory): the save never grants a zone.
+
+### Why checks are event-driven with a poll fallback
+
+The JS observer is the only place that sees `curPhaseInfo.finished` before the next phase
+scrubs the previous object. It pushes a `Zone` event through the runtime outbox; C#
+`ApZonesWatcher.HandleEvent` sends the check on the main-thread drain, and the same
+`zones.state` snapshot is replayed at 1 Hz if the outbox was stranded. The completion event
+is always pushed before the forced-loss event, so the finished zone's check is queued first.
+The AP client's checked/pending sets remain the reconnect authority; the watcher only claims
+a key once the client answered, so a disconnected check retries.
+
+### Why the forced loss is not a clear, a victory or a DeathLink
+
+The gate never touches `dungeon.finished`; it calls the vanilla `Quit(LoseQuit)`, which is
+the same path as a normal death/API-error give-up. The event JSON carries
+`outcome:"forced-loss"` and `zones.state().lastForcedSource`, which #85 must consult before
+echoing a DeathLink. There is no new `(actor, phase)` emitted from the loss path and no save
+write: the ledger remains the only persistent state.
+
+### Why God mode and the repair probe were re-added
+
+The #78 acceptance needs full Normal/Advanced/Extreme runs; the documented God mode was a
+removed POC. It is back as a diagnostics-only, default-off probe (F8, `godmode.off`), with
+the real `ChangeShieldBy(Fp, out Fp)` signature. The restore acceptance has no normal way to
+put a save in a locked zone (the ledger already has the item), so a default-off F7 probe
+removes one zone from the live ledger and commits it. Both are explicitly test aids, not
+production balance changes.
+
+### Status
+
+`dotnet test` **220 passed** (15 new zone cases); Debug/Release 0 warnings / 0 errors;
+`node --check js/bbee_zones.js` and a Node mock harness pass. The in-game pass validated
+the locked zone-1 transition (zone-1 check queued, toast, forced loss, no zone-2 room) and
+the `Zone 2 Access` entry (fresh save, `zones=[2,5]`, run phase 2, no loss). Zones 3–6 and
+the restore probe were deferred by the owner. The two restore tests (R1: #81 adoption on a
+restored finished phase; R2: #78 forced loss in a restored locked zone) are tracked in #83.
+Two test-environment findings: the
+`--disable_save` Docker room loses its item stream on restart, so the #74 applier blocks a
+save whose cursor is ahead (a fresh save is required); and the 1 Hz zone poll must use
+`BattleBreedRun.SilentInstance`, because `Instance` `console.assert`s and spams the Unity
+log with `BattleBreedRun not initialize` outside a run.
+
 ## 2026-11-27 — Issue #76: potential lines are an offer-pool allow-list
 
 ### Why the pool swap, again
