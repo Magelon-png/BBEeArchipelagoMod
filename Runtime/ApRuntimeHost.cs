@@ -8,6 +8,7 @@ using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Dlc;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
+using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
 using UnityEngine;
@@ -140,7 +141,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApItemHandlers.Register(new ApCharacterItemHandler());
         ApItemHandlers.Register(new ApMindUpgradeItemHandler());
         ApItemHandlers.Register(new ApMindCrystalItemHandler());
+        ApItemHandlers.Register(new ApPotentialLineItemHandler());
         ApWatchers.Register(new ApMindWatcher());
+        ApWatchers.Register(new ApPotentialWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();

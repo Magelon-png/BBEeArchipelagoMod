@@ -11,6 +11,80 @@ Rules:
 
 ---
 
+## 2026-11-27 — Issue #76: potential lines are an offer-pool allow-list
+
+### Why the pool swap, again
+
+`OrderPotentialRandomGenerator.RandomAllOrderPotential` is the only sampler for the normal
+Breed pool, and the UI is a pure renderer of its result. Filtering the returned list would
+already have consumed the RNG, the preferred/fallback path and `fillDamagePotential`.
+Replacing the array for the duration of the vanilla call keeps the `preLabels` sequence and
+the refresh economy untouched; the `finally` restore is mandatory because the same map is
+shared by every caller. The generator is only swapped while a `ModelBreedDungeon` method is
+on the stack, so Dead Cell, Explore and PvP (which build their own generators) keep the
+vanilla pool.
+
+### Why damage and `init` rows were decided differently
+
+Discovery 23 kept the order-99 “Potential Unleashed” row unconditional to avoid an empty
+fresh-save pool. Issue #76 explicitly requires the opposite: no unlocked line means no card
+and no Skill room, and `fillDamagePotential` must not leak. The deployed predicate therefore
+gates order 99 by its own line; because the V1 world has no order-99 items, the filler is
+gone in AP runs. The ICEY/Prisoner `init` rows are different: they are the character’s
+starting loadout, not an offer, so they stay unconditional rather than patching
+`FesActorUtils.Generate` (which is shared by non-Breed modes). Both decisions are recorded
+as amendments in discoveries 11 §6.4 and 23 §4.5.
+
+### Why cross-line `preLabels` use a closure
+
+Some rows reference a potential in another line. Unlocking only the row’s own line would
+make those rows permanently unreachable unless the player happened to receive the other
+line first. Arming a line now transitively adds the lines of its `preLabels` potentials;
+the vanilla in-run order still decides when the row appears, so the grant is a safety net,
+not a bypass. Non-potential labels (six rows) and cross-actor labels have no in-run source
+and are treated as satisfied to avoid a dead predicate.
+
+### Why there is no location sender or history adoption
+
+Potential lines are useful items, not checks; the #74 ledger owns the desired-state set and
+a duplicate advances the cursor without changing it. `potentialSelectList` is the game’s
+“ever obtained” history, written by `UpdatePotentialRecord` for collection/task side
+effects; it is never read as ownership, so an old save cannot re-enable a locked row. No
+save write is needed at all: the line set lives in the ledger, and the filter is live in the
+server JS environment.
+
+### Status
+
+`dotnet test` **205 passed** (9 catalog/policy/handler cases); Debug/Release 0 warnings / 0 errors;
+`node --check js/bbee_potential.js` passes. A Node mock harness validated zero lines (no
+room/offer, damage blocked only inside Breed), one line (only that line, no damage leak),
+cross-line closure, non-potential `preLabels`, a hypothetical order-99 line, duplicates and
+the disarmed vanilla path. The first runtime pass showed that the `BaseActorPotentialConf.Get`
+probe logged game errors for the six non-potential `preLabels`; the closure now builds its
+lookup from `All`. It also exposed that a resumed run can show an offer saved before the
+1 Hz arm, so F1 now reports `calls=breed/generator` and `lastCall/filtered` to tell a saved
+offer apart from a missed wrapper. A clean room was generated as
+`94346551831541302589` (input 20261128) and the Docker server restarted on it.
+
+The clean room then found the more important bug: with zero unlocked lines the watcher
+never armed. `SyncPlan` built the enabled-empty signature as `""`, which equalled the
+initial `_lastPlanSignature`, so `potential.arm` was skipped and the module stayed inert
+(Jin was offered Universal Enhancements and Touga Hyoujin). The signature now has a
+`lines:` prefix (or `disabled`) and lives in the pure `Potential/ApPotentialPolicy.cs`;
+two tests cover the zero-line and ordered signatures. The real lesson is that an empty
+desired-state set is still a plan and must be pushed once. The first in-game pass on the
+clean seed then validated the zero-line case: Jin had no Jin line (the only potential item
+was `Λ-No.11- — Legacy Edge`), F1 showed `filtered=33`, `offers=4 empty=4`,
+`damageBlocks=2`, `leaked=False`, `calls=breed:8/generator:4`, and the first room did not
+propose a potential room. Sending `Jin Kisaragi — Fubuki /Sekkajin` then armed
+`raw:2/effective:3` and produced `offer=[5400] orders=[2]`, `filtered=30`,
+`damageBlocks=3`, `offers=3 empty=0`, `leaked=False`: one correct Jin line-2 card and no
+damage or other-line leak. The single card is the vanilla `preLabels` sequence (the
+follow-ups require `5400`). The in-game checklist is in
+[`docs/reference/76-potential-gating.md`](docs/reference/76-potential-gating.md).
+
+---
+
 ## 2026-11-27 — Issue #80: filler includes AP and Fragmented Mind
 
 ### Why the mind currencies belong in the filler pool
