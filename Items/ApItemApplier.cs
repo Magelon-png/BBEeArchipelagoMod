@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using BbEeArchipelagoMod.Client;
@@ -72,6 +73,16 @@ public static class ApItemApplier
 
     /// <summary>The save ledger's one-time starting actor (0 when no ledger is loaded).</summary>
     public static int StartingCharacter => _ledger?.StartingCharacter ?? 0;
+
+    /// <summary>True once the save ledger is loaded (not merely awaited).</summary>
+    public static bool LedgerLoaded => _ledger != null;
+
+    /// <summary>Applied Progressive Mind Upgrade copies (0..10; #77).</summary>
+    public static int MindUpgradeCopies => _ledger?.MindUpgradeCopies ?? 0;
+
+    /// <summary>AP-granted mind crystal ids (the usability set; #77).</summary>
+    public static IReadOnlyList<int> MindCrystals
+        => _ledger == null ? Array.Empty<int>() : _ledger.MindCrystals;
 
     /// <summary>Unity main-thread pump; called once per frame by <see cref="ApRuntimeHost"/>.</summary>
     public static void Tick()

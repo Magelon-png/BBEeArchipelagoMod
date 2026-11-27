@@ -80,13 +80,16 @@ def zone_entry_rule(world: Any, zone: int) -> Rule:
 
 
 def mind_band_rule(world: Any, band: int) -> Rule:
-    upgrade = data.MIND_UPGRADE_ITEM.name
-    player = world.player
-    if band == 1:
-        return lambda state: state.has(upgrade, player, 1) and state.has(
-            data.POST_FIRST_RUN_EVENT, player
-        )
-    return has_item(world, upgrade, band)
+    """The 50 mind-level locations follow the raw in-game level.
+
+    ``Progressive Mind Upgrade`` copies cap the *effective* level used by the game
+    (attrs, slots, effects); they do not gate the raw-level checks. All bands are
+    therefore reachable once the Conscious system opens after the first run. The
+    ``band`` argument keeps the region-chain signature; the rule intentionally
+    does not depend on it.
+    """
+
+    return has_item(world, data.POST_FIRST_RUN_EVENT)
 
 
 def crystal_band_rule(world: Any, band: int) -> Rule:

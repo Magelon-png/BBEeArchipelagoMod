@@ -191,26 +191,25 @@ class ForcedMaxRulesTest(BBeeTestBase):
         _collect(self.world, state, data.CHARACTER_ITEM_BY_ACTOR[actors[2]].name)
         self.assertTrue(self.world.multiworld.has_beaten_game(state))
 
-    def test_mind_bands_need_progressive_copies_and_post_first_run(self) -> None:
-        # Test the band-1 rule itself without a region sweep: the milestone event
-        # is normally collected automatically once zone 1 is reachable.
+    def test_mind_bands_follow_raw_level_and_post_first_run_not_copies(self) -> None:
+        # Mind-level locations track the raw in-game level. Progressive Mind
+        # Upgrade copies only cap effective attrs/slots/effects, so they must not
+        # gate the bands.
         state = _state(self.world)
         rule = rules.mind_band_rule(self.world, 1)
-        self.assertFalse(rule(state))
-        state.collect(_item(self.world, data.MIND_UPGRADE_ITEM.name), prevent_sweep=True)
         self.assertFalse(rule(state))
         state.collect(
             self.world.event_locations[data.POST_FIRST_RUN_EVENT].item,
             prevent_sweep=True,
         )
         self.assertTrue(rule(state))
+        self.assertFalse(
+            state.has(data.MIND_UPGRADE_ITEM.name, self.world.player)
+        )
 
         state = _state(self.world)
-        _collect(self.world, state, data.MIND_UPGRADE_ITEM.name)
+        _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
         self.assertTrue(_region_reachable(self.world, state, "Mind Band 1"))
-        self.assertFalse(_region_reachable(self.world, state, "Mind Band 2"))
-        for _ in range(9):
-            _collect(self.world, state, data.MIND_UPGRADE_ITEM.name)
         self.assertTrue(_region_reachable(self.world, state, "Mind Band 10"))
 
     def test_crystal_bands_follow_zone_pacing_not_individual_items(self) -> None:

@@ -19,10 +19,11 @@ Those are the milestones for the first version of the plugin.
   forced loss; a restored run in a locked zone ends at the next stage init. See discovery 23 §3.3
 - Potential as items: one item per normal `(actorId, orderId)` line; all 171 lines are included
   in every seed (no sampling; see discovery 23 §4)
-- Mind upgrades: 50 shared level locations (`bbee_mind_level_1..50`); one Progressive Mind Upgrade
-  item with **10 copies**, each unlocking 5 effective levels. The live `ConsciousLevelConf` has 91
-  rows; V1 caps the effective level at 50, the raw level may rise above it, and effects/slots
-  above `5 × copies` are disabled — see discovery 23 §5.1 and discovery 24 §14
+- Mind upgrades: 50 shared **raw-level** locations (`bbee_mind_level_1..50`); one Progressive
+  Mind Upgrade item with **10 copies**, each raising the effective cap by 5. The live
+  `ConsciousLevelConf` has 91 rows; V1 caps the raw location prefix at 50, the raw level may
+  rise above it and still fires no extra checks, and game effects/slots are capped at
+  `min(raw, 5 × copies, 50)` — see discovery 23 §5.1 and discovery 24 §14
 - Mind crystals: **V1** — 42 crystal items and 42 crystal unlock locations (one per PC-pool
   crystal). A crystal unlocked in-game is not usable until its item is received; the unlock
   location fires once on first acquisition — see discovery 24 §14.3
