@@ -25,6 +25,7 @@ public static class ApJsBridge
     public const string CharacterRuntimeFile = "bbee_characters.js";
     public const string BootstrapRuntimeFile = "bbee_bootstrap.js";
     public const string DifficultyRuntimeFile = "bbee_difficulty.js";
+    public const string MindRuntimeFile = "bbee_mind.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -40,6 +41,7 @@ public static class ApJsBridge
     private static string? _characterScript;
     private static string? _bootstrapScript;
     private static string? _difficultyScript;
+    private static string? _mindScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -64,6 +66,7 @@ public static class ApJsBridge
         _characterScript = null;
         _bootstrapScript = null;
         _difficultyScript = null;
+        _mindScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -161,6 +164,26 @@ public static class ApJsBridge
                 "js",
                 "The difficulty script is missing; heat and the difficulty menu are not AP-controlled.",
                 key: "js-difficulty-missing");
+        }
+
+        try
+        {
+            _mindScript = loader.Require(MindRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"mind script ready ({MindRuntimeFile}, {_mindScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{MindRuntimeFile} is missing or unreadable; mind cap/check and crystal " +
+                $"usability are disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The mind script is missing; mind levels and crystals are not AP-controlled.",
+                key: "js-mind-missing");
         }
     }
 
@@ -354,6 +377,7 @@ public static class ApJsBridge
         _characterScript = null;
         _bootstrapScript = null;
         _difficultyScript = null;
+        _mindScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -727,6 +751,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] difficulty module install failed: ' + ")
                 .Append("String((__bbeeDifficultyError && (__bbeeDifficultyError.stack || ")
                 .Append("__bbeeDifficultyError.message)) || __bbeeDifficultyError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_mindScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_mindScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeMindError) {\n")
+                .Append("try { console.error('[AP-JS] mind module install failed: ' + ")
+                .Append("String((__bbeeMindError && (__bbeeMindError.stack || ")
+                .Append("__bbeeMindError.message)) || __bbeeMindError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

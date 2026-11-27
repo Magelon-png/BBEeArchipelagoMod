@@ -11,6 +11,9 @@ Difficulty model cleanup for the forced-difficulty mod (#87).
 * `slot_data` rejects the retired `native_heat` value; `world_version` is
   `1.1.0` (same major, so older minor seeds still load with a warning in the
   mods that still accept them).
+* Mind-level checks follow the **raw** in-game level from the first run; Progressive Mind
+  Upgrade copies only cap the effective attrs/slots/effects. The ten mind bands are still
+  used for grouping, but they no longer require a copy to enter.
 
 ## 1.0.0 — 2026-11-26
 

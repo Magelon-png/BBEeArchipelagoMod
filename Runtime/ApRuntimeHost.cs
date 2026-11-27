@@ -7,6 +7,7 @@ using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Dlc;
 using BbEeArchipelagoMod.Items;
+using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
 using UnityEngine;
@@ -137,6 +138,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
         // applied offline from the save and the login grant must never fall back to a
         // no-op handler because the client failed to start.
         ApItemHandlers.Register(new ApCharacterItemHandler());
+        ApItemHandlers.Register(new ApMindUpgradeItemHandler());
+        ApItemHandlers.Register(new ApMindCrystalItemHandler());
+        ApWatchers.Register(new ApMindWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();
@@ -158,6 +162,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApClobberProbe.Register(config);
             ApCharacterRepairProbe.Register(config);
             ApCharacterTokenProbe.Register(config);
+            ApMindCurrencyProbe.Register(config);
         }
         catch (Exception exception)
         {
@@ -183,6 +188,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApClobberProbe.Unregister();
             ApCharacterRepairProbe.Unregister();
             ApCharacterTokenProbe.Unregister();
+            ApMindCurrencyProbe.Unregister();
             ApItemApplier.Reset();
             ApCharacterService.Reset();
             ApBootstrapService.Reset();
@@ -274,6 +280,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApDifficultyService.Shutdown();
             ApCharacterRepairProbe.Unregister();
             ApCharacterTokenProbe.Unregister();
+            ApMindCurrencyProbe.Unregister();
             ApClobberProbe.Unregister();
             ApClient.Shutdown();
             ApJsBridge.Shutdown();

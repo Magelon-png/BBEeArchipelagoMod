@@ -33,7 +33,7 @@
 | Idempotency: where is "already checked" stored? | On the **AP server**, per seed+slot (`session.Locations.AllLocationsChecked`), plus a per-session `HashSet` in the mod for wrapper+poll double-fire. There is **no in-save location ledger**; the game save is only corroboration/adoption, never the authority. |
 | Early vs late locations; accessibility model | Zones 1–4 are available on Normal; zone 5 needs Master (or Expert); zone 6 needs Expert. Susanoo is a Master phase-5 final boss (and has an Expert phase-6 configuration); Take-Mikazuchi and Izanami are Expert phase-6 rooms. The world must not assume every character can reach Expert unless #20 (forced maximum difficulty) is implemented; otherwise Expert is gated by heat progression. |
 | What is deliberately excluded? | Themes, difficulties and dungeon templates as separate locations; **other** ordinary phase bosses (Reki, Nine the Phantom, Floating Mind, Nan-01 and the zone-5 bonus pool); boss families; perfect/timeout finishes; repeat kills; Boss Rush/Challenge/story/PvP/team/co-op/Explore/Dead Cell/ICEY modes; achievements/tasks; potential lines, character unlocks, currency and traps (those are items/effects); tactic-type checks (documented future, §17); victory (a goal, not a location). |
-| Are mind upgrades locations and items? | **Yes, both.** The save-level mind/“Conscious” level is **91 rows in the live `ConsciousLevelConf`**; V1 uses a **50-level policy cap** (`min(raw, 5 × copies, 50)`) and contributes **50 shared mind-level locations** (`bbee_mind_level_<n>`, n=1..50). The item side is one **Progressive Mind Upgrade** item with **10 copies**, each copy unlocking 5 effective levels (10 × 5 = 50). The raw game level may rise above 50 (table has 91 rows), but only the effective level is applied (§14). |
+| Are mind upgrades locations and items? | **Yes, both.** The save-level mind/“Conscious” level is **91 rows in the live `ConsciousLevelConf`**; V1 contributes **50 shared raw-level locations** (`bbee_mind_level_<n>`, n=1..50, raw clamped at 50) and uses the **effective cap** `min(raw, 5 × copies, 50)` for game attrs/slots/effects. The item side is one **Progressive Mind Upgrade** item with **10 copies**, each copy unlocking 5 effective levels (10 × 5 = 50). The raw game level may rise above 50 (table has 91 rows); the **raw** level fires the 50 checks and the **effective** level is what the game applies (§14). |
 | What are the mind crystal locations? | **V1, 42 shared locations.** One location per PC-pool crystal unlock (`bbee_mind_crystal_<crystalId>`) plus one item per crystal (`bbee_item_mind_crystal_<crystalId>`) to gate usability. The PC pool is 42 crystals; a first acquisition fires the location once, and a crystal level-up (1→2→3) does not. See §14.3. |
 | Are zone 1–4 bosses locations? | **Yes, 136 V1 locations: 17 characters × 8 bosses.** Each of zones 1–4 has a 50/50 pair: Watcher/Sweeper, Sand Serpent/Tree of Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread. A location fires when that character's run finishes the boss room with the matching `BossId`. The game's boss records are global, so these are **per-character live-edge** checks, not save-adoptable. See §16. |
 | Are tactic-type checks V1? | **No** (2026-11-25 review). The “use 5 different tactics of the same type” family (119 potential checks) was removed from V1 and is documented as a future candidate in §17. |
@@ -352,7 +352,7 @@ the 50 mind-level and 42 crystal keys, and §16 details the 136 zone-boss keys.
 | Zone | `bbee_<actorId>_zone_<n>` (n=1..6) | `<Character> — Zone <n>` | that `actorId` | `curPhaseInfo.finished` for the current phase; wrappers on `RequestFinishStageData`, `RequestSelectBlessReward`; confirm on `RequestEnterNextPhase`; 1 Hz poll | AP state (seed+slot) + session set | `(actorId, phaseIndex)` |
 | Boss (shared, adopted) | `bbee_boss_<BossId>` | `<BossName>` | shared (any) | finished room with `roomType ∈ {6,21}` and resolved `BossId` in the V1 whitelist | AP state + session set; server boss records are corroboration only | `BossId` |
 | Clear | `bbee_<actorId>_clear` | `<Character> — Clear` | that `actorId` | winning `Quit` + finished final phase | AP state + session set; actor record is corroboration only | `actorId` |
-| Mind level (V1) | `bbee_mind_level_<n>` (n=1..50) | `Mind Upgrade — Level <n>` | shared (save-level) | effective mind level reaches `n`; `ModelPlayer.ConsciousLevelUp` / `ClientApiConsciousLevelUp` edge + poll on `DB.Player.Conscious.Value.level` | AP state + session set; `consciousInfo.level` is corroboration/adoption | `n` (prefix adoption) |
+| Mind level (V1) | `bbee_mind_level_<n>` (n=1..50) | `Mind Upgrade — Level <n>` | shared (save-level) | raw mind level reaches `n`; `ModelPlayer.ConsciousLevelUp` / `ClientApiConsciousLevelUp` edge + poll on `DB.Player.Conscious.Value.level` | AP state + session set; `consciousInfo.level` is corroboration/adoption | `n` (prefix adoption) |
 | Tactics collected (V1) | `bbee_tactics_<n>` (n=15/30/45/60/75/90/105/120/135/150) | `Tactics Collected — <n>` | shared (save-level) | valid `dungeonInfo.record.blessSelect` count reaches `n`; `ModelPlayer.UpdateBlessRecord` or poll `DB.Player.BreedDungeon.Value.record.blessSelect` | AP state + session set; `blessSelect` is corroboration/adoption | `n` (prefix adoption) |
 | Zone boss (V1) | `bbee_<actorId>_zoneboss_<BossId>` | `<Character> — Zone <n>: <BossName>` | that `actorId` | finished `Boss` room in phase 1–4 with resolved `BossId` in the 8-boss whitelist; `RequestFinishStageData` / `RequestSelectBlessReward` edge + poll | AP state + session set; the game’s boss records are **global**, so no per-character save adoption | `(actorId, BossId)` |
 | Mind crystal (V1) | `bbee_mind_crystal_<crystalId>` | `Mind Crystal — <name>` | shared (save-level) | first acquisition of `crystalId` (`ChangeConsciousCrystal` / `GetTargetConsciousCrystal` / `GetNewConsciousCrystal`); `HasConsciousCrystal` | AP state + session set; `consciousCrystalPack.dict` is corroboration/adoption | `crystalId` |
@@ -460,7 +460,7 @@ mode gate and the `HeroID` cross-check.
 | Boss | `RequestFinishStageData` / `RequestSelectBlessReward` post-await | current room `finished`; `roomType ∈ {6,21}`; resolved `BossId ∈ {503301, 503601, 503401}` | server `UpdateDungeonBossRecord` cross-check during rollout only | 08 §4 |
 | Clear | `BattleBreedRun.Quit` static wrapper | `mode ∈ {1,3}` and `dungeon.finished` (or `currentPhase >= maxPhase && curPhaseInfo.finished`) | `OnBreedQuitNormal(true)` is **not** a primary edge (restore false positive); adopt on restore | 09 §3 |
 | Victory (not a location) | after the clear | `clearedActors.Count >= 3` and `!victorySent` | `DataStorage.GetClientStatus(slot) == ClientGoal` on connect | 10 §3 |
-| Mind level | `ModelPlayer.ConsciousLevelUp(target)` / client `ClientApiConsciousLevelUp` | effective level = `min(consciousInfo.level, 5 × progressiveMindUpgradeItems, 50)` reaches `n` | poll `DB.Player.Conscious.Value.level` at 1 Hz; adoption sends the effective prefix | §14.1 |
+| Mind level | `ModelPlayer.ConsciousLevelUp(target)` / client `ClientApiConsciousLevelUp` | raw `consciousInfo.level` reaches `n` (capped at 50); effective level only controls attrs/slots/effects | poll `DB.Player.Conscious.Value.level` at 1 Hz; adoption sends the raw prefix | §14.1 |
 | Tactics collected | `ModelPlayer.UpdateBlessRecord(blesses, actorId)` | valid `blessSelect` count reaches a threshold | 1 Hz poll of `DB.Player.BreedDungeon.Value.record.blessSelect`; adoption sends thresholds `<= current` | §15 |
 | Zone boss | `RequestFinishStageData` / `RequestSelectBlessReward` post-await | current room `finished`, `roomType = 6` (Boss), `phaseIndex` 1–4, resolved `BossId` in the 8-boss whitelist | poll the current room while the run exists; adopt on restore if the room is already finished | §16 |
 | Mind crystal | `ChangeConsciousCrystal` / `GetTargetConsciousCrystal` / `GetNewConsciousCrystal` | first acquisition of `crystalId` (`HasConsciousCrystal` false → true) | login adoption over `consciousCrystalPack.dict` | §14.3 |
@@ -499,9 +499,9 @@ Do not put location state into `ModelClientCustomData`.
 Mind levels, crystals and the tactic collection are **game-save progression**, not AP item
 receipts. The game save (`consciousInfo.level`, `consciousCrystalPack.dict`,
 `dungeonInfo.record.blessSelect`) is the source for adoption; the AP item set is the source for
-what is *effective/usable*. On login, the mod compares the two and sends the missing effective
-level checks, owned-crystal checks or crossed tactics thresholds once. It never grants a mind
-effect or crystal use solely because the save has it.
+what is *effective/usable*. On login, the mod compares the two and sends the missing raw-level
+checks, owned-crystal checks or crossed tactics thresholds once. It never grants a mind effect
+or crystal use solely because the save has it.
 
 ### 8.2 Scenario matrix
 
@@ -520,9 +520,9 @@ effect or crystal use solely because the save has it.
 | Reconnect after checks | no resend | no resend | no resend | `AllLocationsChecked` + session set |
 | Server/world identity mismatch | block | block | block | #17/#22 identity rule |
 | Duplicate wrapper + poll | one send | one send | one send | session set |
-| Mind level rises with cap | send each newly effective `n` | — | — | effective level, not raw level |
-| Progressive mind item received with a pre-leveled save | send the newly effective levels | — | — | prefix catch-up, once |
-| Mind level loaded above the item cap | send only the effective levels | — | — | no checks for capped levels |
+| Raw mind level rises | send each newly reached `n` | — | — | raw level fires the checks |
+| Progressive mind item received with a pre-leveled save | do not resend level checks; effective attrs/slots change | — | — | copies cap effects, not checks |
+| Raw mind level loaded above 50 | send `1..50` | — | — | 50 is the check cap |
 | New tactic collected | send each crossed tactics threshold | — | — | valid `blessSelect` count |
 | Save loaded with N tactics | send all thresholds `<= N` once | — | — | adoption prefix |
 | Duplicate tactic / bulk `UnlockBless` | send only newly crossed thresholds | — | — | not N separate events; §15.4 |
@@ -650,9 +650,9 @@ seed may contain unreachable locations.
   boss gate is needed.
 * Mind levels are a save-level ladder. One **Progressive Mind Upgrade** item has **10 copies**;
   each copy raises the effective cap by 5. The raw game level can rise above 50 (the live table
-  has 91 rows), but only `min(rawLevel, 5 × copies, 50)` is effective. The world should place the
-  ten copies before the level checks it wants reachable; the levels themselves still require
-  in-game level-ups.
+  has 91 rows); the **raw** level fires the 50 level checks, while
+  `min(rawLevel, 5 × copies, 50)` only controls the applied attrs/slots/effects. The levels
+  themselves still require in-game level-ups; copies do not gate the checks.
 * Zone 2–6 Access are shared progression items; a receipt unlocks the zone for every character.
   The run gate is at the phase transition; a locked transition force-ends the run.
 * Tactics collected is a save-level collection of 297–298 valid tactics (298 in the offline
@@ -691,7 +691,7 @@ baseline character that makes the first region reachable (discovery 23 §3.2).
 | Achievements, tasks, music, avatars/skins, currency | Not run milestones; character economy is handled by the item/character issues, not locations. |
 | Potential lines | Items (discovery 11), not locations. |
 | Character unlocks | Items (discovery 03/05/23), not locations. |
-| Mind-level costs/resources | The level-up cost is in-game progression; the AP item is the progressive cap. Only the effective level milestones are locations. |
+| Mind-level costs/resources | The level-up cost is in-game progression; the AP item is the effective cap. The raw-level milestones are locations; the effective level only changes the applied game effects. |
 | Traps and DeathLink | Effects, not locations (discoveries 12/13). |
 | Victory | AP goal (`SetGoalAchieved`) after 3 distinct clears, not a location (discovery 10). |
 | Newbie dungeon `1000` as a separate location set | Its depths map to the same `zone_1..4` keys; no separate locations. Its clear **counts** as the first-run clear (adopted); a `tag=single` filter remains a possible world option. |
@@ -725,8 +725,9 @@ character is configuration (`slot_data.starting_character`), not a location.
   access under #20's design).
 * Zones 5/6 and the Expert bosses need an Expert-access rule; do not hide them behind
   per-character heat unless #20 is not implemented.
-* A save-level **mind region** with the 50-level ladder; the ten Progressive Mind Upgrade
-  copies gate the effective bands (levels 1–5, 6–10, …, 46–50).
+* A save-level **mind region** with the 50-level raw ladder. The ten Progressive Mind Upgrade
+  copies cap the effective attrs/slots/effects but do not gate the level checks; the first-run
+  milestone opens the ladder.
 * A save-level **crystal region** with 42 unlock checks; the matching crystal item gates
   usability. A character is not required.
 * A save-level **tactics region** with the 10 thresholds (every 15 tactics up to 150); the player
@@ -761,9 +762,9 @@ character is configuration (`slot_data.starting_character`), not a location.
    never guesses.
 7. **Disconnected checks:** queue and re-send on reconnect; the AP server dedupes.
 8. **Mind upgrades (V1):** **50** shared level locations, one **Progressive Mind Upgrade** item
-   with **10 copies** (5 levels each). The raw game level can rise above 50 (live table: 91
-   rows); the effective level is `min(rawLevel, 5 × copies, 50)` and gates the attrs/effects.
-   Level locations fire on the effective level.
+   with **10 copies** (5 effective levels each). The raw game level can rise above 50 (live table:
+   91 rows); the effective level is `min(rawLevel, 5 × copies, 50)` and gates the attrs/effects.
+   Level locations fire on the raw level.
 9. **Mind crystals (V1):** 42 crystal items **and** 42 per-crystal unlock locations. The item
    gates usability; the location fires on first acquisition.
 10. **Crystal gating point:** gate use, not the game's unlock action; the game may show the
@@ -803,15 +804,16 @@ character is configuration (`slot_data.starting_character`), not a location.
     `SetGoalAchieved`.
 13. Disconnect during a check: queued, sent on reconnect, no duplicate.
 14. Fresh save with 0 Progressive Mind Upgrades: effective mind level 0; no mind attrs/effects,
-    no mind level checks.
+    but raw-level checks still fire (raw 3 → checks 1–3).
 15. First Progressive Mind Upgrade + game mind level 3: effective 3; checks 1–3; attrs level 3.
-16. Game mind level 10 with 1 item: effective 5; checks 1–5 only; attrs level 5; slots with
+16. Game mind level 10 with 1 item: effective 5; checks **1–10**; attrs level 5; slots with
     `unlockLevel > 5` locked.
-17. Second Progressive Mind Upgrade: effective 10; checks 6–10 catch up once; attrs level 10.
+17. Second Progressive Mind Upgrade: effective 10; level checks were already 1–10; attrs level 10.
 18. Game mind level 50 with 10 items: all 50 checks; reload adoption sends the 1..50 prefix once.
-19. Mind crystal: unlock a crystal in-game without its item → not equippable and no effect;
-    receive the item → usable; the unlock location fires once. Pool mismatch (missing/extra
-    crystal) is logged/blocked per §14.3.
+19. Mind crystal: purchase a crystal in-game without its item → still shown unlocked, but not
+    equippable, no effect, and `AP item required to equip` in the detail; receive the item →
+    usable and the native description returns. The unlock location fires once. Pool mismatch
+    (missing/extra crystal) is logged/blocked per §14.3.
 20. Tactics: a new valid tactic crossing 15 sends `bbee_tactics_15`; a duplicate tactic does
     not change the count.
 21. Tactics adoption: a save with 50 valid tactics sends 15/30/45 once; a new tactic at 51
@@ -820,8 +822,8 @@ character is configuration (`slot_data.starting_character`), not a location.
     and invalid `BlessConf` rows do not count.
 23. Bulk `UnlockBless`: a collection filled in bulk is adopted as already-collected (no 298
     individual sends); the 10 thresholds are sent at most once.
-24. Mind clamp: a save with `consciousInfo.level = 52` and 0 copies adopts no mind checks; with
-    10 copies it adopts `1..50` and never `51/52`.
+24. Mind clamp: a save with `consciousInfo.level = 52` adopts `1..50` and never `51/52`,
+    regardless of copies; copies only change the effective attrs/slots/effects.
 25. Live valid set: the tactics count is computed from `BlessConf.All.filter(!invalid)` at
     runtime; a build with 297 valid rows still sends only the fixed thresholds it crosses.
 26. Boss/clear adoption from the save: `bossRecordMap` keys are passed to `SceneStageBase.Get`
@@ -922,6 +924,7 @@ crystal items and 42 crystal unlock locations.
 | Mind attrs | `ModelPlayer.GetConsciousLevelAttr()` returns `ConsciousLevelConf.Get(level).attr` | Applied to the run at `BreedDungeonEnter` / `ModelBreedDungeon` setup via `FesActorUtils.AddAttr`. |
 | Crystal collection | `ModelPlayerNewConsciousCrystalPack.consciousCrystalPack.dict[id]` → `STConsciousCrystal {id, level, timestamp, new}` | A crystal has levels 1..3; `ConsciousCrystalConf` has a row per `(id, level, platform)`. |
 | Crystal unlock | `GetTargetConsciousCrystal(id)` / `GetNewConsciousCrystal()` → `ChangeConsciousCrystal(id)` | `GetTargetConsciousCrystal` checks `ConsciousCrystalConf.Get(id, 1, platform).cost`, the crystal's task state, and the pool; `GetNewConsciousCrystal` spends fragments for a random unowned crystal from the pool. `ChangeConsciousCrystal` inserts the crystal at level 1. |
+| Crystal upgrade | `ConsciousCrystalLevelUp(id, targetLevel)` | `ConsciousCrystalConf.Get(id, level, platform).cost`; level 2 costs **2** `ConsciousCrystalFrag` and level 3 costs **3** (maximum). The fragment currency is upgrade-only, not an unlock/level currency. |
 | Crystal slots | `consciousInfo.slotCrystalMap`; `ConsciousCrystalSlotConf {id, unlockLevel}` | `ModifyCrystalSlot` rejects a crystal not owned and a slot whose `unlockLevel > consciousInfo.level`; it also prevents the same crystal in two slots. |
 | Crystal effects | `GetConsciousCrystalEffects()`, `GetConsciousCrystalScore()` | Iterate equipped crystals and read `ConsciousCrystalConf.Get(id, level, platform).effects/score`. |
 | Crystal pool | `ConsciousCrystalPool {poolId, crystalId, priority}`; `Misc.consciousMisc.poolId` (PC) / `mobilePoolId` | The pool defines which crystals exist for the platform; `GetAllCrystal` lists the pool sorted by priority. |
@@ -942,36 +945,35 @@ bbee_mind_level_2
 bbee_mind_level_50
 ```
 
-Display name: `Mind Upgrade — Level <n>`. Trigger: the **effective** mind level reaches `n`.
-Persistence: AP state per seed+slot; the game's `consciousInfo.level` is the adoption source.
-Dedupe: `n`; adoption sends the effective prefix `1..effectiveLevel` once on login/reconnect.
+Display name: `Mind Upgrade — Level <n>`. Trigger: the **raw** mind level
+`consciousInfo.level` reaches `n` (capped at 50). Persistence: AP state per seed+slot; the
+game's `consciousInfo.level` is the adoption source. Dedupe: `n`; adoption sends the raw prefix
+`1..min(rawLevel, 50)` once on login/reconnect.
 
-**Effective level:**
+**Effective level (what the game applies):**
 
 ```
 effectiveMindLevel = min(consciousInfo.level, 5 × progressiveMindUpgradeItemsReceived, 50)
 ```
 
-The `50` clamp is required: the live `ConsciousLevelConf` has **91** rows, but V1 only defines 50
-level locations. Without the clamp, adoption could emit `bbee_mind_level_51+`, which are not in
-the V1 table.
+The `50` clamp is required: the live `ConsciousLevelConf` has **91** rows, but V1 only defines
+50 level locations. The raw value can be 52 or 91; the location prefix stops at 50.
 
 `progressiveMindUpgradeItemsReceived` is the applied count from the #17 `bbee_ap` item ledger
 (the replay-safe count), not the raw `ReceivedItems` length and not a UI event counter. The same
 ledger supplies the crystal-item set for the usability gate.
 
-* 0 items → effective 0: no mind attrs, no mind effects, no mind-level checks.
-* 1 item → cap 5: levels 1–5 effective.
-* 2 items → cap 10: levels 1–10 effective.
+* 0 items → effective 0: no mind attrs/effects, but the raw-level checks still fire.
+* 1 item → effective cap 5: attrs/slots/effects use levels 1–5.
+* 2 items → effective cap 10.
 * …
-* 10 items → cap 50: all V1 levels effective.
+* 10 items → effective cap 50.
 
 The item is one AP item name, **Progressive Mind Upgrade**, with **10 copies** (one copy is one
-progressive step). It is `useful`/progression-for-the-mind-checks, not required for the V1
-victory (3 character clears) unless #38 makes it a logic requirement. Receiving the item does
-not grant levels by itself: the player still levels the mind in-game; the item raises the
-**cap** on what is effective. This is the literal reading of “mind upgrades have no effect
-unless a progressive mind upgrade item is retrieved”.
+progressive step). It is `useful`/power, not required for the V1 victory (3 character clears).
+Receiving the item does not grant levels by itself: the player still levels the mind in-game;
+the item raises the **cap on what the game applies**. Raw leveling is in-game progression and
+is what fires the checks.
 
 **Implementation gate:**
 
@@ -982,12 +984,12 @@ unless a progressive mind upgrade item is retrieved”.
   5/10/15/20/25/30; levels 31–50 do not add slots.)
 * The UI should show the effective cap next to the raw level (e.g. `15 / AP cap 10`) so the
   player understands why a level is not applying.
-* The location watcher emits `mind_level_n` when `effectiveMindLevel` crosses `n`, in order.
-  The 1 Hz poll on `DB.Player.Conscious.Value.level` plus the `ConsciousLevelUp` wrapper is the
-  safety net; `ConsciousLevelUp` only fires on a level-up, so the poll is also required when a
-  progressive item raises the cap without a level-up (the effective level jumps).
-* Adoption: if the save is already at level 20 and the player has 2 items (cap 10), send
-  `1..10` once and ignore `11..20`; when a third item arrives, send `11..15` once, etc.
+* The location watcher emits `mind_level_n` when the **raw** level crosses `n`, in order. The
+  1 Hz poll on `DB.Player.Conscious.Value.level` plus the `ConsciousLevelUp` wrapper is the
+  safety net. A copy arriving with a pre-leveled save changes the effective attrs/slots but
+  does **not** resend level checks.
+* Adoption: if the save is already at raw level 20, send `1..20` once even with 0 copies; the
+  effective cap still limits attrs/slots/effects to 0.
 * The save must be the per-AP-slot save from discovery 06. A shared game save across AP slots
   would let a high mind level adopt checks into another slot; save isolation is the guard, not
   the AP state.
@@ -1011,17 +1013,21 @@ of `crystalId` (`HasConsciousCrystal(id)` false → true) through
 Dedupe: `crystalId`; adoption sends every owned crystal once on login.
 
 **Items and usability (V1 requirement):** one item per crystal,
-`bbee_item_mind_crystal_<crystalId>`. The game may unlock a crystal in-game (fragments, task,
-quest reward), but the crystal is **not usable** until the item is received:
+`bbee_item_mind_crystal_<crystalId>`. The game may unlock/purchase a crystal in-game
+(fragments, task, quest reward); the purchase remains **visibly unlocked** in the list. The
+AP item only gates **equipping**, not the unlock action:
 
-* `ModifyCrystalSlot` must reject an equipped crystal id whose item is not received.
+* `ModifyCrystalSlot` must reject an equipped crystal id whose item is not received with the
+  message `AP item required to equip`.
+* `Crystal.GetDesc` / `GetDescWithNextLevel` replace the detail text with
+  `AP item required to equip` while the game owns the crystal but the AP item is missing; the
+  native description returns when the item is received.
+* The equip click is refused client-side before the server call, and the slot UI keeps the
+  crystal visible as unlocked.
 * `GetConsciousCrystalEffects` / `GetConsciousCrystalScore` must skip equipped crystals whose
   item is not received.
-* The slot UI should mark such a crystal as “AP locked” rather than “not owned”, so the player
-  understands the game unlock happened but the AP item is missing.
-* Whether to also block `GetTargetConsciousCrystal` / `GetNewConsciousCrystal` is an open
-  implementation choice; the user requirement is **usability**, so the recommended gate is
-  equip/effects, not the unlock action.
+* Do not block `GetTargetConsciousCrystal` / `GetNewConsciousCrystal`: the user requirement is
+  **usability**, so the gate is equip/effects, not the purchase action.
 
 **Pool sanity:** the PC pool is `Misc.consciousMisc.poolId = 2`; the crystal list is 42
 `ConsciousCrystalPool` rows for that pool joined to `ConsciousCrystalConf` rows with
@@ -1040,18 +1046,18 @@ The data table is `docs/data/23-mind_crystals.csv`.
 ### 14.4 Open implementation questions for #23
 
 1. One **Progressive Mind Upgrade** item with **10 copies** (recommended) vs ten distinct items.
-2. Effective-cap gate (recommended; raw level may rise, effects/locations are capped) vs
-   hard-capping the level-up API at the cap.
+2. Effective-cap gate for **effects** (recommended); the raw level may rise and remains the
+   source for the 50 level checks. Hard-capping the level-up API is not used.
 3. The live PC pool is frozen at **42**; the 11 conf-only ids are excluded. The localized crystal
    names are a runtime UI detail (`ConsciousCrystal_<id>`), not the AP item identity.
-4. Whether mind-level checks require the corresponding progressive item in world logic
-   (`useful` vs `progression` for those checks); the victory goal does not require them.
-5. How to display the raw-vs-effective mind level in the AP UI and whether to block the
-   in-game level-up at the cap.
+4. **Resolved 2026-11-27:** mind-level checks follow the raw level and do **not** require a
+   progressive item. The copies are `useful` power (effective attrs/slots), not check access.
+5. Display the raw level and the AP effective cap separately; do not block the in-game
+   level-up. The raw level keeps firing checks even when the effective cap is lower.
 6. Quest-reward crystals (`CheckCrystalStatus` grants them on login) and crystals obtained before
    the AP item: equip/effects are gated, and the unlock location is still sent once.
 7. The 50 mind-level and 42 crystal checks are optional for the goal under `minimal`; under
-   `full` they are assumed reachable (the 10 mind copies gate the level checks).
+   `full` they are reachable without mind copies (the level checks follow the raw level).
 
 ## 15. Tactics collected (V1)
 
@@ -1180,7 +1186,7 @@ wrote the save, mutated a model or connected to a server.
 | Tactics thresholds crossed | `15`, `30`, `45`, `60` → 4 keys |
 | `bbee_ap` ledger | **absent** |
 | `consciousInfo.level` | **32** (above the V1 30 cap; the live table has 91 rows) |
-| Progressive mind copies / effective level | 0 / 0 → 0 mind keys |
+| Progressive mind copies / effective level | 0 / 0; raw 32 → 32 raw-level keys (effective effects 0) |
 | `bossRecordMap` | 15 stage-key strings, 11 distinct `BossId`s |
 | V1 bosses corroborated | **1** (`503301` Susanoo, via `Stage05/boss_suea` and `Stage05/boss_sueam`) |
 | `killedBosses` themes | 0 (empty) |
@@ -1195,11 +1201,11 @@ wrote the save, mutated a model or connected to a server.
 1. **Tactics: count the live valid set.** 297 at runtime vs 298 in the dump. Fixed thresholds are
    unaffected, but adoption/watchers must not hard-code 298, and a threshold count check must be
    computed from `BlessConf.All`. The 15-step boundary is confirmed: 73 collected stops at 60.
-2. **Mind: clamp the prefix to 50 (V1 cap).** `consciousInfo.level` was **32**, so the raw value
-   can exceed the old 30 policy; the live table has 91 rows. The current effective value is
-   `min(raw, 5 × copies, 50)`; without the clamp, adoption could emit levels above the V1 table.
-   The tested save (32, ledger absent, 0 copies) correctly adopted **no** mind checks, which
-   validates the "no items → no mind effect" rule on real data.
+2. **Mind: clamp the raw prefix to 50 (V1 cap).** `consciousInfo.level` was **32**, so the raw
+   value can exceed the old 30 policy; the live table has 91 rows. The raw prefix is
+   `min(raw, 50)`; the effective value `min(raw, 5 × copies, 50)` is only for attrs/slots/effects.
+   The 2026-11-27 correction means a save at raw 32 with 0 copies adopts `1..32` (not zero
+   checks) while the game applies no mind attrs.
 3. **Bosses: the record map key is a stage-key string.** `bossRecordMap` /
    `dungeonBossRecordMap[dungeonId].map` are keyed by `Stage05/boss_suea`, not by an integer.
    `parseInt` + `SceneStageBase.Get` silently yields `NaN`. Pass the raw key and follow

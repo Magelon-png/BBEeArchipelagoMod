@@ -103,7 +103,7 @@ server-side sampler filters them out); the default does not do that.
 | Zone access | `6206000–6206999` (5 used: `6206001–6206005`) | `bbee_item_zone_access_<n>` | `Zone <n> Access` | 1 |
 | Potential line | `6201000–6201999` (171 used: `6201001–6201171`) | `bbee_item_potential_<actorId>_<orderId>` | `<Actor> — <Line>` (order suffix on duplicates) | 1 |
 | Mind upgrade | `6202000–6202999` (`6202001` used) | `bbee_item_mind_upgrade` | `Progressive Mind Upgrade` | 10 |
-| Mind crystal | `6203000–6203999` (42 used: `6203001–6203042`) | `bbee_item_mind_crystal_<crystalId>` | `Mind Crystal <crystalId>` | 1 |
+| Mind crystal | `6203000–6203999` (42 used: `6203001–6203042`) | `bbee_item_mind_crystal_<crystalId>` | localized `ConsciousCrystal_<id>` name | 1 |
 | Trap | `6204000–6204999` (`6204001–6204003` used) | `bbee_item_trap_short` / `_zone` / `_run` | `Trap: Short Curse` / `Zone Curse` / `Run Curse` | weighted |
 | Filler | `6205000–6205999` (`6205001–6205002` used) | `bbee_item_filler_ep` / `_heal` | `Filler: Exchange Points` / `Filler: Repair Kit` | weighted |
 
@@ -154,9 +154,9 @@ used values are `6200001–6206005`):
 The world builds the AP item names from the same derived tables. The plugin only needs the
 **numeric id → key map** (`slot_data.item_ids`) plus an optional name→key fallback
 (`slot_data.item_keys`); it never derives a key from a localized name and never guesses a numeric
-id. Character and potential names are stable English strings from the local dumps. The
-game’s localized crystal name (`ConsciousCrystal_<id>`) is a **UI detail**; the AP item identity
-is `Mind Crystal <crystalId>`.
+id. Character and potential names are stable English strings from the local dumps. Crystal
+display names come from the game’s `ConsciousCrystal_<id>` localization (captured by a runtime
+dump); the stable AP identity is the key `bbee_item_mind_crystal_<crystalId>` and its numeric id.
 
 ## 3. Character items and the starting character (17 definitions, 16 placed per seed)
 
@@ -454,13 +454,15 @@ fresh save when no normal line is unlocked. They are not locations and not items
 * Key `bbee_item_mind_upgrade`, name `Progressive Mind Upgrade`, **10 copies**.
 * Each copy raises the **effective** cap by 5:
   `effectiveMindLevel = min(consciousInfo.level, 5 × copies, 50)`.
-* 0 copies → effective 0: no mind attrs, no mind effects, no `bbee_mind_level_<n>` checks.
-* 10 copies → cap 50. The item raises the cap; the player still levels in game.
+* 0 copies → effective 0: no mind attrs/effects, but the **raw-level** checks still fire.
+  Leveling raw 1→50 sends `bbee_mind_level_1..50` without any copy.
+* 10 copies → effective cap 50. The item raises the effective cap; the player still levels
+  raw in game.
 * The applied count is the **#17 ledger count** (0..10), not the raw received-item length and not
   a UI event counter. Extra copies beyond 10 are ignored.
-* Classification `useful` for the goal. If #38 treats the 50 mind-level checks as reachable under
-  `accessibility: full`, the ten copies must be placed **before** those checks in logic, or the
-  checks must be marked optional. They are not required for the 3-clear victory.
+* Classification `useful` for the goal. The 50 mind-level checks follow raw progression and are
+  not gated by copies; the copies are power/comfort (effective attrs/slots), not check access.
+  They are not required for the 3-clear victory.
 
 **Live-table correction:** `ConsciousLevelConf` has **91 rows** (levels 1–91), so the V1 **50**
 cap is within the game table. It is a **design/policy cap** (10 copies × 5). The game’s
@@ -478,10 +480,11 @@ Mind crystals are **V1** (owner review 2026-11-25): 42 items and 42 unlock locat
 * One location per first acquisition: `bbee_mind_crystal_<crystalId>`, 42 locations (see
   discovery 24 §14.3). The location fires once when the save first owns the crystal; a crystal
   level-up (1→2→3) is not a new location.
-* Effect: the crystal becomes **usable**. The game may unlock it in-game (fragments, crystal task,
-  quest reward), but until the item arrives `ModifyCrystalSlot` rejects it and
-  `GetConsciousCrystalEffects`/`GetConsciousCrystalScore` skip it. The slot UI should say
-  “AP locked”, not “not owned”.
+* Effect: the crystal becomes **equippable**. The game may unlock/purchase it in-game
+  (fragments, crystal task, quest reward); the purchase stays **visibly unlocked**. Until the
+  AP item arrives, `ModifyCrystalSlot` rejects equipping, the detail text says
+  `AP item required to equip`, and `GetConsciousCrystalEffects`/`GetConsciousCrystalScore` skip
+  it. The item does not block the purchase action.
 * The PC pool is `Misc.consciousMisc.poolId = 2` (42 crystals: `2..56` minus
   `1, 9, 11, 12, 19, 26, 27, 29, 30, 31, 32`). `ConsciousCrystalConf` has 53 PC ids × 3 levels
   with score 20/30/40; the 11 conf-only ids are not in either pool and get no item/location.
@@ -489,8 +492,16 @@ Mind crystals are **V1** (owner review 2026-11-25): 42 items and 42 unlock locat
 * Data: [`docs/data/23-mind_crystals.csv`](../data/23-mind_crystals.csv).
 * The game resolves the crystal name with
   `ResourceUtil.GetName(EResourceType.ConsciousCrystal, id)` → `U.GetLocale("ConsciousCrystal_" +
-  id)`. The offline localization table is hash-keyed and the hash function was not recovered, so
-  the AP item name is `Mind Crystal <crystalId>`; the localized in-game name is a UI detail.
+  id)`. The offline localization table is hash-keyed; the 42 names were captured from the live
+  game with a one-time runtime dump and committed to `23-mind_crystals.csv` / `23-item_catalog.csv`
+  / `24-location_catalog.csv` (for example `Bloodthirst`, `Respite`, `Flow State`). The runtime
+  dump stays available for future game updates. The stable keys remain
+  `bbee_item_mind_crystal_<crystalId>` / `bbee_mind_crystal_<crystalId>`; the numeric AP ids do
+  not change. The captured item names are unique; if a future update introduces a duplicate, the
+  id is appended for uniqueness.
+* Crystal **upgrades** use the `ConsciousCrystalFrag` currency only: level 2 costs **2**
+  fragments and level 3 costs **3** fragments (maximum level). It is not an unlock or
+  mind-level currency.
 
 ## 6. Traps (3 tiers over 15 effects)
 
@@ -595,9 +606,9 @@ EP and repair kits are **buffered**, never dropped and never applied from the so
 | `trap` | 3 tiers, 61 copies | Negative effects; never in logic. |
 | `filler` | 2 kinds, 55 copies | Harmless economy/heal; never in logic. |
 
-The mind-level checks are a special case: they fire on the **effective** level, which is 0 with
-0 copies. They are `useful`/optional for the goal, but under `accessibility: full` the world must
-either place the ten copies before them or declare them out of logic.
+The mind-level checks are a special case: they fire on the **raw** in-game level, so they are
+reachable regardless of `Progressive Mind Upgrade` copies. The copies only cap the effective
+level that the game applies (attrs/slots/effects). The checks are `useful`/optional for the goal.
 
 ### 8.2 Why 3 clears are beatable
 
@@ -815,8 +826,9 @@ location counts are recorded here and in `docs/V1 milestones.md`.
    row is not offered (documented).
 7. **Potential budget:** a seed has all 171 normal line items; every line can be offered; the
    damage line is always available.
-8. **Mind upgrade:** 0 copies → no attrs/effects/checks; 1 copy → levels 1–5 effective; 10 copies
-   → 50; raw 52 is clamped; an 11th copy is a no-op.
+8. **Mind upgrade:** 0 copies → no attrs/effects, but raw-level checks still fire; 1 copy →
+   effective levels 1–5; 10 copies → effective 50; raw 52 is clamped to the 50 checks; an
+   11th copy is a no-op.
 9. **Trap short:** receive → one debuff from pool 1 for 5 rooms → the room-clear HUD shows it →
    it expires after the fifth room; duplicate receipts are distinct traps.
 10. **Trap zone:** receive → the debuff lasts until the phase changes; a phase transition removes
@@ -836,9 +848,10 @@ location counts are recorded here and in `docs/V1 milestones.md`.
 15. **Zone access restore:** restore a run in zone 3 without Zone 3 Access → forced loss at the
     next `breedStageInit`; the save does not grant the zone.
 16. **Unknown item name:** logs and is skipped; no guessed grant, no crash.
-17. **Mind crystal:** unlock a crystal in-game without its item → not equippable and no effects;
-    receive the item → usable; the unlock location fires once; a conf-only crystal is logged, not
-    equippable.
+17. **Mind crystal:** purchase a crystal in-game without its item → stays visibly unlocked, is
+    not equippable, has no effects and shows `AP item required to equip`; receive the item →
+    usable with the native description. The unlock location fires once; a conf-only crystal is
+    logged, not equippable.
 ## 14. Open questions for the AP world / other issues
 
 1. **Starting-character mechanics:** the per-slot draw (seed+slot), `slot_data.starting_character`,
