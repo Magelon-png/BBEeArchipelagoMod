@@ -6,6 +6,7 @@
 > [`../discovery/22-archipelago-client.md`](../discovery/22-archipelago-client.md) §3.5, §4.5, §5.7,
 > [`../discovery/37-universal-tracker.md`](../discovery/37-universal-tracker.md) §6.2.
 > Client: [`72-ap-client.md`](72-ap-client.md). `slot_data`: [`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md).
+> Filler target: [`80-buffered-filler.md`](80-buffered-filler.md).
 
 The server replays the full item list on every connection and has no acknowledgement.
 This issue makes the mod consume that stream exactly once per save lineage: one ordered
@@ -65,7 +66,7 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "mindCrystals": [2],
   "zoneAccess": [2, 3],
   "mindUpgradeCopies": 2,
-  "fillerBalances": { "ep": 3, "heal": 1 },
+  "fillerBalances": { "ep": 3, "heal": 1, "ap": 2, "frag": 1 },
   "pendingTraps": [{ "streamIndex": 8, "trapId": "bbee_item_trap_short", "tier": "short", "state": "pending" }],
   "activeTraps": [],
   "bufferedFillers": [{ "streamIndex": 9, "kind": "ep", "amount": 1, "state": "buffered" }],
@@ -84,6 +85,9 @@ Decisions:
   `team`, `slot`, `slotName`, `starting_character`) and starts at cursor 0.
 * A legacy POC `schema` field is accepted as an alias of `schemaVersion`; any other
   schema value is a blocking read.
+* `fillerBalances.ap` / `.frag` and `kind: "ap"` / `"frag"` are the #80 target fields
+  (AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency); the
+  current ledger normalizes only `ep` / `heal` until #80 lands.
 * `unmappedItems` is the append-only repair queue. A repeated retry at the same
   stream position does not increment `count`; a later occurrence does.
 * The full item list is never persisted. The server replay is the list.
@@ -154,7 +158,7 @@ The desired state is ledger-owned and idempotent:
 | Mind crystal | add id to `mindCrystals` |
 | Zone access | add zone 2..6 to `zoneAccess` |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |
-| Filler | append `{streamIndex, kind, amount}` and increment `fillerBalances` |
+| Filler | append `{streamIndex, kind, amount}` and increment `fillerBalances`; kinds `ep`, `heal`, `ap`, `frag` (target #80) |
 
 One-shot items are never re-enqueued from an `index: 0` replay: the ledger cursor
 skips items before it, and the queue entries are keyed by stream index.
@@ -213,8 +217,9 @@ state=Ready cursor=12/12 applied=12 unmapped=0 sets=c1 p1 x1 z2 m2 t0/0 f1 u0
 dirty=False mirror=ok adopted=False error=none
 ```
 
-The F1 filler row shows the ledger totals (`Exchange Points (EP)` / `Repair Kits`)
-even before #80 consumes the buffered receipts.
+The F1 filler row shows the ledger totals (`Exchange Points (EP)` / `Repair Kits` /
+`AP` / `Fragmented Minds`) even before #80 consumes the buffered receipts. The AP and
+fragment columns are part of the #80 target; the current build shows the first two.
 
 ## Tests
 
