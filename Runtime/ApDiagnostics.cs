@@ -5,6 +5,7 @@ using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
+using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
 using UnityEngine.SceneManagement;
@@ -45,6 +46,7 @@ public static class ApDiagnostics
             $"bootstrap={ApBootstrapService.Describe()} " +
             $"difficulty={ApDifficultyService.Describe()} " +
             $"mind={ApMindWatcher.Describe()} " +
+            $"potential={ApPotentialWatcher.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +

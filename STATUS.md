@@ -1,10 +1,90 @@
 # STATUS
 
-_Last updated: 2026-11-27 — issue #77 (mind levels and mind crystals) IMPLEMENTED; unit-tested and built; runtime feedback fixes (Xlsx export, raw-level checks vs effective effects, stale equip flags) applied; the 42 localized crystal names are committed to the catalogs and the test room was regenerated. Final in-game pass pending. `js/bbee_mind.js` enforces the effective cap `min(raw consciousInfo.level, 5 × copies, 50)`, gates crystal slot/effects/score on the ledger-owned 42-crystal set, precompletes story/quest crystal tasks (model + `DB.Player.ConsciousTask` mirror) while leaving combat/economy tasks, and exposes the F2 live-cost currency grant. `Mind/ApMindWatcher` pushes the ledger state, sends the 50 **raw-level** + 42 crystal locations in order with save-load adoption, and advertises all 92 keys to drift. The effective cap only controls the game attrs/slots/effects. `Mind/ApMindPolicy`/`ApMindCatalog` add 9 tests (**196 passed**); world tests **148 passed**; the Node mock harness validates the caps/gates/story-task/currency paths. Debug/Release 0 warnings / 0 errors; `node --check js/bbee_mind.js` passes. Previous: #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #76/#78–#80 remaining item families; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-27 — issue #76 (potential line gating) IMPLEMENTED; unit-tested and built; in-game pass validated for the zero-line and positive line-offer paths (no Jin line → no potential room; one Jin line → a single correct line-2 card, no damage filler). `js/bbee_potential.js` filters the Breed offer pool to the ledger-owned `(actorId, orderId)` line set, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. `Potential/ApPotentialCatalog` (171 lines), `ApPotentialItemHandler`, `ApPotentialBridge`, `ApPotentialWatcher` and `ApItemApplier.PotentialLines` add the C# side; 9 new tests (**205 passed**). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_potential.js` and a Node mock harness pass. Decisions: damage filler is line-gated (amends discovery 23 §4.5), ICEY/Prisoner `init` rows stay character identity, no adoption from `potentialSelectList`. Previous: #77 mind levels/crystals (in-game pass pending); #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #76 pass; in-game #77 pass; #86 restart duplicate check; #78–#80 remaining item families; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issue [#77](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/77) — mind levels and mind crystals: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).**
+**Issue [#76](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/76) — potential line gating: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).**
+
+- `js/bbee_potential.js` (new, `@version 1`), installed by `ApJsBridge` after
+  `bbee_mind.js`. It registers the `potential` module and patches:
+  - `OrderPotentialRandomGenerator.prototype.RandomAllOrderPotential`: swaps
+    `XlsxUtils.ActorPotentialPool[actorId]` with the rows whose `orderId` includes an
+    unlocked line, calls the vanilla sampler (so preferred/fallback/`preLabels` survive)
+    and restores the pool in `finally`;
+  - `fillDamagePotential`: the order-99 damage filler is allowed only when its own line is
+    unlocked. The V1 world has no order-99 items, so it never leaks in an AP run;
+  - `ModelBreedDungeon.CanPotentialRandom` / `refreshPotentialReward`: set a scope flag
+    around the call, so only Breed (and co-op/team Breed, which use the same model) is
+    filtered. Dead Cell/Explore/PvP create their own generators and stay vanilla.
+  The filter runs whenever armed, including with **zero** lines, so a fresh save produces
+  no offer and the vanilla `CanPotentialRandom`/`refreshPotentialReward === false` path
+  prevents Skill rooms/devices and an empty card window.
+- Cross-line `preLabels`: arming a line transitively adds the lines of the `preLabels`
+  potentials referenced by its rows (then vanilla in-run ordering still applies).
+  Non-potential and cross-actor labels are treated as satisfied so those six rows are not
+  dead. The closure is recomputed after `Gen/Xlsx` loads.
+- `Potential/ApPotentialCatalog.cs`: the frozen 171 normal pairs from
+  `docs/data/23-potential_items.csv` (order 99 excluded). `ApPotentialItemHandler`
+  validates `actorId/orderId`, rejects order 99/unknown/zero pairs, and lets #74 advance
+  the ledger; no game mutation or save write on receipt.
+- `Potential/ApPotentialBridge.cs` + `ApPotentialWatcher.cs`: the 1 Hz watcher pushes the
+  ledger line set (`potential.arm`), retries until the JS patches are installed, and caches
+  `potential.state` for F1. `Items/ApItemApplier.PotentialLines` exposes the ledger set.
+  There are no potential locations, so the watcher advertises no handled keys.
+- Decisions: ICEY `6531` / Prisoner `6831` `init` rows stay unconditional (character
+  identity, not an offer); the character-detail tree is untouched; `UpdatePotentialRecord`
+  and `potentialSelectList` are never used as ownership (no line adoption from history).
+- Docs: [`docs/reference/76-potential-gating.md`](docs/reference/76-potential-gating.md);
+  discovery 11 §6.4 and discovery 23 §4.5 carry the #76 amendment (damage filler gated).
+- Tests: `dotnet test` **205 passed** (9 catalog/policy/handler cases). Debug/Release 0 warnings /
+  0 errors; `node --check js/bbee_potential.js` passes; a Node mock harness validates zero
+  lines (no room/offer, damage blocked only inside Breed), one line (only that line, no
+  damage leak), cross-line closure, non-potential `preLabels`, a hypothetical order-99
+  line, duplicate lines and the disarmed vanilla path.
+- New clean test room: room seed **`94346551831541302589`** (input seed 20261128), slot
+  `BBEETest`, 3 DLC (Rachel/Hazama/Bullet), `difficulty_model: normal`, generated to
+  `build/test-world-76/multidata.archipelago` with the current world. The Docker room was
+  restarted on it; the old `47824030515460159428` save belongs to the previous seed and
+  must not be reused.
+- F1 `potential=…` also exposes `calls=breed:N/generator:M` and
+  `lastCall=<actor>/filtered:<bool>` so a saved offer generated before arming is
+  distinguishable from a missed wrapper. The closure label lookup now uses
+  `BaseActorPotentialConf.All`, removing the `Xlsx` errors for the six non-potential
+  `preLabels`.
+- **Runtime defect (fixed 2026-11-27, clean room):** with **zero** unlocked lines the
+  watcher never armed. `SyncPlan` built an empty-line signature as `""`, equal to its
+  initial value, so `potential.arm` was skipped and the JS filter stayed inert; Jin was
+  offered Universal Enhancements and Touga Hyoujin with no line items. The signature is
+  now `lines:…` (or `disabled`) via pure `Potential/ApPotentialPolicy.cs`, and two tests
+  cover the zero-line and ordered signatures (**205 passed**).
+- **First in-game pass (2026-11-27, new seed `94346551831541302589`, Jin run):** the log
+  shows `potential lines armed raw=0` and, after the first item, `raw=1`; the item was
+  `bbee_item_potential_102801_10` (Λ-No.11- — Legacy Edge), not a Jin line. F1:
+  `lines=raw:1/effective:2 closureExtra=1`, `calls=breed:8/generator:4`,
+  `offers=4 empty=4`, `filtered=33`, `damageBlocks=2`, `leaked=False`. The first room did
+  **not** propose a potential room, which is the expected #76 acceptance for a Jin run
+  with no Jin line. The sampler wrapper ran and closed the pool; the one unlocked line
+  belongs to another actor. The earlier `BattleChoosePotential` window in the same log is
+  the persisted pre-fix offer from the resumed run.
+- **Positive line-offer pass (same room, 2026-11-27):** after sending
+  `bbee_item_potential_100201_2` (`Jin Kisaragi — Fubuki /Sekkajin`), F1 showed
+  `lines=raw:2/effective:3 closureExtra=1`, `offer=[5400] orders=[2]`, `filtered=30`,
+  `damageBlocks=3`, `offers=3 empty=0`, `leaked=False`, `calls=breed:3/generator:3`.
+  A single card was proposed and it was row `5400` from Jin line 2; no damage filler and
+  no other Jin line leaked. The single card is the vanilla `preLabels` sequence (the
+  follow-ups require `5400`), not a layout/filter issue.
+- **Runtime checks remaining:** refresh/shop/rest-room offers obey the filter; a direct
+  `BreedDungeonGetReward` index cannot select a locked row; cross-line prerequisite
+  reachable in a live offer; ICEY/Prisoner keeps its `init` row; a save history with old
+  rows does not re-enable them; Dead Cell/Explore/PvP pools unchanged; duplicate line
+  items no-op. F1 `potential=…` shows `lines=raw/effective`, `closureExtra`, `offer`,
+  `orders`, `filtered`, `damage`, `leaked`, `damageBlocks` and
+  `calls=breed/generator`/`lastCall`.
+- Next: in-game #76 pass; in-game #77 pass; #86 restart duplicate check; #78–#80 remaining
+  item families; #90 ledger adoption; #108 V1.1 heat lock.
+
+## Previously — issue [#77](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/77) — mind levels and mind crystals: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).
 
 - `js/bbee_mind.js` (new, `@version 3`): installed by `ApJsBridge` after
   `bbee_difficulty.js`. It patches the `ModelPlayer` prototypes:
@@ -104,7 +184,7 @@ _Last updated: 2026-11-27 — issue #77 (mind levels and mind crystals) IMPLEMEN
   validates effective 3/5/10, raw milestones, missing-item description/equip rejection,
   slot-above-cap, effects/score skipping, the F2 grant and the vanilla inert path. Debug/Release 0 warnings / 0 errors;
   `node --check js/bbee_mind.js` passes.
-- Next: in-game #77 pass; #86 restart duplicate check; #76/#78/#79 remaining item
+- Next: in-game #77 pass; #86 restart duplicate check; #78/#79 remaining item
   families; **#80 filler scope now includes AP (`Currency_1`) and Fragmented Mind
   (`ConsciousCrystalFrag`)** — issue/docs updated, implementation pending;
   #90 ledger adoption; #108 V1.1 heat lock.
