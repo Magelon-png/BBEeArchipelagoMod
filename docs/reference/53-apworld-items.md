@@ -1,7 +1,9 @@
 # AP world item pool and dynamic-N budget (#53)
 
 > Issue: [#53](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/53).
-> Status: implemented and verified against Archipelago **0.6.8**.
+> Status: implemented and verified against Archipelago **0.6.8**. The filler expansion
+> (AP / Fragmented Mind) is the target for [#80](80-buffered-filler.md); the current
+> `dev` world still ships EP / Repair Kit until that implementation lands.
 >
 > Sibling documents: [skeleton/catalog](50-apworld-skeleton.md),
 > [options/starting character](51-apworld-options.md),
@@ -50,8 +52,10 @@ slot a trap. Neither changes logic.
 ## Splits and classifications
 
 Trap copies split over the three duration tiers using the catalog weights
-(27/20/14). Filler splits over Exchange Points / Repair Kit (28/27) using the same
-largest-remainder splitter, so the parts always sum to the budget.
+(27/20/14). Filler splits over Exchange Points / Repair Kit / AP / Fragmented Mind
+using largest-remainder weights **28/27/14/14** (target #80; current `dev` still uses
+28/27), so the parts always sum to the budget. AP is the game's Mind Upgrade currency;
+Fragmented Mind is the Mind Crystal upgrade currency.
 
 | Family | Classification |
 |---|---|
@@ -67,8 +71,8 @@ Crystal items no longer gate their own locations: the 42 crystal locations are g
 into nine priority-ordered bands of five, and zones 2–5 count the crystal items (five
 per preceding zone). The items therefore remain `progression | useful` so the fill and
 `full` protect the five-per-zone budget.
-`get_filler_item_name` returns Exchange Points, a repeatable filler, for core-driven
-pool replacements.
+`get_filler_item_name` returns Exchange Points, the first repeatable filler, for
+core-driven pool replacements; the four-way split is used for the generated pool.
 
 ## Verification
 
@@ -80,6 +84,7 @@ The item tests build N=17/15/13 worlds and assert:
 - every pool name is a catalog definition with the catalog id;
 - the classification contract above;
 - `trap_percentage=0` is all filler and `100` is all traps;
+- the four filler weights split without a remainder (target #80);
 - the starting actor's item is absent while its potential lines are present.
 
 A catalog test also reads `23-item_catalog.csv`, `23-potential_items.csv` and
