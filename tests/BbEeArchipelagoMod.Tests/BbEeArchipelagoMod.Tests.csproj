@@ -28,6 +28,7 @@
         <Compile Include="../../Items/ApItemLedger.cs" Link="Source/ApItemLedger.cs"/>
         <Compile Include="../../Items/ApItemStream.cs" Link="Source/ApItemStream.cs"/>
         <Compile Include="../../Items/ApItemHandlers.cs" Link="Source/ApItemHandlers.cs"/>
+        <Compile Include="../../Characters/ApCharacterStartPolicy.cs" Link="Source/ApCharacterStartPolicy.cs"/>
         <Compile Include="../../Items/ApItemApplyEngine.cs" Link="Source/ApItemApplyEngine.cs"/>
         <Compile Include="../../Items/ApLedgerReadResult.cs" Link="Source/ApLedgerReadResult.cs"/>
         <Compile Include="../../Items/ApLedgerStartPolicy.cs" Link="Source/ApLedgerStartPolicy.cs"/>

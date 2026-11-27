@@ -33,6 +33,7 @@ public sealed class ApClient : IApClient
     private const int InboxCapacity = 4096;
     private const int BufferedPacketCapacity = 4096;
     private const int MaxChecksPerPacket = 500;
+    private const int ReplayWindowMilliseconds = 3000;
 
     private static ApClient? _instance;
 
@@ -63,6 +64,7 @@ public sealed class ApClient : IApClient
     private bool _forceConnectOnce;
     private volatile bool _shutdown;
     private bool _streamReplayOpen;
+    private long _streamReplayUntilTicks;
     private bool _itemStreamReady;
     private bool _seedSwitchPending;
     private bool _everConnected;
@@ -839,6 +841,7 @@ public sealed class ApClient : IApClient
         _backoffAttempt = 0;
         _connectedAt = DateTimeOffset.UtcNow;
         _streamReplayOpen = true;
+        _streamReplayUntilTicks = Environment.TickCount64 + ReplayWindowMilliseconds;
         _sentChecks.Clear();
         _lastBackoffEventTicks = 0;
         _lastBackoffEventReason = string.Empty;
@@ -1043,9 +1046,12 @@ public sealed class ApClient : IApClient
     private void OnReceivedItems(ApReceivedItemsData received)
     {
         // The first ReceivedItems after a login is the server's full replay. AP 0.6.8
-        // sends no packet at all for an empty stream, so a later live item is not
-        // swallowed as replay.
-        var replay = _streamReplayOpen && received.Index == 0;
+        // sends no packet at all for an empty stream, so a later live item would stay
+        // flagged as replay forever. The window bounds the replay phase: a packet after
+        // it is a live item even at index 0 (#75).
+        var replay = _streamReplayOpen
+                     && received.Index == 0
+                     && Environment.TickCount64 <= _streamReplayUntilTicks;
         _streamReplayOpen = false;
 
         var records = new ApItemRecord[received.Items.Length];
@@ -1109,6 +1115,7 @@ public sealed class ApClient : IApClient
         // The server answers a Sync with index 0. Flag it as a replay before sending so
         // the UI suppresses toasts for items that the ledger already owns (#17/#74).
         _streamReplayOpen = true;
+        _streamReplayUntilTicks = Environment.TickCount64 + ReplayWindowMilliseconds;
         if (!EnqueueSend("sync", new SyncPacket()))
         {
             _streamReplayOpen = false;

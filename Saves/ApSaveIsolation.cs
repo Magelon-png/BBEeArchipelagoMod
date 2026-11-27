@@ -152,12 +152,6 @@ public static class ApSaveIsolation
             return false;
         }
 
-        if (GameGate.IsSaveLoaded)
-        {
-            reason = "a save is already loaded; the server seed can only be applied before play";
-            return false;
-        }
-
         var normalized = (connectedSeed ?? string.Empty).Trim();
         if (string.Equals(normalized, ApMode.PendingSeed, StringComparison.Ordinal))
         {
@@ -172,11 +166,29 @@ public static class ApSaveIsolation
             return false;
         }
 
+        // Reconnecting to the already-loaded namespace is safe even when the game
+        // still reports a loaded save (the title can be reached without UnloadData).
+        // Only a seed/namespace CHANGE requires the save to be unloaded first.
         if (string.Equals(normalized, ApMode.Seed, StringComparison.Ordinal)
             && (State == ApSaveState.Ready || State == ApSaveState.Foreign))
         {
+            if (GameGate.IsSaveLoaded)
+            {
+                ApLog.Info(
+                    "Save",
+                    $"reconnected to seed '{normalized}' with a loaded save; " +
+                    "no namespace switch is needed");
+            }
+
             reason = string.Empty;
             return true;
+        }
+
+        if (GameGate.IsSaveLoaded)
+        {
+            reason = "A save is already loaded.\n" +
+                     "The server seed can only be applied before play; restart the game to log in.";
+            return false;
         }
 
         if (!TrySwitchNamespace(true, normalized, out reason))

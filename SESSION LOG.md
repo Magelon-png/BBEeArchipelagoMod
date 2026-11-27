@@ -11,6 +11,165 @@ Rules:
 
 ---
 
+## 2026-11-27 — Issue #75: characters are AP items, not vanilla unlocks
+
+### Why the decision lives in C# but the mutation lives in JS
+
+The grant must happen inside `ModelPlayer.Login` (the response is built after it) and the
+firewall must wrap game prototypes, so the *mutation* can only be JavaScript. The rule,
+however, is identity/ledger/entitlement logic the repo already tests in C#. Duplicating it
+in JS would make the one-grant-per-save contract untestable. `bbee_characters.js` therefore
+collects the facts (plan, save ledger, owned actor ids) and calls
+`ApJsBridgeResult.CharacterPolicy`, which runs the pure `ApCharacterStartPolicy` plus the
+authoritative `ApDlcEntitlement.IsActorEntitled`. A missing bridge is not a fallback grant:
+the login fails closed and the post-login ensure retries.
+
+### Why the firewall is gated by an armed flag, not by the save namespace
+
+The JS environment is shared by vanilla and AP saves, and the wrapper is installed before
+the first login. Patching `AddResource` unconditionally would mutate a vanilla save when AP
+is disabled. The C# service pushes the plan (`characters.arm`) and the wrapper reads the
+live `armed` flag, so a vanilla launch and `CheckActor`'s revoke branch stay untouched.
+
+`ensureStarting` is a second seam, not a duplicate: a session can connect *after* the save
+was loaded (login screen/reconnect) and a restored save can lose the actor after the ledger
+committed it. The login seam drains the change pack (the login response carries the pack);
+the post-login path applies `GetChangePack()` with `RC.UpdateChanges` so `DB.BaseActor`
+sees the grant immediately. `loginSeen` is scoped to the runtime's `LoadData` counter so a
+new save cannot inherit the previous save's login state.
+
+### Deliberate limits
+
+The item handler re-checks DLC and treats a missing pack as a deterministic rejection;
+#73 already blocks such a seed at connect, so the handler is defence in depth. Adoption of
+a save without a ledger remains #90's contract: #75 never recreates it and never revokes an
+owned actor. Names are not mapped to actor ids in the mod (there is no actor-name table),
+so refusals log ids and rely on the existing generic error dialog.
+
+### Runtime pass
+
+A fresh 3-DLC slot (`18976423399140763701`) granted only `102901` at login, dropped the
+three installed-DLC auto-grants and the two `4001` grants, and then accepted six live
+character items from the server console (Jin, Ragna, Noel, Taokaka, Hakumen, Platinum)
+with a toast and an immediately selectable actor. A duplicate Taokaka advanced the cursor
+but not the ledger set. A relaunch replayed nothing (`replay skipped 6/6`, later `7/7`).
+
+Two defects only the runtime could expose were fixed:
+
+1. **Replay gate vs. first live item.** `ApItemApplier` used `cursor == 0` to suppress the
+   login replay's toasts, but a live item in a room that started empty is also index 0.
+   The applier gate was removed. The client's `_streamReplayOpen` flag also stayed true
+   because AP sends no `ReceivedItems` packet for an empty stream, so the later live item
+   was still marked replay; the client now bounds the replay phase with a 3 s window from
+   `Connected`/`Sync`. Fresh slot 5 then toasted and granted Jin at index 0
+   (`item grant actor=100201`, cursor 1).
+2. **Grant vs. owned.** `grantItem` checked `outcome.owned` before `outcome.granted`;
+   `writeGrant` returns both true on success, so every real grant was logged as "already
+   owned" and the `grants` counter stayed 0. The actor pack and ledger were always
+   correct. The order is now `granted` first; the item log also carries a
+   `probe[count,in,own,keys]` snapshot.
+
+The injected `ApJsBridgeResult.Log`/`CharacterPolicy` path is not reachable from
+`bbee_characters.js` in this environment, so the module's local decision mirror ran and
+the C# log bridge lines are absent. The service still reads the module state through
+`module.invoke`, so functionality is unaffected; the JS diagnostics were moved into the
+item response (`probe[…]`) rather than relying on the direct static call.
+
+### Blocked reconnect on the title
+
+After the server room was reset, the client reconnected while the game still had a save
+loaded and went `Blocked` (`A save is already loaded. The server seed can only be applied
+before play; restart the game to log in.`). The player returned to the title, but F9 was
+refused because the login gate required `!GameGate.IsSaveLoaded`; the title had been
+reached without `UnloadData`.
+
+Two fixes:
+
+* `ApSaveIsolation.TryApplyConnectedSeed` now accepts a reconnect to the **same**
+  seed/Ready (or Foreign) namespace even with a loaded save. Only an actual
+  seed/namespace change still requires the save to be unloaded, because attaching to the
+  namespace the save already belongs to cannot corrupt it.
+* `ApSettingsScreen.CanOpen()` no longer rejects a loaded save; the existing
+  `SceneLogin` + native `Login` window + no-Lobby/dialog checks already keep the screen
+  title-only. Auto-open still requires an unloaded save.
+
+The ledger's `BLOCK_AHEAD` on a room reset is separate and intentional: the save is ahead
+of a room that lost its item stream, so a fresh save (or a restored room) is required.
+
+### Offline ledger
+
+With the server stopped, slot 5 loaded into `client=state=Backoff`, `stream=0`,
+`ledger=state=WaitingForClient cursor=1/0 sets=c1`, and F1
+`characters=… owned=2[100201,102901] decision=already-owned grants=0 droppedActor=3`.
+The login seam read the save ledger, granted nothing (both actors were already owned),
+fabricated nothing and still dropped the installed-DLC auto-grants. The intact-save
+offline path is therefore a no-op rather than a re-grant, as intended; the repair case
+(ledger committed, actor lost) remains covered by the pure policy tests.
+
+### Repair and different-actor refusal
+
+The remaining two rules were exercised with controlled inputs. Editing the room's
+multidata to change `slot_data.starting_character` (same seed, actor pool swapped so the
+contract stays valid) made the save ledger block with "created for starting character
+102901, but this seed uses 100201"; the service logged `refuse-different-character` and
+showed the fatal dialog, with no grant. The original multidata was restored.
+
+For repair, a gated diagnostics probe (`Diagnostics/CharacterRepairProbe`, F6, default
+off) removes the ledger's starting actor through the vanilla `CostResource` path. The
+ensure pass then re-granted it: `repair probe removed actor=102901 (before=True
+after=False)`, `post-login grant actor=102901 repaired=True decision=repair`, F1
+`owned=2[100201,102901] grants=1 repairs=1`. The probe exists because a save cannot
+normally lose its starting actor; it is disabled by default and was turned off locally
+after the test.
+
+### Conversion click, ledger-less offline and vanilla
+
+The conversion click exposed two game-side failure modes. An error response leaves the
+hero-select coroutine reading `t.res.resChange` on `null`; an empty success makes it start
+the unlock animation for an actor the save does not own (`data.fake`). The final block
+returns an empty success, sets a short suppression window and wraps
+`SceneUIHeroSelect.playUnlockAnimation` to release the UI action lock and skip the
+animation; a second wrapper catches any unlock-click rejection. With the token probe
+(`Diagnostics/CharacterTokenProbe`, F5, default off) granting one `Item 4001`, three
+clicks were blocked with no cost, no grant, no exception and no softlock. An AP toast
+explains the item control.
+
+A ledger-less offline save (slot 6, server stopped) showed `owned=0[]`,
+`decision=wait-for-archipelago`, `droppedToken=2` and the “Waiting for Archipelago” toast;
+the toast is now forced so disconnect spam cannot hide it. Starting the room made the
+client reconnect and grant the starting actor post-login, creating the ledger at cursor 0.
+
+Disabling the slot on the title switched the paths back to vanilla
+(`mode=enabled:False armed:False save=Disabled`, `client=state=Disabled`); the JS patches
+stayed installed but inert and vanilla DLC/unlock behaviour worked. F1 now also polls the
+JS snapshot while disabled to show `armed=False`. The blocked-seed message is now two
+lines and tells the player to restart:
+
+```
+A save is already loaded.
+The server seed can only be applied before play; restart the game to log in.
+```
+
+The login screen originally flattened the newline and its error label was one line high,
+cutting the text at “game”. `ApUiTheme.EscapeMultiline` now preserves the break for that
+label and the label is two lines tall; the native dialog already rendered both lines.
+
+### Status
+
+Debug/Release 0 warnings / 0 errors; `dotnet test` **171 passed**; both JS files pass
+`node --check`. The in-game checklist is in[`docs/reference/75-character-firewall.md`](docs/reference/75-character-firewall.md).
+
+### Local server image is self-contained
+
+The #75 runtime pass needed a persistent room, and the old compose file required a host
+Archipelago checkout, which had been deleted. The Dockerfile now clones the pinned 0.6.8
+tag at build time (`AP_VERSION`) and the compose file only mounts the `.apworld` and the
+multidata. This removes a machine-specific prerequisite from the server and lets the room
+be recreated from the repo alone; generation still needs a host AP checkout. The running
+room for this pass is the 3-DLC seed `18976423399140763701` (slot `BBEETest`).
+
+---
+
 ## 2026-11-26 — Issue #103: `/` is local, `!` is the server
 
 ### Why a parser instead of forwarding the line

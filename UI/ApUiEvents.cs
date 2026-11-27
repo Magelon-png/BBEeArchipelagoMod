@@ -657,6 +657,48 @@ public static class ApUiEvents
             key: "dlc-declared"));
     }
 
+    /// <summary>
+    /// The starting-character grant is waiting for the AP session (#75). Informational:
+    /// nothing is fabricated and the hero select will stay locked until a character is
+    /// available.
+    /// </summary>
+    public static void ShowCharacterWaiting()
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(ShowCharacterWaiting);
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        var text = _strings.Format("toast.character_wait");
+
+        ApUiLog.AddEvent(KindLabel("log.label.character"), text, ApLogEventSeverity.Warning);
+
+        Enqueue(ApUiNotice.Toast(text, EventDuration(), force: true, key: "character-wait"));
+    }
+
+    /// <summary>Feedback after a blocked hero-select conversion (#75).</summary>
+    public static void ShowCharacterBlocked()
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(ShowCharacterBlocked);
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        var text = _strings.Get("toast.character_blocked");
+
+        ApUiLog.AddEvent(KindLabel("log.label.character"), text, ApLogEventSeverity.Warning);
+
+        Enqueue(ApUiNotice.Toast(text, EventDuration(), key: "character-blocked"));
+    }
+
     /// <summary>slot_data contract rejection: a distinct blocking dialog (#73).</summary>
     public static void ShowSlotDataError(string message)
     {

@@ -63,13 +63,15 @@ public static class ApItemApplier
     private static int _appliedThisSession;
     private static int _unmappedThisSession;
     private static bool _tickQueued;
-    private static bool _replayGate;
 
     public static ApItemApplierState State => _state;
     public static bool RequiresAdoption => _adoptionRequired;
     public static bool IsBlocked => _blocked;
     public static string LastError => _lastError;
     public static int AppliedThisSession => _appliedThisSession;
+
+    /// <summary>The save ledger's one-time starting actor (0 when no ledger is loaded).</summary>
+    public static int StartingCharacter => _ledger?.StartingCharacter ?? 0;
 
     /// <summary>Unity main-thread pump; called once per frame by <see cref="ApRuntimeHost"/>.</summary>
     public static void Tick()
@@ -120,7 +122,6 @@ public static class ApItemApplier
             _appliedThisSession = 0;
             _unmappedThisSession = 0;
             _tickQueued = false;
-            _replayGate = false;
         }
     }
 
@@ -282,7 +283,6 @@ public static class ApItemApplier
         _lastStreamCount = 0;
         _appliedThisSession = 0;
         _unmappedThisSession = 0;
-        _replayGate = false;
         _state = ApItemApplierState.WaitingForLedger;
         ApUiEvents.SetReplay(false);
     }
@@ -307,7 +307,6 @@ public static class ApItemApplier
         _mirrorState = "unknown";
         _lastReplaySkipCursor = -1;
         _lastStreamCount = 0;
-        _replayGate = false;
         _state = ApItemApplierState.Idle;
         ApUiEvents.SetReplay(false);
         ApUiEvents.SetFillerBuffer(string.Empty);
@@ -500,23 +499,11 @@ public static class ApItemApplier
 
         var ledger = _ledger;
         _lastStreamCount = stream.Count;
-        var cursorBefore = ledger.LastAppliedIndex;
 
-        // A new save (or a brand-new ledger) starts at cursor 0, so this whole batch
-        // is the server's replay. Keep the UI replay gate closed until the current
-        // frame's event drain has seen the batch; a reconnect with a non-zero cursor
-        // applies only genuinely new tail items and keeps toasts.
-        if (cursorBefore == 0 && stream.Count > 0 && !_replayGate)
-        {
-            _replayGate = true;
-            ApUiEvents.SetReplay(true);
-            ApRuntimeHost.Post(() =>
-            {
-                _replayGate = false;
-                ApUiEvents.SetReplay(false);
-            });
-        }
-
+        // The client already marks the server's initial/Sync replay on every
+        // ItemReceived event (ApClient._streamReplayOpen). Do not re-derive replay
+        // from "cursor == 0": in a room whose stream was empty at login, the first
+        // genuinely live item is also index 0 and would lose its toast (#75).
         var outcome = ApItemApplyEngine.Apply(
             ledger,
             stream,

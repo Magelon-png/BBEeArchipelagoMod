@@ -9,12 +9,13 @@ resulting multidata. The server does not generate seeds itself.
 
 ## Prerequisites
 
-- Docker Engine with Compose (`docker compose version`).
-- An **Archipelago 0.6.8** checkout.
-- A Python environment with the AP generator requirements (the same environment used by
+- Docker Engine with Compose (`docker compose version`). The server image bakes in an
+  Archipelago 0.6.8 checkout, so the container is self-contained.
+- For **generating** the world only: an Archipelago 0.6.8 checkout and a Python environment
+  with the AP generator requirements (the same environment used by
   `tools/apworld/validate_apworld.py`; see
   [`tools/apworld/README.md`](../../tools/apworld/README.md)).
-- The world artifact built at `dist/bbee.apworld`.
+- The world artifact built at `dist/bbee.apworld` (or another already-generated multidata).
 
 ## 1. Build the apworld
 
@@ -84,11 +85,17 @@ python tools/apworld/generate_test_world.py \
 
 ```bash
 cd tools/apworld/docker
-export AP_PATH=/path/to/Archipelago
 export APWORLD=/absolute/path/to/dist/bbee.apworld
 export MULTIDATA=/absolute/path/to/build/test-world/multidata.archipelago
 docker compose up --build -d
 ```
+
+The first build clones Archipelago 0.6.8 inside the image (override with
+`--build-arg AP_VERSION=…` in the compose file). No host AP checkout is mounted.
+
+Keep `APWORLD`/`MULTIDATA` exported for `ps`, `logs`, `attach` and `down`, or put them in
+a local, uncommitted `tools/apworld/docker/.env` file (`APWORLD=…`,
+`MULTIDATA=…`). The file is ignored by git; it contains machine-specific paths.
 
 Check that the container is healthy:
 
@@ -124,8 +131,8 @@ distinction matters; `/send` typed into a player client is only chat).
 
 ### What the compose file does
 
-- Builds a small Python image with the AP server dependencies (not the full WebHost).
-- Mounts the AP 0.6.8 checkout at `/ap` (the server may create `host.yaml` there).
+- Builds a small Python image with the Archipelago 0.6.8 checkout **inside** the image and
+  the AP server dependencies (not the full WebHost).
 - Mounts the built `.apworld` at `/ap/worlds/bbee.apworld`.
 - Mounts the generated multidata at `/multidata/seed.archipelago`.
 - Runs `MultiServer.py` with `--host 0.0.0.0 --port 38281 --disable_save`.
@@ -180,6 +187,8 @@ belongs to #73/#74; this guide validates the room and the connection contract.
 
 ```bash
 cd tools/apworld/docker
+export APWORLD=/absolute/path/to/dist/bbee.apworld
+export MULTIDATA=/absolute/path/to/build/test-world/multidata.archipelago
 docker compose down
 ```
 
@@ -203,8 +212,8 @@ docker image rm bbee-ap-server:0.6.8
   refusal in the screen; fix the slot/game/password. A network failure shows the
   backoff retry status.
 - **The server cannot find the world**: confirm the `.apworld` mount is
-  `/ap/worlds/bbee.apworld` and that no loose `worlds/bbee` directory exists in the AP
-  checkout.
+  `/ap/worlds/bbee.apworld` and that the image was rebuilt after a Dockerfile change.
+  No loose `worlds/bbee` directory is needed.
 - **Unrelated world import errors in the logs**: expected; those worlds are not needed
   for this room.
 - **Spoiler lists "Unreachable Progression Items"**: if `Accessibility: Minimal`, this
@@ -226,6 +235,11 @@ The workflow was run with Archipelago 0.6.8 and seed input `24680`:
 - Docker container `docker-archipelago-1` became **healthy** on port `38281`.
 - The client connected to `slot=1`, saw `checked=0 missing=360` and 13 `slot_data`
   fields, sent location `6300001`, and reconnected with `checked=1 missing=359`.
+
+**2026-11-27:** the server image now clones Archipelago `0.6.8` at build time, so
+`AP_PATH` is no longer needed or mounted. The 3-DLC room
+(`build/test-world-3dlc`, seed `18976423399140763701`) is the default happy-path room for
+the character-firewall pass (#75).
 
 ## Without Docker
 
