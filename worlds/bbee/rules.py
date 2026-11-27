@@ -14,7 +14,6 @@ from typing import Any
 from BaseClasses import CollectionState
 
 from . import data
-from .options import DifficultyModel
 
 Rule = Callable[[CollectionState], bool]
 
@@ -29,15 +28,13 @@ def character_rule(world: Any, actor: int) -> Rule:
 
 
 def can_use_advanced(world: Any, state: CollectionState) -> bool:
-    if world.options.difficulty_model.value == DifficultyModel.option_forced_max:
-        return True
-    return state.has(data.POST_FIRST_RUN_EVENT, world.player)
+    # V1 uses the normal availability model: Advanced is always available.
+    return True
 
 
 def can_use_extreme(world: Any, state: CollectionState) -> bool:
-    if world.options.difficulty_model.value == DifficultyModel.option_forced_max:
-        return True
-    return state.has(data.POST_CLEAR_EVENT, world.player)
+    # V1 uses the normal availability model: Extreme is always available.
+    return True
 
 
 def crystal_count(state: CollectionState, player: int) -> int:

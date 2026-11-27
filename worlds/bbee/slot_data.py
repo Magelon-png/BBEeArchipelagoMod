@@ -39,7 +39,7 @@ OPTION_FIELDS = (
 )
 
 ACCESSIBILITY_KEYS = frozenset({"full", "minimal"})
-DIFFICULTY_MODEL_KEYS = frozenset({"native_heat", "forced_max"})
+DIFFICULTY_MODEL_KEYS = frozenset({"normal"})
 
 REQUIRED_FIELDS = (
     "schema_version",

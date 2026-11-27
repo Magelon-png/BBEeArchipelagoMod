@@ -17,14 +17,14 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape version of `slot_data` (currently `1`) |
-| `world_version` | str | apworld release (`1.0.0`); UT must match it |
+| `world_version` | str | apworld release (`1.1.0`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `1`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
 | `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
-| `options.difficulty_model` | str | `native_heat` or `forced_max` |
+| `options.difficulty_model` | str | `normal` (the only V1 model); `forced_max` is V1.1 |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
@@ -47,7 +47,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 1,
-  "world_version": "1.0.0",
+  "world_version": "1.1.0",
   "catalog_version": 1,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
@@ -55,7 +55,7 @@ Example (abridged):
   "death_link": false,
   "options": {
     "accessibility": "full",
-    "difficulty_model": "forced_max",
+    "difficulty_model": "normal",
     "include_collab_characters": true,
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
     "death_link": false,

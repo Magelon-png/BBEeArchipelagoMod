@@ -2,6 +2,7 @@ using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
@@ -41,6 +42,7 @@ public static class ApDiagnostics
             $"ledger={ApItemApplier.Describe()} " +
             $"characters={ApCharacterService.Describe()} " +
             $"bootstrap={ApBootstrapService.Describe()} " +
+            $"difficulty={ApDifficultyService.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +

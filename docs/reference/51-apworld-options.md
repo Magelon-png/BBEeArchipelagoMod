@@ -17,29 +17,25 @@
 
 | Option | Default | Notes |
 |---|---|---|
-| `accessibility` | `minimal` | V1 conservative default; `full` is recommended with `forced_max` |
+| `accessibility` | `minimal` | V1 conservative default; `full` is recommended for a completionist seed |
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
-| `difficulty_model` | `native_heat` | or `forced_max` (#20); see below |
+| `difficulty_model` | `normal` | the only V1 model; `forced_max` is reserved for V1.1 (#108) |
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
 | `trap_percentage` | `50` | weights traps vs filler; never logic |
 | `death_link` | `false` | standard AP mixin; never logic |
 
-`accessibility` is AP's standard common option with a V1 default of `minimal`.
-`native_heat` approximates the game's Advanced/Extreme unlocks with first-run and
-clear milestones, so `full` is best-effort until the exact heat state is available.
-Players who select `forced_max` should normally also select `full`.
+`accessibility` is AP's common option with a V1 default of `minimal`.
+`difficulty_model` has one value, `normal`, because V1 only needs the three modes
+available; `full` is the recommended accessibility with it.
 
 ### Difficulty model
 
-- `native_heat`: **Advanced** is unlocked after the first finished run. **Extreme**
-  is unlocked after clearing an Advanced run with at least 50 heat. In logic, zone 5
-  needs `Post First Run` in addition to `Zone 5 Access`, and zone 6 needs `Post Clear`
-  in addition to `Zone 6 Access`. The generator cannot read the heat level or the
-  chosen difficulty, so it treats any finished run as the Advanced milestone and any
-  clear as the Extreme milestone; this is the documented approximation.
-- `forced_max`: Advanced and Extreme are available from the start (the V1 soft
-  maximum), so zones 5 and 6 only need their `Zone 5/6 Access` items.
+V1 supports only `normal`: **Normal**, **Advanced** and **Extreme** are available from
+the start, so zones 5 and 6 only need their `Zone 5/6 Access` items. The retired
+`native_heat` model is rejected. `forced_max` is reserved for the V1.1 heat-based
+difficulty lock ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108))
+and is rejected by the V1 world/mod.
 
 ## Entitled actor set
 
@@ -103,7 +99,7 @@ drift rules are in [`63-slot-data.md`](63-slot-data.md).
 The committed template is
 [`tools/apworld/templates/bbee.yaml`](../../tools/apworld/templates/bbee.yaml). A test
 asserts it covers every option in `BBeeOptions.type_hints` and the intended defaults
-(`minimal` accessibility, `native_heat`, `random` starting character, 50% traps, both
+(`minimal` accessibility, `normal`, `random` starting character, 50% traps, both
 collab characters). The `dlc_owned` comment lists the four valid pack names.
 
 ## Verification

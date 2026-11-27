@@ -142,7 +142,8 @@ class TemplateYamlTest(unittest.TestCase):
         section = document[data.GAME]
         self.assertEqual(set(section), set(BBeeOptions.type_hints))
         self.assertEqual(section["accessibility"]["minimal"], 50)
-        self.assertEqual(section["difficulty_model"]["native_heat"], 50)
+        self.assertEqual(section["difficulty_model"]["normal"], 50)
+        self.assertNotIn("forced_max", section["difficulty_model"])
         self.assertEqual(section["starting_character"]["random"], 50)
         self.assertEqual(section["trap_percentage"][50], 50)
         self.assertEqual(section["dlc_owned"], [])
@@ -160,8 +161,11 @@ class TemplateYamlTest(unittest.TestCase):
         )[0]
         self.assertIn("Advanced", difficulty_block)
         self.assertIn("Extreme", difficulty_block)
-        self.assertIn("finished run", difficulty_block)
-        self.assertIn("50 heat", difficulty_block)
+        self.assertIn("from the start", difficulty_block)
+        self.assertNotIn("native_heat", difficulty_block)
+        self.assertNotIn("forced_max", difficulty_block)
+        self.assertNotIn("finished run", difficulty_block)
+        self.assertNotIn("50 heat", difficulty_block)
         self.assertNotIn("Master", raw)
         self.assertNotIn("Expert", raw)
 

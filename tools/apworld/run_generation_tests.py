@@ -13,7 +13,7 @@ the optional CSV output.
 Usage::
 
     python tools/apworld/run_generation_tests.py --seeds 100
-    python tools/apworld/run_generation_tests.py --seeds 10 --config n17-full-forced_max
+    python tools/apworld/run_generation_tests.py --seeds 10 --config n17-full-normal
 """
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ CONFIGS: tuple[SimConfig, ...] = tuple(
         (13, ()),
     )
     for accessibility in ("full", "minimal")
-    for difficulty in ("native_heat", "forced_max")
+    for difficulty in ("normal",)
 )
 
 

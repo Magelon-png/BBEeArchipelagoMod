@@ -13,6 +13,15 @@
 > keeps the mode choice available for the goal. The progressive item ladder is specified for V1.1
 > and does not change the #38 region graph. The POC also established the final UX and several
 > runtime pitfalls documented in §12.5.
+>
+> **Production note (#87, 2026-11-27):** V1 only makes Normal, Advanced and Extreme
+> available from the start under `difficulty_model: normal` (model +
+> `DB.Heat.AvailableMode`); it does not force heat, the selected mode or a read-only
+> menu. The heat-based lock (Advanced 50 budget, Extreme full live preset, read-only
+> menu) is V1.1 and will use `difficulty_model: forced_max`
+> ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)). The
+> `native_heat` option is retired. See
+> [`../reference/87-difficulty-lock.md`](../reference/87-difficulty-lock.md).
 
 ## 0. Answers at a glance
 

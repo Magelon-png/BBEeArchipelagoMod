@@ -122,7 +122,7 @@ class ForcedMaxRulesTest(BBeeTestBase):
             _reachable_names(self.world, state),
         )
 
-    def test_forced_max_opens_advanced_and_extreme(self) -> None:
+    def test_normal_opens_advanced_and_extreme(self) -> None:
         state = _state(self.world)
         _collect_zone_access(self.world, state, 2, 3, 4, 5, 6)
         _collect_crystals(self.world, state, 20)
@@ -263,22 +263,8 @@ class ForcedMaxRulesTest(BBeeTestBase):
         self.assertEqual(before, after)
 
 
-class NativeHeatRulesTest(BBeeTestBase):
-    options = options_for(difficulty_model="native_heat")
-
-    def test_advanced_and_extreme_milestone_rules(self) -> None:
-        state = _state(self.world)
-        self.assertFalse(rules.can_use_advanced(self.world, state))
-        self.assertFalse(rules.can_use_extreme(self.world, state))
-        _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
-        self.assertTrue(rules.can_use_advanced(self.world, state))
-        self.assertFalse(rules.can_use_extreme(self.world, state))
-        _collect_event(self.world, state, data.POST_CLEAR_EVENT)
-        self.assertTrue(rules.can_use_extreme(self.world, state))
-
-
-class ForcedMaxAlwaysAvailableTest(BBeeTestBase):
-    def test_forced_max_rules_are_always_true(self) -> None:
+class NormalAlwaysAvailableTest(BBeeTestBase):
+    def test_normal_rules_are_always_true(self) -> None:
         state = _state(self.world)
         self.assertTrue(rules.can_use_advanced(self.world, state))
         self.assertTrue(rules.can_use_extreme(self.world, state))

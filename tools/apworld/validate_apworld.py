@@ -46,6 +46,9 @@ DEFAULT_APWORLD = REPO_ROOT / "dist" / "bbee.apworld"
 GAME = "BlazBlue Entropy Effect"
 PLAYER_NAME = "BBEETest"
 GENERATED_SEED_SUFFIX = ".zip"  # the generated game archive, not the apworld
+EXPECTED_WORLD_VERSION = json.loads(
+    (REPO_ROOT / "worlds" / "bbee" / "archipelago.json").read_text(encoding="utf-8")
+)["world_version"]
 
 
 class ValidationError(RuntimeError):
@@ -87,7 +90,7 @@ def _write_player_yaml(
         "{game}:\n"
         "  accessibility: full\n"
         "  progression_balancing: 50\n"
-        "  difficulty_model: forced_max\n"
+        "  difficulty_model: normal\n"
         "  dlc_owned: [{dlc_owned}]\n"
         "  include_collab_characters: true\n"
         "  trap_percentage: 50\n"
@@ -308,8 +311,11 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
         raise ValidationError(f"slot_data is missing fields: {sorted(missing)}")
     if slot_data["schema_version"] != 1:
         raise ValidationError(f"unexpected schema_version {slot_data['schema_version']!r}")
-    if slot_data["world_version"] != "1.0.0":
-        raise ValidationError(f"unexpected world_version {slot_data['world_version']!r}")
+    if slot_data["world_version"] != EXPECTED_WORLD_VERSION:
+        raise ValidationError(
+            f"unexpected world_version {slot_data['world_version']!r}, "
+            f"expected {EXPECTED_WORLD_VERSION!r}"
+        )
     if len(slot_data["item_ids"]) != 241:
         raise ValidationError(f"item_ids has {len(slot_data['item_ids'])} entries, expected 241")
     if len(slot_data["location_ids"]) != 360:
