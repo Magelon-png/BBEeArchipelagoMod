@@ -11,6 +11,93 @@ Rules:
 
 ---
 
+## 2026-11-27 — Issue #86: the tutorial is a login concern, the lobby is a data concern
+
+### Why the seam is `GetStatusFromServer`, not a C# save rewrite
+
+`Login.OnLoginSuccess` loads the save, fetches quests, then awaits
+`GuideManager.GetStatusFromServer()` (the guide map), then `enterLobbyAct91Plot` decides
+whether to create the tutorial battle. That is the only window that is both late enough to
+have `CurProgs` and early enough to prevent the battle. The save models and the gate are
+JS, so a C# protobuf write would create a file the game did not produce. The postfix is the
+same architecture discovery 04 validated; #86 adds the lobby write to the same seam.
+
+The wrapper never changes the original result and never swallows a rejection: the login
+gate reads the resolved value and the game handles an error.
+
+### Why the lobby write is direct `Reward`, in order
+
+`HandIn` grants the quest reward list, which contains ten `Item 4001` (the character
+unlock currency). `Finished` is re-validated by `copyCorrectQuest` on the next login and
+can be demoted, while `Reward` is terminal. Writing a late main quest in isolation makes
+`CheckQuestStatus` force-finish and hand in every earlier main quest, so the chain must be
+written in order: every preceding entry is already `Reward` before the next one changes.
+This is the only way to open the station without leaking characters or causing an
+auto-hand-in cascade.
+
+`GetStatusFromServer` runs after the client fetched quests, so the lobby locks would still
+read the old states without `QuestNetWorkHandler.GetQuests()`; the refresh is part of the
+batch, not an optional polish.
+
+### Why the pedestal is patched, not persisted
+
+`GuideUtils.GetTotalBreedTimes()` is the UI-only run-count gate for `IModeSelect`, and
+`BattleLobbyLockSwitch.RefreshStage` also checks `HeatUtil.ModeOpen(Normal)`. Writing
+`tryTimes`/`stdTryTimes` would change the run itself (and the tutorial gate), so the client
+wrapper returns `max(1, value)` and the refresh postfix force-enables the interactable and
+`DecorationFloorPlat`. The save record is untouched; diagnostics still report the real run
+count.
+
+Normal/Master/Expert are added to `availableMode`; #86 only makes them available. #87 owns
+the max-heat training, the Expert default and the read-only heat menu. Keeping that split
+avoids two modules fighting over `currentMode`.
+
+### Why the prep-room guard exists and why it never grants
+
+#75 grants the starting character at `ModelPlayer.Login`; #86 must not duplicate it. The
+prep-room transition (`ModuleEnterPrepare.BreedPrepareEndRun`/`BreedPrepareStartRun`) is
+wrapped to refuse while no base actor is owned, and the C# pump toasts the existing
+“waiting for Archipelago” character message. The guard is independent from the tutorial
+and lobby actions, so a fresh save can be opened while #75 is still waiting, but the player
+cannot enter the prep room with an empty roster. A late install during the tutorial battle
+uses the supported `BattleTutorial.SkipTutorial()`; the lobby write then waits for the next
+login, which is why one restart is documented.
+
+### Status
+
+Debug/Release 0 warnings / 0 errors; `dotnet test` **185 passed**; `node --check
+js/bbee_bootstrap.js` passes (node:22 Docker).
+
+First in-game pass on the existing room's fresh slot 7 (`isNew=True`): `login=True
+tutorial=done lobby=open guide=1 newbie=True owned=1 modes=[Normal,Master,Expert]
+lock=[] quest8=Reward totalRuns=0 item4001=0 saves=1`, with `lastAction=tutorial+lobby
+skipped lobby modes saved`. The C# `BootstrapPolicy` bridge was not reachable
+(`policyFallback=True`), so the local mirror ran, matching #75's environment. A
+pre-login `GuideUtils.GetGuideLockStatus()` false diagnostic (`FinishedList` before the
+quest model existed) was fixed afterwards by returning neutral defaults until
+`loginSeen && saveLoaded`.
+
+For the clean new-seed pass, the room was regenerated as seed
+`77736814537648744499` (input `8675309`, Starting Character Kokonoe, 3 DLC packs) on
+`ws://127.0.0.1:38281`. The fresh-save pass logged `connected … checked=0 missing=345`,
+`save loaded isNew=True slot=1`, ledger identity `starting=102501`, and `bootstrap
+state … login=True tutorial=done lobby=open guide=1 newbie=True owned=1
+modes=[Normal,Master,Expert] lock=[] quest8=Reward totalRuns=0 item4001=0 saves=1
+policyFallback=True errors=0 lastAction=tutorial+lobby skipped lobby modes saved
+lastError=none`. No tutorial battle appeared and the diagnostic fix is confirmed
+(`errors=0`). The restart duplicate check remains the last in-game step.
+
+### Correction: Extreme unlocks at 50 heat, not 30
+
+The previous lexicon and world documentation said Extreme unlocks after an Advanced
+clear with **30** heat. The real `heatMisc.expertUnlockHeat` and the game rule use
+**50**. The lexicon, `AGENTS.md`, the player template/option docstring, the option test,
+the reference docs and the historical session notes were corrected to 50; remote PR #96
+was updated too. The `native_heat` approximation is unchanged: the generator cannot read
+the heat value, so it still uses the first-run/clear milestones.
+
+---
+
 ## 2026-11-27 — Issue #75: characters are AP items, not vanilla unlocks
 
 ### Why the decision lives in C# but the mutation lives in JS
@@ -1006,7 +1093,7 @@ guide is [`docs/guides/local-test-server.md`](docs/guides/local-test-server.md).
 ### Decision: terminology is a shared contract
 
 `LEXICON.md` records confirmed internal-to-user-facing names (Master→Advanced,
-Expert→Extreme, plus the 30-heat Extreme unlock) and marks unverified project terms
+Expert→Extreme, plus the 50-heat Extreme unlock) and marks unverified project terms
 instead of inventing translations. `AGENTS.md` now lists the lexicon in the
 start-of-session reads and requires user-facing surfaces to use its names; internal
 names stay in code, AP ids/keys and discovery history.
@@ -1024,12 +1111,12 @@ now use the localization names. The discovery/design history keeps the internal 
 where it describes the game tables.
 
 The real unlock rule is also corrected: Extreme is unlocked by clearing an **Advanced
-run with at least 30 heat**, not by an arbitrary clear. The generator cannot read the
+run with at least 50 heat**, not by an arbitrary clear. The generator cannot read the
 heat level or the difficulty chosen for a run, so `native_heat` still uses the
 first-finished-run and clear milestones as approximations. The docs state both the
 real rule and the approximation explicitly; `forced_max` remains the deterministic
 path that makes Advanced and Extreme available from the start. A template test asserts
-the player-facing text contains Advanced/Extreme and the 30-heat condition and does
+the player-facing text contains Advanced/Extreme and the 50-heat condition and does
 not contain the internal names.
 
 ---
@@ -1084,7 +1171,7 @@ The generated template is the first thing a player reads. `dlc_owned` now lists 
 four valid values (Rachel, Hazama, Bullet, Naoto) in the option docstring, and the
 `difficulty_model` comment explains the actual game behaviour: `native_heat` assumes
 Advanced opens after the first finished run, and Extreme after clearing an Advanced
-run with at least 30 heat (approximated by any clear because the generator cannot read
+run with at least 50 heat (approximated by any clear because the generator cannot read
 heat); `forced_max` makes both available from the start. The word "proxy" is gone from the
 player template and reference docs because it explained the implementation, not the
 game. A test asserts the template still contains the DLC names, the 50/50 default, and

@@ -50,7 +50,7 @@ summaries).
 - When both names are useful, write **Advanced** (internal `Master`), never the reverse.
 - If a term is not in the confirmed table, do not invent a translation; ask or verify
   against the game's English UI and add it to `LEXICON.md`.
-- Extreme is unlocked by clearing an Advanced run with at least 30 heat. The
+- Extreme is unlocked by clearing an Advanced run with at least 50 heat. The
   `native_heat` logic still approximates this because the generator cannot read heat;
   do not describe the approximation as the real unlock rule.
 
