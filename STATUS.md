@@ -104,8 +104,10 @@ _Last updated: 2026-11-27 — issue #77 (mind levels and mind crystals) IMPLEMEN
   validates effective 3/5/10, raw milestones, missing-item description/equip rejection,
   slot-above-cap, effects/score skipping, the F2 grant and the vanilla inert path. Debug/Release 0 warnings / 0 errors;
   `node --check js/bbee_mind.js` passes.
-- Next: in-game #77 pass; #86 restart duplicate check; #76/#78–#80 remaining item
-  families; #90 ledger adoption; #108 V1.1 heat lock.
+- Next: in-game #77 pass; #86 restart duplicate check; #76/#78/#79 remaining item
+  families; **#80 filler scope now includes AP (`Currency_1`) and Fragmented Mind
+  (`ConsciousCrystalFrag`)** — issue/docs updated, implementation pending;
+  #90 ledger adoption; #108 V1.1 heat lock.
 
 ## Previously — issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87) — Normal/Advanced/Extreme available from the start: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).
 Scope correction: the first #87 implementation also forced heat and defaulted the mode to

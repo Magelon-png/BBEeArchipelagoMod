@@ -11,6 +11,33 @@ Rules:
 
 ---
 
+## 2026-11-27 — Issue #80: filler includes AP and Fragmented Mind
+
+### Why the mind currencies belong in the filler pool
+
+The mind system has two separate currencies: **AP** (`Currency_1`) pays for Mind Upgrade
+levels, and **Fragmented Mind** (`ConsciousCrystalFrag`) pays for the 2/3-unit crystal
+upgrades. Without a filler source they are pure in-game grind, so the filler pool can
+carry some of that economy without making either currency a logic item or a crystal
+shortcut. They are `filler`, never logic, and remain one-shot receipts.
+
+### Why AP/fragments are not run-scoped like EP/repair
+
+Exchange Points and Repair Kits only make sense during a Breed run, so they wait for a
+run boundary. AP and Fragmented Minds are save-level meta currencies; they can be spent
+in the lobby and must not wait for a run. They share the same ledger queue and
+`index: 0` replay rule, but are consumed at the first safe meta boundary (lobby/login or
+run end; mid-run receipts wait for run end or the next room start). A run end never
+clears them.
+
+### Target catalog
+
+`bbee_item_filler_ap` (6205003) = `Filler: AP` +100 AP, and
+`bbee_item_filler_frag` (6205004) = `Filler: Fragmented Mind` +1. Filler weights are
+28/27/14/14; the largest-remainder split fills the real 55-copy budget. The issue body
+and the reference/discovery docs were updated; the current `dev` world still ships only
+EP/Repair until #80 is implemented.
+
 ## 2026-11-27 — Issue #77: the mind cap is ledger state, the save level stays raw
 
 ### Why the cap is `min(raw, 5 × copies, 50)` and never a save write
