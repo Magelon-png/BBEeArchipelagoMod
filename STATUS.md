@@ -1,10 +1,153 @@
 # STATUS
 
-_Last updated: 2026-11-26 — issues #101 (AP log panel), #102 (hints tab) and #103 (chat and commands) IMPLEMENTED, unit-tested and first in-game pass validated on top of #74: typed `session.MessageLog` DTO, Received/Sent/Server events/Hints tabs, a 100-entry process-lifetime buffer with index/location/snapshot dedupe, a modal 980×620 panel with wheel scroll and input isolation, a `TrackHints` feed plus server-side `!hint` requests with autocompletion over `slot_data.item_keys`, and a modal chat panel with `/`→`!` command mapping, `!` passthrough, plain chat, echo dedupe, 20-line history, Tab completion and `/clear`. Three separate reference docs. Debug/Release 0 warnings / 0 errors; `dotnet test` = **155 passed, 0 failed**. The first in-game pass validated the panels, tabs, chat toggle, input restore and chip shortcuts; hint/command round trips remain (checklists per doc). Previous: #74 ledger (runtime validated); #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime integration; #71 save isolation; #69 foundation. Next: #75 (character firewall/starting character) consumes the ledger and `IItemHandler` seam._
+_Last updated: 2026-11-27 — issue #75 (character ownership firewall + starting-character grant) IMPLEMENTED, unit-tested and runtime-validated: `js/bbee_characters.js` adds the `AddResource`/conversion firewall, the login-seam cleanup + one-time starting-character grant, and the idempotent character-item grant; `Characters/ApCharacterStartPolicy` is the pure decision table (with a JS fail-safe mirror); the #74 `Character` family is handled with a DLC re-check. All acceptance checks were exercised: fresh save, live/duplicate items, relaunch, DLC/unowned-DLC, repair, different-actor refusal, ledger-less offline, conversion click and a vanilla save. Runtime fixes: first-live-item toast, grant-vs-owned log, F9/same-seed reconnect, blocked-conversion UI. Debug/Release 0 warnings / 0 errors; `dotnet test` = **171 passed, 0 failed**; both JS files pass `node --check`. Previous: #101–#103 log/hints/chat; #74 ledger (runtime validated); #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime integration; #71 save isolation; #69 foundation. Next: #76–#80 register the remaining item families; #90 owns ledger adoption._
 
 ## Now
 
-**Issues [#101](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/101), [#102](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/102) and [#103](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/103) — AP log panel, hints tab, chat and commands: IMPLEMENTED; unit-tested and first in-game pass validated (2026-11-26). Hint/command round trips still pending.**
+**Issue [#75](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/75) — character ownership firewall and starting-character grant: IMPLEMENTED; unit-tested and partially runtime-validated (2026-11-27).**
+
+- `js/bbee_characters.js` (new, `@version 1`): installed by `ApJsBridge` **after**
+  `bbee_runtime.js` in the same wrapper/environment, so it shares `require` and the
+  module registry. It registers the `characters` module and patches:
+  - `ModelPlayer.AddResource`: drops every `BaseActor` grant unless the mod's allow flag
+    is set and drops `Item 4001/4091/4092` from any source; `CostResource` and
+    `CheckActor`'s revoke branch are untouched;
+  - `HandleApiResourceConvert.post`: a conversion whose normal/state-limit result contains
+    a `BaseActor` returns `PlayerResourceNotEnough` before cost and grant;
+  - `HandleApiResourceConvertStatus.post`: character rows report `ok=false` (UI polish);
+  - `ModelPlayer.Login` (postfix): currency cleanup, ledger read, policy decision, grant.
+  Every patch is gated by a live `armed` flag, so a vanilla save (no slot) is untouched.
+  Grants use `AddResource(Gm, BaseActor)` under the allow flag; the login seam drains the
+  change pack (the login response carries it), the post-login/item paths apply
+  `GetChangePack()` with `RC.UpdateChanges` so `DB.BaseActor` sees the actor.
+- `Characters/ApCharacterStartPolicy.cs` (pure): one-grant-per-save decision table —
+  disabled / identity mismatch / different actor / wait-for-archipelago / already-owned /
+  not-entitled (DLC) / grant (repair when the ledger already committed to the actor).
+  Target precedence is ledger actor then `slot_data.starting_character`; an offline ledger
+  is the authority; nothing is fabricated without a ledger or plan.
+- `Characters/ApCharacterPolicy.cs`: synchronous evaluator reached from JS via
+  `ApJsBridgeResult.CharacterPolicy`; resolves the target, runs
+  `ApDlcEntitlement.IsActorEntitled` (authoritative #73 re-check) and returns JSON. A
+  missing bridge fails closed.
+- `Characters/ApCharacterBridge.cs` + `ApCharacterService.cs`: main-thread pump pushes the
+  session plan (`characters.arm`) before login, retries until the patches are installed,
+  logs decision changes (`grant`/`repair`/`refuse-*`/`wait-for-archipelago`) and runs the
+  post-login `ensureStarting` once per save/plan/owned-count (covers a session that
+  connected after the save loaded, a restored pre-grant save, and a login before the
+  patches existed). `loginSeen` is scoped to the runtime `LoadData` counter/slot.
+- `Items/ApCharacterItemHandler.cs`: the #74 `Character` handler is no longer a no-op. It
+  is ownership-idempotent against the live split pack (a restored save is repaired), never
+  grants an uninstalled DLC actor (`Reject`; #73 already blocks the seed), and returns
+  `Retry` when the JS module is unavailable so the cursor stays before the item.
+- `Runtime/ApJsBridge.cs` / `ApRuntimeHost.cs` / `ApDiagnostics.cs`: the install chunk now
+  runs feature files after the runtime and returns the runtime health payload; the host
+  registers the handler, ticks the service and appends `characters=…` to F1/startup.
+- Tests: the pure MSTest project compiles `ApCharacterStartPolicy`; 16 new cases cover the
+  disabled/wait/grant/no-op/repair/refusal matrix, identity priority, plan-vs-ledger
+  precedence and the owned-but-unentitled case. `dotnet test` = **171 passed, 0 failed**.
+- Build: Debug/Release 0 warnings / 0 errors; `bbee_runtime.js` and `bbee_characters.js`
+  pass `node --check` (`node:22` Docker); the csproj packaging check now requires
+  `js/bbee_characters.js`.
+- **Runtime evidence (2026-11-27, room `18976423399140763701`, 3-DLC, slot `BBEETest`):**
+  a fresh slot 2 logged `starting character grant actor=102901`, `droppedActor=3`
+  (installed DLC) and `droppedToken=2`; F1 showed `owned=1[102901]`. Server-console
+  character items (Jin, Ragna, Noel, Taokaka, Hakumen, Platinum, Rachel) were applied,
+  toasted and selectable without a restart; the ledger advanced to cursor 8 with
+  `chars=7`. A
+  duplicate Taokaka advanced the cursor but kept `chars=4` and granted nothing. A relaunch
+  logged `replay skipped cursor=6/6` then `7/7`; F1 after Platinum showed
+  `owned=7[...] decision=already-owned grants=1`. Rachel (`100401`, installed DLC) was
+  then granted live at cursor 8 (`chars=7`). Naoto (`103101`, pack not installed) was
+  refused with `character 103101 is not entitled … (Steam 4212180)`; the handler returned
+  `Reject`, the ledger logged `BLOCK_REJECT` + `BLOCKED` at index 8 and the fatal dialog
+  appeared. No substitute actor was granted. The item `probe[count=0 in=false
+  own=false keys=…]` proves the pre-check is correct.
+- **Runtime defect 1 (fixed):** the first live item in an empty-stream room lost its toast.
+  Two layers were wrong: the applier treated `cursor == 0` as the login replay, and
+  `ApClient._streamReplayOpen` stayed true because AP sends no packet for an empty
+  stream, so the later live index-0 item was still flagged replay. The applier gate was
+  removed, and the client now bounds the replay phase with a 3 s window from `Connected`/
+  `Sync` (the client's flag remains the authority). Validated on fresh slot 5: Jin at
+  index 0 produced `item toast queued` + `native toast …` and `item grant actor=100201`
+  (`probe[count=0 …]`), cursor 0→1.
+- **Runtime defect 2 (fixed):** real grants were logged as “already owned” because
+  `grantItem` checked `owned` before `granted` (`writeGrant` returns both true on a
+  successful grant). The grant always worked; the log/`grants` counter were wrong.
+  `granted` is checked first now.
+- **Runtime limitation (documented):** the injected `ApJsBridgeResult.Log` /
+  `CharacterPolicy` path is not reachable from `bbee_characters.js` in this environment;
+  the module uses the local decision mirror and the C# service reads state through
+  `module.invoke`. The item `probe[…]` response keeps diagnostics visible. The #70 event
+  path still works through the 1 Hz outbox fallback.
+- **Runtime defect 3 (fixed):** after the room restart the client went `Blocked` with
+  `A save is already loaded. The server seed can only be applied before play; restart the game to log in.`, and F9
+  could not open the login menu because `ApSettingsScreen.CanOpen()` required
+  `!GameGate.IsSaveLoaded`. The title can be reached without `UnloadData`, so:
+  `TryApplyConnectedSeed` now accepts a reconnect to the **same** seed/Ready namespace
+  even with a loaded save (only a seed/namespace change still requires an unloaded
+  save), and `CanOpen` is title-only by scene/window rather than by the loaded flag.
+- **Different starting actor refusal (2026-11-27):** the room's multidata was edited
+  (same seed `189764…`, `starting_character` 102901→100201, actor pool swapped to keep the
+  contract valid) and slot 5 reconnected. The client logged `slot_data … starting=100201`,
+  the ledger `BLOCKED: the save ledger was created for starting character 102901, but this
+  seed uses 100201`, the service `starting-character grant refused
+  (refuse-different-character)`, and the fatal dialog appeared. No actor was granted. The
+  room was restored afterwards.
+- **Repair (2026-11-27):** the diagnostics-only `Diagnostics/CharacterRepairProbe` (F6,
+  default off) removed the ledger's starting actor through the vanilla `CostResource`
+  path. The ensure pass immediately re-granted it: `repair probe removed actor=102901
+  (before=True after=False)`, `post-login grant actor=102901 repaired=True decision=repair`,
+  F1 `owned=2[100201,102901] grants=1 repairs=1`. The probe is gated, diagnostics-only
+  and was disabled in the local config after the test.
+- **Runtime checks remaining:** none of the acceptance items. The last three were
+  exercised on 2026-11-27:
+  - **Hero-select conversion click:** with the diagnostics token probe
+    (`Diagnostics/CharacterTokenProbe`, F5, default off) granting one `Item 4001`, three
+    unlock clicks were blocked (`blockedConvert=3`, `owned=2`, `grants=0`). The block
+    returns an empty success and patches `playUnlockAnimation` to suppress the animation
+    and release the UI lock; no `TypeError`, no unhandled rejection and no softlock.
+  - **Ledger-less offline save:** slot 6 with the server stopped logged
+    `characters=… owned=0[] decision=wait-for-archipelago grants=0`,
+    `ledger=state=WaitingForClient cursor=0/0`, `droppedToken=2`, and (forced) the
+    “Waiting for Archipelago” toast. No character was fabricated. Starting the room made
+    the client reconnect and `post-login grant actor=102901 repaired=True decision=repair`
+    created the ledger at cursor 0 and granted the starting actor.
+  - **Vanilla save:** clearing the slot disabled AP in-process
+    (`save namespace disabled; relative paths use the vanilla tree`,
+    `Archipelago mode disabled in-process`, `client=state=Disabled save=Disabled`,
+    `mode=enabled:False armed:False`). The JS patches stay installed but `armed=False`, so
+    the vanilla DLC auto-grants and unlocks work normally.
+- The blocked-seed message is now two lines: `A save is already loaded.` +
+  `The server seed can only be applied before play; restart the game to log in.`
+  The login screen preserves the newline (`ApUiTheme.EscapeMultiline`) and its error
+  label is two lines tall, so the full message is visible there instead of being
+  truncated at “game”.
+- `characters=…` now also polls the JS snapshot while AP is disabled, so F1 shows
+  `armed=False` on a vanilla save.
+- **Offline ledger evidence (slot 5, server stopped):** `client=state=Backoff … stream=0`,
+  `ledger=state=WaitingForClient cursor=1/0 sets=c1`, F1
+  `characters=armed=True patched=True login=True owned=2[100201,102901]
+  decision=already-owned actor=102901 grants=0 repairs=0 droppedActor=3`. No grant, no
+  “waiting for Archipelago” toast and no fabricated character: the login seam read the
+  ledger and treated the intact save as a no-op. The installed DLC auto-grants were still
+  dropped offline.
+- **Room restart + same-seed reconnect (slot 5):** after the room was restarted, the
+  client reconnected (`login ok generation=15`) with **no `Blocked` state**. The applier
+  stayed in `WaitingForStream` because the room's item stream was empty; it does not treat
+  an empty pre-replay stream as a shorter server stream (#74). The save's ledger is still
+  at cursor 1, so sending a new item would make the stream index 0 mismatch the saved
+  prefix hash (`BLOCK_HASH`); further item tests need a fresh slot. This confirms the
+  F9/same-seed reconnect fix but not the ledger edge cases.
+- Reference: [`docs/reference/75-character-firewall.md`](docs/reference/75-character-firewall.md).
+- Local server: the Docker image now bakes in Archipelago 0.6.8 (build arg
+  `AP_VERSION`), so `AP_PATH` is no longer mounted. The #75 pass uses the 3-DLC room
+  `18976423399140763701` (slot `BBEETest`) on `ws://127.0.0.1:38281`; the container is
+  healthy and the logs show `Loading embedded data package for game BlazBlue Entropy
+  Effect` + `server listening on 0.0.0.0:38281`. `tools/apworld/docker/.env` is ignored
+  because it holds machine-specific `APWORLD`/`MULTIDATA` paths.
+- Next: #76–#80 register the remaining families; #90 owns ledger adoption.
+
+## Previously — issues [#101](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/101), [#102](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/102) and [#103](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/103) — AP log panel, hints tab, chat and commands: IMPLEMENTED; unit-tested and first in-game pass validated (2026-11-26). Hint/command round trips still pending.**
 
 - `ApClient/ApServerMessage.cs` + `ApClient/ApMessageColor.cs`: transport-neutral
   `ApServerMessage`/`ApMessageSpan` DTO (kind, full text, chat body, sender slot/name,

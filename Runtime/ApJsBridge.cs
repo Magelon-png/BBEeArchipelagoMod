@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.UI;
 using Il2CppInterop.Runtime.Injection;
 using Puerts;
@@ -20,6 +21,7 @@ namespace BbEeArchipelagoMod.Runtime;
 public static class ApJsBridge
 {
     public const string RuntimeFile = "bbee_runtime.js";
+    public const string CharacterRuntimeFile = "bbee_characters.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -32,6 +34,7 @@ public static class ApJsBridge
 
     private static ApJsLoader? _loader;
     private static string? _runtimeScript;
+    private static string? _characterScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -53,6 +56,7 @@ public static class ApJsBridge
     {
         _loader = loader;
         _runtimeScript = null;
+        _characterScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -84,6 +88,28 @@ public static class ApJsBridge
                 "js",
                 "The Archipelago JS runtime is missing; AP features are disabled.",
                 key: "js-runtime-missing");
+        }
+
+        try
+        {
+            _characterScript = loader.Require(CharacterRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"character script ready ({CharacterRuntimeFile}, {_characterScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            // The runtime itself still works; the character firewall and the starting
+            // grant are disabled and the service reports it. This is not silent.
+            ApLog.Error(
+                "JS",
+                $"{CharacterRuntimeFile} is missing or unreadable; character ownership " +
+                $"firewall/grant disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The character firewall script is missing; character ownership is not AP-controlled.",
+                key: "js-characters-missing");
         }
     }
 
@@ -274,6 +300,7 @@ public static class ApJsBridge
         FailedEnvs.Clear();
         _loader = null;
         _runtimeScript = null;
+        _characterScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -602,12 +629,36 @@ public static class ApJsBridge
     }
 
     private static string BuildInstallChunk(int envId)
-        => "(function(require){\n" +
-           "try {\n" +
-           "globalThis.__bbee_ap_env_id = " + envId + ";\n" +
-           _runtimeScript +
-           "\n} catch (e) { return JSON.stringify({ok:false,reason:'error',error:String((e&&e.stack)||e)}); }\n" +
-           "})(typeof require === 'function' ? require : null)";
+    {
+        var builder = new System.Text.StringBuilder(4096);
+        builder.Append("(function(require){\ntry {\n");
+        builder.Append("globalThis.__bbee_ap_env_id = ").Append(envId).Append(";\n");
+
+        // The runtime keeps its own install result. Feature files install after it, in
+        // the same environment and with the same require, so a feature failure can never
+        // take down the core runtime or its health payload.
+        builder.Append("var __bbeeRuntimeJson = (function(require){\n")
+            .Append(_runtimeScript)
+            .Append("\n})(require);\n");
+
+        if (!string.IsNullOrEmpty(_characterScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_characterScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeCharacterError) {\n")
+                .Append("try { console.error('[AP-JS] character module install failed: ' + ")
+                .Append("String((__bbeeCharacterError && (__bbeeCharacterError.stack || ")
+                .Append("__bbeeCharacterError.message)) || __bbeeCharacterError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        builder.Append("return __bbeeRuntimeJson;\n")
+            .Append("} catch (e) { return JSON.stringify({ok:false,reason:'error',error:String((e&&e.stack)||e)}); }\n")
+            .Append("})(typeof require === 'function' ? require : null)");
+
+        return builder.ToString();
+    }
 
     // ---------------------------------------------------------------------
     // Eval plumbing
@@ -887,4 +938,12 @@ public sealed class ApJsBridgeResult : Il2CppSystem.Object
     /// </summary>
     public static void DialogResult(string requestId, bool ok)
         => ApUiBridge.OnDialogResult(requestId, ok);
+
+    /// <summary>
+    /// Synchronous starting-character decision used by <c>js/bbee_characters.js</c>
+    /// at the login seam (#75). The JS side passes the plan/ledger/owned facts; the
+    /// rule and the DLC entitlement check stay in C#. Returns a compact JSON result.
+    /// </summary>
+    public static string CharacterPolicy(string requestJson)
+        => ApCharacterPolicy.Evaluate(requestJson);
 }

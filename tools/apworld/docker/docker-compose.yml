@@ -1,7 +1,7 @@
 # Local Archipelago test server for the BBEe world.
 #
-# Required environment (export or put them in a .env file next to this file):
-#   AP_PATH     path to an Archipelago 0.6.8 checkout
+# The image bakes in the Archipelago 0.6.8 checkout. Runtime inputs are the built
+# apworld and the generated multidata:
 #   APWORLD     path to the built bbee.apworld
 #   MULTIDATA   path to the generated multidata.archipelago
 #
@@ -13,10 +13,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        AP_VERSION: "0.6.8"
     image: bbee-ap-server:0.6.8
     working_dir: /ap
     volumes:
-      - "${AP_PATH:?set AP_PATH to the Archipelago 0.6.8 checkout}:/ap"
       - "${APWORLD:?set APWORLD to the built bbee.apworld}:/ap/worlds/bbee.apworld:ro"
       - "${MULTIDATA:?set MULTIDATA to the generated multidata.archipelago}:/multidata/seed.archipelago:ro"
     command:

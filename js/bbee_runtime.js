@@ -768,24 +768,31 @@ runtime.register = function (name, installer) {
         throw new Error("a module name is required");
     }
 
-    if (runtime.modules[name]) {
-        return runtime.modules[name];
+    var module = runtime.modules[name];
+    if (module) {
+        // A previous installer may have thrown before marking the module installed
+        // (for example a game module was not loadable yet). Re-run it instead of
+        // leaving the feature permanently dead.
+        if (module.installed || typeof installer !== "function") {
+            return module;
+        }
+    } else {
+        module = {
+            name: String(name),
+            installed: false,
+            error: null,
+            api: null
+        };
+
+        runtime.modules[name] = module;
+        runtime.moduleOrder.push(module.name);
     }
-
-    var module = {
-        name: String(name),
-        installed: false,
-        error: null,
-        api: null
-    };
-
-    runtime.modules[name] = module;
-    runtime.moduleOrder.push(module.name);
 
     try {
         if (typeof installer === "function") {
             module.api = installer(runtime) || null;
         }
+        module.error = null;
         module.installed = true;
     } catch (error) {
         module.error = errorText(error);
