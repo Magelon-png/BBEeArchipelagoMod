@@ -50,9 +50,11 @@ summaries).
 - When both names are useful, write **Advanced** (internal `Master`), never the reverse.
 - If a term is not in the confirmed table, do not invent a translation; ask or verify
   against the game's English UI and add it to `LEXICON.md`.
-- Extreme is unlocked by clearing an Advanced run with at least 50 heat. The
-  `native_heat` logic still approximates this because the generator cannot read heat;
-  do not describe the approximation as the real unlock rule.
+- Extreme is normally unlocked by clearing an Advanced run with at least 50 heat. V1
+  supports only the `normal` difficulty model: the mod makes Normal/Advanced/Extreme
+  available from the start. There is no `native_heat` world option in V1. `forced_max`
+  is the V1.1 heat lock
+  ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)).
 
 ## Follow up => Github issues (source of truth for the plan)
 

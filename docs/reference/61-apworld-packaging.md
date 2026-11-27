@@ -37,7 +37,7 @@ The manifest is `bbee/archipelago.json`:
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "1.0.0",
+  "world_version": "1.1.0",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -92,6 +92,7 @@ The current release is:
 | Version | Date | Summary |
 |---|---|---|
 | 1.0.0 | 2026-11-26 | First production world: skeleton, catalog, options, starting character, regions/rules, dynamic-N pool, 360 locations, `slot_data` v1, packaging. |
+| 1.1.0 | 2026-11-27 | `difficulty_model` is `normal` only (#87); `native_heat` retired; `forced_max` reserved for V1.1; `slot_data` rejects both; zone 5/6 difficulty rules simplified. |
 
 `world_version` is bumped on every release. `catalog_version` is bumped whenever ids
 or keys are appended, or a game-table rebalance changes the catalog. Retired ids
@@ -111,11 +112,9 @@ Known gaps:
 
 * UT v0.3.8 reports AP 0.6.9; a strict `compatibility: 0` room rejects the 0.6.8/0.6.9
   mix. Pin UT and the server together. The world supports `ut_can_gen_without_yaml`.
-* `native_heat` approximates Advanced/Extreme unlocks: Advanced after the first
-  finished run, Extreme after clearing an Advanced run with at least 50 heat. The
-  generator cannot read heat, so it uses first-run/clear milestones (discovery 38
-  §2.4); `full` is best-effort until the exact heat state is available. `forced_max`
-  is deterministic.
+* V1 supports only `normal`: Normal, Advanced and Extreme are available from the
+  start and zones 5/6 need only their Zone Access items. The retired `native_heat`
+  milestone model and the V1.1 `forced_max` heat lock are not generated.
 * The 3-clear goal is a fixed V1 rule, not an option.
 * Multiworld progression balancing and cross-world logic are not part of the
   generation matrix (the reference #44 run documents the solo baseline).

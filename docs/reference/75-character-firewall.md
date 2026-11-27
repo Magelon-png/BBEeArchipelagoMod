@@ -82,7 +82,9 @@ back to the plan; a plan without an actor is the offline case and the ledger dec
    failure is a `Retry` (the cursor stays before the item).
 5. **Firewall** — always installed once per `JsEnv`, gated by `state.armed`:
    * `ModelPlayer.AddResource`: drops every `BaseActor` grant unless the mod's allow flag
-     is set, and drops `Item 4001/4091/4092` from any source. `CostResource` and
+     is set, and drops `Item 4001/4091/4092` from any source. This is also the
+     heat-reward audit for #87: a max-heat clear cannot grant a character token
+     through `HeatRewardConf`. `CostResource` and
      `CheckActor`'s revoke branch are untouched;
    * `HandleApiResourceConvert.post`: a conversion whose result (normal or state-limit)
      contains a `BaseActor` returns `PlayerResourceNotEnough` before cost and grant;

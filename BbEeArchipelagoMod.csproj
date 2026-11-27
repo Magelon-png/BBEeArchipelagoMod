@@ -149,6 +149,8 @@
                Text="js/bbee_characters.js was not copied to $(OutDir); the character firewall would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_bootstrap.js')"
                Text="js/bbee_bootstrap.js was not copied to $(OutDir); the tutorial/lobby bootstrap would be missing."/>
+        <Error Condition="!Exists('$(OutDir)js/bbee_difficulty.js')"
+               Text="js/bbee_difficulty.js was not copied to $(OutDir); the forced difficulty state would be missing."/>
         <Error Condition="Exists('$(OutDir)Assembly-CSharp.dll')"
                Text="A game interop assembly was copied to $(OutDir); every game reference must use Private=false."/>
         <Error Condition="Exists('$(OutDir)NOAH.*.dll')"

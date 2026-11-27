@@ -48,13 +48,10 @@ The topology is otherwise the §3.3 graph.
 | `Menu -> crystal_<id>` | band 1: `Post First Run`; bands 2–5: the matching zone entry rule; bands 6–9: `Post Clear` (no individual crystal item gate) |
 | `Menu -> Tactics` | `Post Clear` |
 
-`can_use_advanced` is `forced_max or Post First Run`; `can_use_extreme` is
-`forced_max or Post Clear`. In plain terms, `native_heat` assumes Advanced opens after
-the first finished run and Extreme after clearing an Advanced run with at least 50
-heat. The generator cannot read heat or the chosen difficulty, so it treats any clear
-as the Extreme milestone. `forced_max` makes both available from the start. The
-zone-access chain is chained, not just checked at the zone: receiving `Zone 4 Access`
-without `Zone 2/3` does not bypass the missing zone.
+`can_use_advanced` and `can_use_extreme` are always true in V1: the only
+supported difficulty model is `normal`, so Normal, Advanced and Extreme are available
+from the start. The zone-access chain is chained, not just checked at the zone:
+receiving `Zone 4 Access` without `Zone 2/3` does not bypass the missing zone.
 
 ## Completion
 
@@ -105,8 +102,8 @@ characters plus `Zone 2/3/4 Access` — and the completion rule is reachable. Th
 unreachable list may contain extra characters and optional content; it must not
 contain the `Zone 2/3/4 Access` items needed for the 3-clear goal.
 
-For a completionist seed, use `accessibility: full` (preferably with
-`difficulty_model: forced_max`). The 100-seed matrix has zero unreachable locations and
+For a completionist seed, use `accessibility: full` with
+`difficulty_model: normal`. The 100-seed matrix has zero unreachable locations and
 zero unreachable progression items under `full`.
 
 ## Why no `can_reach` in entrance rules
@@ -118,13 +115,15 @@ completion rule, where it is evaluated after a sweep and cannot gate an entrance
 
 ## Verification
 
-Rule unit tests cover the character gate, every zone edge, both difficulty rules,
-mind bands, crystals, tactics, shared bosses and victory. The independence test removes
-every trap/filler item from `get_all_state()` and asserts the reachable set is
+Rule unit tests cover the character gate, every zone edge, the forced-max difficulty
+rules, mind bands, crystals, tactics, shared bosses and victory. The independence test
+removes every trap/filler item from `get_all_state()` and asserts the reachable set is
 unchanged, so no rule references trap/filler items.
 
-The acceptance matrix (`tools/apworld/run_generation_tests.py --seeds 100`) ran
-**1,200/1,200** generations (N=17/15/13 × full/minimal × native_heat/forced_max):
+The current acceptance matrix (`tools/apworld/run_generation_tests.py --seeds 100`) is
+**600 generations** (N=17/15/13 × full/minimal × normal). The earlier 1,200-seed
+run included the retired `native_heat` configs and remains the source of the measured
+sphere bands:
 
 - sphere 1 is exactly **3 checks** in every seed;
 - `full`: **0** unreachable locations and **0** unreachable progression items;

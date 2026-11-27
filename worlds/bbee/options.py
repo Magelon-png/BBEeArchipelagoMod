@@ -1,10 +1,8 @@
 """Player options for the BlazBlue Entropy Effect world.
 
 ``accessibility`` is the standard AP option but its V1 default is ``minimal``.
-The ``native_heat`` model approximates the game's Advanced/Extreme unlocks with
-first-run and clear milestones, so ``full`` is best-effort until the exact heat
-state is available.  Players who select ``forced_max`` should normally also
-select ``full``.
+The only supported V1 difficulty model is ``normal``: Normal, Advanced and
+Extreme are available from the start. ``forced_max`` is reserved for V1.1.
 """
 
 from __future__ import annotations
@@ -57,20 +55,15 @@ class IncludeCollabCharacters(DefaultOnToggle):
 class DifficultyModel(Choice):
     """How Advanced and Extreme difficulty are made available in logic.
 
-    ``native_heat``: the game unlocks Advanced after your first finished run,
-    and Extreme after clearing an Advanced run with at least 50 heat. The
-    generator cannot read the heat level, so the world approximates this with
-    two milestones: zone 5 requires a finished run, and zone 6 requires a
-    clear.
-
-    ``forced_max``: Advanced and Extreme are available from the start (the V1
-    soft maximum). Zones 5 and 6 then only need their Zone Access items.
+    V1 supports only ``normal``: Normal, Advanced and Extreme are available from
+    the start, so zones 5 and 6 only need their Zone Access items. ``forced_max``
+    is reserved for the V1.1 heat-based difficulty lock and is not generated in
+    V1.
     """
 
     display_name = "Difficulty Model"
-    option_native_heat = 0
-    option_forced_max = 1
-    default = option_native_heat
+    option_normal = 1
+    default = option_normal
 
 
 class StartingCharacter(Choice):

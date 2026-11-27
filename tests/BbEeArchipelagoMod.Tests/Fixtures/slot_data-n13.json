@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "world_version": "1.0.0",
+  "world_version": "1.1.0",
   "catalog_version": 1,
   "starting_character": 100101,
   "characters": [
@@ -21,7 +21,7 @@
   "death_link": false,
   "options": {
     "accessibility": "full",
-    "difficulty_model": "forced_max",
+    "difficulty_model": "normal",
     "include_collab_characters": true,
     "dlc_owned": [],
     "death_link": false,

@@ -18,7 +18,7 @@ public static class ApSlotDataContract
 {
     public const int SchemaVersion = 1;
     public const int CatalogVersion = 1;
-    public const string WorldVersion = "1.0.0";
+    public const string WorldVersion = "1.1.0";
 
     public const int ActorCount = 17;
     public const int ItemCount = 241;
@@ -128,8 +128,8 @@ public sealed class ApSlotOptions
     public bool IsAccessibilityFull
         => string.Equals(Accessibility, "full", StringComparison.Ordinal);
 
-    public bool IsForcedMaxDifficulty
-        => string.Equals(DifficultyModel, "forced_max", StringComparison.Ordinal);
+    public bool IsNormalDifficulty
+        => string.Equals(DifficultyModel, "normal", StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -496,7 +496,7 @@ public sealed class ApSlotData
     private static readonly string[] OptionalOptionFields = { "death_link" };
 
     private static readonly string[] AccessibilityValues = { "full", "minimal" };
-    private static readonly string[] DifficultyModelValues = { "native_heat", "forced_max" };
+    private static readonly string[] DifficultyModelValues = { "normal" };
 
     private static bool ValidateItemFamilies(
         IReadOnlyDictionary<long, string> itemIds,
