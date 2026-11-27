@@ -26,6 +26,7 @@ public static class ApJsBridge
     public const string BootstrapRuntimeFile = "bbee_bootstrap.js";
     public const string DifficultyRuntimeFile = "bbee_difficulty.js";
     public const string MindRuntimeFile = "bbee_mind.js";
+    public const string PotentialRuntimeFile = "bbee_potential.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -42,6 +43,7 @@ public static class ApJsBridge
     private static string? _bootstrapScript;
     private static string? _difficultyScript;
     private static string? _mindScript;
+    private static string? _potentialScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -67,6 +69,7 @@ public static class ApJsBridge
         _bootstrapScript = null;
         _difficultyScript = null;
         _mindScript = null;
+        _potentialScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -184,6 +187,26 @@ public static class ApJsBridge
                 "js",
                 "The mind script is missing; mind levels and crystals are not AP-controlled.",
                 key: "js-mind-missing");
+        }
+
+        try
+        {
+            _potentialScript = loader.Require(PotentialRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"potential script ready ({PotentialRuntimeFile}, {_potentialScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{PotentialRuntimeFile} is missing or unreadable; potential-line gating is " +
+                $"disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The potential script is missing; Breed potential offers are not AP-controlled.",
+                key: "js-potential-missing");
         }
     }
 
@@ -378,6 +401,7 @@ public static class ApJsBridge
         _bootstrapScript = null;
         _difficultyScript = null;
         _mindScript = null;
+        _potentialScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -763,6 +787,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] mind module install failed: ' + ")
                 .Append("String((__bbeeMindError && (__bbeeMindError.stack || ")
                 .Append("__bbeeMindError.message)) || __bbeeMindError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_potentialScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_potentialScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeePotentialError) {\n")
+                .Append("try { console.error('[AP-JS] potential module install failed: ' + ")
+                .Append("String((__bbeePotentialError && (__bbeePotentialError.stack || ")
+                .Append("__bbeePotentialError.message)) || __bbeePotentialError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

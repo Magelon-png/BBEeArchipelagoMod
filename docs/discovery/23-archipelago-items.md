@@ -449,6 +449,13 @@ The 17 order-99 rows (`Potential Unleashed`) stay **unconditional**: the damage 
 vanilla filler for the offer pool and is always available. This avoids an empty offer pool on a
 fresh save when no normal line is unlocked. They are not locations and not items.
 
+> **Amendment (2026-11-27, #76).** Issue #76 tightened this: a run with no unlocked line
+> must generate no potential card and no Skill room/device, and the order-99 filler must
+> not leak from `fillDamagePotential`. The deployed predicate therefore only allows order
+> 99 when its own line is unlocked. Since the V1 world has no order-99 items, the filler is
+> effectively disabled in AP runs. See
+> [`../reference/76-potential-gating.md`](../reference/76-potential-gating.md).
+
 ## 5. Mind upgrades and crystals (52 useful copies)
 
 ### 5.1 Progressive Mind Upgrade (1 item, 10 copies)
