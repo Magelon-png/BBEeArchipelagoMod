@@ -100,9 +100,12 @@ After every `BattleLobbyLockSwitch.RefreshStage`, the `IModeSelect` interactable
 `DecorationFloorPlat` are force-enabled (the vanilla check also reads
 `HeatUtil.ModeOpen(Normal)`, which is independent from the run count).
 
-`Normal`, `Master` and `Expert` are added to `baseInfo.availableMode` when missing. #86 only
-makes them available; `#87` owns the max-heat state, the Expert default and the read-only
-heat menu.
+`Normal`, `Master` and `Expert` are added to `baseInfo.availableMode` when missing. #86
+only makes them available in the model; #87 mirrors the complete list into
+`DB.Heat.AvailableMode` so the pedestal reads them. Heat forcing, the Expert default and
+the read-only heat menu are V1.1
+([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)); see
+[`87-difficulty-lock.md`](87-difficulty-lock.md).
 
 ### Prep-room precondition
 

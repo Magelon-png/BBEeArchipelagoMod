@@ -85,18 +85,12 @@ BlazBlue Entropy Effect:
     'true': 50
 
   difficulty_model:
-    # How Advanced and Extreme difficulty are made available in logic.
+    # Normal, Advanced and Extreme are available from the start (the V1 normal
+    # availability model). Zones 5 and 6 only need their Zone Access items.
     #
-    # ``native_heat``: the game unlocks Advanced after your first finished run,
-    # and Extreme after clearing an Advanced run with at least 50 heat. The
-    # generator cannot read the heat level, so the world approximates this with
-    # two milestones: zone 5 requires a finished run, and zone 6 requires a
-    # clear.
-    #
-    # ``forced_max``: Advanced and Extreme are available from the start (the V1
-    # soft maximum). Zones 5 and 6 then only need their Zone Access items.
-    native_heat: 50
-    forced_max: 0
+    # A forced-heat model is planned for V1.1 and is not available in this
+    # version.
+    normal: 50
 
   starting_character:
     # The per-slot starting character granted from ``slot_data``.

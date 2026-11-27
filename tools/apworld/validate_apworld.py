@@ -87,7 +87,7 @@ def _write_player_yaml(
         "{game}:\n"
         "  accessibility: full\n"
         "  progression_balancing: 50\n"
-        "  difficulty_model: forced_max\n"
+        "  difficulty_model: normal\n"
         "  dlc_owned: [{dlc_owned}]\n"
         "  include_collab_characters: true\n"
         "  trap_percentage: 50\n"

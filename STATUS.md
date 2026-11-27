@@ -1,10 +1,65 @@
 # STATUS
 
-_Last updated: 2026-11-27 — issue #86 (tutorial skip, fully open lobby and pedestal) IMPLEMENTED; unit-tested and built; fresh-save passes validated on a new seed `77736814537648744499` (restart duplicate check pending). `js/bbee_bootstrap.js` post-fixes `GuideManager.GetStatusFromServer` (whole-map guide write, no partial post), writes the owner-validated lobby chain `[1,2,3,4,5,6,61,7,8]` + `2000` to `Reward` and finishes dialogue `30000`, refreshes the client quest DB, flushes with `ManualSave`, forces the pedestal (`GetTotalBreedTimes` max(1) + `IModeSelect`/`DecorationFloorPlat`), adds Normal/Master/Expert, guards the prep room until #75's starting character and falls back to `BattleTutorial.SkipTutorial` on a late install. The new-seed pass logged `login=True tutorial=done lobby=open guide=1 newbie=True lock=[] quest8=Reward item4001=0 errors=0 lastError=none`, starting actor 102501, no tutorial battle. `Bootstrap/ApBootstrapPolicy` is the pure decision table (14 new tests, **185 passed**); the C# service arms/polls/ensures and F1 shows `bootstrap=…`. Debug/Release 0 warnings / 0 errors; `bbee_bootstrap.js` passes `node --check`. Previous: #75 character firewall/grant (runtime validated); #101–#103 log/hints/chat; #74 ledger; #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: restart duplicate check; #87 difficulty lock; #76–#80 remaining item families; #90 ledger adoption._
+_Last updated: 2026-11-27 — issue #87 (Normal/Advanced/Extreme available from the start) IMPLEMENTED; unit-tested and built; in-game runtime pass pending. Scope correction: the first implementation forced heat and the Extreme default and reproduced the terminal preset-stuck defect; V1 now only unlocks the three modes in `baseInfo.availableMode` and `DB.Heat.AvailableMode`. The heat-based lock (max heat, Advanced 50, Extreme live preset 97 / cap 100, Extreme default, read-only menu) is the separate V1.1 issue #108. The world supports only `difficulty_model: normal` (`forced_max` reserved for V1.1, `native_heat` retired, `world_version` 1.1.0). `dotnet test` **187 passed**; world tests **148 passed**; 6-config generation matrix 18/18. Debug/Release 0 warnings / 0 errors; `node --check js/bbee_difficulty.js` passes. Previous: #86 tutorial skip/open lobby/pedestal (fresh-save validated; restart check pending); #75 character firewall/grant (runtime validated); #101–#103 log/hints/chat; #74 ledger; #73 `slot_data`/DLC/drift; #89 login screen; #72 AP client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #87 mode pass; #86 restart duplicate check; #76–#80 remaining item families; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issue [#86](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/86) — tutorial skip, fully open lobby and pedestal: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).**
+**Issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87) — Normal/Advanced/Extreme available from the start: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).**
+Scope correction: the first #87 implementation also forced heat and defaulted the mode to
+Extreme; it reproduced the discovery-phase terminal preset-stuck defect. V1 now only
+unlocks the three modes. The heat-based lock (max heat training, Advanced 50 budget,
+Extreme full live preset, Extreme default, read-only menu) is a separate V1.1 issue,
+[#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108).
+
+- `js/bbee_difficulty.js` (`@version 2`): installed by `ApJsBridge` **after**
+  `bbee_bootstrap.js` in the same wrapper/environment. It registers the `difficulty`
+  module and post-fixes `GuideManager.prototype.GetStatusFromServer` (awaited,
+  result/error unchanged). On login/new save and on the ensure pass it:
+  - adds `Normal/Master/Expert` to `ModelPlayer.baseInfo.availableMode` when missing
+    (idempotent; no-op when already present);
+  - mirrors the complete list into `DB.Heat.AvailableMode` because the pedestal and
+    `HeatChooseDifficulty` read the DB, not the model;
+  - calls `ManualSave` only when one of the lists actually changed, retrying while
+    `_isSaving`.
+- Deliberately untouched: `heatRecord` (training level, punish/effect selections, Expert
+  buffs), `CurBattleMode`, `HeatMenu`, `HeatNetWorkHandler`, `SaveCurHeat`,
+  `SaveCurExpertHeat` and `SwitchBattleModeStatus`. The vanilla heat menu stays editable;
+  an existing save's heat selection is not rewritten.
+- `Difficulty/ApDifficultyBridge.cs` + `ApDifficultyService.cs`: main-thread pump pushes
+  the AP plan before login, polls `difficulty.state` (1 Hz), logs changed diagnostics, and
+  runs the post-login ensure pass once per save/plan/mode-list key. The snapshot is
+  mode-only (`availableModes`, `dbAvailableModes`, `missingModel`, `missingDb`, read-only
+  `mode`/`maxPhase`/`heatLevel`, counters).
+- `Runtime/ApJsBridge.cs` / `ApRuntimeHost.cs` / `ApDiagnostics.cs`: difficulty script
+  load/install slot, service init/reset/tick/shutdown and the F1/startup `difficulty=…`
+  row. `ApJsBridgeResult.DifficultyPolicy` and the heat-policy tests were removed with the
+  V1.1 scope.
+- World: `difficulty_model` now has the single value `normal`; `native_heat` is
+  retired and `forced_max` is reserved for V1.1. The `slot_data` validator and all
+  fixtures/tests use `normal`. `world_version` is **1.1.0** (same major).
+- Tests: `dotnet test` = **187 passed, 0 failed** (includes the retired `native_heat`
+  rejection); world tests = **148 passed**; the 6-config generation matrix
+  (`N=17/15/13 × full/minimal × normal`, 3 seeds each) = **18/18 ok**, 0 unreachable
+  locations, hard assertions pass. Debug/Release 0 warnings / 0 errors;
+  `node --check js/bbee_difficulty.js` passes (node:22 Docker). A Node mock harness
+  confirms login adds `[1,2,4]` to both lists and leaves `heatRecord`/`CurBattleMode`
+  unchanged.
+- **Runtime checks remaining:** fresh AP save login shows
+  `modes=[Normal,Master,Expert] dbModes=[Normal,Master,Expert]` in F1; the pedestal
+  chooser shows all three unlocked; Normal/Advanced/Extreme runs use the save's own heat
+  selection and their expected `maxPhase` (4/5/6); vanilla save `armed=False`; the heat
+  menu is editable and does not keep a stale preset.
+- Local room: the same seed `77736814537648744499` was regenerated as
+  `build/test-world-87/multidata.archipelago` with `difficulty_model: normal` (the old
+  `test-world-86` multidata still carries `forced_max` and is rejected by V1);
+  `tools/apworld/docker/.env` now points at the new file. Restart the Docker room before
+  testing.
+- Reference: [`docs/reference/87-difficulty-lock.md`](docs/reference/87-difficulty-lock.md).
+- V1.1 heat-lock follow-up: [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108).
+- Next: #86 restart duplicate check; #76–#80 register the remaining item families; #90
+  owns ledger adoption; #108 owns the heat-based difficulty lock.
+
+## Previously — issue [#86](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/86) — tutorial skip, fully open lobby and pedestal: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).
 
 - `js/bbee_bootstrap.js` (new, `@version 1`): installed by `ApJsBridge` **after**
   `bbee_characters.js` in the same wrapper/environment. It registers the `bootstrap` module
@@ -26,7 +81,8 @@ _Last updated: 2026-11-27 — issue #86 (tutorial skip, fully open lobby and ped
   - `BattleLobbyLockSwitch.prototype.RefreshStage` postfix force-enables the
     `IModeSelect` interactable and `DecorationFloorPlat`;
   - `Normal`, `Master`, `Expert` added to `availableMode` when missing. #86 only makes them
-    available; #87 owns max heat/Expert default/read-only heat;
+    available in the model; #87 mirrors the complete list into `DB.Heat.AvailableMode`.
+    Heat-based locking is V1.1 (#108);
   - `ModuleEnterPrepare.BreedPrepareEndRun` and `BreedPrepareStartRun` refuse to enter the
     prep room/start the run while no base actor is owned; the C# pump toasts the existing
     “waiting for Archipelago” character message once per increment;

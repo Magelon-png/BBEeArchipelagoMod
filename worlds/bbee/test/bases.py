@@ -13,7 +13,7 @@ def options_for(
     *,
     dlc_owned: set[str] = ALL_DLC,
     include_collab_characters: bool = True,
-    difficulty_model: str = "forced_max",
+    difficulty_model: str = "normal",
     accessibility: str = "full",
     starting_character: int | str = "random",
     trap_percentage: int = 50,
@@ -29,7 +29,7 @@ def options_for(
 
 
 class BBeeTestBase(WorldTestBase):
-    """N=17, full accessibility, forced_max; the world's default test shape."""
+    """N=17, full accessibility, normal difficulty; the world's default test shape."""
 
     game = data.GAME
     options = options_for()
