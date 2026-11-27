@@ -130,6 +130,16 @@ class SlotDataSchemaFailureTest(unittest.TestCase):
             lambda payload: payload["options"].__setitem__("difficulty_model", "max")
         )
 
+    def test_native_heat_is_retired(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["options"].__setitem__("difficulty_model", "native_heat")
+        )
+
+    def test_forced_max_is_reserved_for_v1_1(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["options"].__setitem__("difficulty_model", "forced_max")
+        )
+
     def test_unknown_dlc_tag(self) -> None:
         self._assert_invalid(
             lambda payload: payload["options"].__setitem__("dlc_owned", ["Unknown"])
@@ -167,7 +177,7 @@ class SlotDataRestoreTest(unittest.TestCase):
             options_for(
                 dlc_owned={"Hazama", "Bullet"},
                 include_collab_characters=False,
-                difficulty_model="native_heat",
+                difficulty_model="normal",
                 accessibility="minimal",
                 trap_percentage=10,
             ),
@@ -182,7 +192,7 @@ class SlotDataRestoreTest(unittest.TestCase):
         self.assertEqual(world.placed_characters, source_world.placed_characters)
         self.assertEqual(world.dlc_characters, source_world.dlc_characters)
         self.assertEqual(world.options.accessibility.current_key, "minimal")
-        self.assertEqual(world.options.difficulty_model.current_key, "native_heat")
+        self.assertEqual(world.options.difficulty_model.current_key, "normal")
         self.assertEqual(world.options.include_collab_characters.value, 0)
         self.assertEqual(world.options.dlc_owned.value, {"Hazama", "Bullet"})
         self.assertEqual(world.options.trap_percentage.value, 10)

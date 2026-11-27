@@ -11,6 +11,59 @@ Rules:
 
 ---
 
+## 2026-11-27 — Issue #87: V1 unlocks modes; heat locking moved to V1.1
+
+### Why the scope was reduced after the first implementation
+
+V1 only needs Normal, Advanced (internal `Master`) and Extreme (internal `Expert`)
+available from the start. The first #87 implementation also forced the heat training
+level and both heat presets, defaulted the mode to Extreme and replaced the pedestal with
+a read-only menu. On the real terminal that reproduced the discovery-phase
+**preset-stuck** defect, so the heat/menu work is not V1. It was split into
+[#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108), which owns the
+Advanced 50 budget, the Extreme full live preset (97 in the current build while the cap is
+100), the Extreme default, the read-only menu and the save guards. Keeping those two
+concerns apart also keeps #87 testable: it only has to prove that three mode ids are
+present.
+
+### Why both the model and the DB are updated
+
+`ModelPlayer.InitDungeonMode` adds the modes to `baseInfo.availableMode`, but the lobby
+pedestal and `HeatChooseDifficulty` read `DB.Heat.AvailableMode`, which is populated from
+the server's `GetBattleModeStatus` response. Updating only the model leaves the chooser
+locked, which is exactly the seam #86 exposed. The module post-fixes
+`GuideManager.GetStatusFromServer` after the bootstrap wrapper, adds the missing model
+modes with `AddDungeonAvailableMode` and writes the union into the DB list. It never
+touches `heatRecord`, `CurBattleMode`, `HeatMenu` or the heat save methods, so a saved heat
+selection (including one persisted by the earlier test build) is left to the player and
+the vanilla menu.
+
+### Why `normal` is the only V1 world model
+
+The V1 world should describe the game the mod actually produces: all three modes are
+available, so zones 5/6 only need their Zone Access items. The option value is `normal`;
+`forced_max` is reserved for the V1.1 heat lock (#108) and is rejected by the V1
+validator. Removing `native_heat` (rather than only changing its default) also removes
+the milestone rules and lets `slot_data` reject a retired model instead of silently
+accepting a seed that cannot match the client. `world_version` moves to `1.1.0`: same
+major, so an older minor seed loads with a warning, and the new validator rejects
+`native_heat` and `forced_max` outright. The historical #44 seed-simulation world and the
+discovery documents keep their original matrix; they are intentionally not rewritten.
+
+### Status
+
+`dotnet test` **187 passed** (the retired `native_heat` rejection remains covered);
+world tests **148 passed** on the available AP 0.6.7-78 checkout (0.6.8 remains the
+pinned target); the 6-config generation matrix with 3 seeds per config is 18/18 with zero
+unreachable locations. Debug/Release are 0 warnings / 0 errors and
+`node --check js/bbee_difficulty.js` passes. A Node mock harness confirmed login adds
+`[1,2,4]` to both lists and leaves the heat level, mode and heat model untouched. The
+local room was regenerated as `build/test-world-87/multidata.archipelago` with the same
+seed `77736814537648744499` and `difficulty_model: normal`; the old `test-world-86`
+multidata still says `forced_max` and is rejected by V1, so the Docker room must be
+restarted with the new file. The in-game checklist is in
+[`docs/reference/87-difficulty-lock.md`](docs/reference/87-difficulty-lock.md).
+
 ## 2026-11-27 — Issue #86: the tutorial is a login concern, the lobby is a data concern
 
 ### Why the seam is `GetStatusFromServer`, not a C# save rewrite
@@ -48,9 +101,10 @@ wrapper returns `max(1, value)` and the refresh postfix force-enables the intera
 `DecorationFloorPlat`. The save record is untouched; diagnostics still report the real run
 count.
 
-Normal/Master/Expert are added to `availableMode`; #86 only makes them available. #87 owns
-the max-heat training, the Expert default and the read-only heat menu. Keeping that split
-avoids two modules fighting over `currentMode`.
+Normal/Master/Expert are added to `availableMode`; #86 only makes them available in the
+model. #87 mirrors the complete list into `DB.Heat.AvailableMode` (the pedestal reads the
+DB); heat-based locking moved to V1.1 (#108). Keeping that split avoids two modules
+fighting over `currentMode`/heat.
 
 ### Why the prep-room guard exists and why it never grants
 

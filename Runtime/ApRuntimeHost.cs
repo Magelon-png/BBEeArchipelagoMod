@@ -4,6 +4,7 @@ using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Dlc;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Saves;
@@ -138,6 +139,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApItemHandlers.Register(new ApCharacterItemHandler());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
+        ApDifficultyService.Initialize();
 
         var config = _configuration;
         if (config == null)
@@ -184,6 +186,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApItemApplier.Reset();
             ApCharacterService.Reset();
             ApBootstrapService.Reset();
+            ApDifficultyService.Reset();
             ApClient.Shutdown();
             InitializeClient();
         }
@@ -214,6 +217,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApClient.Tick();
             ApCharacterService.Tick();
             ApBootstrapService.Tick();
+            ApDifficultyService.Tick();
             ApItemApplier.Tick();
             ApEventBus.Drain(HandleApEvent);
             DrainMainThreadQueue();
@@ -267,6 +271,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApItemApplier.Shutdown();
             ApCharacterService.Shutdown();
             ApBootstrapService.Shutdown();
+            ApDifficultyService.Shutdown();
             ApCharacterRepairProbe.Unregister();
             ApCharacterTokenProbe.Unregister();
             ApClobberProbe.Unregister();

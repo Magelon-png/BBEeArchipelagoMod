@@ -28,7 +28,7 @@ python tools/apworld/generate_world_data.py --write   # after catalog changes
 # world tests (inside the AP checkout; the world is symlinked as worlds/bbee)
 AP_TEST_WORLDS=bbee PYTHONHASHSEED=0 python -m pytest worlds/bbee/test -q
 
-# full acceptance matrix: N=17/15/13 x full/minimal x native_heat/forced_max
+# full acceptance matrix: N=17/15/13 x full/minimal x normal
 python tools/apworld/run_generation_tests.py --seeds 100
 
 python tools/apworld/build_apworld.py --out dist/bbee.apworld

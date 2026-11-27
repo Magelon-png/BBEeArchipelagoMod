@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     options = {
         "dlc_owned": set(args.dlc),
         "include_collab_characters": not args.no_collab,
-        "difficulty_model": "forced_max",
+        "difficulty_model": "normal",
         "accessibility": "full",
         "starting_character": "random",
         "trap_percentage": 50,

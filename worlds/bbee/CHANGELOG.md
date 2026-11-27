@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 — 2026-11-27
+
+Difficulty model cleanup for the forced-difficulty mod (#87).
+
+* `difficulty_model` now has one value, `normal`: Normal, Advanced and Extreme are
+  available from the start. The `native_heat` milestone approximation is retired and
+  `forced_max` is reserved for the V1.1 heat-based lock; `slot_data` rejects both.
+* The zone 5/6 difficulty rules no longer depend on `Post First Run`/`Post Clear`.
+* `slot_data` rejects the retired `native_heat` value; `world_version` is
+  `1.1.0` (same major, so older minor seeds still load with a warning in the
+  mods that still accept them).
+
 ## 1.0.0 — 2026-11-26
 
 First production Archipelago world.

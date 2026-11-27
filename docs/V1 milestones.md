@@ -43,11 +43,13 @@ Those are the milestones for the first version of the plugin.
   discovery 24 and discovery 23 §1
 - Region graph / logic: one region per `(character, zone)` plus shared boss/mind/crystal/tactics
   regions; the character item gates `Zone 1`, shared `Zone n Access` gates each step, and
-  Master/Expert use the #20 `forced_max` model or the native-heat proxies. Goal: 3 distinct clears
-  with `Zone 2/3/4 Access`. `accessibility` defaults to `minimal` until #20, then `full`; see
-  [`docs/discovery/38-archipelago-regions.md`](discovery/38-archipelago-regions.md)
-- Difficulty: **Normal and Master are complete from the start**; Master uses a fixed 50-heat
-  budget. Heat training is forced to max, the mode defaults to Expert, and Expert uses the
+  Normal/Advanced/Extreme are available from the start under the V1 `normal` difficulty model.
+  Goal: 3 distinct clears with `Zone 2/3/4 Access`. `accessibility` defaults to `minimal` until
+  #20, then `full`; see [`docs/discovery/38-archipelago-regions.md`](discovery/38-archipelago-regions.md)
+- Difficulty: **Normal/Advanced/Extreme availability is V1**; the heat-based lock (max heat,
+  Advanced 50 budget, Extreme default, read-only menu) is V1.1
+  ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)) and uses the
+  `forced_max` model.
   progressive Heat Regulator budget. A clear happens at the mode's final phase (Normal zone 4,
   Master 5, Expert 6); keeping all modes available preserves the 3-clear goal. No difficulty
   items in the V1 pool; the 10-copy Expert regulator ladder (cap 100→0) is specified for V1.1.
@@ -78,5 +80,6 @@ Those are the milestones for the first version of the plugin.
 - UI => in-game
 - Universal Tracker: **YAML-less support** via `ut_can_gen_without_yaml` and `slot_data`
   (`options` + random results + the existing id/key maps); the player runs UT separately, it is
-  read-only and the tracker UI is UT's. `forced_max` is the tracked difficulty model; `native_heat`
-  is a zones 5/6 gap. See [`docs/discovery/37-universal-tracker.md`](discovery/37-universal-tracker.md)
+  read-only and the tracker UI is UT's. `normal` is the tracked V1 difficulty model;
+  `forced_max` is the V1.1 heat lock. See
+  [`docs/discovery/37-universal-tracker.md`](discovery/37-universal-tracker.md)

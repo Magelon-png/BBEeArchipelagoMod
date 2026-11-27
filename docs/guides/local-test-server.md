@@ -221,7 +221,7 @@ docker image rm bbee-ap-server:0.6.8
   characters, crystals, mind upgrades, Zone 5/6) can be placed outside the goal path.
   It is only a failure if `Accessibility: Full` shows unreachable locations or the
   playthrough lacks three characters or `Zone 2/3/4 Access`. Regenerate with
-  `accessibility: full` (and `difficulty_model: forced_max`) for a completionist seed.
+  `accessibility: full` (and `difficulty_model: normal`) for a completionist seed.
 - **Different host/port**: change the compose `ports` mapping and the `--port` argument
   together, then use the new `--address` in the validator and the mod settings.
 

@@ -24,6 +24,7 @@ public static class ApJsBridge
     public const string RuntimeFile = "bbee_runtime.js";
     public const string CharacterRuntimeFile = "bbee_characters.js";
     public const string BootstrapRuntimeFile = "bbee_bootstrap.js";
+    public const string DifficultyRuntimeFile = "bbee_difficulty.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -38,6 +39,7 @@ public static class ApJsBridge
     private static string? _runtimeScript;
     private static string? _characterScript;
     private static string? _bootstrapScript;
+    private static string? _difficultyScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -61,6 +63,7 @@ public static class ApJsBridge
         _runtimeScript = null;
         _characterScript = null;
         _bootstrapScript = null;
+        _difficultyScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -136,6 +139,28 @@ public static class ApJsBridge
                 "js",
                 "The bootstrap script is missing; the tutorial and the fully open lobby are not AP-controlled.",
                 key: "js-bootstrap-missing");
+        }
+
+        try
+        {
+            _difficultyScript = loader.Require(DifficultyRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"difficulty script ready ({DifficultyRuntimeFile}, {_difficultyScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            // The forced heat state and the read-only menu are disabled; the rest of the
+            // mod remains usable and the difficulty service reports the missing script.
+            ApLog.Error(
+                "JS",
+                $"{DifficultyRuntimeFile} is missing or unreadable; the forced difficulty " +
+                $"state and the heat menu guards are disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The difficulty script is missing; heat and the difficulty menu are not AP-controlled.",
+                key: "js-difficulty-missing");
         }
     }
 
@@ -328,6 +353,7 @@ public static class ApJsBridge
         _runtimeScript = null;
         _characterScript = null;
         _bootstrapScript = null;
+        _difficultyScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -689,6 +715,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] bootstrap module install failed: ' + ")
                 .Append("String((__bbeeBootstrapError && (__bbeeBootstrapError.stack || ")
                 .Append("__bbeeBootstrapError.message)) || __bbeeBootstrapError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_difficultyScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_difficultyScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeDifficultyError) {\n")
+                .Append("try { console.error('[AP-JS] difficulty module install failed: ' + ")
+                .Append("String((__bbeeDifficultyError && (__bbeeDifficultyError.stack || ")
+                .Append("__bbeeDifficultyError.message)) || __bbeeDifficultyError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

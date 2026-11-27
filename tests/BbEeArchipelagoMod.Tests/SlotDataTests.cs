@@ -9,7 +9,7 @@ namespace BbEeArchipelagoMod.Tests;
 [TestClass]
 public sealed class SlotDataTests
 {
-    private static readonly ApWorldVersion ContractWorld = new(1, 0, 0);
+    private static readonly ApWorldVersion ContractWorld = new(1, 1, 0);
 
     [DataTestMethod]
     [DataRow("slot_data.json", 16, 4)]
@@ -120,7 +120,7 @@ public sealed class SlotDataTests
             TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(2, 0, 0), out _, out var error, out _));
         Assert.AreEqual("world_version", error.Code);
         StringAssert.Contains(error.Message, "2.0.0");
-        StringAssert.Contains(error.Message, "1.0.0");
+        StringAssert.Contains(error.Message, "1.1.0");
         StringAssert.Contains(error.Message, "Major versions must match");
     }
 
@@ -131,7 +131,7 @@ public sealed class SlotDataTests
             TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(1, 4, 2), out var slot, out var error, out var warning),
             error.ToString());
         Assert.IsNotNull(warning);
-        StringAssert.Contains(warning, "1.0.0");
+        StringAssert.Contains(warning, "1.1.0");
         StringAssert.Contains(warning, "1.4.2");
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
     }
@@ -399,6 +399,24 @@ public sealed class SlotDataTests
         ids[mindId] = "bbee_item_mind_crystal_2";
 
         AssertRejected(root, "item_ids");
+    }
+
+    [TestMethod]
+    public void RetiredNativeHeatDifficultyIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["difficulty_model"] = "native_heat";
+
+        AssertRejected(root, "difficulty_model");
+    }
+
+    [TestMethod]
+    public void ForcedMaxDifficultyIsReservedForV11()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["difficulty_model"] = "forced_max";
+
+        AssertRejected(root, "difficulty_model");
     }
 
     private static void AssertRejected(JObject root, string expectedField)

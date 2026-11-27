@@ -69,20 +69,6 @@ class GenerationSmokeTest(unittest.TestCase):
                         break
                 self.assertTrue(goal, "goal unreachable under minimal")
 
-    def test_native_heat_seed_is_reachable(self) -> None:
-        multiworld = setup_multiworld(
-            BbEeWorld,
-            seed=2,
-            options=options_for(difficulty_model="native_heat"),
-        )
-        distribute_items_restrictive(multiworld)
-        call_all(multiworld, "post_fill")
-        call_all(multiworld, "finalize_multiworld")
-        state = multiworld.get_all_state(False)
-        for location in multiworld.get_locations(1):
-            if location.address is not None:
-                self.assertTrue(location.can_reach(state), f"{location.name} unreachable")
-
 
 if __name__ == "__main__":
     unittest.main()
