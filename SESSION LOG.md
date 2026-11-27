@@ -11,6 +11,97 @@ Rules:
 
 ---
 
+## 2026-11-27 — Issue #77: the mind cap is ledger state, the save level stays raw
+
+### Why the cap is `min(raw, 5 × copies, 50)` and never a save write
+
+The game’s `ConsciousLevelConf` has 91 rows and the saved `consciousInfo.level` can be
+above 50. V1 defines 50 raw-level checks and ten 5-level Progressive Mind Upgrade copies.
+Writing the raw level down would change the game’s progression and the tutorial/record
+interactions; the effective-cap gate leaves the save untouched and only clamps what the
+run attrs, slots and effects see. The checks follow the raw level (capped at 50); copies
+change what the game applies, not whether a raw-level location fires. The cap count is the
+#74 ledger counter, so a replay, a reconnect or a dead handler cannot change it twice.
+
+### Why the game mutation is JS and the sending is C#
+
+`ModelPlayer.GetConsciousLevelAttr`, `ModifyCrystalSlot`,
+`GetConsciousCrystalEffects` and `GetConsciousCrystalScore` are game methods, so the
+effective cap and the usability gate must be JS. The item handler cannot know the live
+`ConsciousCrystalConf`/slot tables but can validate the frozen id set; it returns
+`Ok(refresh:true)` and lets #74 advance the ledger. C# owns the 1 Hz scheduler because it
+must send numeric location ids through `ApClient`, which is the only transport facade.
+This split also keeps the 50/42 location keys in `ApMindCatalog` for #73’s drift report.
+
+### Why crystal unlock and usability are separate
+
+The game may grant/purchase a crystal through fragments, a crystal task or the quest reward
+path before the AP item exists. The location is the **first acquisition** edge, so it must
+fire even while the AP item is missing. The purchase stays visibly unlocked; equipping is
+the separate item gate: `ModifyCrystalSlot` rejects the missing-item id, the detail text says
+`AP item required to equip`, effects/score skip it, and slots that become unusable are
+cleared at login/apply. This is why a game-owned crystal is visible but inert, and why the
+AP item alone does not fabricate a game unlock.
+
+### Why story crystal tasks are precompleted
+
+The crystal unlock gate has two parts: the game task and the currency. The user accepted
+the action+currency model, but story/narrative tasks (for example `GetFromNpc`, the
+“Night and Dawn” quest family, plot/ending collection and mode unlocks) are not content
+the player should have to replay in an AP run. Those task rows are set to `Finished` in
+`consciousInfo.crystalTask` and mirrored into `DB.Player.ConsciousTask` (the crystal screen
+reads the DB). Combat/economy tasks (`KillP0ModeP1Boss`, `MaxCombo`, shop/flask tasks,
+etc.) are deliberately left alone, so the player still has to earn those crystals.
+
+### Debug currency
+
+Testing the crystal gate needs the in-game unlock. The existing probe pattern was reused:
+`Diagnostics/MindCurrencyProbe` (default off) on F2 grants
+`Diagnostics/MindCurrencyAmount` of the live mind-level cost, every pool crystal's unlock
+cost, and every owned crystal's next upgrade cost through the vanilla `AddResource(Gm, …)`
+path. `ConsciousCrystalFrag` is a possible crystal **upgrade** cost, not a universal
+unlock or level currency. The probe is diagnostics-only and never enabled in normal play.
+
+### Runtime follow-up (2026-11-27)
+
+Three observations from the first in-game pass were not policy changes but integration
+details:
+
+* `Gen/Xlsx` exports the table namespace as a named `Xlsx` export. Reading the module
+  root made every conscious table `undefined` (`conf:0/pool:0/level:0`) even with the UI
+  open; resolving `Xlsx`/`default.Xlsx` restores the pool, costs, story prefill and the
+  currency probe.
+* With **0** Progressive Mind Upgrade copies the effective level is deliberately 0 for
+  game effects, but raw level-ups still fire the level checks. The watcher logs raw and
+  effective together; this is the intended split, not a missed location sender.
+* The crystal list and the slot map keep separate equipped state. Clearing only
+  `slotCrystalMap` left stale `DB.ConsciousCrystal.equiped` flags, so a missing-item
+  crystal could still look equipped. `sanitizeSlots` clears both. A purchased crystal stays
+  visibly unlocked; the AP item only gates equipping. `GetDesc`/`GetDescWithNextLevel`
+  show `AP item required to equip`, the equip click is refused client-side, and the
+  authoritative `ModifyCrystalSlot` returns the same message. The slot list is also
+  re-locked from the effective cap; a raw-unlocked but cap-locked slot is refused before
+  the original `OnEquipClick` mutates the local map, removing the HTTP error noise from a
+  0-copy/high-raw save.
+* The AP-side crystal names use the game's `ConsciousCrystal_<id>` localization. The
+  table is hash-keyed and the hash is native, so the 42 names were captured with a runtime
+  dump and committed to the CSV catalogs (`Bloodthirst`, `Violent Impact`, … `Flow State`).
+  The item display name is the real name; locations use `Mind Crystal — <name>`. Stable
+  AP keys/ids do not change. A clean test room was generated afterwards with room seed
+  `47824030515460159428`; its spoiler lists the real names and the server resolves
+  `/send … "Bloodthirst"`.
+
+### Status
+
+`dotnet test` **196 passed** (9 mind policy/catalog cases); world tests **148 passed**; a
+Node mock harness validates the 3/5/10 effective levels and raw milestones, AP-locked/slot-above-cap
+rejections, effects/score skipping, story task precompletion (model + DB mirror), the F2
+live-cost grant and the vanilla inert path. Debug/Release are 0 warnings / 0 errors and
+`node --check js/bbee_mind.js` passes. The in-game checklist is in
+[`docs/reference/77-mind.md`](docs/reference/77-mind.md).
+
+---
+
 ## 2026-11-27 — Issue #87: V1 unlocks modes; heat locking moved to V1.1
 
 ### Why the scope was reduced after the first implementation
@@ -2578,9 +2669,10 @@ The owner chose no pre-collected character. A fresh save owns zero actors, the h
 A read-only UnityPy dump of the installed build (same method as the earlier xlsx dumps; no assets
 committed) produced the authoritative counts:
 
-1. **`ConsciousLevelConf` has 91 rows, not 30.** The V1 cap moved to **50** (10 copies × 5), which
-   is still within the table. The POC’s raw level 32 is normal; `min(raw, 5 × copies, 50)` stays,
-   but the old “assert 30 rows / cap 30” rule is gone. The six crystal slots still unlock only at
+1. **`ConsciousLevelConf` has 91 rows, not 30.** The V1 location cap moved to **50** (10 bands),
+   which is still within the table. The POC’s raw level 32 is normal; the effective value
+   `min(raw, 5 × copies, 50)` stays for attrs/slots/effects, while the 50 checks follow raw. The
+   old “assert 30 rows / cap 30” rule is gone. The six crystal slots still unlock only at
    5/10/15/20/25/30; levels 31–50 give attrs/effects but no new slot.
 2. **`BlessConf` live is 336 rows / 39 invalid / 297 valid.** The offline dump was 335/37/298.
    This closes the open “why 297 vs 298” question: the live `invalid` filter is authoritative and
@@ -2679,9 +2771,9 @@ was confirmed at 73 → `15/30/45/60`.
 
 The save's `consciousInfo.level` was **32**, while `ConsciousLevelConf` has 30 rows. The effective
 value must be `min(raw, 5 × copies, 30)`; without the clamp, adoption would emit
-`bbee_mind_level_31/32`, which are not in the location table. With the `bbee_ap` ledger absent
-(copies = 0), the POC adopted **no** mind checks — the "no progressive items → no mind effect"
-rule holds on a real save, and a high raw level does not leak checks.
+`bbee_mind_level_31/32`, which are not in the location table. The 2026-11-27 correction: the
+checks follow raw (capped at 50), so a raw-32/0-copy save adopts `1..32` while the game applies
+no attrs/effects. The earlier POC observation ("no checks") was the old effective-based sender.
 
 ### Discovery: boss record maps are keyed by the stage-key string
 
@@ -2810,13 +2902,14 @@ copies** (5 effective levels per copy; 6 × 5 = 30).
 
 The item is deliberately a **cap**, not a grant. The player may still level the mind to 30 with
 the game's own resources, but the mod applies only
-`min(consciousInfo.level, 5 × copies)`: 0 copies means no attrs, no effects and no level checks;
-the first copy makes levels 1–5 effective, the second 6–10, and so on. This matches the
-requirement “mind upgrades have no effect unless a progressive item is retrieved” without
-rewriting the save or blocking the level-up UI. The level locations fire on the **effective**
-level, and adoption sends the effective prefix once (a save at level 20 with 2 copies sends
-1–10, not 1–20). The open alternative is a hard cap on the level-up API; the effective-cap gate
-is less invasive and is the recommendation in #23.
+`min(consciousInfo.level, 5 × copies)`: 0 copies means no attrs/effects, but raw-level checks
+still fire; the first copy makes levels 1–5 effective, the second 6–10, and so on. This matches
+the requirement “mind upgrades have no effect unless a progressive item is retrieved” without
+rewriting the save or blocking the level-up UI. **Corrected 2026-11-27:** the level locations
+fire on the **raw** level (capped at 50), and adoption sends the raw prefix once (a save at level
+20 with 2 copies sends 1–20, while the game applies only 1–10). The open alternative is a hard
+cap on the level-up API; the effective-cap gate is less invasive and is the recommendation in
+#23.
 
 ### Discovery: the crystal system is a pool, a collection and a slot map
 
@@ -2856,9 +2949,10 @@ Locations are AP-server state (`AllLocationsChecked` + session set), not a new i
 The game save (`consciousInfo.level`, `consciousCrystalPack.dict`) is only the adoption source;
 the AP item set is the source for what is effective/usable. Receiving an item never re-grants an
 effect the save already has, and a save with a high mind level does not bypass the item cap.
-Adoption sends the effective level prefix and owned-crystal locations once; a later progressive
-item sends only the newly effective levels. Quest-reward crystals granted by
-`CheckCrystalStatus` on login are treated as unlocked-but-AP-locked until their item arrives.
+Adoption sends the raw level prefix and owned-crystal locations once; a later progressive
+item changes the effective attrs/slots but does not resend level checks. Quest-reward
+crystals granted by `CheckCrystalStatus` on login stay visibly unlocked but cannot be
+equipped until their item arrives (`AP item required to equip`).
 
 ### Not verified
 

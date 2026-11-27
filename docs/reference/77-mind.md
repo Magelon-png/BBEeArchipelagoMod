@@ -1,0 +1,179 @@
+# Mind levels and mind crystals (issue #77)
+
+> Issue: [#77](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/77).
+> Discovery: [`../discovery/23-archipelago-items.md`](../discovery/23-archipelago-items.md)
+> §5, §11; [`../discovery/24-archipelago-locations.md`](../discovery/24-archipelago-locations.md)
+> §14. Dependencies: #74 (ledger/handlers), #70 (JS runtime), #72 (check sending),
+> #73 (`slot_data` maps), #75 (character firewall), #87 (mode availability).
+
+The game calls the system **Conscious** (the UI says mind). It is save-level, not
+per-character. V1 makes the mind progression AP-owned: a Progressive Mind Upgrade counter
+raises the effective level cap. The **raw** level fires the 50 mind-level locations;
+the **effective** level is what the game applies (attrs, slots, effects). Each of the
+42 PC mind crystals is a desired-state item that gates usability. A crystal the game
+unlocks is still only a game unlock; it does nothing until the AP item arrives.
+
+## Files
+
+| File | Responsibility |
+|---|---|
+| `Mind/ApMindPolicy.cs` | Pure effective-level policy `min(raw, 5 × copies, 50)` plus raw-level milestones 1..50, level keys, crystal keys. Unit-tested. |
+| `Mind/ApMindCatalog.cs` | The frozen 42 PC crystal ids and the 92 handled location keys. |
+| `Mind/ApMindItemHandlers.cs` | `MindUpgrade` and `MindCrystal` handlers. They only validate and let #74 advance the ledger; the game mutation is JS. |
+| `Mind/ApMindBridge.cs` | C# wrapper for `mind.arm`, `mind.apply`, `mind.state` and the diagnostics currency grant. |
+| `Mind/ApMindWatcher.cs` | 1 Hz scheduler/location sender: pushes copies/crystals, reads raw level and owned crystals, sends the 50 level and 42 crystal checks. |
+| `Mind/ApMindCurrencyProbe.cs` | Diagnostics-only F2 currency grant for the runtime test. |
+| `js/bbee_mind.js` | The game override: effective attributes, crystal slot/effects/score and equip gates, `AP item required to equip` detail text, login sanitize, and diagnostics. |
+
+## Effective level
+
+```
+effectiveMindLevel = min(consciousInfo.level, 5 × mindUpgradeCopies, 50)
+```
+
+* `mindUpgradeCopies` is the #74 ledger counter (0..10), never the raw item count or a
+  UI event counter. The 11th copy is a ledger no-op and still advances the cursor.
+* The raw `consciousInfo.level` is never rewritten. The game may reach 52 or 91; the
+  **raw** value is what fires the 50 level locations (capped at 50), while the
+  **effective** value is what the game applies.
+* With **0 copies**, leveling the raw mind level still fires the raw-level locations,
+  but the game applies nothing: `effective = 0`, so attrs, slots and crystal effects stay
+  off until the first `Progressive Mind Upgrade` arrives. The watcher logs
+  `mind raw level is N: raw-level locations still fire, but effective=0 ...` once a
+  minute to make this visible.
+* `ModelPlayer.GetConsciousLevelAttr()` returns the attrs for the effective level (an
+  empty list at 0).
+* `ConsciousCrystalSlotConf.unlockLevel` checks use the effective level. A slot above the
+  cap stays locked even if the raw level is high. The slot list is re-locked from the
+  effective level after the vanilla `SetSelect`, and an equip click into a raw-unlocked but
+  cap-locked slot is refused client-side with
+  `Crystal slot <n> needs effective mind level <unlock> (AP cap <effective>)`, so it never posts the
+  request that would log an HTTP error or mutate the local slot map.
+
+The 50 mind-level locations are `bbee_mind_level_1..50`. They are sent in order when the
+**raw** level reaches `n`; the 1 Hz watcher is the catch-up path after a level-up. Adoption
+sends the raw prefix `1..raw` once per save load; the AP client/server checked set absorbs
+a reconnect, and values above 50 are never sent. The watcher logs the raw and effective
+values together so a 0-copy save is not mistaken for a broken sender.
+
+## Mind crystals
+
+* 42 items `bbee_item_mind_crystal_<crystalId>` are a desired-state set in the ledger.
+* 42 locations `bbee_mind_crystal_<crystalId>` fire on **first acquisition** of the game
+  crystal (`HasConsciousCrystal` false → true). A level-up 1→3 is not a new location.
+* The game may unlock/purchase a crystal (fragments, task, quest reward); the purchase
+  remains **visibly unlocked** in the crystal list. The AP item only gates **equipping**:
+  * `ModifyCrystalSlot` rejects a crystal whose item is missing (toast
+    `AP item required to equip`) and a slot above the effective cap;
+  * `Crystal.GetDesc`/`GetDescWithNextLevel` replace the detail text with
+    `AP item required to equip` while the game owns the crystal but the AP item is
+    missing, and restore the native description when the item arrives;
+  * the equip click is refused client-side before the server call for the same reason;
+  * `GetConsciousCrystalEffects` and `GetConsciousCrystalScore` skip unusable equipped
+    crystals;
+  * slots that become unusable are cleared at login and whenever the AP set changes
+    (`sanitizeSlots`), including the stale `DB.ConsciousCrystal.equiped` flag, so a
+    missing-item crystal cannot look equipped.
+* **Story task precompletion:** a crystal can be bought only after its in-game task and
+  currency. Quest/narrative/progression tasks (`GetFromNpc`, `UnlockP0Mode`,
+  `CollectMplot`, `ComposePnPlot`, `GetMplotFragment`, `TriggerP0PlotP1Result`,
+  `CollectP0Ending`, `CollectStdPlot`, `CollectArcPlot`, `ReadConsoleEnding`,
+  `FinishNewbieTutorial`) are set to `Finished` on arm/login and mirrored into
+  `DB.Player.ConsciousTask`, so the player only needs the currency for those crystals.
+  Combat/economy tasks (`KillP0ModeP1Boss`, `MaxCombo`, shop/flask tasks, etc.) remain
+  the player's in-game actions.
+* The PC pool is `Misc.consciousMisc.poolId` (42 crystals). A save crystal outside the
+  pool is logged and ignored; it gets no location and cannot be equipped. A pool/conf
+  mismatch is logged in F1; the 11 conf-only ids are expected and are not items or
+  locations.
+* `MindCrystal <id>` items outside the frozen 42-id pool are rejected by the item handler
+  instead of being half-applied.
+* **Display names:** the AP item and location names use the game's localized
+  `ConsciousCrystal_<id>` name (the same string the toast uses). The committed
+  `docs/data/23-mind_crystals.csv`, `23-item_catalog.csv` and `24-location_catalog.csv`
+  now contain the 42 captured names (for example `Bloodthirst`, `Respite`,
+  `Flow State`); the stable keys remain `bbee_item_mind_crystal_<id>` /
+  `bbee_mind_crystal_<id>`. The one-time runtime dump (`crystal name id=… text=…`) stays
+  in the module for future game updates. The captured set has no duplicate item names; if
+  a future update introduces one, the id is appended to keep AP names unique.
+
+## Debug currency key
+
+Crystal unlocking and upgrading spend the live `ConsciousCrystalConf` costs; mind levels
+spend the current `ConsciousLevelConf` cost. The crystal **upgrade** currency
+(`ConsciousCrystalFrag` in the current live table) is used only for crystal levels:
+level 2 costs **2** units and level 3 costs **3** units. It is not an unlock or
+mind-level currency. For a test save, enable:
+
+```ini
+[Diagnostics]
+MindCurrencyProbe = true
+MindCurrencyProbeKey = F2
+MindCurrencyAmount = 10000
+```
+
+Press **F2** in a loaded AP save (the login/guide-status seam is not required; the save
+must be loaded and the mind module armed). If the
+Conscious tables were not yet loaded when the save was read, the watcher logs
+`waiting for conscious tables` and re-applies once they are visible. It reads the live
+costs and grants `MindCurrencyAmount` of:
+
+* every resource in the current `ConsciousLevelConf` level-up cost;
+* every pool crystal’s level-1 unlock cost;
+* every owned crystal’s next-level upgrade cost.
+
+It filters `Item 4001/4091/4092`, refreshes the change pack, and logs
+`currency probe granted amount=… resources=… levelCosts=… unlockCosts=… upgradeCosts=…`.
+`ConsciousCrystalFrag` is granted only when it appears in one of those live costs (it is a
+crystal **upgrade** currency, not a universal unlock or mind-level currency). This is
+diagnostics-only and disabled by default.
+
+## Diagnostics
+
+F1/startup print `mind=…`:
+
+* `armed`, `patched`, `patchParts`, `login`;
+* `raw`, `copies`, `effective`;
+* `apCrystals`, `owned`, `equippedUsable`;
+* `pool`, `conf`, `confOnly`, `outside`, `mismatch`;
+* `lockBlocks`, `sanitized`, `storyTasks` (precompleted task count), `sent=levels:…/crystals:…`,
+  `errors`, `lastAction`, `lastError`.
+
+`ApMindWatcher.HandledLocationKeys` advertises all 92 keys to the #73 drift report.
+
+## Acceptance checklist
+
+- Fresh save, 0 copies: effective 0, no mind attrs/effects; raw-level checks still fire
+  (raw 3 → checks 1–3).
+- 1 copy + raw 3: effective 3, checks 1–3, attrs level 3.
+- Raw 10 + 1 copy: effective 5, checks **1–10**, slots above 5 locked, attrs capped at 5.
+- 2 copies: effective 10, checks 1–10 (catch-up exactly once).
+- Raw 50 + 10 copies: all 50 checks; reload adoption sends `1..50` once.
+- Raw 52 + 0 copies: checks `1..50`, effective 0; + 10 copies: checks stay `1..50`,
+  never `51/52`.
+- A crystal purchased without its AP item stays visibly unlocked but is not equippable,
+  shows `AP item required to equip`, and has no effect; after the item it is usable. The
+  unlock location fires once.
+- A raw level 53 / 0-copy save shows the slots locked at effective 0. Equipping a crystal
+  shows `Crystal slot 1 needs effective mind level 5 (AP cap 0)` without an HTTP error or a
+  local slot mutation; after one `Progressive Mind Upgrade` (effective 5), slot 1 unlocks
+  and the owned crystal equips normally.
+- A story-task crystal (for example `GetFromNpc`/“Night and Dawn”) is unlockable with
+  currency only; the task is `Finished` in the model and the DB mirror. A combat/economy
+  task still requires its in-game action.
+- A pool mismatch is logged; an outside-pool save crystal is ignored.
+- No duplicate checks on reload/reconnect.
+
+## Verification
+
+- `dotnet build` Debug/Release: 0 warnings / 0 errors.
+- `dotnet test`: **196 passed, 0 failed** (9 mind policy/catalog cases plus the
+  existing suite).
+- `node --check js/bbee_mind.js`: OK.
+- A Node mock harness validated effective 3/5/10, raw milestones, missing-item
+  description/equip rejection, slot-above-cap rejection, effects/score skipping, the
+  currency grant, and the vanilla inert path.
+- The regenerated test room's spoiler lists `Mind Crystal — Bloodthirst`, `… — Respite`,
+  `… — Flow State`, etc.; the AP server data package accepts the real item names
+  (`/send BBEETest "Bloodthirst"` resolves to the crystal item).
+- In-game runtime pass: pending; use the checklist above plus the F2 currency key.
