@@ -84,6 +84,10 @@ public static class ApItemApplier
     public static IReadOnlyList<int> MindCrystals
         => _ledger == null ? Array.Empty<int>() : _ledger.MindCrystals;
 
+    /// <summary>AP-granted potential lines (the Breed offer pool; #76).</summary>
+    public static IReadOnlyList<ApLedgerPotentialLine> PotentialLines
+        => _ledger == null ? Array.Empty<ApLedgerPotentialLine>() : _ledger.PotentialLines;
+
     /// <summary>Unity main-thread pump; called once per frame by <see cref="ApRuntimeHost"/>.</summary>
     public static void Tick()
     {

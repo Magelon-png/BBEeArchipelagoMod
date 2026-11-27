@@ -548,6 +548,12 @@ invisible.
 | ICEY `6531` / Prisoner `6831` `init` rows | Exclude from items and keep unconditional (character identity), or include the lines and strip the rows in `Generate` when locked. |
 | Order `99` while no normal line is unlocked | With the damage line locked, the pool is empty, `refreshPotentialReward` returns `false`, and the room/device generation falls back to another reward type. This is correct but must be tested on a fresh AP save. |
 
+> **Amendment (2026-11-27, #76).** V1 gates the order-99 damage row by the same line
+> predicate and the world ships no order-99 items, so the filler is disabled in AP runs.
+> The `init` rows are kept unconditional as character identity rather than gated in
+> `FesActorUtils.Generate`. Cross-line `preLabels` are expanded transitively by the mod.
+> See [`../reference/76-potential-gating.md`](../reference/76-potential-gating.md).
+
 ### 6.5 Empty pool and fallback behavior
 
 `refreshPotentialReward` returns `false` when the sampler returns no rows. The callers:
