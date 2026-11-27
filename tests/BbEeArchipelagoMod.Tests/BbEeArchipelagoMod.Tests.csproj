@@ -35,6 +35,9 @@
         <Compile Include="../../Potential/ApPotentialCatalog.cs" Link="Source/ApPotentialCatalog.cs"/>
         <Compile Include="../../Potential/ApPotentialPolicy.cs" Link="Source/ApPotentialPolicy.cs"/>
         <Compile Include="../../Potential/ApPotentialItemHandler.cs" Link="Source/ApPotentialItemHandler.cs"/>
+        <Compile Include="../../Zones/ApZoneCatalog.cs" Link="Source/ApZoneCatalog.cs"/>
+        <Compile Include="../../Zones/ApZonePolicy.cs" Link="Source/ApZonePolicy.cs"/>
+        <Compile Include="../../Zones/ApZoneAccessItemHandler.cs" Link="Source/ApZoneAccessItemHandler.cs"/>
         <Compile Include="../../Items/ApItemApplyEngine.cs" Link="Source/ApItemApplyEngine.cs"/>
         <Compile Include="../../Items/ApLedgerReadResult.cs" Link="Source/ApLedgerReadResult.cs"/>
         <Compile Include="../../Items/ApLedgerStartPolicy.cs" Link="Source/ApLedgerStartPolicy.cs"/>

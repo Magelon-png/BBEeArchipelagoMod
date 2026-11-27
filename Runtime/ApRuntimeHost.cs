@@ -5,12 +5,14 @@ using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Difficulty;
+using BbEeArchipelagoMod.Diagnostics;
 using BbEeArchipelagoMod.Dlc;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.UI;
+using BbEeArchipelagoMod.Zones;
 using UnityEngine;
 
 namespace BbEeArchipelagoMod.Runtime;
@@ -142,8 +144,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApItemHandlers.Register(new ApMindUpgradeItemHandler());
         ApItemHandlers.Register(new ApMindCrystalItemHandler());
         ApItemHandlers.Register(new ApPotentialLineItemHandler());
+        ApItemHandlers.Register(new ApZoneAccessItemHandler());
         ApWatchers.Register(new ApMindWatcher());
         ApWatchers.Register(new ApPotentialWatcher());
+        ApWatchers.Register(new ApZonesWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();
@@ -166,6 +170,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterRepairProbe.Register(config);
             ApCharacterTokenProbe.Register(config);
             ApMindCurrencyProbe.Register(config);
+            ApZoneRepairProbe.Register(config);
+            BreedGodMode.Register(config);
         }
         catch (Exception exception)
         {
@@ -192,6 +198,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterRepairProbe.Unregister();
             ApCharacterTokenProbe.Unregister();
             ApMindCurrencyProbe.Unregister();
+            ApZoneRepairProbe.Unregister();
+            BreedGodMode.Unregister();
             ApItemApplier.Reset();
             ApCharacterService.Reset();
             ApBootstrapService.Reset();
@@ -284,6 +292,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterRepairProbe.Unregister();
             ApCharacterTokenProbe.Unregister();
             ApMindCurrencyProbe.Unregister();
+            ApZoneRepairProbe.Unregister();
+            BreedGodMode.Unregister();
             ApClobberProbe.Unregister();
             ApClient.Shutdown();
             ApJsBridge.Shutdown();
@@ -428,6 +438,11 @@ public sealed class ApRuntimeHost : MonoBehaviour
                 ApLog.Js($"event {apEvent}");
                 break;
         }
+
+        // Zone completions go to the sender before the UI consumes the same event, so a
+        // finished-zone check is queued even when the access gate is about to force the
+        // run's loss (#81/#78).
+        ApZonesWatcher.HandleEvent(apEvent);
 
         // The UI is a consumer, not a second bus. Forwarding here keeps the
         // single-drain ordering guarantee from #70.
