@@ -105,7 +105,9 @@ Crystal unlocking and upgrading spend the live `ConsciousCrystalConf` costs; min
 spend the current `ConsciousLevelConf` cost. The crystal **upgrade** currency
 (`ConsciousCrystalFrag` in the current live table) is used only for crystal levels:
 level 2 costs **2** units and level 3 costs **3** units. It is not an unlock or
-mind-level currency. For a test save, enable:
+mind-level currency. [#80](80-buffered-filler.md) plans to add AP (`Currency_1`) and
+Fragmented Mind fillers so the same economies can be topped up by the item pool. For a
+test save, enable:
 
 ```ini
 [Diagnostics]
