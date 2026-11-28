@@ -1,4 +1,5 @@
 using BbEeArchipelagoMod.Bootstrap;
+using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
@@ -52,6 +53,7 @@ public static class ApDiagnostics
             $"mind={ApMindWatcher.Describe()} " +
             $"potential={ApPotentialWatcher.Describe()} " +
             $"zones={ApZonesWatcher.Describe()} " +
+            $"bosses={ApBossesWatcher.Describe()} " +
             $"traps={ApTrapsWatcher.Describe()} " +
             $"fillers={ApFillerWatcher.Describe()} " +
             $"godmode={BreedGodMode.Describe()} " +

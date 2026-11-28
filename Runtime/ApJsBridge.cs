@@ -30,6 +30,7 @@ public static class ApJsBridge
     public const string MindRuntimeFile = "bbee_mind.js";
     public const string PotentialRuntimeFile = "bbee_potential.js";
     public const string ZonesRuntimeFile = "bbee_zones.js";
+    public const string BossesRuntimeFile = "bbee_bosses.js";
     public const string TrapsRuntimeFile = "bbee_traps.js";
     public const string FillerRuntimeFile = "bbee_filler.js";
     private const int DefaultTimeoutMs = 250;
@@ -50,6 +51,7 @@ public static class ApJsBridge
     private static string? _mindScript;
     private static string? _potentialScript;
     private static string? _zonesScript;
+    private static string? _bossesScript;
     private static string? _trapsScript;
     private static string? _fillerScript;
     private static long _initializedAt;
@@ -79,6 +81,7 @@ public static class ApJsBridge
         _mindScript = null;
         _potentialScript = null;
         _zonesScript = null;
+        _bossesScript = null;
         _trapsScript = null;
         _fillerScript = null;
         InstalledEnvs.Clear();
@@ -238,6 +241,26 @@ public static class ApJsBridge
                 "js",
                 "The zones script is missing; zone checks and zone access are not AP-controlled.",
                 key: "js-zones-missing");
+        }
+
+        try
+        {
+            _bossesScript = loader.Require(BossesRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"bosses script ready ({BossesRuntimeFile}, {_bossesScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{BossesRuntimeFile} is missing or unreadable; boss checks are disabled: " +
+                $"{exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The bosses script is missing; boss locations are not AP-controlled.",
+                key: "js-bosses-missing");
         }
 
         try
@@ -474,6 +497,7 @@ public static class ApJsBridge
         _mindScript = null;
         _potentialScript = null;
         _zonesScript = null;
+        _bossesScript = null;
         _trapsScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
@@ -884,6 +908,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] zones module install failed: ' + ")
                 .Append("String((__bbeeZonesError && (__bbeeZonesError.stack || ")
                 .Append("__bbeeZonesError.message)) || __bbeeZonesError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_bossesScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_bossesScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeBossesError) {\n")
+                .Append("try { console.error('[AP-JS] bosses module install failed: ' + ")
+                .Append("String((__bbeeBossesError && (__bbeeBossesError.stack || ")
+                .Append("__bbeeBossesError.message)) || __bbeeBossesError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 
