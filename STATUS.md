@@ -1,10 +1,76 @@
 # STATUS
 
-_Last updated: 2026-11-27 — issues #81 (zone location watcher) and #78 (zone access gate) IMPLEMENTED; unit-tested and built; in-game pass validated for the locked zone-1 transition and the Zone 2 Access entry. Zone 3–6 and the restore probe are deferred by the owner. `js/bbee_zones.js` observes the three completion seams + `FinishPhase` + the 1 Hz poll and emits one `Zone` check per `(actorId, phaseIndex)`; the same module gates `FinishPhase`/`RequestEnterNextPhase`/`breedStageInit` from the ledger-owned shared zone set and forces `Quit(LoseQuit)` after the finished-zone check instead of entering a locked zone. `Zones/` adds the 102-key catalog, the pure decision table, the `ZoneAccess` handler, the bridge/watcher and a diagnostics-only repair probe; the documented God mode was re-added as a diagnostics-only F8 probe for this pass. 15 new tests (**220 passed**). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_zones.js` and a Node harness pass. Previous: #76 potential line gating (in-game pass validated); #77 mind levels/crystals (in-game pass pending); #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #82/#79/#80 remaining families; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-28 — issue #79 (traps) IMPLEMENTED; unit-tested and built; in-game pass validated (lobby buffering, multiple traps in one room, duplicate reroll/exhaustion, short/zone expiry, run persistence, reconnect restore, zone-clear/shop removal). The full-run-win check is delegated to #83. `js/bbee_traps.js` wraps the room-finish (`ModelBreedDungeon.UpdateBuffInfo`), stage-init (`BattleBreed.breedStageInit`) and run-end seams; it injects the 15-entry pool-1 debuff pool from a validated `traps.json`, injects every queued debuff at a room finish in stream order (no active-count or severity cap), rerolls a duplicate effect to a fresh debuff, keeps the receipt queued when all usable debuffs are active, owns short/zone/run expiry from the ledger room counter, reconciles game-removed rows, mirrors the model list into the run copy, and never duplicates a `buffId`. `Traps/` adds the pure catalog/parser, the pure decision table, the delta parser, the tier handler, the bridge/watcher and the pure tests; F6 `RoomFinishProbe` is a diagnostics-only recovery. 15 new tests (**236 passed**). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_traps.js` passes (node:22 Docker). Previous: #81/#78 zone checks/gate (in-game pass validated); #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #82/#80 remaining families; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issues [#81](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/81) — zone location watcher — and [#78](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/78) — zone access gate: IMPLEMENTED; unit-tested and built; in-game pass validated for the locked zone-1 transition and the Zone 2 Access entry (2026-11-27).**
+**Issue [#79](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/79) — traps: IMPLEMENTED; unit-tested and built; in-game pass validated (2026-11-28). The full-run-win check is delegated to [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83).**
+
+- `js/bbee_traps.js` (new, `@version 1`), installed by `ApJsBridge` after
+  `bbee_zones.js`. It registers the `traps` module and installs four idempotent
+  wrappers, all inert while `armed=false`:
+  - `ModelBreedDungeon.prototype.UpdateBuffInfo` post-original (room-finish path, before
+    `BuildFinishRes`): count the room once per `(phaseIndex, stageIndex)`, expire short
+    and zone traps, then inject every queued pool-1 debuff in stream order (no
+    count/severity cap; duplicates reroll or stay queued);
+  - `BattleBreed.prototype.breedStageInit` prefix + postfix: expire a zone trap before
+    the native `applySanBuffs()` (no next-zone leak) and emit the applied/expired
+    `TrapApplied` events at room start;
+  - `ModelBreedDungeon.prototype.clear` and static `BattleBreedRun.Quit`: clear active
+    traps and the room counter, keep pending receipts for the next run.
+- `Data/traps.json` is now the tier-aware catalog: 15 pool-1 debuffs with `severity`,
+  `tiers`, `message` (`{duration}`) and one `san_debuff` `buffId`. `Traps/ApTrapCatalog.cs`
+  parses the embedded/override file and skips invalid entries; `ApTrapCatalogRuntime`
+  loads it once. The JS validates each entry against live
+  `Xlsx.BreedDungeonSanBuffLevelConf` (`buffId, level=1`) and
+  `TriggerName_`/`TriggerDesc_`, using `conf.All` so a miss never triggers the table's
+  error log.
+- Ledger (#74): `pendingTraps`/`activeTraps` gain `buffId`, `expiresAt`, `severity`,
+  `display`; `RoomCounter` + `TrapRoomKey` make room-finish counting idempotent.
+  `Items/ApItemApplier.ApplyTrapState` removes only consumed pending indexes, replaces
+  the AP-owned active list and marks the ledger dirty for the normal `ManualSave`
+  boundary. `Traps/ApTrapItemHandler.cs` validates the tier; `ApTrapStateUpdate.cs` is
+  the pure delta parser.
+- Rule table (`Traps/ApTrapPolicy.cs`, pure): short = 5 room finishes, zone = until the
+  phase changes, run = until `runEnd`; no active-count or severity cap, so all queued
+  receipts may apply in the same room in stream order; zone/run cannot pick S3;
+  a duplicate `buffId` is rerolled to a fresh debuff (or the receipt stays queued when
+  all usable debuffs are active); model debuffs not AP-owned are never adopted or
+  removed.
+- `Traps/ApTrapsBridge.cs` + `ApTrapsWatcher.cs`: 1 Hz plan push (`traps.arm`) with the
+  catalog, pending/active state and room counter; `Traps/ApTrapPolicyBridge` exposes
+  optional synchronous `TrapPolicy`/`TrapCommit` bridge entries. The JS keeps a local
+  mirror and falls back to a `TrapState` event (drained on the main thread before the UI)
+  when the injected bridge is unreachable, matching the #75 environment finding.
+- UI: trap receipts publish `TrapQueued`; the JS emits `TrapApplied` with the catalog
+  message and expired flag, so the native toast/log/F1 trap list work without new UI
+  strings.
+- Tests: `dotnet test` **236 passed** (15 new catalog/policy/delta cases: 15-entry
+  catalog, invalid-entry skipping, short 5-room expiry, zone no-leak expiry, run
+  persistence/clear, zone/run S3 exclusion, multiple same-room application without a
+  count/severity cap, duplicate reroll and all-active safeguard, foreign buff safety,
+  finished/non-Breed gates, empty-plan signature). Debug/Release 0
+  warnings / 0 errors; `node --check js/bbee_traps.js` passes (node:22 Docker).
+- Diagnostics: `Diagnostics/RoomFinishProbe` (F6, default off), exposed through
+  `zones.finishRoom`; it calls the vanilla `BattleBreedRun.FinishStage()` to recover a
+  room that did not complete. The pass also fixed a transient
+  `bootstrap.diagnostics` `QuestData.FinishedList` null error and a post-win
+  `RedPointData.UpdateConscious` missing-task error; the latter is delegated to #83.
+- In-game pass (2026-11-28): lobby buffering; multiple traps in one room; no
+  count/severity cap (`active=4`, later `active=13`); duplicate reroll and all-active
+  safeguard (20 receipts consumed, pending drained as traps expired); short expiry after
+  5 rooms; zone expiry at the phase change; run persistence across phases and run-end
+  clear; reconnect restore (`traps=0/1 roomCounter=16`, replay skipped); zone-clear and
+  shop removal reconciliation; no duplicate model `buffId`; no Xlsx/localization errors.
+  F1 reports `valid:13/invalid:1/disabled:1` (`chance_high_hp` skipped,
+  `intermittent_butterflies` disabled for the room-completion soft-lock).
+- Docs: [`docs/reference/79-traps.md`](docs/reference/79-traps.md), `js/README.md`,
+  [`docs/reference/69-plugin-foundation.md`](docs/reference/69-plugin-foundation.md).
+- Next: in-game #77 pass; #86 restart duplicate check; #82/#80 remaining families;
+  #83–#85 clear/victory/DeathLink (full-run win check delegated to #83); #90 ledger
+  adoption; #108 V1.1 heat lock.
+
+## Previously — issues [#81](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/81) and [#78](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/78) — zone location watcher and zone access gate: IMPLEMENTED; in-game pass validated for the locked zone-1 transition and the Zone 2 Access entry (2026-11-27).
 
 - `js/bbee_zones.js` (new, `@version 1`), installed by `ApJsBridge` after
   `bbee_potential.js`. It registers the `zones` module and installs five idempotent

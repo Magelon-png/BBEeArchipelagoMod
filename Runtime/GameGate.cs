@@ -60,6 +60,9 @@ public static class GameGate
     public static bool? IsNewSave { get; private set; }
     public static string SaveSlot { get; private set; } = string.Empty;
 
+    /// <summary>Increments on every save load/unload; feature scopes use it to re-adopt.</summary>
+    public static int SaveGeneration { get; private set; }
+
     /// <summary>The exact game dispatch key for the current battle, or empty.</summary>
     public static string BattleClass
     {
@@ -179,6 +182,7 @@ public static class GameGate
         IsSaveLoaded = true;
         IsNewSave = isNew;
         SaveSlot = slot ?? string.Empty;
+        SaveGeneration++;
         _nextJsPollAt = 0;
 
         ApLog.Info(
@@ -200,6 +204,7 @@ public static class GameGate
         IsSaveLoaded = false;
         IsNewSave = null;
         SaveSlot = slot ?? string.Empty;
+        SaveGeneration++;
         _js = JsGateSnapshot.Empty;
         _nextJsPollAt = 0;
 

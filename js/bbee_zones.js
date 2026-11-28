@@ -390,6 +390,39 @@
             observeRun("poll");
         }
 
+        // ------------------------------------------------------------ diagnostics
+
+        function finishCurrentRoom() {
+            var B = breedRunClass();
+            var run = B && (B.SilentInstance || B.Instance);
+            if (!run) {
+                return { ok: false, reason: "no individual Breed run" };
+            }
+
+            if (!run.currentRoom) {
+                return { ok: false, reason: "the run has no current room" };
+            }
+
+            if (run.currentRoom.finished) {
+                return { ok: false, reason: "the current room is already finished" };
+            }
+
+            try {
+                var result = run.FinishStage();
+                if (result && typeof result.then === "function") {
+                    result.then(function () {
+                        log("info", "room-finish probe completed");
+                    }, function (error) {
+                        recordError("zones.finishRoom", error);
+                    });
+                }
+                return { ok: true, started: true };
+            } catch (error) {
+                recordError("zones.finishRoom", error);
+                return { ok: false, reason: errorText(error) };
+            }
+        }
+
         // ------------------------------------------------------------ access gate (#78)
 
         function isUnlocked(zone) {
@@ -754,7 +787,8 @@
         return {
             arm: applyZones,
             apply: applyZones,
-            state: snapshot
+            state: snapshot,
+            finishRoom: finishCurrentRoom
         };
     });
 })(globalThis.bbee && globalThis.bbee.ap);
