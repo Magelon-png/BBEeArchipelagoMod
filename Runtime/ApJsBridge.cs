@@ -31,6 +31,7 @@ public static class ApJsBridge
     public const string PotentialRuntimeFile = "bbee_potential.js";
     public const string ZonesRuntimeFile = "bbee_zones.js";
     public const string BossesRuntimeFile = "bbee_bosses.js";
+    public const string TacticsRuntimeFile = "bbee_tactics.js";
     public const string TrapsRuntimeFile = "bbee_traps.js";
     public const string FillerRuntimeFile = "bbee_filler.js";
     private const int DefaultTimeoutMs = 250;
@@ -52,6 +53,7 @@ public static class ApJsBridge
     private static string? _potentialScript;
     private static string? _zonesScript;
     private static string? _bossesScript;
+    private static string? _tacticsScript;
     private static string? _trapsScript;
     private static string? _fillerScript;
     private static long _initializedAt;
@@ -82,6 +84,7 @@ public static class ApJsBridge
         _potentialScript = null;
         _zonesScript = null;
         _bossesScript = null;
+        _tacticsScript = null;
         _trapsScript = null;
         _fillerScript = null;
         InstalledEnvs.Clear();
@@ -261,6 +264,26 @@ public static class ApJsBridge
                 "js",
                 "The bosses script is missing; boss locations are not AP-controlled.",
                 key: "js-bosses-missing");
+        }
+
+        try
+        {
+            _tacticsScript = loader.Require(TacticsRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"tactics script ready ({TacticsRuntimeFile}, {_tacticsScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{TacticsRuntimeFile} is missing or unreadable; tactics threshold checks are " +
+                $"disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The tactics script is missing; tactics threshold locations are not AP-controlled.",
+                key: "js-tactics-missing");
         }
 
         try
@@ -498,6 +521,7 @@ public static class ApJsBridge
         _potentialScript = null;
         _zonesScript = null;
         _bossesScript = null;
+        _tacticsScript = null;
         _trapsScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
@@ -920,6 +944,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] bosses module install failed: ' + ")
                 .Append("String((__bbeeBossesError && (__bbeeBossesError.stack || ")
                 .Append("__bbeeBossesError.message)) || __bbeeBossesError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_tacticsScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_tacticsScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeTacticsError) {\n")
+                .Append("try { console.error('[AP-JS] tactics module install failed: ' + ")
+                .Append("String((__bbeeTacticsError && (__bbeeTacticsError.stack || ")
+                .Append("__bbeeTacticsError.message)) || __bbeeTacticsError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

@@ -10,6 +10,7 @@ using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using BbEeArchipelagoMod.Zones;
@@ -54,6 +55,7 @@ public static class ApDiagnostics
             $"potential={ApPotentialWatcher.Describe()} " +
             $"zones={ApZonesWatcher.Describe()} " +
             $"bosses={ApBossesWatcher.Describe()} " +
+            $"tactics={ApTacticsWatcher.Describe()} " +
             $"traps={ApTrapsWatcher.Describe()} " +
             $"fillers={ApFillerWatcher.Describe()} " +
             $"godmode={BreedGodMode.Describe()} " +
