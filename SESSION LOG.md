@@ -11,6 +11,94 @@ Rules:
 
 ---
 
+## 2026-11-28 — Issue #82: a boss is a room, and the live phase is the only adoption source
+
+### Why one watcher covers both boss families
+
+The three shared zone-5/6 bosses and the 136 per-character zone 1–4 bosses come from the
+same signal: a finished `Boss`/`FinalBoss` room whose `stageIdx` resolves to a
+`SceneStageBase.BossId`. Splitting them into two modules would duplicate the same
+`RequestFinishStageData`/`RequestSelectBlessReward` wrappers and the same room scan for a
+different key template. One module keeps the wrapper ordering with `bbee_zones.js`
+deterministic (zones installs first, bosses wraps it), so a boss room that also ends a
+phase still emits the zone check first. C# still owns the frozen whitelist, the key
+resolution and the only `CheckLocation` call.
+
+### Why the scan walks `curPhaseInfo.rooms`, not `currentRoom`
+
+`BattleBreedRunBase.currentRoom` returns `null` once `curPhaseInfo.finished` is true, which
+is exactly the state of the last boss room in a phase. Reading it would lose the final boss
+of every phase, including Susanoo/Izanami. The poll therefore walks the current phase's
+`rooms` array and keeps every room with `finished === true`. Previous phase objects are
+scrubbed when the next phase opens, so this still cannot resurrect an old phase; it only
+makes adoption of a restored current phase work. The finished flag is the game's own room
+completion, not a kill animation, so a timeout or death cannot emit.
+
+### Why `stageIdx` is never parsed
+
+`stageIdx` is a string stage key (`Stage05/boss_sueam`), and the save's boss-record maps use
+the same strings. `parseInt(stageIdx)` queries `NaN` and silently resolves nothing
+(discovery 24 §4.3). The module passes the raw key to `SceneStageBase.Get` and follows
+`RelatedSceneName` when the visible stage redirects to the real row. Several `boss_su*`
+variants therefore collapse to the same Susanoo location, which is intended.
+
+### Why a zone boss must match its own zone
+
+The zone 1–4 whitelist is not enough: a boss can appear in another phase (for example
+Sweeper as an ordinary later-phase boss) or in the zone-5 bonus pool. The rule is
+`roomType == Boss` **and** `phaseIndex == boss's zone`. A `FinalBoss` room never resolves a
+zone boss; the shared family owns those. This is what keeps "ordinary phase bosses never
+emit the shared keys" true, and it also prevents a repeated zone-boss check from a
+misplaced room. The `BossId`, not the stage suffix, determines the zone.
+
+### Why dedupe is live-only and keyed by the location
+
+The game's `bossRecordMap` / `dungeonBossRecordMap` are global and keyed by stage, not by
+character, so they cannot prove that character X killed a boss. They are never read for
+adoption. The JS session map is keyed by the canonical location key: a shared boss is
+shared across characters, a zone boss is per character. The C# watcher adds its per-save
+claim set, and the AP client's checked/pending sets are the reconnect authority. On save
+load the module is re-armed and the current phase is re-scanned; a currently finished boss
+room is adopted once if the AP state lacks it. That is the only restore path.
+
+### Why the boss-record wrapper is logging only
+
+`UpdateDungeonBossRecord` runs on the server model before the finish response, so it is a
+useful rollout cross-check, but it is global and has no actor. It is wrapped only to log
+`dungeon/stageIdx/BossId/family/perfect/useTime`; it never emits a `Boss` event. Keeping it
+optional also means the module still arms when the server-model class is not visible in an
+environment.
+
+### Status
+
+No world change is needed: discovery 24 and the committed catalogs already contain all 139
+boss locations, and the existing room seed already places them. `dotnet test` is
+**269 passed** (11 new catalog/policy cases); Debug/Release are 0 warnings / 0 errors;
+`node --check js/bbee_bosses.js` passes and a Node mock harness covers both boss families,
+the two seams, shared dedupe, wrong-phase/unknown exclusion, Co-op exclusion, restore
+adoption, the disarmed path and the logging-only cross-check. The in-game checklist is in
+[`docs/reference/82-boss-location-watcher.md`](docs/reference/82-boss-location-watcher.md).
+
+### In-game progress (2026-11-28)
+
+The owner-validated scope passed:
+
+* zone-1 Watcher and Sweeper each queued their per-character key once
+  (`bbee_<A>_zoneboss_350601`, `bbee_<A>_zoneboss_355202`); this exercises the ordinary
+  `Boss`-room path, the `SceneStageBase` resolution for both zone-1 stage markers and the
+  two-possible-boss layout;
+* per-character dedupe across characters: the same zone-1 boss on a second character
+  queued its own `bbee_<B>_zoneboss_<BossId>` key without repeating the first one. The
+  shared-key repeat sub-check was not exercised because the shared bosses are deferred;
+* restore adoption: a finished boss room was re-scanned after a reload/reconnect, adopted
+  once with `source=…:poll` and did not duplicate on the server.
+
+The owner deferred the shared zone-5/6 bosses (Master Susanoo, Expert Take-Mikazuchi/
+Izanami), the ordinary-phase-boss negative checks and the Co-op/Team exclusion to a later
+pass. They are not failures, and nothing in the validated result changes the design.
+
+---
+
 ## 2026-11-28 — Issue #80: fillers are buffered ledger receipts, and only the boundary differs
 
 ### Why the two mind currencies are treated differently from EP/Repair

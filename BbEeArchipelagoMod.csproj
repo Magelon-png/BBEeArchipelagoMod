@@ -162,6 +162,8 @@
                Text="js/bbee_potential.js was not copied to $(OutDir); the potential-line gate would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_zones.js')"
                Text="js/bbee_zones.js was not copied to $(OutDir); the zone checks and zone-access gate would be missing."/>
+        <Error Condition="!Exists('$(OutDir)js/bbee_bosses.js')"
+               Text="js/bbee_bosses.js was not copied to $(OutDir); the boss checks would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_traps.js')"
                Text="js/bbee_traps.js was not copied to $(OutDir); trap effects would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_filler.js')"
