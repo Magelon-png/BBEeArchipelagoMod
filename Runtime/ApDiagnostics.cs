@@ -8,6 +8,7 @@ using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using BbEeArchipelagoMod.Zones;
 using UnityEngine.SceneManagement;
@@ -50,6 +51,7 @@ public static class ApDiagnostics
             $"mind={ApMindWatcher.Describe()} " +
             $"potential={ApPotentialWatcher.Describe()} " +
             $"zones={ApZonesWatcher.Describe()} " +
+            $"traps={ApTrapsWatcher.Describe()} " +
             $"godmode={BreedGodMode.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +

@@ -11,6 +11,72 @@ Rules:
 
 ---
 
+## 2026-11-28 — Issue #79: traps are a room-boundary budget over the game’s own curse pool
+
+### Why the 15 pool-1 debuffs and not a new effect system
+
+The game already ships a curated 15-entry individual debuff pool
+(`BreedDungeonSanBuffPoolConf`, `poolId = 1`) with localized HUD names and the exact
+`applySanBuffs()` lifecycle. Reusing `sanDebuffsRound` keeps the effect visible, saved
+with the run and re-applied by the game, and avoids a second balance surface. The mod
+file owns the game `buffId`s; the AP world only sends `bbee_item_trap_short/zone/run`.
+
+### Why the room counter is in the ledger, not a mutable `roundsLeft`
+
+`UpdateBuffInfo` has both sync and async room-finish callers, so a decrementing counter
+can be decremented twice. A monotonic `roomCounter` plus `trapRoomKey` makes the edge
+idempotent; short expiry is `roomCounter + 5`, zone expiry is a captured phase index,
+and run expiry is the `runEnd` seam. That also survives a save/reload without replaying
+historical trap items.
+
+### Why one authoritative array and removal by `buffId`
+
+The discovery POC found that the model and run `buffInfo` can be different objects while
+their `sanDebuffsRound` is the same array. Pushing to both created two rows, which makes
+the game look up a non-existent level 2 and leaves a stale San trigger. The module
+mutates only `ModelBreedDungeon.buffInfo.sanDebuffsRound`, assigns that array to the run
+copy when the containers differ, and removes by `buffId`. A duplicate effect is rerolled
+to a fresh debuff; if every usable effect is already active, the receipt stays queued
+instead of merging or being lost.
+
+### Why the JS module has both a C# policy and a local mirror
+
+The pure `ApTrapPolicy` is the tested decision table and is preferred through the
+synchronous bridge, but #75 showed the injected `ApJsBridgeResult` can be unreachable in
+the game environment. The module therefore keeps the same rules locally and commits the
+post-mutation state through a `TrapState` event when `TrapCommit` is unavailable. The
+event is drained on the main thread before the UI, and the ledger is saved through the
+normal #74 `ManualSave` boundary. F1 `traps=…` reports which path ran.
+
+### In-game pass findings
+
+The owner removed the active-count and severity budget during the pass, and required a
+duplicate effect to reroll instead of extending. The 13-usable-effect pool is now the
+only natural cap; when all are active, further receipts stay pending and apply later as
+traps expire. A 20-receipt test confirmed the queue drains without duplicate model rows.
+
+The pass also found that the game can remove a curse outside our expiry: the zone-clear
+and shop `RemoveSanDebuff` devices delete a row from `sanDebuffsRound`. The model is
+authoritative, so a missing AP-owned row is now treated as game-removed, cleared from the
+ledger, and logged. This explains the earlier “run trap disappeared at the next zone”
+observation: the trap had been removed by the game, not by our zone expiry.
+
+Two unrelated regressions were fixed during the pass and are included in this change:
+the bootstrap diagnostics could read `DB.Quest.QuestData` while it was transiently null
+after a scene transition, and the mind task mirror could leave
+`DB.Player.ConsciousTask` without a pool-crystal row, causing
+`RedPointData.UpdateConscious` to throw after a run win. The full-run-win validation of
+the latter is delegated to #83.
+
+### Status
+
+`dotnet test` **236 passed** (15 new trap cases); Debug/Release 0 warnings / 0 errors;
+`node --check js/bbee_traps.js` passes (node:22 Docker). The in-game pass validated lobby
+buffering, multiple traps per room, no count/severity cap, duplicate reroll/exhaustion,
+short/zone/run durations, run persistence and clear, reconnect restore, and zone-clear /
+shop removal reconciliation. F6 `RoomFinishProbe` recovered a room that did not
+complete. The full-run-win check is tracked in #83.
+
 ## 2026-11-27 — Issues #81/#78: zone checks and the shared zone-access gate
 
 ### Why the checks and the gate share one module

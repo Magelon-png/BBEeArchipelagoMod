@@ -5,6 +5,7 @@ using System.Text.Json;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 
 namespace BbEeArchipelagoMod.Items;
@@ -91,6 +92,71 @@ public static class ApItemApplier
     /// <summary>AP-granted shared zone-access zones (#78; 2..6, zone 1 is implicit).</summary>
     public static IReadOnlyList<int> ZoneAccess
         => _ledger == null ? Array.Empty<int>() : _ledger.ZoneAccess;
+
+    /// <summary>Queued trap receipts (#79); applied by the JS room-finish boundary.</summary>
+    public static IReadOnlyList<ApLedgerTrap> PendingTraps
+        => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.PendingTraps;
+
+    /// <summary>AP-owned active run debuffs (#79).</summary>
+    public static IReadOnlyList<ApLedgerTrap> ActiveTraps
+        => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.ActiveTraps;
+
+    /// <summary>Monotonic room counter owned by the trap lifecycle (#79).</summary>
+    public static int TrapRoomCounter => _ledger?.RoomCounter ?? 0;
+
+    /// <summary>Last room key counted by the trap lifecycle (#79).</summary>
+    public static string TrapRoomKey => _ledger?.TrapRoomKey ?? string.Empty;
+
+    /// <summary>
+    /// Applies the trap state returned by <c>js/bbee_traps.js</c> after the model mutation.
+    /// Pending traps are removed by stream index only, so a receipt that arrived after the
+    /// policy call survives; the active list is the AP-owned replacement. The caller must
+    /// be on the Unity thread and the next applier tick commits/saves the ledger.
+    /// </summary>
+    public static bool ApplyTrapState(string? json, out string error)
+    {
+        error = string.Empty;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            error = "the trap state update was not on the Unity thread";
+            return false;
+        }
+
+        if (!ApTrapStateUpdate.TryParse(json, out var update, out error))
+            return false;
+
+        lock (Sync)
+        {
+            if (_ledger == null)
+            {
+                error = "the trap state arrived before the save ledger was loaded";
+                return false;
+            }
+
+            foreach (var index in update.Consumed)
+                _ledger.PendingTraps.RemoveAll(trap => trap.StreamIndex == index);
+
+            _ledger.ActiveTraps = update.Active
+                .Select(trap => new ApLedgerTrap
+                {
+                    StreamIndex = trap.StreamIndex,
+                    TrapId = trap.TrapId,
+                    Tier = trap.Tier,
+                    State = "active",
+                    BuffId = trap.BuffId,
+                    ExpiresAt = trap.ExpiresAt,
+                    Severity = trap.Severity,
+                    Display = trap.Display
+                })
+                .ToList();
+            _ledger.RoomCounter = Math.Max(0, update.RoomCounter);
+            _ledger.TrapRoomKey = update.LastRoomKey ?? string.Empty;
+            _ledger.Touch();
+            _dirty = true;
+            return true;
+        }
+    }
 
     /// <summary>
     /// Diagnostics-only (#78 restore probe): removes one zone from the live ledger so a
@@ -557,10 +623,29 @@ public static class ApItemApplier
             slotData,
             ApItemHandlers.Resolve,
             ResolveItemName,
-            (index, item, key, handler) => ApLog.Info(
-                "Items",
-                $"applied index={index} item={item.ItemId} key={key.Key} " +
-                $"family={key.Family} handler={handler.Name}"));
+            (index, item, key, handler) =>
+            {
+                ApLog.Info(
+                    "Items",
+                    $"applied index={index} item={item.ItemId} key={key.Key} " +
+                    $"family={key.Family} handler={handler.Name}");
+
+                if (key.Family == ApItemFamily.Trap)
+                {
+                    var name = ResolveItemName(item.ItemId) ?? key.Key;
+                    ApEventBus.Publish(
+                        ApEventType.TrapQueued,
+                        "items",
+                        $"Trap queued: {name}",
+                        key: $"trap-queued:{index}",
+                        json: JsonSerializer.Serialize(new
+                        {
+                            trap = name,
+                            tier = key.TrapTier,
+                            rooms = 0
+                        }));
+                }
+            });
 
         _appliedThisSession += outcome.AppliedCount;
         _dirty |= outcome.Changed;
@@ -817,7 +902,22 @@ public static class ApItemApplier
         // #73 already records the display name for the drift banner. Reuse it instead
         // of resolving the library item table from this main-thread path.
         var known = ApDrift.GetUnmappedItems().FirstOrDefault(entry => entry.ItemId == itemId);
-        return known.ItemId == itemId ? known.Name : null;
+        if (known.ItemId == itemId)
+            return known.Name;
+
+        // slot_data.item_keys is name -> canonical key. It is the only player-facing
+        // name source available without the library item table.
+        var slot = ApClient.Current?.Session.SlotDataModel;
+        if (slot != null && slot.TryGetItemKey(itemId, out var key))
+        {
+            foreach (var pair in slot.ItemKeys)
+            {
+                if (string.Equals(pair.Value, key, StringComparison.Ordinal))
+                    return pair.Key;
+            }
+        }
+
+        return null;
     }
 }
 

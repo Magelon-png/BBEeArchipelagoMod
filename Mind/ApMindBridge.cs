@@ -35,6 +35,7 @@ public sealed class ApMindSnapshot
     public int CrystalRevision { get; init; }
     public int Sanitized { get; init; }
     public int PrecompletedTasks { get; init; }
+    public int TaskCoverage { get; init; }
     public int LockedAttempts { get; init; }
     public int Errors { get; init; }
     public string LastError { get; init; } = string.Empty;
@@ -43,7 +44,7 @@ public sealed class ApMindSnapshot
     public string DiagnosticsKey
         => $"{Armed}|{Patched}|{LoginSeen}|{Copies}|{RawLevel}|{EffectiveLevel}|" +
            $"{string.Join(",", ApCrystals)}|{CrystalSummary(OwnedCrystals)}|{string.Join(",", EquippedUsable)}|" +
-           $"{PoolSignature}|{PoolId}|{ConfRows}|{PoolRows}|{LevelRows}|{LevelRevision}|{CrystalRevision}|{Sanitized}|{PrecompletedTasks}|{LockedAttempts}|" +
+           $"{PoolSignature}|{PoolId}|{ConfRows}|{PoolRows}|{LevelRows}|{LevelRevision}|{CrystalRevision}|{Sanitized}|{PrecompletedTasks}|{TaskCoverage}|{LockedAttempts}|" +
            $"{Errors}|{LastError}|{LastAction}";
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
@@ -53,6 +54,7 @@ public sealed class ApMindSnapshot
            $"outside={OutsidePool.Count} mismatch={PoolMismatch.Count} " +
            $"tables=conf:{ConfRows}/pool:{PoolRows}/level:{LevelRows} poolId={PoolId} " +
            $"lockBlocks={LockedAttempts} sanitized={Sanitized} storyTasks={PrecompletedTasks} " +
+           $"taskCoverage={TaskCoverage} " +
            $"errors={Errors} " +
            $"lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
@@ -133,6 +135,7 @@ public static class ApMindBridge
             CrystalRevision = GetInt(root, "crystalRevision"),
             Sanitized = GetInt(root, "sanitized"),
             PrecompletedTasks = GetInt(root, "precompletedTasks"),
+            TaskCoverage = GetInt(root, "taskCoverage"),
             LockedAttempts = GetInt(root, "lockedAttempts"),
             Errors = GetInt(root, "errors"),
             LastError = GetString(root, "lastError"),

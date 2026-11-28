@@ -40,7 +40,7 @@ using them in a player-facing surface, and update this table with the verified n
 | `BaseActorPotentialConf` / potential line | Potential | project term; game UI name not verified |
 | individual Breed mode / `BattleBreed` | Breed run | project/game-mode term; confirm capitalization in UI |
 | `EBreedDungeonResType.Coin` | Exchange Points (EP) | confirmed in discovery 23 |
-| `debuffPool 1` / `BreedDungeonSanBuff` | Trap / curse effect | project term; UI effect names come from the game's localization |
+| `debuffPool 1` / `BreedDungeonSanBuff` | Trap / debuff effect | project term; UI effect names come from the game's localization |
 
 ## Rules for this repository
 

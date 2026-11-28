@@ -334,13 +334,26 @@
             }
         }
 
+        function questDataReady() {
+            try {
+                var binding = tryRequire("DataBinding");
+                var DB = binding && binding.DB;
+                var quest = DB && DB.Quest;
+                var data = quest && quest.QuestData;
+                return !!(data && data.FinishedList);
+            } catch (error) {
+                return false;
+            }
+        }
+
         function lockStatus() {
             var result = { parts: [], plot: false, heat: true };
 
-            // GuideUtils.GetGuideLockStatus reads DB.Quest.QuestData.FinishedList,
-            // which does not exist before the login seam. Report defaults instead of a
-            // false diagnostic error on the title/pre-login snapshot.
-            if (!state.loginSeen || !saveLoaded()) {
+            // GuideUtils.GetGuideLockStatus reads DB.Quest.QuestData.FinishedList.
+            // That table is absent before login and can be transiently null while a
+            // save is still being rebuilt after a scene transition. Return neutral
+            // defaults instead of recording a false diagnostic error.
+            if (!state.loginSeen || !saveLoaded() || !questDataReady()) {
                 return result;
             }
 
@@ -357,7 +370,11 @@
                     result.heat = !!status.LockHeat;
                 }
             } catch (error) {
-                recordDiagnosticError(error);
+                // A scene transition can clear QuestData between the guard and the
+                // native call; that is a transient, not a feature error.
+                if (questDataReady()) {
+                    recordDiagnosticError(error);
+                }
             }
 
             return result;

@@ -38,6 +38,10 @@
         <Compile Include="../../Zones/ApZoneCatalog.cs" Link="Source/ApZoneCatalog.cs"/>
         <Compile Include="../../Zones/ApZonePolicy.cs" Link="Source/ApZonePolicy.cs"/>
         <Compile Include="../../Zones/ApZoneAccessItemHandler.cs" Link="Source/ApZoneAccessItemHandler.cs"/>
+        <Compile Include="../../Traps/ApTrapCatalog.cs" Link="Source/ApTrapCatalog.cs"/>
+        <Compile Include="../../Traps/ApTrapPolicy.cs" Link="Source/ApTrapPolicy.cs"/>
+        <Compile Include="../../Traps/ApTrapStateUpdate.cs" Link="Source/ApTrapStateUpdate.cs"/>
+        <Compile Include="../../Traps/ApTrapItemHandler.cs" Link="Source/ApTrapItemHandler.cs"/>
         <Compile Include="../../Items/ApItemApplyEngine.cs" Link="Source/ApItemApplyEngine.cs"/>
         <Compile Include="../../Items/ApLedgerReadResult.cs" Link="Source/ApLedgerReadResult.cs"/>
         <Compile Include="../../Items/ApLedgerStartPolicy.cs" Link="Source/ApLedgerStartPolicy.cs"/>
@@ -51,6 +55,7 @@
 
     <ItemGroup>
         <None Include="../../Data/dlc.json" Link="Fixtures/dlc.json" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="../../Data/traps.json" Link="Fixtures/traps.json" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="Fixtures/**/*.json" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
