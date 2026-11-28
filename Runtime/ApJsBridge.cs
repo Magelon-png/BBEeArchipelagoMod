@@ -34,6 +34,7 @@ public static class ApJsBridge
     public const string TacticsRuntimeFile = "bbee_tactics.js";
     public const string TrapsRuntimeFile = "bbee_traps.js";
     public const string FillerRuntimeFile = "bbee_filler.js";
+    public const string DeathLinkRuntimeFile = "bbee_deathlink.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -56,6 +57,7 @@ public static class ApJsBridge
     private static string? _tacticsScript;
     private static string? _trapsScript;
     private static string? _fillerScript;
+    private static string? _deathLinkScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -87,6 +89,7 @@ public static class ApJsBridge
         _tacticsScript = null;
         _trapsScript = null;
         _fillerScript = null;
+        _deathLinkScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -324,6 +327,26 @@ public static class ApJsBridge
                 "js",
                 "The filler script is missing; Archipelago filler items stay queued.",
                 key: "js-fillers-missing");
+        }
+
+        try
+        {
+            _deathLinkScript = loader.Require(DeathLinkRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"deathlink script ready ({DeathLinkRuntimeFile}, {_deathLinkScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{DeathLinkRuntimeFile} is missing or unreadable; DeathLink is disabled: " +
+                $"{exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The DeathLink script is missing; DeathLink is not AP-controlled.",
+                key: "js-deathlink-missing");
         }
     }
 
@@ -980,6 +1003,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] filler module install failed: ' + ")
                 .Append("String((__bbeeFillerError && (__bbeeFillerError.stack || ")
                 .Append("__bbeeFillerError.message)) || __bbeeFillerError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_deathLinkScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_deathLinkScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeDeathLinkError) {\n")
+                .Append("try { console.error('[AP-JS] deathlink module install failed: ' + ")
+                .Append("String((__bbeeDeathLinkError && (__bbeeDeathLinkError.stack || ")
+                .Append("__bbeeDeathLinkError.message)) || __bbeeDeathLinkError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

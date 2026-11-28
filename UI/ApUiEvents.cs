@@ -1412,6 +1412,13 @@ public static class ApUiEvents
 
             case ApEventType.DeathLink:
             {
+                // A local death is emitted by the JS NotifyPlayerDie wrapper with
+                // direction=outgoing so the watcher can send it. It is not a received
+                // DeathLink and must not show the sender's own "received from" toast.
+                var direction = String(root, hasRoot, "direction");
+                if (string.Equals(direction, "outgoing", StringComparison.Ordinal))
+                    break;
+
                 var source = String(root, hasRoot, "source")
                              ?? String(root, hasRoot, "player")
                              ?? apEvent.Message;

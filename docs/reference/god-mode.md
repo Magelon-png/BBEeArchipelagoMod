@@ -380,3 +380,28 @@ Implementation notes:
 
 This probe changes real HP loss; it does not touch the save, statistics or achievements.
 Disable it (`GodMode=false` or the kill-switch file) for normal play.
+
+## 12. Reborn stack probe (re-added for the #85 pass)
+
+The DeathLink acceptance needs a controlled reborn: a first HP-zero must revive, and only
+the next HP-zero may send a link. `Diagnostics/BreedRebornProbe.cs` adds one reborn stack to
+the current individual Breed player.
+
+| Item | Value |
+|---|---|
+| Config switch | `[Diagnostics] RebornProbe` (default `false`) |
+| Hotkey | `[Diagnostics] RebornProbeKey` (default `F5`) |
+| Guard | a loaded save and an individual Breed run |
+| Effect | reads `BattleBase.Cur.PlayerSelf.Attr`, then calls `SetExtraRebornCount(ExtraRebornCount + 1)` |
+| Logs | `added one reborn stack extra=… max=… remain=… used=…` and F1 `reborn=…` |
+
+This is diagnostics only and writes nothing to the save. F5 is the same default as the
+diagnostics-only character token probe; do not enable both at once. The probe is inert
+outside an individual Breed run, so it cannot affect Explore, Team, Co-op or other modes.
+
+Press the key once before the test death and confirm the toast/log shows
+`remain` > 0. In the 2026-11-28 pass the log read
+`extra=0->1 max=0->0 remain=0->1 used=0->0`: `RebornMax` is a cached display getter that did
+not reflect `ExtraRebornCount` immediately, but `RebornRemain` (the value the HP-zero logic
+consumes) moved to 1 and the reborn worked. Do not use `max` to decide whether the probe
+worked.

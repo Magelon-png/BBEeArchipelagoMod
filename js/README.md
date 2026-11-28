@@ -29,6 +29,7 @@ Rules:
 | `bbee_tactics.js` | Tactics threshold checks (#84): reads the save-global `blessSelect` count against the live `BlessConf.All.filter(!invalid)` set, wraps `ModelPlayer.UpdateBlessRecord` and the bulk `UnlockBless` path (adopt the resulting count only), and falls back to the 1 Hz `tactics.state` poll. C# pushes the frozen ten thresholds through `tactics.arm`. |
 | `bbee_traps.js` | Trap effects (#79): wraps `ModelBreedDungeon.UpdateBuffInfo` to expire and inject one pool-1 debuff at the room-finish boundary, `BattleBreed.breedStageInit` to expire a zone trap before the native `applySanBuffs` and to toast the applied/expired trap, and the run-end seams. The ledger owns `pendingTraps`, `activeTraps` and the monotonic room counter; C# pushes them through `traps.arm` and the JS commits the post-mutation state through `TrapCommit`/`TrapState`. |
 | `bbee_filler.js` | Buffered filler items (#80): while a Breed run is active, applies EP and Repair Kit on the next safe main-thread tick (EP through the run's server model + client map/HUD; the kit refills a used flask, never `SetHP`), with a `breedSelfPlayerLoad` prefix for kits queued before the room. AP/Fragmented Mind apply on a safe lobby tick only. The ledger owns the receipts/amounts; C# pushes them through `filler.arm`, the tick returns its consumed list from `filler.apply` and the room hooks report it with `FillerState`. |
+| `bbee_deathlink.js` | DeathLink (#85): wraps `BattleBreed.prototype.NotifyPlayerDie` for one outgoing local-death event per run (filtered to `dead == Battle.PlayerSelf`), and `deathlink.apply` gates a received link on an individual Breed run with `run.dungeon.finished == false`. A live fight uses `MannulBattleLose`; rest/shop/event rooms, reward selection and the boss show use `BattleBreedRun.Quit(LoseQuit)` after recycling `PDAssistant`. `suppress` is set before the kill, kept through the run end and cleared only when the next run starts. C# pushes the session generation through `deathlink.arm` and acks sent entries. |
 
 `bbee_characters.js` is evaluated by `ApJsBridge` **after** `bbee_runtime.js`, in the same
 wrapper and environment, so it reuses the runtime's module registry and the existing
@@ -89,6 +90,14 @@ same boundary table. The lobby tick commits through the `filler.apply` return va
 the room hooks through the `FillerState` event. A filler-file failure leaves the rest of
 the mod healthy and `ApFillerWatcher` reports the missing module in F1.
 
+`bbee_deathlink.js` is evaluated after `bbee_filler.js` in the same wrapper. It installs
+the `BattleBreed.NotifyPlayerDie` wrapper (send) and the `deathlink.apply` gate (receive).
+C# arms it with the current AP generation, which clears the local outbox on a reconnect
+so a death from a previous session is never queued. The JS module owns the battle-state
+matrix (fight vs non-fight) and the suppress marker; C# owns the AP send and the
+`slot_data.death_link` gate. A deathlink-file failure leaves the rest of the mod healthy
+and `ApDeathLinkWatcher` reports the missing module in F1.
+
 The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
@@ -97,7 +106,7 @@ diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply
 `state`. The zones module API is `arm`, `apply` and `state`. The bosses module API is
 `arm`, `apply` and `state`. The tactics module API is `arm`, `apply` and `state`. The traps
 module API is `arm`, `apply` and `state`. The filler module API is `arm`, `apply` and
-`state`.
+`state`. The deathlink module API is `arm`, `apply`, `ack` and `state`.
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health
