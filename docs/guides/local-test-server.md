@@ -129,6 +129,28 @@ docker attach "$(docker compose ps -q archipelago)"
 The server console uses `/` commands. A player's in-game chat/commands use `!` (the
 distinction matters; `/send` typed into a player client is only chat).
 
+### Sending a DeathLink from the second slot
+
+The second slot does not need a second game instance. The Docker image also contains the
+Archipelago checkout, so a small script can connect as `BBEEDeath`, announce the
+`DeathLink` tag and send one real `Bounce`:
+
+```bash
+docker run --rm --network host \
+  -v /path/to/BbEeArchipelagoMod:/repo:ro \
+  --entrypoint python bbee-ap-server:0.6.8 \
+  /repo/tools/apworld/send_deathlink.py \
+  --ap-path /ap \
+  --address ws://127.0.0.1:38281 \
+  --slot-name BBEEDeath
+```
+
+The script prints `connected slot=…` and `sent Bounce tags=[DeathLink] source='BBEEDeath' …`.
+The game receives `DeathLink received from BBEEDeath`; the sender is not a game client, so it
+cannot echo. Use it while the game is in a live fight, a rest/shop/event room, a reward
+selection or the boss show to exercise each receive path. It is a real server bounce, not a
+hotkey injection.
+
 ### What the compose file does
 
 - Builds a small Python image with the Archipelago 0.6.8 checkout **inside** the image and
