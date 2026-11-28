@@ -78,6 +78,14 @@ public sealed class ApItemLedger
     [JsonPropertyName("activeTraps")]
     public List<ApLedgerTrap> ActiveTraps { get; set; } = new();
 
+    /// <summary>Monotonic room-finish counter for the short trap budget (#79).</summary>
+    [JsonPropertyName("roomCounter")]
+    public int RoomCounter { get; set; }
+
+    /// <summary>Last room key counted by the trap module, for idempotent room finishes (#79).</summary>
+    [JsonPropertyName("trapRoomKey")]
+    public string TrapRoomKey { get; set; } = string.Empty;
+
     [JsonPropertyName("bufferedFillers")]
     public List<ApLedgerFiller> BufferedFillers { get; set; } = new();
 
@@ -360,7 +368,7 @@ public sealed class ApItemLedger
            $"chars={Characters.Count} potentials={PotentialLines.Count} " +
            $"crystals={MindCrystals.Count} zones={ZoneAccess.Count} " +
            $"mindCopies={MindUpgradeCopies} " +
-           $"traps={PendingTraps.Count}/{ActiveTraps.Count} " +
+           $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
            $"fillers={BufferedFillers.Count} unmapped={UnmappedItems.Count} " +
            $"adopted={Adopted}";
 
@@ -387,6 +395,7 @@ public sealed class ApItemLedger
     {
         Seed ??= string.Empty;
         SlotName ??= string.Empty;
+        TrapRoomKey ??= string.Empty;
         AppliedHash = string.IsNullOrEmpty(AppliedHash) ? ApItemHash.EmptyHashText : AppliedHash;
         Characters ??= new List<int>();
         PotentialLines ??= new List<ApLedgerPotentialLine>();
@@ -418,6 +427,7 @@ public sealed class ApItemLedger
             unmapped.Normalize();
 
         MindUpgradeCopies = Math.Clamp(MindUpgradeCopies, 0, MindUpgradeCap);
+        RoomCounter = Math.Max(0, RoomCounter);
         FillerBalances.Normalize();
     }
 
@@ -529,11 +539,19 @@ public sealed class ApLedgerTrap
     [JsonPropertyName("severity")]
     public int? Severity { get; set; }
 
+    /// <summary>Player-facing name cached from the mod catalog for diagnostics/toasts.</summary>
+    [JsonPropertyName("display")]
+    public string Display { get; set; } = string.Empty;
+
     internal void Normalize()
     {
         TrapId ??= string.Empty;
         Tier ??= string.Empty;
         State ??= "pending";
+        Display ??= string.Empty;
+        Severity = Severity is null ? null : Math.Clamp(Severity.Value, 1, 3);
+        if (ExpiresAt is < 0)
+            ExpiresAt = 0;
     }
 
     public override string ToString() => $"{TrapId}@{StreamIndex}({State})";

@@ -56,6 +56,7 @@
             crystalRevision: 0,
             sanitized: 0,
             precompletedTasks: 0,
+            taskCoverage: 0,
             lockedAttempts: 0,
             poolSignature: "",
             poolId: 0,
@@ -754,13 +755,85 @@
                 var node = binding && binding.Player && binding.Player.ConsciousTask;
                 if (!node || !task)
                     return;
+                // Never create an empty task map: the game assigns the full server map
+                // and RedPointData.UpdateConscious assumes every pool crystal has a row.
                 if (!node.Value)
-                    node.Value = {};
+                    return;
                 node.Value[key] = task;
                 if (typeof node.Notify === "function")
                     node.Notify();
             } catch (error) {
                 recordError("mind.taskMirror", error);
+            }
+        }
+
+        // RedPointData.UpdateConscious iterates every crystal in the current pool and
+        // dereferences its task row. A partial DB map (for example one created before
+        // the server task response) makes the game throw after a run win. Fill only
+        // missing rows from the player model, or a neutral None task, never overwriting
+        // an existing row.
+        function ensureTaskDbCoverage() {
+            try {
+                var mods = modules();
+                if (!mods)
+                    return 0;
+
+                var node = mods.db && mods.db.Player && mods.db.Player.ConsciousTask;
+                var value = node && node.Value;
+                if (!value || typeof value !== "object")
+                    return 0;
+
+                var P = mods.pbdef;
+                var X = mods.xlsx;
+                var pool = X && X.ConsciousCrystalPool && X.ConsciousCrystalPool.All;
+                if (!pool || !P || !P.STCrystalTask
+                    || typeof P.STCrystalTask.create !== "function") {
+                    return 0;
+                }
+
+                var info = mods.player && mods.player.consciousInfo;
+                var source = info && info.crystalTask ? info.crystalTask : null;
+                var none = P.EAchievementState
+                    && typeof P.EAchievementState.None === "number"
+                    ? P.EAchievementState.None
+                    : 0;
+
+                var changed = 0;
+                for (var index = 0; index < pool.length; index++) {
+                    var row = pool[index];
+                    var crystalId = asInt(row && row.crystalId, 0);
+                    if (crystalId <= 0)
+                        continue;
+
+                    var key = String(crystalId);
+                    if (value[key])
+                        continue;
+
+                    var task = source && source[key];
+                    if (!task) {
+                        task = P.STCrystalTask.create({
+                            id: crystalId,
+                            progress: 0,
+                            state: none
+                        });
+                    }
+                    if (!task)
+                        continue;
+
+                    value[key] = task;
+                    changed += 1;
+                }
+
+                if (changed > 0) {
+                    state.taskCoverage += changed;
+                    if (typeof node.Notify === "function")
+                        node.Notify();
+                    log("warn", "filled " + changed + " missing crystal task row(s) in DB");
+                }
+                return changed;
+            } catch (error) {
+                recordError("mind.taskCoverage", error);
+                return 0;
             }
         }
 
@@ -1465,6 +1538,11 @@
                 dumpCrystalNames("snapshot");
             }
 
+            // The server assigns DB.Player.ConsciousTask after login; keep the map
+            // complete for the game's RedPointData.UpdateConscious call at run end.
+            if (state.armed)
+                ensureTaskDbCoverage();
+
             var pool = poolState();
             var equipped = equippedSlots();
             var owned = pool.owned;
@@ -1510,6 +1588,7 @@
                 crystalRevision: state.crystalRevision,
                 sanitized: state.sanitized,
                 precompletedTasks: state.precompletedTasks,
+                taskCoverage: state.taskCoverage,
                 lockedAttempts: state.lockedAttempts,
                 errors: state.errors,
                 lastError: state.lastError,

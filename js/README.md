@@ -25,6 +25,7 @@ Rules:
 | `bbee_mind.js` | Mind levels/crystals (#77): raw-level checks vs `min(raw, 5 × copies, 50)` effective attrs; crystal slot/effects/score/equip-click gates; purchased crystals stay unlocked and show `AP item required to equip` until the item arrives; the slot list, overview and level-up strip are re-locked from the effective cap to avoid raw-level HTTP errors; login sanitize (slot map + `DB.ConsciousCrystal.equiped`); one-time localized crystal-name dump; diagnostics-only currency grant. The item ledger owns the copies/crystal set; C# pushes it through `mind.arm`/`mind.apply`. |
 | `bbee_potential.js` | Breed potential-line gating (#76): wraps `OrderPotentialRandomGenerator.RandomAllOrderPotential` with a temporary `ActorPotentialPool` swap, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. The item ledger owns the `actorId → orderId` line set; C# pushes it through `potential.arm`. |
 | `bbee_zones.js` | Zone completion checks (#81) and the shared zone-access gate (#78): observe-only wrappers on `RequestFinishStageData`/`RequestSelectBlessReward`/`RequestEnterNextPhase`/`FinishPhase`, one `Zone` event per `(actor, phase)`, and the `FinishPhase`/`RequestEnterNextPhase`/`breedStageInit` gate that forces a loss instead of entering a zone without its `Zone N Access` item. The ledger owns the unlocked-zone set; C# pushes it through `zones.arm`. |
+| `bbee_traps.js` | Trap effects (#79): wraps `ModelBreedDungeon.UpdateBuffInfo` to expire and inject one pool-1 debuff at the room-finish boundary, `BattleBreed.breedStageInit` to expire a zone trap before the native `applySanBuffs` and to toast the applied/expired trap, and the run-end seams. The ledger owns `pendingTraps`, `activeTraps` and the monotonic room counter; C# pushes them through `traps.arm` and the JS commits the post-mutation state through `TrapCommit`/`TrapState`. |
 
 `bbee_characters.js` is evaluated by `ApJsBridge` **after** `bbee_runtime.js`, in the same
 wrapper and environment, so it reuses the runtime's module registry and the existing
@@ -57,12 +58,20 @@ the zone completion observers and the shared zone-access gate; C# arms it with t
 ledger-owned zone set. A zones-file failure leaves the rest of the mod healthy and
 `ApZonesWatcher` reports the missing checks/gate in F1.
 
+`bbee_traps.js` is evaluated after `bbee_zones.js` in the same wrapper. It installs the
+trap room-finish/stage-init/run-end seams; C# arms it with the catalog and the
+ledger-owned pending/active traps. The module calls the optional synchronous
+`TrapPolicy`/`TrapCommit` bridge when the injected type is visible and keeps a local
+decision mirror plus the `TrapState` event fallback when it is not. A traps-file failure
+leaves the rest of the mod healthy and `ApTrapsWatcher` reports the missing module in F1.
+
 The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
 `ensure` and `state`. The mind module API is `arm`, `apply`, `state` and the
 diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply` and
-`state`. The zones module API is `arm`, `apply` and `state`.
+`state`. The zones module API is `arm`, `apply` and `state`. The traps module API is
+`arm`, `apply` and `state`.
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health

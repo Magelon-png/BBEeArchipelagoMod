@@ -95,6 +95,26 @@ public static class ApZonesBridge
                && (!enabled || GetBool(root, "patched"));
     }
 
+    /// <summary>
+    /// Diagnostics-only recovery: asks the JS module to call the vanilla
+    /// <c>BattleBreedRun.FinishStage()</c> for the current room.
+    /// </summary>
+    public static bool FinishRoom(out string detail)
+    {
+        var accepted = TryCall("zones.finishRoom", "{}", out var root, out detail);
+        if (!accepted)
+            return false;
+
+        if (!GetBool(root, "ok"))
+        {
+            detail = GetString(root, "reason");
+            return false;
+        }
+
+        detail = "room finish started";
+        return true;
+    }
+
     public static ApZonesSnapshot? State()
     {
         if (!TryCall("zones.state", "{}", out var root, out _) || !GetBool(root, "ok"))

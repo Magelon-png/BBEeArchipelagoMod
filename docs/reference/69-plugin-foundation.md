@@ -19,7 +19,7 @@ issues (#70–#90).
 | `Runtime/ApVersion.cs` | Plugin version and `schema_version`/`world_version`/`catalog_version` constants. |
 | `Runtime/ApPaths.cs` | Plugin, `js/` and `BepInEx/config/BbEeArchipelagoMod/` locations. |
 | `Data/ApDataFiles.cs` | Embedded default + config override reader for data JSON. |
-| `Data/traps.json` | Embedded trap catalog (pool-1 debuffs); #78 owns the game effect. |
+| `Data/traps.json` | Embedded trap catalog (pool-1 debuffs); #79 owns the game effect. |
 | `Data/ui_strings.json` | Embedded UI strings (English `en` table only); #88 owns rendering. |
 | `js/foundation.js` | External namespace/version marker; proves the external-JS path. |
 
