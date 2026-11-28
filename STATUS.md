@@ -1,10 +1,64 @@
 # STATUS
 
-_Last updated: 2026-11-28 — issue #82 (boss location watcher) IMPLEMENTED: `Bosses/ApBossCatalog`, `ApBossPolicy`, `ApBossesBridge`, `ApBossesWatcher`, `js/bbee_bosses.js`; 3 shared + 136 per-character zone bosses resolved through `SceneStageBase.BossId` (raw `stageIdx`, `RelatedSceneName`), room-finish observers on `RequestFinishStageData`/`RequestSelectBlessReward`, 1 Hz fallback/adoption, live-only dedupe, Co-op/Team exclusion and a logging-only `UpdateDungeonBossRecord` cross-check. Tests: **269 passed** (11 new catalog/policy cases), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. No world change: the 139 ids are already in the catalog/slot_data. In-game pass complete for the owner-validated scope on room `56172994536772365663` (zone-1 Watcher + Sweeper, per-character dedupe and restore adoption validated 2026-11-28; the shared zone-5/6 bosses and Co-op/Team are deferred by the owner). Previous: #80 fillers (in-game pass complete); #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-28 — issue #84 (tactics threshold locations) IMPLEMENTED: `Tactics/ApTacticsCatalog`, `ApTacticsPolicy`, `ApTacticsBridge`, `ApTacticsWatcher`, `js/bbee_tactics.js`; the 10 save-global thresholds (15…150) are counted from the live `BlessConf.All.filter(!invalid)` set and `dungeonInfo.record.blessSelect > 0`, with an `UpdateBlessRecord` postfix, `UnlockBless` bulk-count adoption, a 1 Hz poll fallback, prefix adoption on load/reconnect and a claim-set/AP dedupe. Tests: **279 passed** (10 new catalog/policy cases), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. No world change: the 10 ids are already in the catalog/slot_data. In-game pass validated on a copied non-AP save (73 valid tactics → 15/30/45/60 sent once; reload sent nothing again, 2026-11-28). Previous: #82 boss watcher (in-game pass complete for the owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issue [#82](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/82) — boss location watcher: IMPLEMENTED; unit-tested and built; in-game pass complete for the owner-validated scope (zone-1 Watcher + Sweeper, per-character dedupe and restore adoption; shared zone-5/6 and Co-op deferred, 2026-11-28).**
+**Issue [#84](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/84) — tactics threshold locations: IMPLEMENTED; unit-tested and built; in-game pass validated for prefix adoption and reload dedupe on a copied non-AP save (73 valid tactics → `15/30/45/60` sent once; 2026-11-28).**
+
+- `Tactics/ApTacticsCatalog.cs` freezes the 10 thresholds (`15, 30, 45, 60, 75, 90, 105,
+  120, 135, 150`), the `bbee_tactics_<n>` key format and the 10 handled keys for #73 drift.
+  The world already shipped every numeric id, so no world/catalog regeneration is needed.
+- `Tactics/ApTacticsPolicy.cs` (pure): `CountValid` counts the live valid-id prefix with
+  `blessSelect[id] > 0` (invalid rows, quality 0 and duplicate ids are excluded),
+  `ThresholdsCrossed` returns the fixed prefix and never fires above 150, and `PlanSignature`
+  is `tactics:15,…` (never the empty string) or `disabled`.
+- `js/bbee_tactics.js` (`@version 1`), installed by `ApJsBridge` after `bbee_bosses.js` in
+  every `JsEnv`. It registers the `tactics` module, reads
+  `ModelPlayer.Instance.dungeonInfo.record.blessSelect` (with a `DB.Player.BreedDungeon`
+  fallback) against the live valid set (`BlessConf.All.filter(!invalid)`), and
+  installs two idempotent return-preserving wrappers: `UpdateBlessRecord` (postfix re-read)
+  and `UnlockBless` (bulk path adopted as the resulting count, never per tactic). The 1 Hz
+  `tactics.state` call is the same read and the fallback. It is inert while `armed=false`.
+- `Tactics/ApTacticsWatcher.cs` (1 Hz) pushes the frozen threshold list (`tactics.arm`),
+  sends every crossed-but-unclaimed threshold through `slot_data.location_ids`, and adopts
+  the prefix once on save load/reconnect. Dedupe is the per-save claim set plus the AP
+  client's checked/pending sets; a disconnected count stays unclaimed and is sent on the
+  next connected poll. There is no actor key and no per-tactic location.
+- F1/startup prints `tactics=…` (armed/patched/parts, thresholds, valid/collected/crossed,
+  save/updateSeen/bulkSeen/source, sent, errors, last action/error). A count change logs
+  `tactics count collected=… valid=… crossed=[…] source=…`.
+- Tests: `dotnet test` **279 passed** (10 new catalog/policy cases: 10 thresholds, stable
+  keys, key format, invalid/quality-0 exclusion, duplicate ids, repeated quality, 14/15/50/
+  51/60/121/134/135 boundaries, 150 cap above 150, non-empty signature). Debug/Release 0
+  warnings / 0 errors; `node --check js/bbee_tactics.js` and a Node mock harness pass
+  (14→15, invalid/quality-0 rows, repeated quality, 50/51/60, bulk `UnlockBless`, 151 cap,
+  DB fallback, disarmed inert).
+- Docs: [`docs/reference/84-tactics.md`](docs/reference/84-tactics.md), `js/README.md`.
+- Local test setup: no world change, so the existing room **`56172994536772365663`** can be
+  reused. The Release DLL + `js/` (including `bbee_tactics.js`) were copied to
+  `BepInEx/plugins/BbEeArchipelagoMod/`; a game restart is required before the pass.
+  For a quick non-AP-save pass, vanilla `Save/1` was copied to the AP namespace’s free
+  **slot 4** (`Ap/56172994536772365663/Save/4`); existing slots 1–3 and the sidecar were
+  backed up locally before the copy. The item
+  ledger enters `AdoptionRequired` (#90 not implemented), which is expected; the tactics
+  watcher now gates only on AP mode + a loaded save, so it still adopts/sends from the
+  copied save. Cleanup completed: `Save/4`, `Save/Backup/4`, `Backup/4` and `ColdBackup/4`
+  were removed and `PlayerData` was restored from the backup; the namespace now matches the
+  pre-test backup.
+- **In-game pass (2026-11-28, slot 4 copied from vanilla slot 1):** `save loaded
+  isNew=False slot=4`, `tactics armed thresholds=[15,30,45,60,75,90,105,120,135,150]`,
+  `tactics count collected=73 valid=297 crossed=[15,30,45,60] source=poll`, `sent 4 tactics
+  threshold location(s) up to count=73`. The server console received
+  `Tactics Collected — 15/30/45/60` once each. A save reload re-armed the module and
+  re-read `collected=73` but logged **no** `sent` line and the server received no second
+  batch; the item-ledger adoption warning is expected and did not block the checks.
+  `updateSeen=False` confirms the poll/adoption path, not the wrapper.
+- Runtime checks remaining (unit/harness-covered, not exercised in-game): a new tactic
+  crossing the next threshold via `UpdateBlessRecord`, bulk `UnlockBless`, 150+ cap,
+  invalid/quality-0 keys. The live 297-row valid set and reload dedupe are confirmed.
+
+## Previously — issue [#82](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/82) — boss location watcher: IMPLEMENTED; unit-tested and built; in-game pass complete for the owner-validated scope (zone-1 Watcher + Sweeper, per-character dedupe and restore adoption; shared zone-5/6 and Co-op deferred, 2026-11-28).
 
 - `Bosses/ApBossCatalog.cs` freezes the contract: the 3 shared bosses
   (`503301` Susanoo, `503601` Take-Mikazuchi, `503401` Izanami), the 8 zone 1–4 bosses
