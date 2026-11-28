@@ -151,7 +151,12 @@ CRYSTAL_ID_BY_ITEM_KEY: dict[str, int] = {
 
 TRAP_ITEM_KEYS = ("bbee_item_trap_short", "bbee_item_trap_zone", "bbee_item_trap_run")
 TRAP_ITEMS = tuple(ITEM_BY_KEY[key] for key in TRAP_ITEM_KEYS)
-FILLER_ITEM_KEYS = ("bbee_item_filler_ep", "bbee_item_filler_heal")
+FILLER_ITEM_KEYS = (
+    "bbee_item_filler_ep",
+    "bbee_item_filler_heal",
+    "bbee_item_filler_ap",
+    "bbee_item_filler_frag",
+)
 FILLER_ITEMS = tuple(ITEM_BY_KEY[key] for key in FILLER_ITEM_KEYS)
 
 # ---------------------------------------------------------------------------
@@ -229,7 +234,7 @@ ZONE_BOSSES_BY_ZONE: dict[int, tuple[int, ...]] = {
 # Sanity checks: the world's static name maps must be complete and unique.
 # ---------------------------------------------------------------------------
 
-assert len(ITEM_DEFS) == 241, f"expected 241 item definitions, got {len(ITEM_DEFS)}"
+assert len(ITEM_DEFS) == 243, f"expected 243 item definitions, got {len(ITEM_DEFS)}"
 assert len(ITEM_NAME_TO_ID) == len(ITEM_DEFS), "duplicate item names in the catalog"
 assert len(LOCATION_DEFS) == 360, f"expected 360 locations, got {len(LOCATION_DEFS)}"
 assert len(LOCATION_NAME_TO_ID) == len(LOCATION_DEFS), "duplicate location names in the catalog"

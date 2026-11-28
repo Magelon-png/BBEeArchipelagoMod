@@ -21,7 +21,14 @@ public static class ApSlotDataContract
     public const string WorldVersion = "1.1.0";
 
     public const int ActorCount = 17;
-    public const int ItemCount = 241;
+    public const int ItemCount = 243;
+
+    /// <summary>
+    /// The released pre-#80 catalog. The filler addition is append-only, so an older
+    /// seed remains fully playable with this mod (the two new ids are simply not in it).
+    /// </summary>
+    public const int LegacyItemCount = 241;
+
     public const int LocationCount = 360;
 
     public const long ItemIdMin = 6200001;
@@ -308,13 +315,14 @@ public sealed class ApSlotData
             return false;
         }
 
-        if (itemIds.Count != ApSlotDataContract.ItemCount)
+        if (itemIds.Count != ApSlotDataContract.ItemCount
+            && itemIds.Count != ApSlotDataContract.LegacyItemCount)
         {
             return Fail(
                 out error,
                 "item_ids",
                 $"item_ids has {itemIds.Count} entries; catalog {catalogVersion} requires " +
-                $"{ApSlotDataContract.ItemCount}.");
+                $"{ApSlotDataContract.LegacyItemCount} or {ApSlotDataContract.ItemCount}.");
         }
 
         if (locationIds.Count != ApSlotDataContract.LocationCount)
@@ -553,8 +561,11 @@ public sealed class ApSlotData
                     break;
 
                 case ItemFamily.Filler:
-                    if (!key.StartsWith(FillerPrefix, StringComparison.Ordinal))
+                    if (!key.StartsWith(FillerPrefix, StringComparison.Ordinal)
+                        || key[FillerPrefix.Length..] is not ("ep" or "heal" or "ap" or "frag"))
+                    {
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid filler key '{key}'.");
+                    }
                     break;
 
                 case ItemFamily.ZoneAccess:
@@ -576,7 +587,7 @@ public sealed class ApSlotData
             || !RequireCount(counts, ItemFamily.Mind, 1, "mind", out error)
             || !RequireCount(counts, ItemFamily.Crystal, 42, "mind crystal", out error)
             || !RequireCount(counts, ItemFamily.Trap, 3, "trap", out error)
-            || !RequireCount(counts, ItemFamily.Filler, 2, "filler", out error)
+            || !RequireCountAny(counts, ItemFamily.Filler, new[] { 2, 4 }, "filler", out error)
             || !RequireCount(counts, ItemFamily.ZoneAccess, 5, "zone access", out error))
         {
             return false;
@@ -1125,6 +1136,30 @@ public sealed class ApSlotData
             return true;
 
         return Fail(out error, "catalog", $"expected {expected} {label} entries, got {actual}.");
+    }
+
+    /// <summary>
+    /// Accepts one of the known catalog sizes for an append-only family (#80 filler:
+    /// 2 entries before the mind currencies, 4 after). A corrupted map still fails because
+    /// every other family keeps its exact count.
+    /// </summary>
+    private static bool RequireCountAny<TFamily>(
+        IReadOnlyDictionary<TFamily, int> counts,
+        TFamily family,
+        IReadOnlyCollection<int> expected,
+        string label,
+        out ApSlotDataError error)
+        where TFamily : notnull
+    {
+        error = default;
+        var actual = counts.TryGetValue(family, out var count) ? count : 0;
+        if (expected.Contains(actual))
+            return true;
+
+        return Fail(
+            out error,
+            "catalog",
+            $"expected {string.Join("/", expected)} {label} entries, got {actual}.");
     }
 
     private static bool RequireExactFields(

@@ -338,6 +338,9 @@ public sealed class ApItemLedger
                 if (BufferedFillers.Any(filler => filler.StreamIndex == streamIndex))
                     return false;
 
+                if (!ApItemKey.IsKnownFillerKind(key.FillerKind))
+                    return false;
+
                 BufferedFillers.Add(new ApLedgerFiller
                 {
                     StreamIndex = streamIndex,
@@ -346,10 +349,7 @@ public sealed class ApItemLedger
                     State = "buffered"
                 });
 
-                if (key.FillerKind == "ep")
-                    FillerBalances.ExchangePoints++;
-                else if (key.FillerKind == "heal")
-                    FillerBalances.RepairKits++;
+                RecomputeFillerBalances();
                 break;
 
             default:
@@ -362,6 +362,49 @@ public sealed class ApItemLedger
 
     public void Touch() => UpdatedAt = UtcNow();
 
+    /// <summary>
+    /// Removes the filler receipts the JS module reported as applied (#80). The game
+    /// effect already happened in the same JS turn, so this must stay a plain removal:
+    /// a duplicate index or a stale report is a no-op and can never double-apply.
+    /// Returns the number of receipts actually removed.
+    /// </summary>
+    public int ConsumeFillers(IEnumerable<int> streamIndexes)
+    {
+        if (streamIndexes == null)
+            return 0;
+
+        var indexes = new HashSet<int>();
+        foreach (var index in streamIndexes)
+        {
+            if (index >= 0)
+                indexes.Add(index);
+        }
+
+        if (indexes.Count == 0)
+            return 0;
+
+        var removed = BufferedFillers.RemoveAll(filler => indexes.Contains(filler.StreamIndex));
+        if (removed <= 0)
+            return 0;
+
+        RecomputeFillerBalances();
+        Touch();
+        return removed;
+    }
+
+    /// <summary>Filler balances are derived from the buffered receipts (never drifted).</summary>
+    public void RecomputeFillerBalances()
+    {
+        FillerBalances.ExchangePoints = BufferedFillers.Count(
+            filler => filler.Kind == ApItemKey.FillerExchangePoints);
+        FillerBalances.RepairKits = BufferedFillers.Count(
+            filler => filler.Kind == ApItemKey.FillerRepairKit);
+        FillerBalances.AbilityPoints = BufferedFillers.Count(
+            filler => filler.Kind == ApItemKey.FillerAbilityPoints);
+        FillerBalances.Fragments = BufferedFillers.Count(
+            filler => filler.Kind == ApItemKey.FillerFragments);
+    }
+
     public string Describe()
         => $"schema={SchemaVersion} seed={(string.IsNullOrEmpty(Seed) ? "<unset>" : Seed)} " +
            $"team={Team} slot={Slot} cursor={LastAppliedIndex} hash={AppliedHash} " +
@@ -369,7 +412,10 @@ public sealed class ApItemLedger
            $"crystals={MindCrystals.Count} zones={ZoneAccess.Count} " +
            $"mindCopies={MindUpgradeCopies} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
-           $"fillers={BufferedFillers.Count} unmapped={UnmappedItems.Count} " +
+           $"fillers={BufferedFillers.Count} " +
+           $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
+           $"/ap{FillerBalances.AbilityPoints}/frag{FillerBalances.Fragments} " +
+           $"unmapped={UnmappedItems.Count} " +
            $"adopted={Adopted}";
 
     private static int ReadSchema(JsonElement root)
@@ -429,6 +475,7 @@ public sealed class ApItemLedger
         MindUpgradeCopies = Math.Clamp(MindUpgradeCopies, 0, MindUpgradeCap);
         RoomCounter = Math.Max(0, RoomCounter);
         FillerBalances.Normalize();
+        RecomputeFillerBalances();
     }
 
     private bool Validate(out string error)
@@ -563,7 +610,7 @@ public sealed class ApLedgerFiller
     [JsonPropertyName("streamIndex")]
     public int StreamIndex { get; set; }
 
-    /// <summary><c>ep</c> or <c>heal</c>.</summary>
+    /// <summary><c>ep</c>, <c>heal</c>, <c>ap</c> or <c>frag</c>.</summary>
     [JsonPropertyName("kind")]
     public string Kind { get; set; } = string.Empty;
 
@@ -584,7 +631,11 @@ public sealed class ApLedgerFiller
     public override string ToString() => $"{Kind}@{StreamIndex}({Amount})";
 }
 
-/// <summary>Grant-once totals. They are AP ledgers, not the live game balance (#80).</summary>
+/// <summary>
+/// Grant-once totals derived from the buffered receipts. They are AP ledger counters,
+/// not the live game balance (#80): EP/Repair are run-scoped, AP/Fragmented Mind are the
+/// save-level mind currencies.
+/// </summary>
 public sealed class ApLedgerFillerBalances
 {
     [JsonPropertyName("ep")]
@@ -593,10 +644,20 @@ public sealed class ApLedgerFillerBalances
     [JsonPropertyName("heal")]
     public int RepairKits { get; set; }
 
+    /// <summary>Ability Points (<c>EResourceType.Currency</c> id 1).</summary>
+    [JsonPropertyName("ap")]
+    public int AbilityPoints { get; set; }
+
+    /// <summary>Fragmented Mind (<c>EResourceType.ConsciousCrystalFrag</c>).</summary>
+    [JsonPropertyName("frag")]
+    public int Fragments { get; set; }
+
     internal void Normalize()
     {
         ExchangePoints = Math.Max(0, ExchangePoints);
         RepairKits = Math.Max(0, RepairKits);
+        AbilityPoints = Math.Max(0, AbilityPoints);
+        Fragments = Math.Max(0, Fragments);
     }
 }
 

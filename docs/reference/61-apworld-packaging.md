@@ -73,7 +73,7 @@ location check, reconnects, and verifies the server recorded it. It removes the
 installed artifact afterwards.
 
 `verify_apworld.py` is the lighter load-only check: it asserts the game registers and
-the static maps are 241/360.
+the static maps are 243/360.
 
 For a persistent room that the mod can connect to, use the Docker test server:
 [`docs/guides/local-test-server.md`](../guides/local-test-server.md). The guide covers

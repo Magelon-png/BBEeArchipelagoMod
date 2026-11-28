@@ -2,8 +2,8 @@
 
 > Issue: [#53](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/53).
 > Status: implemented and verified against Archipelago **0.6.8**. The filler expansion
-> (AP / Fragmented Mind) is the target for [#80](80-buffered-filler.md); the current
-> `dev` world still ships EP / Repair Kit until that implementation lands.
+> (AP / Fragmented Mind) landed with [#80](80-buffered-filler.md); all four filler kinds
+> now ship in the `dev` world.
 >
 > Sibling documents: [skeleton/catalog](50-apworld-skeleton.md),
 > [options/starting character](51-apworld-options.md),
@@ -53,9 +53,10 @@ slot a trap. Neither changes logic.
 
 Trap copies split over the three duration tiers using the catalog weights
 (27/20/14). Filler splits over Exchange Points / Repair Kit / AP / Fragmented Mind
-using largest-remainder weights **28/27/14/14** (target #80; current `dev` still uses
-28/27), so the parts always sum to the budget. AP is the game's Mind Upgrade currency;
-Fragmented Mind is the Mind Crystal upgrade currency.
+using largest-remainder weights **28/27/14/14**, so the parts always sum to the budget.
+Exchange Points are +200 per receipt, a Repair Kit is +1 usable run healing flask, AP is
+the game's Mind Upgrade currency (+10000 per receipt) and Fragmented Mind is the Mind
+Crystal upgrade currency (+2 per receipt).
 
 | Family | Classification |
 |---|---|
@@ -84,7 +85,7 @@ The item tests build N=17/15/13 worlds and assert:
 - every pool name is a catalog definition with the catalog id;
 - the classification contract above;
 - `trap_percentage=0` is all filler and `100` is all traps;
-- the four filler weights split without a remainder (target #80);
+- the four filler weights split without a remainder;
 - the starting actor's item is absent while its potential lines are present.
 
 A catalog test also reads `23-item_catalog.csv`, `23-potential_items.csv` and

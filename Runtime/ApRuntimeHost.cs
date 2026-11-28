@@ -7,6 +7,7 @@ using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Diagnostics;
 using BbEeArchipelagoMod.Dlc;
+using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
@@ -151,10 +152,12 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApItemHandlers.Register(new ApPotentialLineItemHandler());
         ApItemHandlers.Register(new ApZoneAccessItemHandler());
         ApItemHandlers.Register(new ApTrapItemHandler());
+        ApItemHandlers.Register(new ApFillerItemHandler());
         ApWatchers.Register(new ApMindWatcher());
         ApWatchers.Register(new ApPotentialWatcher());
         ApWatchers.Register(new ApZonesWatcher());
         ApWatchers.Register(new ApTrapsWatcher());
+        ApWatchers.Register(new ApFillerWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();
@@ -457,6 +460,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
         // Trap state is committed before the UI consumer so the ledger and the model
         // mutation share the same drain (#79).
         ApTrapsWatcher.HandleEvent(apEvent);
+
+        // Filler consumption is the same contract for EP / Repair Kit room-start
+        // effects and the mind-currency lobby tick (#80).
+        ApFillerWatcher.HandleEvent(apEvent);
 
         // The UI is a consumer, not a second bus. Forwarding here keeps the
         // single-drain ordering guarantee from #70.
