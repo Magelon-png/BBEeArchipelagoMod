@@ -301,6 +301,8 @@ ITEM_ROWS: tuple[tuple[int, str, str, str, int], ...] = (
     (6204003, 'bbee_item_trap_run', 'Trap: Run Curse', 'trap', 14),
     (6205001, 'bbee_item_filler_ep', 'Filler: Exchange Points', 'filler', 28),
     (6205002, 'bbee_item_filler_heal', 'Filler: Repair Kit', 'filler', 27),
+    (6205003, 'bbee_item_filler_ap', 'Filler: AP', 'filler', 14),
+    (6205004, 'bbee_item_filler_frag', 'Filler: Fragmented Mind', 'filler', 14),
     (6206001, 'bbee_item_zone_access_2', 'Zone 2 Access', 'progression', 1),
     (6206002, 'bbee_item_zone_access_3', 'Zone 3 Access', 'progression', 1),
     (6206003, 'bbee_item_zone_access_4', 'Zone 4 Access', 'progression', 1),
@@ -613,7 +615,12 @@ TRAP_ITEM_KEYS: tuple[str, ...] = (
 )
 TRAP_ITEMS: tuple[ItemDef, ...] = tuple(ITEM_BY_KEY[key] for key in TRAP_ITEM_KEYS)
 
-FILLER_ITEM_KEYS: tuple[str, ...] = ("bbee_item_filler_ep", "bbee_item_filler_heal")
+FILLER_ITEM_KEYS: tuple[str, ...] = (
+    "bbee_item_filler_ep",
+    "bbee_item_filler_heal",
+    "bbee_item_filler_ap",
+    "bbee_item_filler_frag",
+)
 FILLER_ITEMS: tuple[ItemDef, ...] = tuple(ITEM_BY_KEY[key] for key in FILLER_ITEM_KEYS)
 
 # ---------------------------------------------------------------------------
@@ -1078,8 +1085,8 @@ def entitled_actors(dlc_owned: set[str], include_collab_characters: bool) -> lis
 def validate_catalog() -> None:
     """Fail loudly when the committed catalog no longer matches the contract."""
 
-    if len(ITEM_DEFS) != 241:
-        raise CatalogError(f"expected 241 item definitions, got {len(ITEM_DEFS)}")
+    if len(ITEM_DEFS) != 243:
+        raise CatalogError(f"expected 243 item definitions, got {len(ITEM_DEFS)}")
     if len(ITEM_NAME_TO_ID) != len(ITEM_DEFS):
         raise CatalogError("duplicate item names in the catalog")
     if len(ITEM_BY_KEY) != len(ITEM_DEFS):

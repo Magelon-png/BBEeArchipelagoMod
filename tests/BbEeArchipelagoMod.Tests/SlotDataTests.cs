@@ -22,7 +22,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(characterCount, slot.Characters.Count);
         Assert.AreEqual(dlcCount, slot.DlcCharacters.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
-        Assert.AreEqual(241, slot.ItemIds.Count);
+        Assert.AreEqual(243, slot.ItemIds.Count);
         Assert.AreEqual(360, slot.LocationIds.Count);
         Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
     }
@@ -36,7 +36,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(1, slot.CatalogVersion);
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
         Assert.IsNull(warning);
-        Assert.AreEqual(241, slot.ItemIds.Count);
+        Assert.AreEqual(243, slot.ItemIds.Count);
         Assert.AreEqual(360, slot.LocationIds.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
         Assert.AreEqual(16, slot.Characters.Count);
@@ -54,6 +54,25 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
+    public void PreFillerSeedWithoutTheTwoMindCurrenciesIsAccepted()
+    {
+        var root = TestFixtures.Slot();
+        var itemIds = (JObject)root["item_ids"]!;
+        var itemKeys = (JObject)root["item_keys"]!;
+        itemIds.Remove("6205003");
+        itemIds.Remove("6205004");
+        itemKeys.Remove("Filler: AP");
+        itemKeys.Remove("Filler: Fragmented Mind");
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(
+                root, new ApWorldVersion(1, 1, 0), out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(241, slot.ItemIds.Count);
+        Assert.IsFalse(slot.TryGetItemKey(6205003, out _));
+    }
+
+    [TestMethod]
     public void ShippedFixtureParsesFromPlainClrValues()
     {
         var root = TestFixtures.Slot();
@@ -64,7 +83,7 @@ public sealed class SlotDataTests
         Assert.IsTrue(
             ApSlotData.TryParse(raw, TestFixtures.Dlc, out var slot, out var error, out _),
             error.ToString());
-        Assert.AreEqual(241, slot.ItemIds.Count);
+        Assert.AreEqual(243, slot.ItemIds.Count);
         Assert.IsFalse(slot.DeathLink);
     }
 

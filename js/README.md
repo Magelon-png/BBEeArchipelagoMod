@@ -26,6 +26,7 @@ Rules:
 | `bbee_potential.js` | Breed potential-line gating (#76): wraps `OrderPotentialRandomGenerator.RandomAllOrderPotential` with a temporary `ActorPotentialPool` swap, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. The item ledger owns the `actorId → orderId` line set; C# pushes it through `potential.arm`. |
 | `bbee_zones.js` | Zone completion checks (#81) and the shared zone-access gate (#78): observe-only wrappers on `RequestFinishStageData`/`RequestSelectBlessReward`/`RequestEnterNextPhase`/`FinishPhase`, one `Zone` event per `(actor, phase)`, and the `FinishPhase`/`RequestEnterNextPhase`/`breedStageInit` gate that forces a loss instead of entering a zone without its `Zone N Access` item. The ledger owns the unlocked-zone set; C# pushes it through `zones.arm`. |
 | `bbee_traps.js` | Trap effects (#79): wraps `ModelBreedDungeon.UpdateBuffInfo` to expire and inject one pool-1 debuff at the room-finish boundary, `BattleBreed.breedStageInit` to expire a zone trap before the native `applySanBuffs` and to toast the applied/expired trap, and the run-end seams. The ledger owns `pendingTraps`, `activeTraps` and the monotonic room counter; C# pushes them through `traps.arm` and the JS commits the post-mutation state through `TrapCommit`/`TrapState`. |
+| `bbee_filler.js` | Buffered filler items (#80): while a Breed run is active, applies EP and Repair Kit on the next safe main-thread tick (EP through the run's server model + client map/HUD; the kit refills a used flask, never `SetHP`), with a `breedSelfPlayerLoad` prefix for kits queued before the room. AP/Fragmented Mind apply on a safe lobby tick only. The ledger owns the receipts/amounts; C# pushes them through `filler.arm`, the tick returns its consumed list from `filler.apply` and the room hooks report it with `FillerState`. |
 
 `bbee_characters.js` is evaluated by `ApJsBridge` **after** `bbee_runtime.js`, in the same
 wrapper and environment, so it reuses the runtime's module registry and the existing
@@ -65,13 +66,21 @@ ledger-owned pending/active traps. The module calls the optional synchronous
 decision mirror plus the `TrapState` event fallback when it is not. A traps-file failure
 leaves the rest of the mod healthy and `ApTrapsWatcher` reports the missing module in F1.
 
+`bbee_filler.js` is evaluated after `bbee_traps.js` in the same wrapper. It installs the
+`breedSelfPlayerLoad` prefix (Repair Kit) and the `breedStageInit` postfix (EP) and is
+armed with the ledger-owned buffered receipts and the per-item amounts. The optional
+synchronous `FillerPolicy` bridge is only an optimisation: a local mirror implements the
+same boundary table. The lobby tick commits through the `filler.apply` return value and
+the room hooks through the `FillerState` event. A filler-file failure leaves the rest of
+the mod healthy and `ApFillerWatcher` reports the missing module in F1.
+
 The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
 `ensure` and `state`. The mind module API is `arm`, `apply`, `state` and the
 diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply` and
 `state`. The zones module API is `arm`, `apply` and `state`. The traps module API is
-`arm`, `apply` and `state`.
+`arm`, `apply` and `state`. The filler module API is `arm`, `apply` and `state`.
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health

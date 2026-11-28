@@ -107,7 +107,7 @@
       "panel.checks": "Locations checked",
       "panel.traps": "Traps",
       "panel.filler": "Filler buffer",
-      "panel.filler_value": "Exchange Points (EP): {ep} | Repair Kits: {repair}",
+      "panel.filler_value": "Exchange Points (EP): {ep} | Repair Kits: {repair} | AP: {ap} | Fragmented Mind: {frag}",
       "panel.last_error": "Last error",
       "panel.recent_items": "Recent items",
       "panel.recent_checks": "Recent checks",

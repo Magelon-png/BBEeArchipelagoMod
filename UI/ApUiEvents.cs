@@ -291,14 +291,17 @@ public static class ApUiEvents
         State.Touch();
     }
 
-    /// <summary>Filler totals from the save ledger; the buffer itself is consumed by #80.</summary>
-    public static void SetFillerBuffer(int exchangePoints, int repairKits)
+    /// <summary>Filler totals from the save ledger (#80).</summary>
+    public static void SetFillerBuffer(int exchangePoints, int repairKits, int abilityPoints, int fragments)
     {
         var text = _strings?.Format(
                        "panel.filler_value",
                        ("ep", Math.Max(0, exchangePoints)),
-                       ("repair", Math.Max(0, repairKits)))
-                   ?? $"EP {exchangePoints} | Repair {repairKits}";
+                       ("repair", Math.Max(0, repairKits)),
+                       ("ap", Math.Max(0, abilityPoints)),
+                       ("frag", Math.Max(0, fragments)))
+                   ?? $"EP {exchangePoints} | Repair {repairKits} | " +
+                      $"AP {abilityPoints} | Frag {fragments}";
 
         SetFillerBuffer(text);
     }

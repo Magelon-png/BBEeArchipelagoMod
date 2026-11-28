@@ -48,6 +48,13 @@ public sealed class ItemKeyTests
         Assert.IsTrue(ApItemKey.TryParse("bbee_item_filler_heal", out var heal));
         Assert.AreEqual("heal", heal.FillerKind);
 
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_filler_ap", out var ap));
+        Assert.AreEqual(ApItemFamily.Filler, ap.Family);
+        Assert.AreEqual("ap", ap.FillerKind);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_filler_frag", out var frag));
+        Assert.AreEqual("frag", frag.FillerKind);
+
         Assert.IsFalse(ApItemKey.TryParse("bbee_item_trap_medium", out _));
         Assert.IsFalse(ApItemKey.TryParse("bbee_item_filler_coin", out _));
     }

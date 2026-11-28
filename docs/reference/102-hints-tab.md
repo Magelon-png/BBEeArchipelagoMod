@@ -12,7 +12,7 @@ looks the item name up in this game's datapackage, applies the hint cost, create
 the hint and broadcasts `Hint` packets. The mod therefore does not scout, does not build a
 location map and does not implement `CreateHints` for this feature: it sends
 `Say("!hint <name>")` and renders the result. The seed's `slot_data.item_keys` keys are
-the 241 AP item names the server resolves, so autocompletion has no new data source.
+the 243 AP item names the server resolves, so autocompletion has no new data source.
 
 ## Files
 

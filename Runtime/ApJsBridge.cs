@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
+using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using Il2CppInterop.Runtime.Injection;
@@ -30,6 +31,7 @@ public static class ApJsBridge
     public const string PotentialRuntimeFile = "bbee_potential.js";
     public const string ZonesRuntimeFile = "bbee_zones.js";
     public const string TrapsRuntimeFile = "bbee_traps.js";
+    public const string FillerRuntimeFile = "bbee_filler.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -49,6 +51,7 @@ public static class ApJsBridge
     private static string? _potentialScript;
     private static string? _zonesScript;
     private static string? _trapsScript;
+    private static string? _fillerScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -77,6 +80,7 @@ public static class ApJsBridge
         _potentialScript = null;
         _zonesScript = null;
         _trapsScript = null;
+        _fillerScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -254,6 +258,26 @@ public static class ApJsBridge
                 "js",
                 "The traps script is missing; Archipelago trap items stay queued.",
                 key: "js-traps-missing");
+        }
+
+        try
+        {
+            _fillerScript = loader.Require(FillerRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"filler script ready ({FillerRuntimeFile}, {_fillerScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{FillerRuntimeFile} is missing or unreadable; buffered filler items stay " +
+                $"queued: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The filler script is missing; Archipelago filler items stay queued.",
+                key: "js-fillers-missing");
         }
     }
 
@@ -875,6 +899,18 @@ public static class ApJsBridge
                 .Append("}\n");
         }
 
+        if (!string.IsNullOrEmpty(_fillerScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_fillerScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeFillerError) {\n")
+                .Append("try { console.error('[AP-JS] filler module install failed: ' + ")
+                .Append("String((__bbeeFillerError && (__bbeeFillerError.stack || ")
+                .Append("__bbeeFillerError.message)) || __bbeeFillerError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
         builder.Append("return __bbeeRuntimeJson;\n")
             .Append("} catch (e) { return JSON.stringify({ok:false,reason:'error',error:String((e&&e.stack)||e)}); }\n")
             .Append("})(typeof require === 'function' ? require : null)");
@@ -1192,4 +1228,12 @@ public sealed class ApJsBridgeResult : Il2CppSystem.Object
     /// </summary>
     public static bool TrapCommit(string stateJson)
         => ApTrapPolicyBridge.Commit(stateJson);
+
+    /// <summary>
+    /// Synchronous filler decision used by <c>js/bbee_filler.js</c> when the injected
+    /// bridge is visible (#80). The JS module has a local mirror, so an unreachable bridge
+    /// degrades to the same rules instead of dropping or double-applying a receipt.
+    /// </summary>
+    public static string FillerPolicy(string requestJson)
+        => ApFillerPolicy.Evaluate(requestJson, ApFillerAmountsShared.Current);
 }
