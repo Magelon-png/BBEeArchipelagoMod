@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using BbEeArchipelagoMod.Zones;
+
+namespace BbEeArchipelagoMod.Bosses;
+
+/// <summary>One zone 1–4 boss and the zone it belongs to.</summary>
+public readonly record struct ApZoneBossEntry(int BossId, int Zone);
+
+/// <summary>
+/// The frozen V1 boss-location contract (#82). A boss is a room, not an enemy: the room
+/// is <c>Boss = 6</c> or <c>FinalBoss = 21</c>, and the stable identity is the full
+/// <c>SceneStageBase.BossId</c> resolved through <c>RelatedSceneName</c>.
+///
+/// Two location families share this catalog:
+/// <list type="bullet">
+/// <item>the three shared zone-5/6 bosses (<c>bbee_boss_&lt;BossId&gt;</c>), and</item>
+/// <item>the 17 × 8 per-character zone 1–4 bosses
+/// (<c>bbee_&lt;actorId&gt;_zoneboss_&lt;BossId&gt;</c>).</item>
+/// </list>
+/// The world owns the numeric ids and publishes them in <c>slot_data.location_ids</c>;
+/// this list only advertises the keys the watcher handles (#73 drift) and keeps the key
+/// format in one place.
+/// </summary>
+public static class ApBossCatalog
+{
+    public const int BossRoomType = 6;
+    public const int FinalBossRoomType = 21;
+    public const int FirstZoneBossZone = 1;
+    public const int LastZoneBossZone = 4;
+
+    /// <summary>Susanoo, Take-Mikazuchi, Izanami (discovery 24 §4.1).</summary>
+    public static readonly IReadOnlyList<int> SharedBossIds = new[] { 503301, 503601, 503401 };
+
+    /// <summary>The eight zone 1–4 bosses and their zone (discovery 24 §16.1).</summary>
+    public static readonly IReadOnlyList<ApZoneBossEntry> ZoneBossEntries = new[]
+    {
+        new ApZoneBossEntry(350601, 1), // Watcher
+        new ApZoneBossEntry(355202, 1), // Sweeper
+        new ApZoneBossEntry(353101, 2), // Sand Serpent
+        new ApZoneBossEntry(353001, 2), // Tree of Origin
+        new ApZoneBossEntry(351601, 3), // Defiling Eye
+        new ApZoneBossEntry(352101, 3), // Arakune
+        new ApZoneBossEntry(356801, 4), // Nan-Fire Bite
+        new ApZoneBossEntry(356201, 4)  // Oread
+    };
+
+    public static IReadOnlyList<int> ZoneBossIds { get; } =
+        ZoneBossEntries.Select(entry => entry.BossId).OrderBy(id => id).ToArray();
+
+    /// <summary>The 17 V1 actors (the same roster as <see cref="ApZoneCatalog"/>).</summary>
+    public static IReadOnlyList<int> ActorIds => ApZoneCatalog.ActorIds;
+
+    private static readonly IReadOnlySet<int> SharedBossIdSet = new HashSet<int>(SharedBossIds);
+
+    private static readonly IReadOnlySet<int> ZoneBossIdSet = new HashSet<int>(ZoneBossIds);
+
+    private static readonly IReadOnlyDictionary<int, int> ZoneByBoss =
+        ZoneBossEntries.ToDictionary(entry => entry.BossId, entry => entry.Zone);
+
+    public static IEnumerable<string> LocationKeys()
+    {
+        foreach (var bossId in SharedBossIds)
+            yield return SharedLocationKey(bossId);
+
+        foreach (var actorId in ActorIds)
+        {
+            foreach (var entry in ZoneBossEntries)
+                yield return ZoneBossLocationKey(actorId, entry.BossId);
+        }
+    }
+
+    public static string SharedLocationKey(int bossId) => $"bbee_boss_{bossId}";
+
+    public static string ZoneBossLocationKey(int actorId, int bossId)
+        => $"bbee_{actorId}_zoneboss_{bossId}";
+
+    public static bool IsSharedBoss(int bossId) => SharedBossIdSet.Contains(bossId);
+
+    public static bool IsZoneBoss(int bossId) => ZoneBossIdSet.Contains(bossId);
+
+    public static bool TryZoneOfBoss(int bossId, out int zone)
+        => ZoneByBoss.TryGetValue(bossId, out zone);
+
+    public static bool IsValidRoomType(int roomType)
+        => roomType is BossRoomType or FinalBossRoomType;
+
+    public static bool IsValidActor(int actorId) => ApZoneCatalog.IsValidActor(actorId);
+
+    /// <summary>The bestiary family (<c>floor(BossId / 100)</c>); metadata only.</summary>
+    public static int FamilyOf(int bossId) => bossId / 100;
+
+    public static bool IsKnownLocationKey(string? key)
+    {
+        if (string.IsNullOrEmpty(key) || !key.StartsWith("bbee_", StringComparison.Ordinal))
+            return false;
+
+        if (key.StartsWith("bbee_boss_", StringComparison.Ordinal))
+        {
+            return TryParseId(key, "bbee_boss_", out var sharedBossId)
+                   && IsSharedBoss(sharedBossId);
+        }
+
+        const string marker = "_zoneboss_";
+        var index = key.IndexOf(marker, StringComparison.Ordinal);
+        if (index <= 5)
+            return false;
+
+        var actorText = key["bbee_".Length..index];
+        if (!int.TryParse(actorText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var actorId))
+            return false;
+
+        return IsValidActor(actorId)
+               && int.TryParse(
+                   key[(index + marker.Length)..],
+                   NumberStyles.Integer,
+                   CultureInfo.InvariantCulture,
+                   out var bossId)
+               && IsZoneBoss(bossId);
+    }
+
+    private static bool TryParseId(string text, string prefix, out int id)
+    {
+        id = 0;
+        if (!text.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+
+        return int.TryParse(
+            text[prefix.Length..],
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out id);
+    }
+}

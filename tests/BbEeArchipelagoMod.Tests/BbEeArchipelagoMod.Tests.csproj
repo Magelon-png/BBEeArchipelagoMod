@@ -38,6 +38,8 @@
         <Compile Include="../../Zones/ApZoneCatalog.cs" Link="Source/ApZoneCatalog.cs"/>
         <Compile Include="../../Zones/ApZonePolicy.cs" Link="Source/ApZonePolicy.cs"/>
         <Compile Include="../../Zones/ApZoneAccessItemHandler.cs" Link="Source/ApZoneAccessItemHandler.cs"/>
+        <Compile Include="../../Bosses/ApBossCatalog.cs" Link="Source/ApBossCatalog.cs"/>
+        <Compile Include="../../Bosses/ApBossPolicy.cs" Link="Source/ApBossPolicy.cs"/>
         <Compile Include="../../Traps/ApTrapCatalog.cs" Link="Source/ApTrapCatalog.cs"/>
         <Compile Include="../../Traps/ApTrapPolicy.cs" Link="Source/ApTrapPolicy.cs"/>
         <Compile Include="../../Traps/ApTrapStateUpdate.cs" Link="Source/ApTrapStateUpdate.cs"/>
