@@ -1,0 +1,275 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using BbEeArchipelagoMod.Runtime;
+
+namespace BbEeArchipelagoMod.Bosses;
+
+/// <summary>One boss defeat emitted by the JS watcher (#82).</summary>
+public sealed class ApBossCompletion
+{
+    public int ActorId { get; init; }
+    public int DungeonId { get; init; }
+    public int PhaseIndex { get; init; }
+    public int MaxPhase { get; init; }
+    public int RoomType { get; init; }
+    public int BossId { get; init; }
+    public int Family { get; init; }
+    public int ModeId { get; init; }
+    public string StageIdx { get; init; } = string.Empty;
+    public string Key { get; init; } = string.Empty;
+    public bool Finished { get; init; }
+    public string Source { get; init; } = string.Empty;
+}
+
+/// <summary>One snapshot of the JS boss module (#82).</summary>
+public sealed class ApBossesSnapshot
+{
+    public bool Ok { get; init; }
+    public bool Armed { get; init; }
+    public bool Patched { get; init; }
+    public string PatchParts { get; init; } = string.Empty;
+    public IReadOnlyList<int> SharedBossIds { get; init; } = Array.Empty<int>();
+    public IReadOnlyList<int> ZoneBossIds { get; init; } = Array.Empty<int>();
+
+    // Live run facts (individual Breed only).
+    public int CurrentActor { get; init; }
+    public int DungeonId { get; init; }
+    public int CurrentPhase { get; init; }
+    public int PhaseIndex { get; init; }
+    public int MaxPhase { get; init; }
+    public int ModeId { get; init; }
+    public string BattleClass { get; init; } = string.Empty;
+
+    public int Emitted { get; init; }
+    public IReadOnlyList<ApBossCompletion> Completed { get; init; } =
+        Array.Empty<ApBossCompletion>();
+
+    public int Errors { get; init; }
+    public string LastError { get; init; } = string.Empty;
+    public string LastAction { get; init; } = string.Empty;
+
+    public string Describe()
+        => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
+           $"shared={DescribeIds(SharedBossIds)} zone={DescribeIds(ZoneBossIds)} " +
+           $"run=actor:{CurrentActor}/dungeon:{DungeonId}/phase:{CurrentPhase}/idx:{PhaseIndex}/" +
+           $"max:{MaxPhase}/mode:{ModeId} class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
+           $"emitted={Emitted} completed={Completed.Count} " +
+           $"errors={Errors} lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
+           $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
+
+    private static string DescribeIds(IReadOnlyList<int> ids)
+        => ids.Count == 0 ? "[]" : "[" + string.Join(",", ids) + "]";
+}
+
+/// <summary>
+/// C# wrapper around the <c>bosses</c> module of <c>js/bbee_bosses.js</c> (#82). It pushes
+/// the frozen shared/zone boss whitelists into the server JS environment and reads the
+/// observer diagnostics. The room detection is JavaScript; this class is the scheduler and
+/// the only location sender.
+/// </summary>
+public static class ApBossesBridge
+{
+    private const int TimeoutMs = 1000;
+
+    public static bool Arm(
+        bool enabled,
+        IReadOnlyCollection<int> sharedBossIds,
+        IReadOnlyCollection<ApZoneBossEntry> zoneBosses)
+    {
+        var shared = (sharedBossIds ?? Array.Empty<int>())
+            .Where(id => id > 0)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToArray();
+
+        var zone = (zoneBosses ?? Array.Empty<ApZoneBossEntry>())
+            .Where(entry => entry.BossId > 0 && entry.Zone > 0)
+            .OrderBy(entry => entry.Zone)
+            .ThenBy(entry => entry.BossId)
+            .Select(entry => new { bossId = entry.BossId, zone = entry.Zone })
+            .ToArray();
+
+        var args = JsonSerializer.Serialize(new
+        {
+            enabled,
+            shared,
+            zoneBosses = zone
+        });
+
+        return TryCall("bosses.arm", args, out var root, out _)
+               && GetBool(root, "ok")
+               && (!enabled || GetBool(root, "patched"));
+    }
+
+    public static ApBossesSnapshot? State()
+    {
+        if (!TryCall("bosses.state", "{}", out var root, out _) || !GetBool(root, "ok"))
+            return null;
+
+        return new ApBossesSnapshot
+        {
+            Ok = true,
+            Armed = GetBool(root, "armed"),
+            Patched = GetBool(root, "patched"),
+            PatchParts = GetString(root, "patchParts"),
+            SharedBossIds = GetIntArray(root, "shared"),
+            ZoneBossIds = GetIntArray(root, "zoneBosses"),
+            CurrentActor = GetInt(root, "currentActor"),
+            DungeonId = GetInt(root, "dungeonId"),
+            CurrentPhase = GetInt(root, "currentPhase"),
+            PhaseIndex = GetInt(root, "phaseIndex"),
+            MaxPhase = GetInt(root, "maxPhase"),
+            ModeId = GetInt(root, "modeId"),
+            BattleClass = GetString(root, "battleClass"),
+            Emitted = GetInt(root, "emitted"),
+            Completed = GetCompletions(root, "completed"),
+            Errors = GetInt(root, "errors"),
+            LastError = GetString(root, "lastError"),
+            LastAction = GetString(root, "lastAction")
+        };
+    }
+
+    private static bool TryCall(
+        string method,
+        string args,
+        out JsonElement root,
+        out string detail)
+    {
+        root = default;
+        detail = string.Empty;
+
+        var accepted = ApJsBridge.TryRequestAny(
+            "module.invoke",
+            BuildModuleRequest(method, args),
+            payload => PayloadHasOk(payload),
+            out var raw,
+            out _,
+            TimeoutMs);
+
+        if (string.IsNullOrEmpty(raw))
+        {
+            detail = string.IsNullOrEmpty(ApJsBridge.BlockingError)
+                ? "the JS bosses module did not answer"
+                : ApJsBridge.BlockingError;
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            root = document.RootElement.Clone();
+        }
+        catch (JsonException exception)
+        {
+            detail = $"invalid bosses-module JSON: {exception.Message}";
+            return false;
+        }
+
+        if (!accepted && GetBool(root, "ok") == false)
+        {
+            detail = GetString(root, "reason");
+            return true;
+        }
+
+        return accepted;
+    }
+
+    private static bool PayloadHasOk(string? payload)
+    {
+        if (string.IsNullOrEmpty(payload))
+            return false;
+
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            return GetBool(document.RootElement, "ok");
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static string BuildModuleRequest(string method, string args)
+    {
+        var parts = method.Split('.');
+        var module = parts.Length == 2 ? parts[0] : "bosses";
+        var name = parts.Length == 2 ? parts[1] : method;
+
+        return "{\"name\":" + JsonSerializer.Serialize(module) +
+               ",\"method\":" + JsonSerializer.Serialize(name) +
+               ",\"args\":" + args + "}";
+    }
+
+    private static bool GetBool(JsonElement root, string property)
+        => root.ValueKind == JsonValueKind.Object
+           && root.TryGetProperty(property, out var value)
+           && value.ValueKind == JsonValueKind.True;
+
+    private static int GetInt(JsonElement root, string property)
+        => root.ValueKind == JsonValueKind.Object
+           && root.TryGetProperty(property, out var value)
+           && value.TryGetInt32(out var number)
+            ? number
+            : 0;
+
+    private static string GetString(JsonElement root, string property)
+        => root.ValueKind == JsonValueKind.Object
+           && root.TryGetProperty(property, out var value)
+           && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
+
+    private static IReadOnlyList<int> GetIntArray(JsonElement root, string property)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty(property, out var value)
+            || value.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<int>();
+        }
+
+        var items = new List<int>();
+        foreach (var element in value.EnumerateArray())
+        {
+            if (element.TryGetInt32(out var number) && number > 0)
+                items.Add(number);
+        }
+        return items;
+    }
+
+    private static IReadOnlyList<ApBossCompletion> GetCompletions(
+        JsonElement root,
+        string property)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty(property, out var value)
+            || value.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<ApBossCompletion>();
+        }
+
+        var items = new List<ApBossCompletion>();
+        foreach (var element in value.EnumerateArray())
+        {
+            items.Add(new ApBossCompletion
+            {
+                ActorId = GetInt(element, "actorId"),
+                DungeonId = GetInt(element, "dungeonId"),
+                PhaseIndex = GetInt(element, "phaseIndex"),
+                MaxPhase = GetInt(element, "maxPhase"),
+                RoomType = GetInt(element, "roomType"),
+                BossId = GetInt(element, "bossId"),
+                Family = GetInt(element, "family"),
+                ModeId = GetInt(element, "modeId"),
+                StageIdx = GetString(element, "stageIdx"),
+                Key = GetString(element, "key"),
+                Finished = GetBool(element, "finished"),
+                Source = GetString(element, "source")
+            });
+        }
+        return items;
+    }
+}

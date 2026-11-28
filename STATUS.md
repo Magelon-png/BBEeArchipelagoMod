@@ -1,10 +1,75 @@
 # STATUS
 
-_Last updated: 2026-11-28 — issue #80 (buffered filler items) IMPLEMENTED and **in-game pass complete**: lobby AP/Frag, EP at the room start/tick, Repair Kit +1 healing flask (room load, run tick, queued release after a flask is used), mid-run AP/Frag buffering to the lobby, run-end persistence and reload/replay without duplicates. The world ships all four fillers (`ep` 200 EP, `heal` +1 repair kit, `ap` 10000 AP, `frag` 2 Fragmented Mind, weights 28/27/14/14, catalog 243 definitions). Tests: **258 passed**, world **148 passed**, 18/18 generation matrix, Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. `catalog_version` stays 1 (owner decision: append-only, old seeds remain valid). Previous: #79 traps (in-game pass validated); #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #82 remaining families; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-28 — issue #82 (boss location watcher) IMPLEMENTED: `Bosses/ApBossCatalog`, `ApBossPolicy`, `ApBossesBridge`, `ApBossesWatcher`, `js/bbee_bosses.js`; 3 shared + 136 per-character zone bosses resolved through `SceneStageBase.BossId` (raw `stageIdx`, `RelatedSceneName`), room-finish observers on `RequestFinishStageData`/`RequestSelectBlessReward`, 1 Hz fallback/adoption, live-only dedupe, Co-op/Team exclusion and a logging-only `UpdateDungeonBossRecord` cross-check. Tests: **269 passed** (11 new catalog/policy cases), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. No world change: the 139 ids are already in the catalog/slot_data. In-game pass complete for the owner-validated scope on room `56172994536772365663` (zone-1 Watcher + Sweeper, per-character dedupe and restore adoption validated 2026-11-28; the shared zone-5/6 bosses and Co-op/Team are deferred by the owner). Previous: #80 fillers (in-game pass complete); #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issue [#80](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/80) — buffered filler items: IMPLEMENTED; in-game pass complete (2026-11-28).**
+**Issue [#82](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/82) — boss location watcher: IMPLEMENTED; unit-tested and built; in-game pass complete for the owner-validated scope (zone-1 Watcher + Sweeper, per-character dedupe and restore adoption; shared zone-5/6 and Co-op deferred, 2026-11-28).**
+
+- `Bosses/ApBossCatalog.cs` freezes the contract: the 3 shared bosses
+  (`503301` Susanoo, `503601` Take-Mikazuchi, `503401` Izanami), the 8 zone 1–4 bosses
+  (Watcher `350601` / Sweeper `355202`; Sand Serpent `353101` / Tree of Origin `353001`;
+  Defiling Eye `351601` / Arakune `352101`; Nan-Fire Bite `356801` / Oread `356201`),
+  their zones, the 17 actors and the 139 canonical keys. The world already shipped every
+  numeric id, so no world/catalog regeneration is needed. `HandledLocationKeys` advertises
+  all 139 keys to #73 drift.
+- `Bosses/ApBossPolicy.cs` (pure): a shared boss resolves for any actor in a
+  `Boss`/`FinalBoss` room; a zone boss resolves only in a `Boss` room whose phase equals
+  the boss's own zone. Reki/Nine/other phase bosses resolve to `None`, and a wrong-phase
+  zone boss (for example Sweeper in phase 4) never emits. `PlanSignature` is
+  `bosses:shared=…;zone=…` (never the empty string) or `disabled`.
+- `js/bbee_bosses.js` (`@version 1`), installed by `ApJsBridge` after `bbee_zones.js` in
+  every `JsEnv`. It registers the `bosses` module, installs two observe-only wrappers
+  (`BattleBreedRun.prototype.RequestFinishStageData`,
+  `BattleBreedRunUtil.RequestSelectBlessReward`), scans the current phase's finished
+  `Boss`/`FinalBoss` rooms, resolves `BossId` through `SceneStageBase.Get(rawStageIdx)` and
+  `RelatedSceneName`, and pushes one `Boss` event per canonical key. The 1 Hz `bosses.state`
+  call runs the same scan (fallback/adoption). It never changes a return value and is inert
+  while `armed=false`. The optional `ModelPlayer.prototype.UpdateDungeonBossRecord` wrapper
+  is logging only.
+- `Bosses/ApBossesWatcher.cs` (1 Hz) pushes the frozen whitelists (`bosses.arm`),
+  re-validates every event through the catalog, resolves the key through
+  `slot_data.location_ids`, and queues `CheckLocation`. It dedupes on the canonical key
+  (session claim + AP checked/pending) and re-sends the module's completion list when the
+  outbox is stranded or a restored run already has a finished boss room. The save's global
+  `bossRecordMap`/`dungeonBossRecordMap` are never an adoption source.
+- Co-op/Team and every non-Breed mode are excluded by `BattleBreedRun.SilentInstance` plus
+  the `BattleBreed` battle dispatch key. A second character killing the same shared boss
+  gets its own zone-boss key but does not repeat the shared key.
+- F1/startup prints `bosses=…` (armed/patched/parts, the pushed whitelists, live run facts,
+  emitted/completed/sent, last action/error). Every emitted event and queued check logs
+  actor, dungeon, phase, maxPhase, stageIdx, BossId, family, roomType, mode/ difficulty,
+  finished and source.
+- Tests: `dotnet test` **269 passed** (11 new catalog/policy cases: 3+8 ids, 139 unique
+  keys, zone layout, shared-any-actor, zone-own-phase, per-character keys, ordinary bosses
+  never shared, invalid facts, key format, family, signature). Debug/Release 0 warnings /
+  0 errors; `node --check js/bbee_bosses.js` and a Node mock harness pass (Watcher/Sweeper,
+  Susanoo/Take-Mikazuchi/Izanami on both seams, shared dedupe, wrong-phase/unknown
+  exclusion, Co-op exclusion, restore adoption, disarm, logging-only cross-check).
+- Docs: [`docs/reference/82-boss-location-watcher.md`](docs/reference/82-boss-location-watcher.md),
+  `js/README.md`, discovery 08/24 references.
+- Local test setup: no world change, so the existing room
+  **`56172994536772365663`** (243 items, 360 locations including the 139 boss locations)
+  can be reused. The Release DLL + `js/` (including `bbee_bosses.js`) were copied to
+  `BepInEx/plugins/BbEeArchipelagoMod/`; the game was restarted for the pass.
+- **In-game pass (2026-11-28, room `56172994536772365663`): complete for the validated
+  scope.**
+  - Zone-1 Watcher (`bbee_<A>_zoneboss_350601`) and Sweeper
+    (`bbee_<A>_zoneboss_355202`) each queued once with the per-character key.
+  - Per-character dedupe across characters validated: the same zone-1 boss on a second
+    character queued its own `bbee_<B>_zoneboss_<BossId>` key and did not repeat the
+    first character's key. The shared-key repeat sub-check was not exercised because the
+    shared bosses are deferred.
+  - Restore adoption validated: a finished boss room was re-scanned after a reload/
+    reconnect, adopted once (`source=…:poll`) and did not duplicate on the server.
+- **Deferred by the owner for this issue (not failures):** the shared zone-5/6 bosses
+  (Master phase-5 Susanoo, Expert phase-6 Take-Mikazuchi/Izanami), the ordinary-phase-boss
+  negative checks and the Co-op/Team exclusion. They remain in the #82 acceptance
+  checklist for a later pass.
+- Next: in-game #77 pass; #86 restart duplicate check; #83–#85 clear/victory/DeathLink;
+  #90 ledger adoption; #108 V1.1 heat lock.
+
+## Previously — issue [#80](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/80) — buffered filler items: IMPLEMENTED; in-game pass complete (2026-11-28).
 
 - World/catalog: `docs/data/23-item_catalog.csv` adds `6205003`/`bbee_item_filler_ap`
   (`Filler: AP`, weight 14) and `6205004`/`bbee_item_filler_frag`

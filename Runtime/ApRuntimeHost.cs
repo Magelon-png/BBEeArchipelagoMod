@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using BbEeArchipelagoMod.Bootstrap;
+using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
@@ -156,6 +157,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApWatchers.Register(new ApMindWatcher());
         ApWatchers.Register(new ApPotentialWatcher());
         ApWatchers.Register(new ApZonesWatcher());
+        ApWatchers.Register(new ApBossesWatcher());
         ApWatchers.Register(new ApTrapsWatcher());
         ApWatchers.Register(new ApFillerWatcher());
         ApCharacterService.Initialize();
@@ -456,6 +458,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
         // finished-zone check is queued even when the access gate is about to force the
         // run's loss (#81/#78).
         ApZonesWatcher.HandleEvent(apEvent);
+
+        // Boss defeats are queued before the same event reaches the UI, so a boss room
+        // that also ends the zone/run still checks the boss first (#82).
+        ApBossesWatcher.HandleEvent(apEvent);
 
         // Trap state is committed before the UI consumer so the ledger and the model
         // mutation share the same drain (#79).
