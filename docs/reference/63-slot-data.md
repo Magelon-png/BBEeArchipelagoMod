@@ -29,14 +29,14 @@ never guesses a number.
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
-| `item_ids` | object | numeric AP item id (string) → canonical key, all 241 definitions |
-| `item_keys` | object | AP item name → canonical key, all 241 definitions |
+| `item_ids` | object | numeric AP item id (string) → canonical key, all 243 definitions |
+| `item_keys` | object | AP item name → canonical key, all 243 definitions |
 | `location_ids` | object | numeric AP location id (string) → canonical key, all 360 rows |
 | `location_keys` | object | AP location name → canonical key, all 360 rows |
 | `trap_items` | object | trap AP name → key (3 tiers) |
 | `zone_access_items` | object | zone (`"2".."6"`) → key |
 
-`item_ids` and `location_ids` are **complete and reversible**: 241 unique keys and 360
+`item_ids` and `location_ids` are **complete and reversible**: 243 unique keys and 360
 unique keys, all values present in the catalog. They are published for the whole
 catalog, not filtered to the entitled set, because the mod needs to recognise old or
 foreign ids at connect. `characters` + `starting_character` is exactly the entitled
@@ -104,7 +104,12 @@ Version rules:
 * `world_version` changes on every release; Universal Tracker regenerates with the
   installed world, so a version mismatch must be loud.
 * `catalog_version` changes when ids/keys are appended or a game-table rebalance
-  changes the catalog. A bump is not a renumber.
+  changes the catalog. A bump is not a renumber. **#80 exception (owner decision):** the
+  two append-only filler additions (`6205003`/`6205004`) deliberately keep catalog `1`
+  so older seeds remain usable; the validator accepts both the released 241-entry map
+  (2 fillers) and the 243-entry map (4 fillers), and only a stale mod would stop on the
+  new filler id (the ledger records that safely). A future breaking catalog change still
+  bumps the version.
 * Retired ids/keys (`6200018`, `6307001`, `bbee_item_bootstrap_character`,
   `bbee_start`) are never reused. `data.validate_catalog()` asserts this at import.
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.Traps;
@@ -101,6 +102,13 @@ public static class ApItemApplier
     public static IReadOnlyList<ApLedgerTrap> ActiveTraps
         => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.ActiveTraps;
 
+    /// <summary>Queued filler receipts (#80); applied by the JS boundary module.</summary>
+    public static IReadOnlyList<ApLedgerFiller> PendingFillers
+        => _ledger == null ? Array.Empty<ApLedgerFiller>() : _ledger.BufferedFillers;
+
+    /// <summary>Filler receipt counters for F1 (derived from <see cref="PendingFillers"/>).</summary>
+    public static ApLedgerFillerBalances? FillerBalances => _ledger?.FillerBalances;
+
     /// <summary>Monotonic room counter owned by the trap lifecycle (#79).</summary>
     public static int TrapRoomCounter => _ledger?.RoomCounter ?? 0;
 
@@ -154,6 +162,54 @@ public static class ApItemApplier
             _ledger.TrapRoomKey = update.LastRoomKey ?? string.Empty;
             _ledger.Touch();
             _dirty = true;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Applies the filler consumption reported by <c>js/bbee_filler.js</c> after the game
+    /// effect (EP, repair, AP, Fragmented Mind) succeeded. Only the reported stream indexes
+    /// are removed, so a receipt that arrived after the boundary survives; the next applier
+    /// tick commits/saves the ledger. The caller must be on the Unity thread.
+    /// </summary>
+    public static bool ApplyFillerState(string? json, out string error)
+    {
+        error = string.Empty;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            error = "the filler state update was not on the Unity thread";
+            return false;
+        }
+
+        if (!ApFillerStateUpdate.TryParse(json, out var update, out error))
+            return false;
+
+        if (update.Consumed.Count == 0)
+            return true;
+
+        lock (Sync)
+        {
+            if (_ledger == null)
+            {
+                error = "the filler state arrived before the save ledger was loaded";
+                return false;
+            }
+
+            var removed = _ledger.ConsumeFillers(update.Consumed);
+            if (removed <= 0)
+                return true;
+
+            _dirty = true;
+            ApLog.Info(
+                "Fillers",
+                $"consumed {removed} filler receipt(s) " +
+                $"{(update.Action.Length == 0 ? string.Empty : $"({update.Action}) ")}" +
+                $"pending={_ledger.BufferedFillers.Count} " +
+                $"ep={_ledger.FillerBalances.ExchangePoints} " +
+                $"heal={_ledger.FillerBalances.RepairKits} " +
+                $"ap={_ledger.FillerBalances.AbilityPoints} " +
+                $"frag={_ledger.FillerBalances.Fragments}");
             return true;
         }
     }
@@ -277,14 +333,17 @@ public static class ApItemApplier
                $"error={(_lastError.Length == 0 ? "none" : _lastError)}";
     }
 
-    /// <summary>Filler summary for the F1 panel (#80 consumes the buffer later).</summary>
+    /// <summary>Filler totals for the F1 panel (#80).</summary>
     public static string FillerSummary()
     {
         var ledger = _ledger;
         if (ledger == null)
             return string.Empty;
 
-        return $"EP {ledger.FillerBalances.ExchangePoints} | Repair {ledger.FillerBalances.RepairKits}";
+        return $"EP {ledger.FillerBalances.ExchangePoints} | " +
+               $"Repair {ledger.FillerBalances.RepairKits} | " +
+               $"AP {ledger.FillerBalances.AbilityPoints} | " +
+               $"Frag {ledger.FillerBalances.Fragments}";
     }
 
     // ---------------------------------------------------------------- scheduler
@@ -761,7 +820,9 @@ public static class ApItemApplier
 
         ApUiEvents.SetFillerBuffer(
             ledger.FillerBalances.ExchangePoints,
-            ledger.FillerBalances.RepairKits);
+            ledger.FillerBalances.RepairKits,
+            ledger.FillerBalances.AbilityPoints,
+            ledger.FillerBalances.Fragments);
     }
 
     private static void UpdateSidecarMirror(ApItemLedger ledger)

@@ -316,8 +316,8 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
             f"unexpected world_version {slot_data['world_version']!r}, "
             f"expected {EXPECTED_WORLD_VERSION!r}"
         )
-    if len(slot_data["item_ids"]) != 241:
-        raise ValidationError(f"item_ids has {len(slot_data['item_ids'])} entries, expected 241")
+    if len(slot_data["item_ids"]) != 243:
+        raise ValidationError(f"item_ids has {len(slot_data['item_ids'])} entries, expected 243")
     if len(slot_data["location_ids"]) != 360:
         raise ValidationError(
             f"location_ids has {len(slot_data['location_ids'])} entries, expected 360"

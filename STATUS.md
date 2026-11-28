@@ -1,10 +1,103 @@
 # STATUS
 
-_Last updated: 2026-11-28 — issue #79 (traps) IMPLEMENTED; unit-tested and built; in-game pass validated (lobby buffering, multiple traps in one room, duplicate reroll/exhaustion, short/zone expiry, run persistence, reconnect restore, zone-clear/shop removal). The full-run-win check is delegated to #83. `js/bbee_traps.js` wraps the room-finish (`ModelBreedDungeon.UpdateBuffInfo`), stage-init (`BattleBreed.breedStageInit`) and run-end seams; it injects the 15-entry pool-1 debuff pool from a validated `traps.json`, injects every queued debuff at a room finish in stream order (no active-count or severity cap), rerolls a duplicate effect to a fresh debuff, keeps the receipt queued when all usable debuffs are active, owns short/zone/run expiry from the ledger room counter, reconciles game-removed rows, mirrors the model list into the run copy, and never duplicates a `buffId`. `Traps/` adds the pure catalog/parser, the pure decision table, the delta parser, the tier handler, the bridge/watcher and the pure tests; F6 `RoomFinishProbe` is a diagnostics-only recovery. 15 new tests (**236 passed**). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_traps.js` passes (node:22 Docker). Previous: #81/#78 zone checks/gate (in-game pass validated); #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #82/#80 remaining families; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-28 — issue #80 (buffered filler items) IMPLEMENTED and **in-game pass complete**: lobby AP/Frag, EP at the room start/tick, Repair Kit +1 healing flask (room load, run tick, queued release after a flask is used), mid-run AP/Frag buffering to the lobby, run-end persistence and reload/replay without duplicates. The world ships all four fillers (`ep` 200 EP, `heal` +1 repair kit, `ap` 10000 AP, `frag` 2 Fragmented Mind, weights 28/27/14/14, catalog 243 definitions). Tests: **258 passed**, world **148 passed**, 18/18 generation matrix, Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. `catalog_version` stays 1 (owner decision: append-only, old seeds remain valid). Previous: #79 traps (in-game pass validated); #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #82 remaining families; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issue [#79](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/79) — traps: IMPLEMENTED; unit-tested and built; in-game pass validated (2026-11-28). The full-run-win check is delegated to [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83).**
+**Issue [#80](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/80) — buffered filler items: IMPLEMENTED; in-game pass complete (2026-11-28).**
+
+- World/catalog: `docs/data/23-item_catalog.csv` adds `6205003`/`bbee_item_filler_ap`
+  (`Filler: AP`, weight 14) and `6205004`/`bbee_item_filler_frag`
+  (`Filler: Fragmented Mind`, weight 14); `6205001` is now **200 EP** and `6205002` is
+  **+1 Repair Kit** (a usable run healing flask). The catalog is **243** definitions and
+  `worlds/bbee/data.py` was regenerated; `FILLER_ITEM_KEYS` has all four keys.
+  `get_filler_item_name` stays Exchange Points. `catalog_version` stays **1** (owner
+  decision: append-only, old seeds remain valid; the exception is documented in
+  `docs/reference/63-slot-data.md`).
+- `js/bbee_filler.js` (new, `@version 3`), installed by `ApJsBridge` after
+  `bbee_traps.js`. It registers the `filler` module and patches two idempotent hooks,
+  inert while `armed=false`:
+  - the 1 Hz `filler.apply` tick, while an individual Breed run is active: EP is granted
+    immediately through `ModelBreedDungeon.Instance.addResource(Coin, …)` (client map +
+    `DB.Battle.ResNumChange` synced), and one Repair Kit refills a used flask on the live
+    player (`Attr.SetHealthFlaskUseCount(use-1)`). The HUD max is `MaxHealthFlask` /
+    `HealthFlaskCount`; `HealthFlaskCountMax` is only the absolute attr clamp. A kit
+    queued while the flasks are full is released on the first tick after a flask is used.
+  - `BattleBreed.prototype.breedSelfPlayerLoad` **prefix**: for kits queued before the
+    room, refills a used flask (or, as a fallback, adds capacity) on the client + server
+    **fesActor** so the native player load creates the room with the kit. It never calls
+    `Attr.SetHP`.
+  - `BattleBreed.prototype.breedStageInit` **postfix**: EP boundary fallback through the
+    run's own `ModelBreedDungeon.Instance.addResource(Coin, …)`.
+  - AP/Frag are applied by the same tick only when the lobby battle is live and neither
+    the preparation room nor a Breed run is active, through `ModelPlayer.AddResource`
+    (`EResourceType.Currency` id 1 / `EResourceType.ConsciousCrystalFrag`) +
+    `RC.UpdateChanges`.
+  - the room hooks commit with the `FillerState` event; the tick returns its `consumed`
+    list to the watcher. The C# ledger removes only reported stream indexes, so
+    duplicate/stale reports are no-ops.
+- `Fillers/ApFillerPolicy.cs` (pure): amounts (`ep` 200, `ap` 10000, `frag` 2) plus the
+  boundary table (`runTick` = EP + one repair kit while flasks are not full; `runLoad` =
+  the pre-room kit; `stageInit` = EP fallback; `meta` = AP/frag in the lobby),
+  overflow-safe totals and unknown-kind dropping.
+  `Fillers/ApFillerStateUpdate.cs` parses the consumed list.
+  `Fillers/ApFillerItemHandler.cs` validates the four kinds.
+  `Fillers/ApFillerBridge.cs`/`ApFillerWatcher.cs` push `filler.arm`, call
+  `filler.apply` and expose the F1 `fillers=… flask=n/m …` row.
+- Ledger (#74): `fillerBalances` gains `ap`/`frag`; all four balances are derived from
+  `bufferedFillers` on every change and on load. `ApItemApplier.ApplyFillerState` removes
+  the reported receipts and marks the ledger dirty for the normal `items.commit` boundary.
+  The run-end seams never clear the buffer.
+- UI: `panel.filler_value` and `SetFillerBuffer` show
+  `Exchange Points (EP) | Repair Kits | AP | Fragmented Mind`.
+- In-game pass (2026-11-28, room `56172994536772365663`, fresh save):
+  - **Lobby AP (test 1) validated.** `Filler: AP` was applied exactly once:
+    `applied index=1 item=6205003 … handler=filler:kind`, `fillers=1
+    filler=ep0/heal0/ap1/frag0`, `[AP:Fillers] consumed 1 filler receipt(s) (ap at
+    lobby) pending=0`, F1 `fillers=… lobby=True applied=ap1`, and the mind screen gained
+    the expected 10000 AP. After a reload, `ledger read … fillers=0 filler=ep0/heal0/ap0/
+    frag0` + `replay skipped cursor=2/2` with no second consumption (no duplicate AP).
+  - **Lobby Fragmented Mind (test 2) validated.** `applied index=5 item=6205004 …`,
+    ledger `fillers=1 filler=ep0/heal0/ap0/frag1` → `consumed 1 filler receipt(s) (frag at
+    lobby) pending=0` → `fillers=0`; F1 `applied=…frag1`; no errors.
+  - **EP at the room start (test 3) validated.** `applied index=6 item=6205001 …`,
+    `filler=ep1`, then in the room `class=BattleBreed pending=0 applied=ep1` and
+    `consumed 1 filler receipt(s) … pending=0 ep=0` → `fillers=0`. (The action text was
+    misleading — it said HP-full even though only EP was queued; corrected in the policy.)
+  - **Reload / replay (tests 5–6) validated.** Mid-run AP+Frag stayed at
+    `pending=2[15:ap,16:frag]` (`applied=…ap0/frag0`) through the results and the run end,
+    then `consumed 2 filler receipt(s) (ap at lobby; frag at lobby)` only after
+    `SceneLobby`. EP+Repair sent in the lobby survived a save reload
+    (`ledger read … fillers=2 filler=ep1/heal1`), the reconnect logged
+    `replay skipped cursor=19/19` with no re-buffer, EP applied once at the room start
+    (`pending=1` left the kit), and the queued kit was released after using a flask
+    (`repair kit at run tick`, `pending=0`). No errors.
+  - **In-game pass complete.** Lobby AP (+10000), lobby Fragmented Mind (+2), EP at the
+    room start and mid-run tick (+200), Repair Kit as a healing flask (room load, tick,
+    queued release, HUD max/capacity), mid-run AP/Frag buffering to the lobby, run-end
+    persistence and reload/replay exactly-once are all validated.
+- Tests: `dotnet test` **258 passed** (EP summing, repair-kit room-load/run-tick/full/release/
+  unavailable, lobby-only AP/frag, run/mode/finished gates, amounts, overflow, state
+  parsing and handler validation). World tests **148 passed**; the 18-generation matrix
+  passes with 0 unreachable locations. Debug/Release 0 warnings / 0 errors;
+  `node --check js/bbee_filler.js` and a Node mock harness pass (run tick, room load,
+  lobby, prep, full/used flasks, flask release, finished run, team mode, disarmed, EP).
+- Docs: [`docs/reference/80-buffered-filler.md`](docs/reference/80-buffered-filler.md)
+  (implemented contract), `docs/reference/53/63/74`, discovery 23 §7, `js/README.md`,
+  `LEXICON.md`, `docs/data/23-item_catalog.csv`.
+- Local test setup: `dist/bbee.apworld` built from the 243-item catalog; room
+  **`56172994536772365663`** (input seed 20261129, slot `BBEETest`, 3 DLC
+  Rachel/Hazama/Bullet) generated to `build/test-world-80/multidata.archipelago`; the
+  Docker room was recreated on it (`ws://127.0.0.1:38281`, healthy) and the multidata
+  dump confirms 243 items with all four filler names. The Release DLL + `js/` (including
+  `bbee_filler.js` version 3) were copied to `BepInEx/plugins/BbEeArchipelagoMod/` after
+  the Repair Kit correction. A game restart is required. The old #79 room
+  (`94346551831541302589`) is still accepted by the mod (legacy 241-item map) but its
+  item pool has no `Filler: AP` / `Fragmented Mind`.
+- Next: in-game #77 pass; #86 restart duplicate check; #82 remaining families;
+  #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock.
+
+## Previously — issue [#79](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/79) — traps: IMPLEMENTED; unit-tested and built; in-game pass validated (2026-11-28). The full-run-win check is delegated to [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83).
 
 - `js/bbee_traps.js` (new, `@version 1`), installed by `ApJsBridge` after
   `bbee_zones.js`. It registers the `traps` module and installs four idempotent
@@ -237,7 +330,7 @@ _Last updated: 2026-11-28 — issue #79 (traps) IMPLEMENTED; unit-tested and bui
 - Next: in-game #76 pass; in-game #77 pass; #86 restart duplicate check; #78–#80 remaining
   item families; #90 ledger adoption; #108 V1.1 heat lock.
 
-## Previously — issue [#77](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/77) — mind levels and mind crystals: IMPLEMENTED; unit-tested and built; in-game runtime validation pending (2026-11-27).
+## Previously — issue [#77](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/77) — mind levels and mind crystals: IMPLEMENTED; unit-tested and built; in-game pass in progress (level cap validated 2026-11-28).
 
 - `js/bbee_mind.js` (new, `@version 3`): installed by `ApJsBridge` after
   `bbee_difficulty.js`. It patches the `ModelPlayer` prototypes:
@@ -322,14 +415,18 @@ _Last updated: 2026-11-28 — issue #79 (traps) IMPLEMENTED; unit-tested and bui
 - **Upgrade currency:** `ConsciousCrystalFrag` is upgrade-only; level 2 costs **2** and
   level 3 costs **3** (maximum). F2 grants the live upgrade cost; it does not model the
   fragment as an AP item.
-- **Runtime checks remaining:** fresh save 0 copies → effective 0 / no attrs, but raw 3
-  fires checks 1–3; raw 10 + 1 copy → checks 1–10, effective 5, slots >5 locked; 2 copies →
-  effective 10 (level checks already sent); raw 52 + 0 copies → checks 1–50, effective 0;
-  raw 52 + 10 copies → checks stay 1–50; crystal unlocked without its item is unusable and
-  the location still fires once; item then makes it usable; story-task crystal (`GetFromNpc`/
+- **In-game pass (2026-11-28, room `56172994536772365663`): level cap validated.**
+  Starting from `raw=1 copies=0`, the log showed the 0-copy warning (`effective=0 so
+  attrs/slots/effects stay off`). After one `Progressive Mind Upgrade`:
+  `mind armed copies=1`, then `sent 3 … up to raw=4 (effective=4, copies=1)`, `up to raw=5
+  (effective=5)`, and `up to raw=6 (effective=5, copies=1)` — the raw level passed the cap
+  while the effective level stayed at 5 and the level-6 check still fired. A second copy
+  raised it to `raw=6 copies=2 effective=6` (F1 `sent=levels:5`). No mind errors.
+- **Runtime checks remaining:** crystal unlocked without its item is unusable and the
+  location still fires once; item then makes it usable; story-task crystal (`GetFromNpc`/
   “Night and Dawn”) needs currency only; combat-task crystal still needs its action; F2
-  after login grants the live costs; reconnect/reload has no duplicate checks; pool
-  mismatch/outside-pool logs.
+  after login grants the live costs; reconnect/reload has no duplicate checks; slot >5
+  locked with 1 copy; raw 52 / 10 copies cap; pool mismatch/outside-pool logs.
 - The local `BbEeArchipelagoMod.cfg` still has `Diagnostics/MindCurrencyProbe=true`; a
   game restart is required for config changes.
 - Reference: [`docs/reference/77-mind.md`](docs/reference/77-mind.md).

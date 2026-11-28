@@ -11,7 +11,127 @@ Rules:
 
 ---
 
-## 2026-11-28 — Issue #79: traps are a room-boundary budget over the game’s own curse pool
+## 2026-11-28 — Issue #80: fillers are buffered ledger receipts, and only the boundary differs
+
+### Why the two mind currencies are treated differently from EP/Repair
+
+EP (`EBreedDungeonResType.Coin`) and a Repair Kit are **run-scoped** resources: EP belongs
+to `ModelBreedDungeon`, and a Repair Kit is a healing-flask charge on the run's fesActor. A
+receipt received in the lobby therefore has no run to touch; it must wait for the next run.
+AP (`EResourceType.Currency` id 1) and Fragmented Mind
+(`EResourceType.ConsciousCrystalFrag`) are **save-level** `ModelPlayer` resources, so they
+have no reason to wait for a run. The issue allowed applying them at the next room start,
+but the owner chose the stricter contract: they are consumed only on a safe lobby tick.
+That keeps a mid-run receipt out of the room's server exchange and out of the results screen,
+where the game recomputes and submits the run's currency reward.
+
+### Why the Repair Kit is a fesActor grant in the room-load prefix
+
+The item is a **kit**, not a heal: it must add one usable run healing flask. The room player
+is created from the run fesActor (`breedSelfPlayerLoad` → `SyncAttr`), so a kit cannot be
+added to the live player capacity (`ActorAttrMgr` only exposes `SetHealthFlaskUseCount`).
+The module therefore works in the `breedSelfPlayerLoad` **prefix**: it increments the
+fesActor `EAttrType.HealthFlaskCount` (or decrements `HealthFlaskUseCount` to refill one used
+flask) on both the client run copy and the server model copy. The HUD max is the current
+capacity (`MaxHealthFlask`); `HealthFlaskCountMax` is only the absolute attr clamp. The native player load then creates the room player with the kit. The
+room-finish active-info sends `HealthFlaskUseCount` but not `HealthFlaskCount`, which is why
+the server model copy is updated too. A full flask count keeps the receipt queued, matching
+the usual “do not waste a kit” rule. A direct `Attr.SetHP` heal was the first implementation
+and was corrected by the owner during the in-game pass.
+
+### Why EP goes through the run's own server model
+
+The game's client EP number is a protobuf copy of `ModelBreedDungeon.resourceInfo.count`; a
+client-only `+200` would be overwritten by the next room response. The game already has an
+in-process debug frame that calls `ModelBreedDungeon.Instance.addResource(Coin, …)` and
+copies the resulting map into `BattleBreedRunBase.SilentInstance.dungeon.resourceInfo.count`.
+The module uses exactly that path and invokes `DB.Battle.ResNumChange` for the HUD, so the
+grant behaves like a room reward and survives the next server response. The damage/refresh
+semantics of `addResource` are the game's own.
+
+### Why in-run receipts apply on the next main-thread tick
+
+The owner wanted a filler received while a run is active to be granted immediately, not at
+the next room. The 1 Hz watcher tick is the safe main-thread boundary: EP goes through the
+run's server resource model (`addResource` + client map/HUD); a Repair Kit uses the **live**
+player (`SetHealthFlaskUseCount - 1` to refill a used flask, or
+`SetExtraHealthFlaskCount + 1` as a fallback) because `ActorAttrMgr` exposes no
+capacity setter and the fesActor copy is stale until the room finishes. A queued kit is
+re-evaluated on every tick, so using a flask (`HealthFlaskUseCount` rises on the live Attr)
+releases the queued kit on the next tick. The room-finish active-info sends both
+`HealthFlaskUseCount` and `ExtraHealthFlaskCount`, so both live paths persist; the
+`breedSelfPlayerLoad` prefix remains for kits queued before the room (capacity/refill on the
+fesActor, so the player is created with it), and the room-start EP postfix remains a
+boundary fallback.
+
+### Why the balances are derived and the report is index-based
+
+`fillerBalances` started as four independent counters, which can drift from the queue after
+a reload or a partial commit. They are now recomputed from `bufferedFillers` on every change
+and on load. The JS reports the **stream indexes** it actually applied; the ledger removes
+only those, so a receipt that arrived after the boundary survives and a duplicate/stale
+report is a no-op. This is the same exactly-once shape as the trap state and avoids a second
+queue.
+
+### Why catalog_version stayed 1
+
+`docs/reference/63-slot-data.md` says an append-only id addition bumps `catalog_version`.
+For #80 the owner chose to keep `1`: the new fillers are pure additions, an updated mod
+accepts every older seed, and only a stale mod would stop on the new ids (the ledger records
+that safely). The exception is documented in the slot-data reference so the rule and this
+decision do not get confused later.
+
+### Verification shape
+
+The C# policy is pure and unit-tested for the boundary table (EP and repair kit at the run
+tick, EP summed, one repair kit per tick/room load, full-flask queueing and release,
+lobby-only AP/frag, run/mode/finished gates, amounts, overflow). The JS module is checked
+with a Node mock harness that exercises the run tick, room load, lobby, preparation room,
+finished run, team mode, full/used flasks, replay and disarm. The in-game pass is still
+required for the real `addResource`, live flask grant and the lobby tick.
+
+### First in-game result (2026-11-28)
+
+Test 1 (lobby AP) passed on the new room: one `bbee_item_filler_ap` receipt was applied
+exactly once (`applied index=1 item=6205003`, ledger `fillers=1 filler=…ap1`, then
+`[AP:Fillers] consumed 1 filler receipt(s) (ap at lobby) pending=0`), the mind screen
+gained the expected 10000 AP, and a reload logged `fillers=0` plus
+`replay skipped cursor=2/2` with no second consumption. That confirms three things the
+unit tests could not: the lobby detector (`BattleClassName === "BattleLobby"` with no run
+and no prep) is correct, `ModelPlayer.AddResource` + `RC.UpdateChanges` persists through
+the normal save, and the `filler.apply` returned-consumed path commits before the replay
+can re-offer the receipt.
+
+Test 2 (lobby Fragmented Mind) passed the same way (`item=6205004`, ledger
+`filler=…frag1` → `consumed 1 … (frag at lobby)` → `frag0`, F1 `applied=…frag1`).
+
+Test 3 (EP at the room start) passed: `item=6205001`, ledger `filler=ep1` while in the
+lobby, then in the first room `class=BattleBreed pending=0 applied=ep1` and the receipt
+was removed exactly once. That also exposed a diagnostics-only flaw: the policy's action
+string was overwritten by the “flasks are full” branch even when no Repair Kit was queued.
+The message composition is fixed in the same change.
+
+The first Repair Kit attempt only proved full-HP queueing under the old direct-heal
+implementation. The owner then corrected the requirement: the item **adds one repair kit**
+(run healing flask), it does not heal. The module and policy were reworked to the fesActor
+room-load grant described above; the in-game repair test is pending on the rebuild.
+
+Final in-game results (2026-11-28, after the fesActor/flask and run-tick rebuilds):
+
+* Repair Kit: the queued receipt refilled a flask at the room load/tick; a kit received
+  mid-run applied within ~1 s (`repair kit at run tick`). The first build showed
+  `flask=2/99` because `HealthFlaskCountMax` was used as the cap; the cap is the HUD max
+  (`MaxHealthFlask`/capacity), so the queue/release rule now matches the flasks the player
+  actually sees.
+* Mid-run AP+Frag: two receipts stayed `pending=2` with `applied=ap0/frag0` through the
+  results and the run end, then `consumed 2 … (ap at lobby; frag at lobby)` only after
+  `SceneLobby`; the ledger kept `fillers=2` at `roomCounter=0`.
+* Reload/replay: EP+Repair sent in the lobby survived a save reload (`fillers=2
+  ep1/heal1`), the reconnect logged `replay skipped cursor=19/19` without re-buffering,
+  EP applied once at the room start, and the queued kit was released after a flask was
+  used (`pending=0`). No filler errors.
+
+That completes the #80 in-game acceptance.
 
 ### Why the 15 pool-1 debuffs and not a new effect system
 

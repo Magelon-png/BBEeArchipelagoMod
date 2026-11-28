@@ -85,9 +85,9 @@ Decisions:
   `team`, `slot`, `slotName`, `starting_character`) and starts at cursor 0.
 * A legacy POC `schema` field is accepted as an alias of `schemaVersion`; any other
   schema value is a blocking read.
-* `fillerBalances.ap` / `.frag` and `kind: "ap"` / `"frag"` are the #80 target fields
-  (AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency); the
-  current ledger normalizes only `ep` / `heal` until #80 lands.
+* `fillerBalances.ap` / `.frag` and `kind: "ap"` / `"frag"` are implemented (#80;
+  AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency). The
+  four balances are derived from the buffered receipts on every change and on load.
 * `unmappedItems` is the append-only repair queue. A repeated retry at the same
   stream position does not increment `count`; a later occurrence does.
 * The full item list is never persisted. The server replay is the list.
@@ -158,7 +158,7 @@ The desired state is ledger-owned and idempotent:
 | Mind crystal | add id to `mindCrystals` |
 | Zone access | add zone 2..6 to `zoneAccess` |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |
-| Filler | append `{streamIndex, kind, amount}` and increment `fillerBalances`; kinds `ep`, `heal`, `ap`, `frag` (target #80) |
+| Filler | append `{streamIndex, kind, amount}`; kinds `ep`, `heal`, `ap`, `frag`; the four balances are derived from the queue |
 
 One-shot items are never re-enqueued from an `index: 0` replay: the ledger cursor
 skips items before it, and the queue entries are keyed by stream index.
@@ -218,8 +218,8 @@ dirty=False mirror=ok adopted=False error=none
 ```
 
 The F1 filler row shows the ledger totals (`Exchange Points (EP)` / `Repair Kits` /
-`AP` / `Fragmented Minds`) even before #80 consumes the buffered receipts. The AP and
-fragment columns are part of the #80 target; the current build shows the first two.
+`AP` / `Fragmented Mind`) plus the live JS state (`fillers=…`); the totals are the
+buffered receipts, not the live game balance.
 
 ## Tests
 

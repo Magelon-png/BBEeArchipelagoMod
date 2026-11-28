@@ -54,7 +54,7 @@ class SlotDataBuildTest(unittest.TestCase):
 
     def test_maps_are_complete_and_reversible(self) -> None:
         _, payload = _build(1, options_for())
-        self.assertEqual(len(payload["item_ids"]), 241)
+        self.assertEqual(len(payload["item_ids"]), 243)
         self.assertEqual(len(payload["location_ids"]), 360)
         self.assertEqual(
             set(payload["item_ids"].values()), {item.key for item in data.ITEM_DEFS}
@@ -63,7 +63,7 @@ class SlotDataBuildTest(unittest.TestCase):
             set(payload["location_ids"].values()),
             {location.key for location in data.LOCATION_DEFS},
         )
-        self.assertEqual(len(set(payload["item_ids"].values())), 241)
+        self.assertEqual(len(set(payload["item_ids"].values())), 243)
         self.assertEqual(len(set(payload["location_ids"].values())), 360)
         self.assertEqual(
             payload["item_keys"],

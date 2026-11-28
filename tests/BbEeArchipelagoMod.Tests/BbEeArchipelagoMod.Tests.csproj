@@ -42,6 +42,9 @@
         <Compile Include="../../Traps/ApTrapPolicy.cs" Link="Source/ApTrapPolicy.cs"/>
         <Compile Include="../../Traps/ApTrapStateUpdate.cs" Link="Source/ApTrapStateUpdate.cs"/>
         <Compile Include="../../Traps/ApTrapItemHandler.cs" Link="Source/ApTrapItemHandler.cs"/>
+        <Compile Include="../../Fillers/ApFillerPolicy.cs" Link="Source/ApFillerPolicy.cs"/>
+        <Compile Include="../../Fillers/ApFillerStateUpdate.cs" Link="Source/ApFillerStateUpdate.cs"/>
+        <Compile Include="../../Fillers/ApFillerItemHandler.cs" Link="Source/ApFillerItemHandler.cs"/>
         <Compile Include="../../Items/ApItemApplyEngine.cs" Link="Source/ApItemApplyEngine.cs"/>
         <Compile Include="../../Items/ApLedgerReadResult.cs" Link="Source/ApLedgerReadResult.cs"/>
         <Compile Include="../../Items/ApLedgerStartPolicy.cs" Link="Source/ApLedgerStartPolicy.cs"/>
