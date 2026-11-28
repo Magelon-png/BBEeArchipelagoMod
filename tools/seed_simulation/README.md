@@ -15,7 +15,7 @@ rules.
 ## What it does
 
 * Reads the committed catalogs, never hand-counts:
-  * `docs/data/23-item_catalog.csv` (241 definitions)
+  * `docs/data/23-item_catalog.csv` (243 definitions)
   * `docs/data/23-potential_items.csv` (171 lines)
   * `docs/data/23-mind_crystals.csv` (42 crystals)
   * `docs/data/24-location_catalog.csv` (360 locations)

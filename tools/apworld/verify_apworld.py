@@ -41,7 +41,7 @@ CHECK_SCRIPT = textwrap.dedent(
     game = "BlazBlue Entropy Effect"
     assert game in AutoWorldRegister.world_types, worlds.failed_world_loads
     world = AutoWorldRegister.world_types[game]
-    assert len(world.item_name_to_id) == 241
+    assert len(world.item_name_to_id) == 243
     assert len(world.location_name_to_id) == 360
     print(f"loaded {game} from apworld version {world.world_version}")
     """

@@ -52,7 +52,7 @@ Shape:
 * the six maps are parsed into id→key and name→key dictionaries;
 * id keys are canonical decimal strings, in the documented ranges and never retired
   (`6200018`, `6307001`, the retired keys);
-* item and location maps are complete (`241` / `360` for catalog `1`), unique,
+* item and location maps are complete (`243` / `360` for catalog `1`), unique,
   family-complete and key-consistent with their name maps.
 
 Actor/option invariants:

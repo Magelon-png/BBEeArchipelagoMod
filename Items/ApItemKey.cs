@@ -40,6 +40,16 @@ public readonly record struct ApItemKey(
     public const string FillerPrefix = "bbee_item_filler_";
     public const string ZoneAccessPrefix = "bbee_item_zone_access_";
 
+    /// <summary>The four V1 buffered filler kinds (#80).</summary>
+    public const string FillerExchangePoints = "ep";
+    public const string FillerRepairKit = "heal";
+    public const string FillerAbilityPoints = "ap";
+    public const string FillerFragments = "frag";
+
+    public static bool IsKnownFillerKind(string? kind)
+        => kind is FillerExchangePoints or FillerRepairKit
+            or FillerAbilityPoints or FillerFragments;
+
     public static ApItemKey Unknown(string? key = null)
         => new(key ?? string.Empty, ApItemFamily.Unknown, 0, 0, 0, 0, string.Empty, string.Empty);
 
@@ -103,7 +113,7 @@ public readonly record struct ApItemKey(
         if (key.StartsWith(FillerPrefix, StringComparison.Ordinal))
         {
             var kind = key[FillerPrefix.Length..];
-            if (kind is "ep" or "heal")
+            if (IsKnownFillerKind(kind))
             {
                 parsed = parsed with { Family = ApItemFamily.Filler, FillerKind = kind };
                 return true;

@@ -4,6 +4,7 @@ using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Diagnostics;
+using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
@@ -52,6 +53,7 @@ public static class ApDiagnostics
             $"potential={ApPotentialWatcher.Describe()} " +
             $"zones={ApZonesWatcher.Describe()} " +
             $"traps={ApTrapsWatcher.Describe()} " +
+            $"fillers={ApFillerWatcher.Describe()} " +
             $"godmode={BreedGodMode.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +

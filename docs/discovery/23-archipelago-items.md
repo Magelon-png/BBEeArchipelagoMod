@@ -7,7 +7,7 @@
 > make a seed beatable under the 3-character-clear victory.
 >
 > Status: **done** — live table dump (2026-11-25) plus the discoveries 03/05/11/13/17/21/24. The
-> catalog is **241 item definitions** and a V1 seed places **360 item copies** for its **360
+> catalog is **243 item definitions** and a V1 seed places **360 item copies** for its **360
 > locations**. The first character is **not** an item or a location: the world selects it per
 > slot and publishes it in `slot_data.starting_character`, and the mod grants it at the login
 > seam (owner decision 2026-11-25, replacing the Bootstrap Character item).
@@ -34,7 +34,7 @@
 | The exact enumerable potential set? | `BaseActorPotentialConf` in the live build: **562 rows**, **188 distinct lines** (**171 normal + 17 damage**). The offline `potential_dump.txt` is row-complete (562 rows, 17 damage rows, 545 normal rows); the line count comes from `orderId`, not the icon (`Hazama` orders 2 and 3 share row `6606` and the icon). |
 | Duplicate-able items / max counts? | **Progressive Mind Upgrade** is one item name with **10 copies** (5 effective levels each, cap 50). Traps and filler are repeatable by weight. Character, potential-line, crystal and zone-access items have **max 1 copy per seed**; N−1 of the character definitions are sampled per seed, and the N-th is the starting character (no item). The default per-seed copy counts are in §1.2. |
 | Traps: types, count, mapping? | **3 V1 trap tiers, one shared 15-effect debuff pool.** All 15 entries of the game’s individual `debuffPool` (pool 1) are merged into one “curse” effect pool; the three tiers differ in duration: **5 rooms**, **rest of the current zone**, **entire Breed run**. One random debuff per trap receipt. Keys `bbee_item_trap_short/zone/run`; the AP world never sends a `buffId`. Default **61 copies** (27/20/14). |
-| Filler/useful items for a sane pool? | **Four filler kinds:** `bbee_item_filler_ep` (“Filler: Exchange Points”, +100 EP), `bbee_item_filler_heal` (“Filler: Repair Kit”, 50% HP), `bbee_item_filler_ap` (“Filler: AP”, +100 AP = the Mind Upgrade currency, `Currency_1`) and `bbee_item_filler_frag` (“Filler: Fragmented Mind”, +1 Mind Crystal upgrade currency, `ConsciousCrystalFrag`). Default weights **28 / 27 / 14 / 14**; the largest-remainder split fills the actual 55-copy budget. All four buffer in the AP ledger; EP/repair are run-boundary effects, AP/fragments are meta currencies consumed at the first safe lobby/login/run-end boundary. |
+| Filler/useful items for a sane pool? | **Four filler kinds:** `bbee_item_filler_ep` (“Filler: Exchange Points”, +200 EP), `bbee_item_filler_heal` (“Filler: Repair Kit”, +1 run healing flask), `bbee_item_filler_ap` (“Filler: AP”, +10000 AP = the Mind Upgrade currency, `Currency_1`) and `bbee_item_filler_frag` (“Filler: Fragmented Mind”, +2 Mind Crystal upgrade currency, `ConsciousCrystalFrag`). Default weights **28 / 27 / 14 / 14**; the largest-remainder split fills the actual 55-copy budget. All four buffer in the AP ledger; EP/repair are run-boundary effects, AP/fragments are meta currencies consumed at the first safe lobby tick (a run end does not clear them). |
 | Classification rules? | `progression` = required for the 3-clear goal: **16 character items + 5 zone-access items** (the starting character is free, not an item). `useful` = power/comfort/checks without blocking the goal (potential lines, mind upgrades, mind crystals). `trap` = negative effect. `filler` = harmless economy/heal. The goal needs **3 characters and zones 2–4 access**; it does **not** need zones 5–6, bosses, mind levels, crystals, tactics, potential lines or Expert difficulty. |
 | Are zone 1–4 bosses locations? | **Yes, 136 per-character checks: 17 characters × 8 bosses.** Zones 1–4 each have a 50/50 pair (Watcher/Sweeper, Sand Serpent/Tree of Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread); the matching boss room fires the check. The 3 zone-5/6 bosses stay shared. See discovery 24 §16. |
 | Are there zone-access progression items? | **Yes, 5 shared items:** `Zone 2 Access` … `Zone 6 Access`. Zone 1 is always open. Without the matching item, a run ends at the transition into that zone (forced loss, no clear). See §3.3. |
@@ -79,10 +79,9 @@ on the item stream before the player can even open the hero select. The budget i
 | **Total** | **243** | **360** | | |
 
 The trap split (27/20/14) and filler split (28/27/14/14) are default weights; they absorb the
-budget. The two mind-currency filler definitions and the 243 total are the **#80 target**;
-the current `dev` catalog has 241 definitions (EP/repair only) until #80 is implemented.
-A `trap_percentage`-style option can move copies between traps and filler without changing the
-total. The potential-line count is no longer sampled: **all 171 normal lines are items**, so no
+budget. The two mind-currency filler definitions landed with #80 and the catalog now has 243
+definitions. A `trap_percentage`-style option can move copies between traps and filler without
+changing the total. The potential-line count is no longer sampled: **all 171 normal lines are items**, so no
 line is unobtainable in a seed. With fewer than 17 entitled actors (missing DLC, or `special`
 actors dropped), the same arithmetic applies with N−1 character items and the location list is
 reduced by the matching per-character checks (discovery 24 §1.3).
@@ -123,7 +122,7 @@ data:
 ### 2.2 Numeric AP item ids (mandatory)
 
 Archipelago items are integers on the wire; a name/key alone is not an item. Every definition in
-the catalog has one stable positive `itemId`; **all 241 ids are inside `6200000–6300000`** (the
+the catalog has one stable positive `itemId`; **all 243 ids are inside `6200000–6300000`** (the
 used values are `6200001–6206005`):
 
 | Range | Family | Used |
@@ -561,7 +560,7 @@ run can be brick-adjacent with a bad build. A local config can widen them.
   `bbee_ap` ledger.
 * A buff trap is added at the room-finish boundary (`ModelBreedDungeon.UpdateBuffInfo`, before
   `BuildFinishRes`) so the room-clear HUD confirms it; `applySanBuffs()` activates it in the next
-  room. Direct filler effects apply at the next `breedStageInit` postfix.
+  room. EP and a Repair Kit are applied on the next main-thread tick while the run is active; the `breedSelfPlayerLoad` prefix covers kits queued before the room.
 * Expiry: the AP layer owns the duration because the game treats pool-1 entries as run-persistent.
   Store `{tier, buffId, expiresAt}` in the ledger:
   - short: `expiresAt = roomCounter + 5` (monotonic room counter; not a decrementing counter);
@@ -578,10 +577,10 @@ run can be brick-adjacent with a bad build. A local config can widen them.
 
 | Item key | AP name | Effect | Default weight |
 |---|---|---|---:|
-| `bbee_item_filler_ep` | `Filler: Exchange Points` | +100 **Exchange Points (EP)** (`EBreedDungeonResType.Coin = 5`) at the next safe boundary | 28 |
-| `bbee_item_filler_heal` | `Filler: Repair Kit` | restore 50% of max HP at the next room start if HP is below max (`ActorAttrMgr`) | 27 |
-| `bbee_item_filler_ap` | `Filler: AP` | +100 **AP**, the Mind Upgrade currency (`EResourceType.Currency` id `1`), at the next safe meta boundary | 14 |
-| `bbee_item_filler_frag` | `Filler: Fragmented Mind` | +1 **Fragmented Mind**, the Mind Crystal upgrade currency (`EResourceType.ConsciousCrystalFrag`), at the next safe meta boundary | 14 |
+| `bbee_item_filler_ep` | `Filler: Exchange Points` | +200 **Exchange Points (EP)** (`EBreedDungeonResType.Coin = 5`) at the next safe boundary | 28 |
+| `bbee_item_filler_heal` | `Filler: Repair Kit` | +1 usable Repair Kit (run healing flask) at the next room load if the flask count is below max (`ActorAttrMgr.HealthFlaskCount`) | 27 |
+| `bbee_item_filler_ap` | `Filler: AP` | +10000 **AP**, the Mind Upgrade currency (`EResourceType.Currency` id `1`), at the next safe meta boundary | 14 |
+| `bbee_item_filler_frag` | `Filler: Fragmented Mind` | +2 **Fragmented Mind**, the Mind Crystal upgrade currency (`EResourceType.ConsciousCrystalFrag`), at the next safe meta boundary | 14 |
 
 All four are one-shot effects and follow the trap replay rule (queue by stream index; never
 replay). They do not affect logic. The weight split fills the actual 55-copy budget; the world
@@ -594,18 +593,20 @@ All fillers are **buffered**, never dropped and never applied from the socket ca
 * On receipt, append a pending filler record (`{kind: ep|heal|ap|frag, amount}`) to the
   `bbee_ap` ledger, whatever the current screen/mode. The ledger `fillerBalances` tracks all
   four totals.
-* If a Breed run is active, the pending filler is consumed at the next safe boundary: EP at the
-  next `breedStageInit` (room start) / room boundary; a repair at the next room start **only if
-  HP is below max** (otherwise it stays queued, so it is never wasted).
+* If a Breed run is active, the pending filler is applied on the next safe main-thread tick:
+  EP immediately through the run's server resource model; a Repair Kit refills a used flask or
+  adds an extra usable flask while `remain < max`. If the flasks are full the kit stays queued
+  and is granted as soon as a flask is used. A kit queued before the room is added at the
+  room-load prefix so the player is created with it.
 * AP and Fragmented Mind are save-level meta currencies. They are consumed at the first safe
-  meta boundary: lobby/login, run end, or the next room start if received mid-run. They do
-  **not** require a Breed run and are not cleared by a run end.
+  **lobby** main-thread tick after receipt (the #80 implementation deliberately does not apply
+  them at a room start). They do **not** require a Breed run and are not cleared by a run end.
 * If no Breed run is active (lobby, title, prep, another mode, run ended), EP/repair stay in
   the ledger until the next Breed run; AP/fragments are applied at the next safe main-thread
   tick (lobby/login) instead of waiting for a run. All pending fillers survive reconnect,
   relaunch and save load.
 * EP amounts are summed and applied together; repair kits remain separate charges (one consumed
-  per eligible room start until the queue is empty). AP and Fragmented Mind are summed and
+  per tick or room load until the queue is empty). AP and Fragmented Mind are summed and
   applied through the normal resource path.
 * The `index: 0` replay only advances the cursor; it never re-buffers a historical filler
   (discovery 17).
@@ -683,9 +684,9 @@ Rules:
 * One-shot items (traps, filler) are enqueued only for stream indexes **after** the saved cursor.
   An `index: 0` replay advances the cursor and never re-enqueues.
 * Pending filler (EP, repair, AP and Fragmented Mind) is part of the ledger: it survives save
-  load, reconnect and run end, and is cleared only when consumed. EP/repair apply at a run
-  boundary; AP/fragments apply at the first safe meta boundary (lobby/login or run end). A repair
-  charge is not consumed while HP is full.
+  load, reconnect and run end, and is cleared only when consumed. EP applies at the room start,
+  a Repair Kit at the room load; AP/fragments apply at the first safe lobby tick. A repair
+  charge is not consumed while the run's healing flasks are full.
 * The `bbee_ap` ledger is per save/slot; config and `ap-session.json` are mirrors, not authority
   (discovery 17).
 * On a brand-new AP save (empty ledger) the full stream applies; after adoption the ledger's
@@ -856,9 +857,9 @@ location counts are recorded here and in `docs/V1 milestones.md`.
 12. **Trap replay:** disconnect/reconnect → `index: 0` replay → no trap is re-applied; the saved
     active trap/expiry is restored.
 13. **Filler:** receive EP in the lobby → it stays in `bbee_ap.pendingFillers`; start a run → EP is
-    applied at the first room boundary. Receive a Repair Kit in the lobby → it stays buffered;
-    start a run with HP below max → one charge is consumed at the first room start; if HP is full,
-    it stays queued. Receive AP/Fragmented Mind in the lobby → they are applied at the next safe
+    applied at the first room boundary. Receive a Repair Kit in the lobby → it stays buffered; start a run with a flask
+    slot free → one usable healing flask is added at the room load; if the flasks are full, it stays
+    queued. Receive AP/Fragmented Mind in the lobby → they are applied at the next safe
     main-thread tick (or at run end/next room start if received mid-run); they do not require a
     run. Reload/reconnect → every buffer persists; `index: 0` replay → no re-buffer.
 14. **Zone access:** a fresh run (zone 1) starts without any zone item; finish zone 1 without
@@ -883,7 +884,7 @@ location counts are recorded here and in `docs/V1 milestones.md`.
 3. **Mind-level checks in logic:** if `accessibility: full`, require the 10 mind copies before the
    50 checks, or mark them out of logic.
 4. **Trap severity caps:** confirm S1–S3 / S1–S2 / S1–S2 for short/zone/run, or expose an option.
-5. **Filler effects (updated 2026-11-27):** EP +100, Repair Kit 50% max HP, **AP +100** and
+5. **Filler effects (updated 2026-11-28):** EP +200, Repair Kit +1 run healing flask, **AP +10000** and
    **Fragmented Mind +1**; all four buffer outside a run. EP/repair are run-scoped; AP/fragments
    are meta currencies applied at the next safe lobby/login/run-end boundary. The exact AP amount
    and the 28/27/14/14 weights are V1 defaults to tune against the live `ConsciousLevelConf.cost`.
@@ -925,7 +926,7 @@ location counts are recorded here and in `docs/V1 milestones.md`.
 
 ### 15.2 Derived files
 
-- [`docs/data/23-item_catalog.csv`](../data/23-item_catalog.csv) — 241 V1 definitions with `itemId`.
+- [`docs/data/23-item_catalog.csv`](../data/23-item_catalog.csv) — 243 V1 definitions with `itemId`.
 - [`docs/data/23-potential_items.csv`](../data/23-potential_items.csv) — 171 normal lines.
 - [`docs/data/23-mind_crystals.csv`](../data/23-mind_crystals.csv) — 42 PC-pool crystals.
 - `docs/data/potential_dump.txt` — verified row dump (562 rows, 17 damage).
