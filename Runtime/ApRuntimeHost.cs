@@ -5,6 +5,7 @@ using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.DeathLink;
 using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Diagnostics;
 using BbEeArchipelagoMod.Dlc;
@@ -162,6 +163,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApWatchers.Register(new ApTacticsWatcher());
         ApWatchers.Register(new ApTrapsWatcher());
         ApWatchers.Register(new ApFillerWatcher());
+        ApWatchers.Register(new ApDeathLinkWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();
@@ -187,6 +189,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApZoneRepairProbe.Register(config);
             ApRoomFinishProbe.Register(config);
             BreedGodMode.Register(config);
+            BreedRebornProbe.Register(config);
         }
         catch (Exception exception)
         {
@@ -216,6 +219,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApZoneRepairProbe.Unregister();
             ApRoomFinishProbe.Unregister();
             BreedGodMode.Unregister();
+            BreedRebornProbe.Unregister();
             ApItemApplier.Reset();
             ApCharacterService.Reset();
             ApBootstrapService.Reset();
@@ -311,6 +315,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApZoneRepairProbe.Unregister();
             ApRoomFinishProbe.Unregister();
             BreedGodMode.Unregister();
+            BreedRebornProbe.Unregister();
             ApClobberProbe.Unregister();
             ApClient.Shutdown();
             ApJsBridge.Shutdown();
@@ -472,6 +477,11 @@ public sealed class ApRuntimeHost : MonoBehaviour
         // Filler consumption is the same contract for EP / Repair Kit room-start
         // effects and the mind-currency lobby tick (#80).
         ApFillerWatcher.HandleEvent(apEvent);
+
+        // DeathLink is applied before the UI consumer so the forced loss and the toast
+        // share the same main-thread drain (#85). A local death is sent here; a received
+        // bounce never forwards.
+        ApDeathLinkWatcher.HandleEvent(apEvent);
 
         // The UI is a consumer, not a second bus. Forwarding here keeps the
         // single-drain ordering guarantee from #70.

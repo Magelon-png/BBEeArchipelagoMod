@@ -1190,6 +1190,15 @@ public sealed class ApClient : IApClient
 
     private void OnDeathLink(ApDeathLinkData data)
     {
+        // A DeathLink is only valid on the live session. If the socket closed between
+        // the packet callback and this pump, drop it: a link is never queued for the
+        // next connection (discovery 12 §6.6).
+        if (_state != ApClientState.Connected || _session == null)
+        {
+            ApLog.Info("Client", "DeathLink bounce ignored: the session is not connected.");
+            return;
+        }
+
         if (string.IsNullOrEmpty(data.Source))
             return;
 
@@ -1199,11 +1208,22 @@ public sealed class ApClient : IApClient
             return;
         }
 
+        // The server broadcasts a bounce back to its sender. The library's service also
+        // filters its own last send, but the mod parses Bounce packets directly (#72),
+        // so this explicit own-source filter is the one that prevents a self echo.
+        var self = _identity?.SlotName ?? _config.SlotName;
+        if (!string.IsNullOrEmpty(self)
+            && string.Equals(data.Source.Trim(), self.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            ApLog.Info("Client", $"DeathLink bounce ignored: '{data.Source}' is this slot.");
+            return;
+        }
+
         ApLog.Info("Client", $"DeathLink received from '{data.Source}' cause='{data.Cause}'");
         Publish(
             "DeathLink",
             "DeathLink",
-            $"DeathLink from {data.Source}",
+            $"DeathLink received from {data.Source}",
             fatal: false,
             seconds: -1,
             ("source", data.Source),

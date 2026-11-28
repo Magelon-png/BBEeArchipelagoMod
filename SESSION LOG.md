@@ -11,6 +11,130 @@ Rules:
 
 ---
 
+## 2026-11-28 — Issue #85: DeathLink is an edge, not a run-end state
+
+### Why the send hook is only `NotifyPlayerDie`
+
+`Quit(LoseQuit)` looks like the natural run-end place, but three different events share it:
+a real death, the API-error give-up and the internal `MannulBattleLose` forced loss. Sending
+from `Quit` would broadcast a DeathLink for a deliberate give-up or an API failure and would
+make loop prevention depend on a flag. `BattleBreed.NotifyPlayerDie` is the game's final
+self-death edge: it runs after reborns are spent, it is the one path that starts the real
+death show, and both forced-loss paths bypass it. The wrapper therefore observes this one
+edge and never wraps `Quit`.
+
+### Why the suppression marker outlives the kill
+
+The two kill paths bypass `NotifyPlayerDie`, so no echo is structurally possible today. The
+`suppress`/`applying`/`lastIncoming` markers are defense in depth for a future game patch
+that changes the kill paths. Clearing `suppress` when the death notification itself arrives
+would be wrong: a second notification in the same run could escape. It is cleared only when
+the run sequence changes, which is the next run; `applying` is the one-kill lock and can fall
+when the run object is gone, because the apply gate already refuses a link with no run.
+
+### Why the mouse/keyboard state matrix lives in JavaScript
+
+Only JavaScript sees `BattleJs.Instance.BattleClassName`, the live `BattleState`, the run's
+`dungeon.finished`, the HUD and the pause window. The C# side can answer the AP questions
+(session, slot_data, own source, generation, namespace) but cannot decide between
+`MannulBattleLose` and `Quit(LoseQuit)`. The split is therefore: C# owns the AP gate and the
+one send/one apply policy; JS owns the game-state gate and the kill. This also keeps the
+watcher testable without a running battle.
+
+### Why the AP generation is part of the arm signature
+
+A DeathLink is ephemeral. The only way a local death could be queued is the 1 Hz outbox
+fallback surviving a disconnect. `deathlink.arm` carries the AP session generation, and a
+generation change clears the JS outbox and emit set; a send that cannot happen (disconnected
+or disabled) is acknowledged and dropped. The wire also has no persistence: the client only
+publishes a bounce while the session is connected and the client's DeathLink send is one
+attempt, never a retry. This is the same rule as the discovery's drop policy, made explicit
+in code rather than relying on the watcher's poll timing.
+
+### Why the outbox has an ack instead of a fire-and-forget event
+
+The JS event is the primary sender. The outbox plus `deathlink.ack` exists only to recover a
+local death whose event was stranded in the same live session; a successful or failed send
+consumes the entry, so the next poll cannot duplicate it. The C# claim set is the second
+dedupe. Without the ack, a recoverable event and a claimed event would fight each other every
+poll; without the outbox, a missed `runtime.push` would silently lose the only link the run
+will ever produce.
+
+### Why the `DeathLinkService` is not used directly
+
+The client already owns a per-session socket subscription and parses `BouncePacket`s itself,
+so it does not expose the library session. Creating a second `DeathLinkService` would be a
+second receiver on the same socket and would bypass the facade's generation checks. The tag
+is still sent at login, the packet path is recreated on every login, and the own-source filter
+is explicit (the library's last-send filter is not enough when the client sends through a
+queued worker). This is the service recreation the issue asks for, in the architecture the
+mod already has.
+
+### Why the cause has no character name
+
+The repository has no actor-name table, and resolving the game's localized actor name would
+add a fragile table dependency to an outgoing sentence. The cause is still a full sentence
+for other games' clients — `"Alice died in a Breed run at depth 3 on Advanced"` — and the
+actor/dungeon/killer stay in the local log. Difficulty uses the player-facing names
+Normal/Advanced/Extreme; `Master`/`Expert` never leak.
+
+### Why the reborn acceptance gets its own probe
+
+The reborn rule is the one DeathLink path that cannot be reached with the vanilla flow on
+demand: a run may have no reborn blessing at all, and the game's own HP-zero handling consumes
+one before `NotifyPlayerDie`. The `Diagnostics/RebornProbe` key raises the player's
+`ActorAttrMgr.ExtraRebornCount` by one, which is the game's own "extra reborn" attribute, so
+the first test death revives and the next one reaches the send hook. It is opt-in
+(`Diagnostics/RebornProbe`, default `F5`), inert outside an individual Breed run, and writes
+nothing to the save. The before/after `extra/max/remain/used` values are logged because the
+runtime cache refresh is exactly what needs in-game confirmation.
+
+### Why the new room needed a fresh seed
+
+The first 38283 room put `BBEEDeath` in slot 1 and `BBEETest` in slot 2 because
+`Generate.py` sorts the player files and `bbee-1.yaml` sorts before `bbee.yaml`. The
+`Ap/99839687692885328572` namespace was created for slot 1 (and world 1.0.0), so #71's
+identity guard correctly blocked with "the namespace was recorded for slot 1, but the
+server reports slot 2". That guard is the save-isolation contract, not a bug: applying a
+stale room's progress to a new slot is exactly what it exists to prevent. The room was
+regenerated with a fresh seed (`24249469815865304824`) and the old `998…` folder was left
+untouched. A future two-slot tool could name the main player file so it sorts first, or
+the test should always use a fresh seed/namespace.
+
+### Why the second slot is a protocol client, not a second game
+
+DeathLink is a server bounce; the receiving game only needs another slot to be present in
+the room and tagged with `DeathLink`. Requiring a second game install would make the most
+important receive tests impractical. `tools/apworld/send_deathlink.py` uses the AP checkout
+from the server image, connects as `BBEEDeath` with the `DeathLink` tag and sends one real
+`Bounce`. That exercises the same server → client path as another player; a local hotkey
+injection would not prove the socket, the tag or the own-source filter.
+
+### Why the outgoing event is not a received link
+
+The JS `NotifyPlayerDie` wrapper pushes the same `DeathLink` event family that the client
+uses for an incoming bounce. The watcher distinguishes them by event source/`direction`,
+but the UI first showed `DeathLink received from notifyPlayerDie` on every natural death.
+The UI now skips a `DeathLink` event with `direction=outgoing`; only the client-sourced
+bounce and the self-test drive the received toast. The log proved the same send once per
+run and the own-bounce filter still work. The 2026-11-28 retest validated it: a natural
+death logged `sent DeathLink … source=poll`, the own bounce was ignored, and no false
+`DeathLink received from notifyPlayerDie` toast appeared.
+
+### Verification
+
+`dotnet test` **289 passed** (10 new policy cases); Debug/Release 0 warnings / 0 errors;
+`node --check js/bbee_deathlink.js` plus a Node mock harness pass. In-game/real-server pass
+completed 2026-11-28 on the fresh room `24249469815865304824`: natural death sent exactly
+once, the own bounce was ignored, F5 added `extra=0->1 remain=0->1` and the reborn death did
+not send while the next death did, an incoming `BBEEDeath` bounce applied `kind=fight` in a
+fight and `kind=non-fight` in a non-fight state, and a lobby link was dropped
+`not-breed-battle`. The reborn probe's `RebornMax` getter stayed `0`; the death logic uses
+`RebornRemain`, which moved to 1 and consumed correctly. The owner validated the remaining
+checklist items outside the captured last-launch log.
+
+---
+
 ## 2026-11-28 — Issue #84: tactics are a save-global count, so the checks are a fixed prefix
 
 ### Why ten thresholds, not one check per tactic
