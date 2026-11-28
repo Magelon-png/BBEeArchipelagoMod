@@ -162,8 +162,9 @@ tolerant (missing fields keep the current state). Producers should publish on th
 | `Disconnected` | `state` (`Idle`/`Backoff`/`Blocked`), `reason`, `seconds`, `fatal` |
 | `ItemReceived` | `item`, `player`, `classification`, `index`, `replay`, `total` |
 | `LocationChecked` | `location`, `item`, `player`, `local`, `count` |
-| `TrapQueued` | `trap`, `rooms` |
-| `TrapApplied` | `trap`, `rooms`, `expired` |
+| `TrapQueued` | `trap`, `rooms`, `tier` |
+| `TrapApplied` | `trap`, `rooms`, `expired`, `tier`, `message` (catalog text; falls back to `toast.trap`/`toast.trap_active`) |
+| `TrapState` | `roomCounter`, `lastRoomKey`, `consumed`, `active` (JS → ledger; not rendered) |
 | `DeathLink` | `source` (or `player`), `cause` |
 | `Error` | `message`, `fatal` |
 | `Victory` | `count` (or `characters`) |

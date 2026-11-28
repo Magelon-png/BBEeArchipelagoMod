@@ -19,6 +19,7 @@ public enum ApEventType
     LocationChecked,
     TrapQueued,
     TrapApplied,
+    TrapState,
     DeathLink,
     Victory,
     Error,

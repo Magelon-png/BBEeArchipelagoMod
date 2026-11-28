@@ -1389,17 +1389,18 @@ public static class ApUiEvents
                 }
                 else
                 {
+                    var detail = String(root, hasRoot, "message");
                     UpsertTrap(state, trap, "applied", rooms);
                     state.Touch();
+                    var text = !string.IsNullOrEmpty(detail)
+                        ? detail
+                        : rooms > 0
+                            ? strings.Format("toast.trap", ("trap", Value(trap)), ("rooms", rooms))
+                            : strings.Format("toast.trap_active", ("trap", Value(trap)));
                     ApUiLog.AddEvent(
                         KindLabel("log.label.trap"),
-                        rooms > 0
-                            ? strings.Format("toast.trap", ("trap", Value(trap)), ("rooms", rooms))
-                            : strings.Format("toast.trap_active", ("trap", Value(trap))),
+                        text,
                         ApLogEventSeverity.Warning);
-                    var text = rooms > 0
-                        ? strings.Format("toast.trap", ("trap", Value(trap)), ("rooms", rooms))
-                        : strings.Format("toast.trap_active", ("trap", Value(trap)));
                     Enqueue(ApUiNotice.Toast(text, EventDuration(), key: "trap:" + trap));
                 }
 

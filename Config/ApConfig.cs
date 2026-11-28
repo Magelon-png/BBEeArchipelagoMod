@@ -364,6 +364,18 @@ public sealed class ApConfig
                 "Monster HP/shield loss multiplier while the diagnostics-only Breed God mode is active.",
                 new AcceptableValueRange<int>(1, 100)));
 
+        RoomFinishProbe = file.Bind(
+            "Diagnostics",
+            "RoomFinishProbe",
+            false,
+            "Diagnostics only: enable a hotkey that calls the vanilla Breed FinishStage() for the current room. Use it to recover a room that did not complete. Never enable in normal play.");
+
+        RoomFinishProbeKey = file.Bind(
+            "Diagnostics",
+            "RoomFinishProbeKey",
+            "F6",
+            "Hotkey for the diagnostics-only current-room finish probe (UnityEngine.KeyCode name).");
+
         ZoneRepairProbe = file.Bind(
             "Diagnostics",
             "ZoneRepairProbe",
@@ -449,6 +461,8 @@ public sealed class ApConfig
     public ConfigEntry<bool> GodMode { get; }
     public ConfigEntry<string> GodModeKey { get; }
     public ConfigEntry<int> GodModeDamageMultiplier { get; }
+    public ConfigEntry<bool> RoomFinishProbe { get; }
+    public ConfigEntry<string> RoomFinishProbeKey { get; }
     public ConfigEntry<bool> ZoneRepairProbe { get; }
     public ConfigEntry<string> ZoneRepairProbeKey { get; }
     public ConfigEntry<int> ZoneRepairZone { get; }

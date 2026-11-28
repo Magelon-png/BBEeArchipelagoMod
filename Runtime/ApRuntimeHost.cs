@@ -11,6 +11,7 @@ using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using BbEeArchipelagoMod.Zones;
 using UnityEngine;
@@ -137,6 +138,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
 
     private static void InitializeClient()
     {
+        // Load the mod-owned game ids once; a bad override is logged and traps stay
+        // queued instead of injecting a guessed id.
+        ApTrapCatalogRuntime.EnsureLoaded();
+
         // Character ownership is independent of the AP socket: the ledger can be
         // applied offline from the save and the login grant must never fall back to a
         // no-op handler because the client failed to start.
@@ -145,9 +150,11 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApItemHandlers.Register(new ApMindCrystalItemHandler());
         ApItemHandlers.Register(new ApPotentialLineItemHandler());
         ApItemHandlers.Register(new ApZoneAccessItemHandler());
+        ApItemHandlers.Register(new ApTrapItemHandler());
         ApWatchers.Register(new ApMindWatcher());
         ApWatchers.Register(new ApPotentialWatcher());
         ApWatchers.Register(new ApZonesWatcher());
+        ApWatchers.Register(new ApTrapsWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();
@@ -171,6 +178,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterTokenProbe.Register(config);
             ApMindCurrencyProbe.Register(config);
             ApZoneRepairProbe.Register(config);
+            ApRoomFinishProbe.Register(config);
             BreedGodMode.Register(config);
         }
         catch (Exception exception)
@@ -199,6 +207,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterTokenProbe.Unregister();
             ApMindCurrencyProbe.Unregister();
             ApZoneRepairProbe.Unregister();
+            ApRoomFinishProbe.Unregister();
             BreedGodMode.Unregister();
             ApItemApplier.Reset();
             ApCharacterService.Reset();
@@ -293,6 +302,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterTokenProbe.Unregister();
             ApMindCurrencyProbe.Unregister();
             ApZoneRepairProbe.Unregister();
+            ApRoomFinishProbe.Unregister();
             BreedGodMode.Unregister();
             ApClobberProbe.Unregister();
             ApClient.Shutdown();
@@ -443,6 +453,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
         // finished-zone check is queued even when the access gate is about to force the
         // run's loss (#81/#78).
         ApZonesWatcher.HandleEvent(apEvent);
+
+        // Trap state is committed before the UI consumer so the ledger and the model
+        // mutation share the same drain (#79).
+        ApTrapsWatcher.HandleEvent(apEvent);
 
         // The UI is a consumer, not a second bus. Forwarding here keeps the
         // single-drain ordering guarantee from #70.

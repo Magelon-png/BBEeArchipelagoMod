@@ -449,6 +449,11 @@ Traps are **effect items, not desired-state items**. They must not be re-applied
 7. **Respect `BreedDungeonSanBuffMaxLevel`** when a trap maps to a stacking family.
 8. **No trap after `run.dungeon.finished`** (the clear is secured; #9/#12 use the same guard).
 
+> **Implementation amendment (#79):** the owner removed the active-count and severity
+> budget. Multiple queued traps may be applied in the same room finish, in stream order.
+> A duplicate `buffId` is rerolled to a fresh debuff instead of merging; if all usable
+> debuffs are already active, the receipt stays queued. The zone/run S3 exclusion remains.
+
 ### 4.2 Failure modes
 
 | Failure | Guard |
@@ -461,7 +466,7 @@ Traps are **effect items, not desired-state items**. They must not be re-applied
 | Alt-F4 mid-room | Save/restore keeps model buffInfo; the next stage init re-applies |
 | Traps replayed on reconnect | #17 cursor/adoption; do not apply historical trap items |
 | Trap item unknown to this mod version | Log warning + optional toast; skip; do not crash |
-| A rest/shop removes the curse | `RandomRemoveSanBuff` / `RemoveSanDebuff` devices are vanilla; the trap ends early (fair) |
+| A rest/shop or zone clear removes the curse | `RandomRemoveSanBuff` / `RemoveSanDebuff` devices are vanilla; the zone-clear reward can remove 1 debuff. The trap ends early (fair); the ledger must reconcile the missing model row instead of keeping it active. |
 
 ## 5. Trap catalog
 

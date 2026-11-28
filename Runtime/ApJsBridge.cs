@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
+using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using Il2CppInterop.Runtime.Injection;
 using Puerts;
@@ -28,6 +29,7 @@ public static class ApJsBridge
     public const string MindRuntimeFile = "bbee_mind.js";
     public const string PotentialRuntimeFile = "bbee_potential.js";
     public const string ZonesRuntimeFile = "bbee_zones.js";
+    public const string TrapsRuntimeFile = "bbee_traps.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -46,6 +48,7 @@ public static class ApJsBridge
     private static string? _mindScript;
     private static string? _potentialScript;
     private static string? _zonesScript;
+    private static string? _trapsScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -72,6 +75,8 @@ public static class ApJsBridge
         _difficultyScript = null;
         _mindScript = null;
         _potentialScript = null;
+        _zonesScript = null;
+        _trapsScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -229,6 +234,26 @@ public static class ApJsBridge
                 "js",
                 "The zones script is missing; zone checks and zone access are not AP-controlled.",
                 key: "js-zones-missing");
+        }
+
+        try
+        {
+            _trapsScript = loader.Require(TrapsRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"traps script ready ({TrapsRuntimeFile}, {_trapsScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{TrapsRuntimeFile} is missing or unreadable; trap effects are disabled: " +
+                $"{exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The traps script is missing; Archipelago trap items stay queued.",
+                key: "js-traps-missing");
         }
     }
 
@@ -425,6 +450,7 @@ public static class ApJsBridge
         _mindScript = null;
         _potentialScript = null;
         _zonesScript = null;
+        _trapsScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -837,6 +863,18 @@ public static class ApJsBridge
                 .Append("}\n");
         }
 
+        if (!string.IsNullOrEmpty(_trapsScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_trapsScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeTrapsError) {\n")
+                .Append("try { console.error('[AP-JS] traps module install failed: ' + ")
+                .Append("String((__bbeeTrapsError && (__bbeeTrapsError.stack || ")
+                .Append("__bbeeTrapsError.message)) || __bbeeTrapsError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
         builder.Append("return __bbeeRuntimeJson;\n")
             .Append("} catch (e) { return JSON.stringify({ok:false,reason:'error',error:String((e&&e.stack)||e)}); }\n")
             .Append("})(typeof require === 'function' ? require : null)");
@@ -1139,4 +1177,19 @@ public sealed class ApJsBridgeResult : Il2CppSystem.Object
     /// </summary>
     public static string BootstrapPolicy(string requestJson)
         => ApBootstrapPolicy.Evaluate(requestJson);
+
+    /// <summary>
+    /// Synchronous trap decision used by <c>js/bbee_traps.js</c> when the injected bridge
+    /// is visible (#79). The JS module has a local mirror, so an unreachable bridge
+    /// degrades to the same rules instead of dropping traps.
+    /// </summary>
+    public static string TrapPolicy(string requestJson)
+        => ApTrapPolicyBridge.Policy(requestJson);
+
+    /// <summary>
+    /// Synchronous trap ledger commit used by <c>js/bbee_traps.js</c> when visible. The
+    /// JS module also publishes a <c>TrapState</c> event as the fallback path.
+    /// </summary>
+    public static bool TrapCommit(string stateJson)
+        => ApTrapPolicyBridge.Commit(stateJson);
 }
