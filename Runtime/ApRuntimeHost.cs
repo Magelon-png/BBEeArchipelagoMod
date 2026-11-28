@@ -13,6 +13,7 @@ using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Saves;
+using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using BbEeArchipelagoMod.Zones;
@@ -158,6 +159,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApWatchers.Register(new ApPotentialWatcher());
         ApWatchers.Register(new ApZonesWatcher());
         ApWatchers.Register(new ApBossesWatcher());
+        ApWatchers.Register(new ApTacticsWatcher());
         ApWatchers.Register(new ApTrapsWatcher());
         ApWatchers.Register(new ApFillerWatcher());
         ApCharacterService.Initialize();

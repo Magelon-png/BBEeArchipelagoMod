@@ -11,6 +11,81 @@ Rules:
 
 ---
 
+## 2026-11-28 — Issue #84: tactics are a save-global count, so the checks are a fixed prefix
+
+### Why ten thresholds, not one check per tactic
+
+`blessSelect` is a save-global map with no actor key and no “character X collected tactic Y”
+record. A per-tactic family would be 298 checks, duplicate the game's collection UI and create
+a large amount of state for very little readable information. The fixed every-15 prefix up to
+150 is compact and survives a table update that adds or invalidates tactics. It also makes
+adoption trivial: send every threshold at or below the current count once.
+
+### Why the valid set is read live, never from the dump
+
+The offline extraction has 298 valid `BlessConf` rows; the installed 2026-11-25 build reports
+297. The thresholds are fixed, so the difference changes no key, but a watcher that copied
+298 would still be wrong for the live table. The module computes
+`BlessConf.All.filter(row => !row.invalid)` every read and intersects it with the save map, so
+an invalid row or a table revision can never inflate the count. Only `quality > 0` is
+collected; quality 0 is a legacy/empty key, and a repeated selection only raises quality.
+
+### Why the bulk path is adoption, not an event source
+
+`UnlockBless()` fills every missing `BlessConf` key at once (including invalid rows). Wrapping
+it per filled key would be the wrong model: it is a GM/story path, not 298 player actions. The
+postfix therefore only re-reads the resulting count; the C# watcher then sends the crossed
+thresholds (at most the ten fixed ones) once. The same read runs from `UpdateBlessRecord`
+(primary seam) and the 1 Hz `tactics.state` poll (fallback and restore adoption), so a missed
+wrapper cannot lose a check.
+
+### Why the count alone is enough for dedupe
+
+The count is monotonic for new tactics and the location is the threshold, not the tactic. The
+per-save claim set plus the AP client's checked/pending sets are the authority; the 1 Hz poll
+can run forever without duplicate sends. A disconnected client claims nothing, so the next
+connected poll sends the crossed prefix exactly once. The world already owned the ten ids, so
+this issue changed no world data, `slot_data` or catalog.
+
+### Why the watcher does not require the item ledger
+
+The tactics count is pure game-save progression; it is not derived from AP items and no item
+gates it. Copying the mind watcher's `LedgerLoaded` gate would therefore block the only
+practical quick test: a vanilla save copied into an AP slot has no `bbee_ap` ledger, so #74 is
+in `AdoptionRequired` until #90 lands. The issue specifies the gate as AP mode + a loaded save,
+and `GameGate.IsSafeForApState` still enforces the AP namespace and save readiness. That lets a
+copied save report its tactics while the item replay correctly stays blocked. The C# watcher
+now uses exactly that gate; there is no check-side effect from the item ledger.
+
+### Status
+
+`dotnet test` is **279 passed** (10 new catalog/policy cases); Debug/Release are 0 warnings /
+0 errors; `node --check js/bbee_tactics.js` passes and a Node mock harness covers the 15/50/60/
+150 boundaries, invalid and quality-0 rows, repeated quality, bulk unlock, DB fallback and
+the disarmed path. The Release DLL + `js/` were copied to
+`BepInEx/plugins/BbEeArchipelagoMod/`; a game restart is required. The in-game checklist is in
+[`docs/reference/84-tactics.md`](docs/reference/84-tactics.md); the in-game pass is validated
+for prefix adoption and reload dedupe.
+For the quick non-AP-save pass, vanilla `Save/1` was placed in AP namespace
+`56172994536772365663` as the free **slot 4**, with the namespace backed up locally; existing
+slots and the sidecar were not overwritten.
+
+### In-game progress (2026-11-28)
+
+The copied save has 73 collected valid tactics and no `bbee_ap` ledger, so the item applier
+correctly reported `AdoptionRequired` (#90); the tactics watcher ran anyway because it only
+depends on AP mode + a loaded save. The live count was
+`collected=73 valid=297 crossed=[15,30,45,60]` and the watcher sent exactly those four
+locations; the server console received `Tactics Collected — 15/30/45/60` once each. A save
+reload re-armed and re-read the same count but produced no second `sent` line and no second
+server batch. `updateSeen=False` shows the adoption came from the 1 Hz poll, not the wrapper.
+The wrapper, bulk `UnlockBless`, invalid/quality-0 rows and the 150+ cap remain unit/harness
+coverage; they were not exercised in-game. Cleanup completed: the temporary slot-4 files
+were removed, `PlayerData` was restored from the backup, and the namespace now matches the
+pre-test backup.
+
+---
+
 ## 2026-11-28 — Issue #82: a boss is a room, and the live phase is the only adoption source
 
 ### Why one watcher covers both boss families
