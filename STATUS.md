@@ -1,10 +1,85 @@
 # STATUS
 
-_Last updated: 2026-11-28 — issue #84 (tactics threshold locations) IMPLEMENTED: `Tactics/ApTacticsCatalog`, `ApTacticsPolicy`, `ApTacticsBridge`, `ApTacticsWatcher`, `js/bbee_tactics.js`; the 10 save-global thresholds (15…150) are counted from the live `BlessConf.All.filter(!invalid)` set and `dungeonInfo.record.blessSelect > 0`, with an `UpdateBlessRecord` postfix, `UnlockBless` bulk-count adoption, a 1 Hz poll fallback, prefix adoption on load/reconnect and a claim-set/AP dedupe. Tests: **279 passed** (10 new catalog/policy cases), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. No world change: the 10 ids are already in the catalog/slot_data. In-game pass validated on a copied non-AP save (73 valid tactics → 15/30/45/60 sent once; reload sent nothing again, 2026-11-28). Previous: #82 boss watcher (in-game pass complete for the owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: in-game #77 pass; #86 restart duplicate check; #83–#85 clear/victory/DeathLink; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-28 — issue #85 (DeathLink) IMPLEMENTED and IN-GAME VALIDATED: `DeathLink/ApDeathLinkPolicy`, `ApDeathLinkBridge`, `ApDeathLinkWatcher`, `js/bbee_deathlink.js`; one link per natural `BattleBreed.NotifyPlayerDie` run-ending death, `MannulBattleLose` in a live fight and `Quit(LoseQuit)` in rest/reward/boss-show with `PDAssistant` recycled, `suppress`/`applying`/`lastIncoming` set before the kill and `suppress` cleared only on the next run, own-source ignored, `slot_data.death_link` gate, no queue across a disconnect (AP generation in the arm signature + ack/drop), UI text exactly `DeathLink received from {source}` and no received toast for a local outgoing death. Tests: **289 passed** (10 new policy cases), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. In-game/real-server pass completed 2026-11-28. Previous: #84 tactics thresholds (in-game pass validated); #82 boss watcher (in-game pass complete for the owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: #83 victory; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Now
 
-**Issue [#84](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/84) — tactics threshold locations: IMPLEMENTED; unit-tested and built; in-game pass validated for prefix adoption and reload dedupe on a copied non-AP save (73 valid tactics → `15/30/45/60` sent once; 2026-11-28).**
+**Issue [#85](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/85) — DeathLink: IMPLEMENTED; unit-tested and built; in-game/real-server pass completed 2026-11-28.**
+
+- `DeathLink/ApDeathLinkPolicy.cs` (pure): the `slot_data.death_link` + connected gate, the
+  own-source filter (case-insensitive), the per-run key `deathlink:run:<n>`, the plan
+  signature including the AP session generation, the current-generation rule, the incoming
+  decision enum and the outgoing full-sentence cause in the player-facing difficulty names.
+- `DeathLink/ApDeathLinkBridge.cs` wraps `deathlink.arm/apply/ack/state`; the snapshot carries
+  the suppress/applying markers, the last incoming source/kind, the live run facts and the
+  local outbox. The C# side never touches the battle.
+- `DeathLink/ApDeathLinkWatcher.cs` (1 Hz) arms the module for the current session
+  generation, sends one link per `NotifyPlayerDie` event (or the 1 Hz unacknowledged outbox
+  fallback), and forwards a received `DeathLink` event to `deathlink.apply` once. It ignores
+  the `self-test` probe, own-source bounces and any link that is not on the live session.
+  A local death from an older generation or a failed send is acknowledged and dropped, never
+  queued across a reconnect.
+- `js/bbee_deathlink.js` (`@version 1`) is installed after `bbee_filler.js` in every `JsEnv`.
+  It wraps `BattleBreed.prototype.NotifyPlayerDie` (filter `dead == Battle.PlayerSelf`, one
+  emit per run, inert while `armed=false`) and applies an incoming link on the main thread:
+  live fight (`BattleState == Run`, live self, HUD) → `MannulBattleLose`; rest/shop/event,
+  reward selection and boss show (`BattleState == End`) → `BattleBreedRun.Quit(LoseQuit)`
+  after `UIUtil.RecycleWindowByName("PDAssistant", true)`; `run.dungeon.finished == true` or
+  no run → drop. `suppress`/`applying`/`lastIncoming` are set before the kill; `suppress` is
+  kept through the run end and cleared only by the next run sequence. Both kill paths bypass
+  `NotifyPlayerDie`, so a link never echoes.
+- AP wiring: the client already sends the `DeathLink` login tag and parses per-session
+  `BouncePacket`s; `OnDeathLink` now also requires the connected state and ignores this
+  slot's own source, so a bounce received during a disconnect is not applied later and an
+  own bounce does not reach the UI. The world's `death_link` option is authoritative (the
+  local config switch was removed in #89).
+- Display: `Data/ui_strings.json` already renders exactly `DeathLink received from {source}`;
+  the raw AP `cause` is logged and used only for outgoing links.
+- F1/startup prints `deathlink=…` (armed/patched/parts, generation, suppress/applying,
+  suppressRun, last incoming, live run, deaths/suppressed/incoming/applied, last kind/reason,
+  outbox, sent/received/applied/dropped, errors, last action/error).
+- Test aid for the reborn acceptance: `Diagnostics/BreedRebornProbe.cs` on
+  `Diagnostics/RebornProbe` (default off) and `Diagnostics/RebornProbeKey` (default `F5`)
+  calls `SetExtraRebornCount(ExtraRebornCount + 1)` on the current individual Breed player
+  and logs the before/after `extra/max/remain/used`; F1 prints `reborn=…`.
+- Tests: `dotnet test` **289 passed** (10 new policy cases: gate, own source, per-run key,
+  plan signature/generation, every `CanSend` gate, incoming decisions, full-sentence cause
+  and the user-facing mode names). Debug/Release 0 warnings / 0 errors; `node --check` and a
+  Node mock harness pass (disarmed inert, one send per run, dedupe, ack, fight/non-fight
+  apply, pause recycle, suppress/no-echo, second-link drop, next-run clear, finished/no-run/
+  disabled drops, generation-change outbox clear, Co-op exclusion).
+- Docs: [`docs/reference/85-deathlink.md`](docs/reference/85-deathlink.md), `js/README.md`,
+  `docs/reference/god-mode.md` §12.
+- Local test room (2026-11-28): `bbee-deathlink` on `ws://127.0.0.1:38283`, room seed
+  `24249469815865304824`, slots `BBEETest`/`BBEEDeath`, `death_link: true`, 3 DLC. The
+  first generated room used a seed whose `Ap/99839687692885328572` namespace was recorded
+  for slot 1/world 1.0.0; `Generate.py` sorts `bbee-1.yaml` before `bbee.yaml`, so the extra
+  slot is slot 1 and `BBEETest` is slot 2, and the #71 identity guard correctly refused to
+  apply the stale namespace. The room was regenerated with a fresh seed; the old namespace
+  was left untouched.
+- Second-slot bounce tool: `tools/apworld/send_deathlink.py` connects as `BBEEDeath` and
+  sends a real `Bounce` with the `DeathLink` tag; no second game client is required.
+  Usage is in `docs/guides/local-test-server.md`.
+- In-game/real-server evidence (2026-11-28, room `24249469815865304824`, `BBEETest`):
+  natural death sent exactly once (`sent DeathLink … run=1/2`), the own bounce was ignored
+  (`'BBEETest' is this slot`); F5 added `extra=0->1 remain=0->1` and the reborn death did
+  not send (the next death did); an incoming `BBEEDeath` bounce in a live fight applied
+  `kind='fight'`, in a non-fight state applied `kind='non-fight'`, and in the lobby dropped
+  `not-breed-battle`; no received toast was shown for a local outgoing death. The captured
+  log is the last launch only; the remaining owner checklist items were validated outside
+  it.
+- UI fix validated after the pass (2026-11-28): a natural death logged
+  `sent DeathLink … run=1 source=poll`, the own bounce was ignored, and **no**
+  `DeathLink received from notifyPlayerDie` toast/event was shown. `ApUiEvents` skips the
+  `direction=outgoing` event; the client-sourced receive event and the self-test are
+  unchanged.
+- Owner-completed in-game/real-server pass (2026-11-28). The boss-death/final-reward
+  boundary, Abort/Return-to-title, DeathLink-off, and disconnect scenarios were validated
+  by the owner; they are not in the captured last-launch log. The reborn probe's `RebornMax`
+  display stayed `0` while `RebornRemain` moved `0->1`; the death logic consumes
+  `RebornRemain`, which is why the first death revived and the second sent.
+
+## Previously — issue [#84](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/84) — tactics threshold locations: IMPLEMENTED; unit-tested and built; in-game pass validated for prefix adoption and reload dedupe on a copied non-AP save (73 valid tactics → `15/30/45/60` sent once; 2026-11-28).
 
 - `Tactics/ApTacticsCatalog.cs` freezes the 10 thresholds (`15, 30, 45, 60, 75, 90, 105,
   120, 135, 150`), the `bbee_tactics_<n>` key format and the 10 handled keys for #73 drift.

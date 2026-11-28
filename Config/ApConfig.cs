@@ -376,6 +376,18 @@ public sealed class ApConfig
             "F6",
             "Hotkey for the diagnostics-only current-room finish probe (UnityEngine.KeyCode name).");
 
+        RebornProbe = file.Bind(
+            "Diagnostics",
+            "RebornProbe",
+            false,
+            "Diagnostics only: enable a hotkey that adds one reborn stack to the current individual Breed player. Use it for the DeathLink reborn test (#85). Never enable in normal play. Do not enable together with CharacterTokenProbe, which also defaults to F5.");
+
+        RebornProbeKey = file.Bind(
+            "Diagnostics",
+            "RebornProbeKey",
+            "F5",
+            "Hotkey for the diagnostics-only reborn stack probe (UnityEngine.KeyCode name).");
+
         ZoneRepairProbe = file.Bind(
             "Diagnostics",
             "ZoneRepairProbe",
@@ -463,6 +475,8 @@ public sealed class ApConfig
     public ConfigEntry<int> GodModeDamageMultiplier { get; }
     public ConfigEntry<bool> RoomFinishProbe { get; }
     public ConfigEntry<string> RoomFinishProbeKey { get; }
+    public ConfigEntry<bool> RebornProbe { get; }
+    public ConfigEntry<string> RebornProbeKey { get; }
     public ConfigEntry<bool> ZoneRepairProbe { get; }
     public ConfigEntry<string> ZoneRepairProbeKey { get; }
     public ConfigEntry<int> ZoneRepairZone { get; }

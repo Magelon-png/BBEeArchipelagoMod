@@ -3,6 +3,7 @@ using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.DeathLink;
 using BbEeArchipelagoMod.Difficulty;
 using BbEeArchipelagoMod.Diagnostics;
 using BbEeArchipelagoMod.Fillers;
@@ -58,7 +59,9 @@ public static class ApDiagnostics
             $"tactics={ApTacticsWatcher.Describe()} " +
             $"traps={ApTrapsWatcher.Describe()} " +
             $"fillers={ApFillerWatcher.Describe()} " +
+            $"deathlink={ApDeathLinkWatcher.Describe()} " +
             $"godmode={BreedGodMode.Describe()} " +
+            $"reborn={BreedRebornProbe.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +

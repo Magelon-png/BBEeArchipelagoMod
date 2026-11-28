@@ -8,6 +8,7 @@ Scripts for the production world in [`worlds/bbee`](../../worlds/bbee):
 | `run_generation_tests.py` | run the 100-seed acceptance matrix through the real AP generator |
 | `build_apworld.py` | build a deterministic, asset-free `bbee.apworld` (`.apworld` extension enforced) |
 | `generate_test_world.py` | generate a real test world and `multidata.archipelago` from the `.apworld` |
+| `send_deathlink.py` | connect as a second slot and send a real DeathLink `Bounce` to a running room |
 | `validate_apworld.py` | install only the `.apworld`, run the real `Generate.py`, start `MultiServer.py` and connect a real AP client; `--address` validates an already-running room |
 | `verify_apworld.py` | load-only registration check in a clean AP world folder |
 | `docker/` | Dockerfile and Compose file for a persistent local MultiServer room |
@@ -44,6 +45,11 @@ cd tools/apworld/docker
 APWORLD=/absolute/path/to/dist/bbee.apworld \
 MULTIDATA=/absolute/path/to/build/test-world/multidata.archipelago \
 docker compose up --build -d
+
+# send a real DeathLink from the second slot (no second game client)
+docker run --rm --network host -v "$PWD:/repo:ro" --entrypoint python \
+  bbee-ap-server:0.6.8 /repo/tools/apworld/send_deathlink.py \
+  --ap-path /ap --address ws://127.0.0.1:38281 --slot-name BBEEDeath
 
 # validate an already-running room
 python tools/apworld/validate_apworld.py \
