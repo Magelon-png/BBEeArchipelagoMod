@@ -21,11 +21,11 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
 - `Adoption/ApAdoptionPolicy.cs`: the raw prefix is `2..raw`; the quest-granted crystals are
   counted as `questGranted=` in the plan summary and never become locations; out-of-pool ids
   keep the existing ignored/warn path.
-- `ApClient/ApSlotData.cs`: `WorldVersion` **1.2.0**, `LocationCount` **356**, 49 mind-level and
+- `ApClient/ApSlotData.cs`: `WorldVersion` **1.2.1**, `LocationCount` **356**, 49 mind-level and
   39 mind-crystal locations, level 1 rejected by the key validator, and the crystal item/location
   pairing is now `locations ⊆ items` (the three quest-granted crystals are item-only).
-- `tests/.../Fixtures/slot_data*.json` regenerated from the 1.2.0 world (243 items, 356
-  locations each). `TestFixtures` uses the 1.2.0 contract.
+- `tests/.../Fixtures/slot_data*.json` regenerated from the 1.2.1 world (243 items, 356
+  locations each). `TestFixtures` uses the 1.2.1 contract.
 - Tests: `dotnet build` Debug/Release 0 warnings / 0 errors; `dotnet test` **320 passed**
   (+6: level-1 never a milestone, quest-granted catalog set, 88 handled keys, fixture item-only
   crystals, retired level-1 rejection, unpaired-crystal rejection).

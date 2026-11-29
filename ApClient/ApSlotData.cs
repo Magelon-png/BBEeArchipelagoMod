@@ -18,7 +18,7 @@ public static class ApSlotDataContract
 {
     public const int SchemaVersion = 1;
     public const int CatalogVersion = 1;
-    public const string WorldVersion = "1.2.0";
+    public const string WorldVersion = "1.2.1";
 
     public const int ActorCount = 17;
     public const int ItemCount = 243;
