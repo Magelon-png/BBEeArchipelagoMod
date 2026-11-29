@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Characters;
+using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.DeathLink;
@@ -164,6 +165,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApWatchers.Register(new ApTrapsWatcher());
         ApWatchers.Register(new ApFillerWatcher());
         ApWatchers.Register(new ApDeathLinkWatcher());
+        ApWatchers.Register(new ApClearWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();
@@ -188,6 +190,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApMindCurrencyProbe.Register(config);
             ApZoneRepairProbe.Register(config);
             ApRoomFinishProbe.Register(config);
+            ApClearProbe.Register(config);
             BreedGodMode.Register(config);
             BreedRebornProbe.Register(config);
         }
@@ -218,6 +221,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApMindCurrencyProbe.Unregister();
             ApZoneRepairProbe.Unregister();
             ApRoomFinishProbe.Unregister();
+            ApClearProbe.Unregister();
             BreedGodMode.Unregister();
             BreedRebornProbe.Unregister();
             ApItemApplier.Reset();
@@ -314,6 +318,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApMindCurrencyProbe.Unregister();
             ApZoneRepairProbe.Unregister();
             ApRoomFinishProbe.Unregister();
+            ApClearProbe.Unregister();
             BreedGodMode.Unregister();
             BreedRebornProbe.Unregister();
             ApClobberProbe.Unregister();
@@ -482,6 +487,10 @@ public sealed class ApRuntimeHost : MonoBehaviour
         // share the same main-thread drain (#85). A local death is sent here; a received
         // bounce never forwards.
         ApDeathLinkWatcher.HandleEvent(apEvent);
+
+        // A run clear is recorded and its location queued before the UI/dialog consumes
+        // the same drain; the goal itself is evaluated on the next 1 Hz poll (#83).
+        ApClearWatcher.HandleEvent(apEvent);
 
         // The UI is a consumer, not a second bus. Forwarding here keeps the
         // single-drain ordering guarantee from #70.

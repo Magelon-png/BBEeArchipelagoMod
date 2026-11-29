@@ -236,7 +236,6 @@ public static class ApUiEvents
     {
         _config = config;
         _strings = strings;
-        ApUiLog.Configure(config.LogMaxEntries.Value);
         ChatLog.SetMaxLines(config.ChatMaxLines.Value);
     }
 

@@ -57,6 +57,7 @@ public sealed class ApClient : IApClient
     private long _nextRetryTicks;
     private int _backoffAttempt;
     private long _generation;
+    private int _serverClientStatus = -1;
     private long _connectStartedTicks;
     private long _lastBackoffEventTicks;
     private string _lastBackoffEventReason = string.Empty;
@@ -181,7 +182,10 @@ public sealed class ApClient : IApClient
             _connectedAt,
             _generation,
             _slotData,
-            _slotDataModel);
+            _slotDataModel,
+            _state == ApClientState.Connected && _serverClientStatus >= 0,
+            _state == ApClientState.Connected
+            && _serverClientStatus == (int)ArchipelagoClientState.ClientGoal);
 
     private static IReadOnlyDictionary<string, object?>? CopySlotData(Dictionary<string, object>? slotData)
     {
@@ -317,6 +321,9 @@ public sealed class ApClient : IApClient
     }
 
     public bool CheckLocation(long locationId) => CheckLocations(new[] { locationId });
+
+    public bool IsLocationChecked(long locationId)
+        => locationId > 0 && _serverChecked.Contains(locationId);
 
     public bool SendGoalAchieved() => SendStatus(ArchipelagoClientState.ClientGoal);
 
@@ -542,6 +549,7 @@ public sealed class ApClient : IApClient
 
         _generation++;
         var generation = _generation;
+        _serverClientStatus = -1;
         _state = ApClientState.Connecting;
         _lastError = string.Empty;
         _backoffSeconds = -1;
@@ -847,6 +855,7 @@ public sealed class ApClient : IApClient
         _lastBackoffEventReason = string.Empty;
 
         AttachSessionEvents(success.Session, success.Identity, _generation);
+        QueryServerClientStatus(success.Session, success.Identity, _generation);
 
         PersistPasswordRequirement(!string.IsNullOrEmpty(_config.Password));
 
@@ -1286,6 +1295,49 @@ public sealed class ApClient : IApClient
         catch (Exception exception)
         {
             ApLog.Exception("Client", "hint feed subscription failed; the Hints tab stays empty", exception);
+        }
+    }
+
+    /// <summary>
+    /// Reads the server-side client status for this slot once per connection (#83). The
+    /// asynchronous API is required: the synchronous overload blocks and throws inside a
+    /// socket callback. The continuation only stores an int; the watcher reads it on the
+    /// Unity thread and never sends the goal from this callback.
+    /// </summary>
+    private void QueryServerClientStatus(
+        ArchipelagoSession session,
+        ApSessionIdentity identity,
+        long generation)
+    {
+        _serverClientStatus = -1;
+        try
+        {
+            session.DataStorage
+                .GetClientStatusAsync(identity.Slot, identity.Team)
+                .ContinueWith(
+                    task =>
+                    {
+                        if (Interlocked.Read(ref _generation) != generation)
+                            return;
+
+                        if (task.IsCanceled || task.IsFaulted)
+                        {
+                            ApLog.Warn(
+                                "Client",
+                                $"server client status query failed: " +
+                                $"{task.Exception?.GetBaseException().Message ?? "canceled"}");
+                            return;
+                        }
+
+                        var status = task.Result;
+                        _serverClientStatus = (int)status;
+                        ApLog.Info("Client", $"server client status={status}");
+                    },
+                    TaskContinuationOptions.ExecuteSynchronously);
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", "server client status query could not start", exception);
         }
     }
 

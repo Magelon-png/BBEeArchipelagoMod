@@ -452,6 +452,14 @@ phase 6. The recommendation:
   (the buffs cost resources; granting them for free is not AP-controlled).
 * The progressive regulator does **not** toggle Expert buffs; it only changes heat.
 
+> **Owner decision (2026-11-29):** V1 unlocks every `ExpertModeConf` buff directly
+> (`expertModeUnlock` + `ExpertBuffList.IsLock=false`) and raises `heatRecord.currentLevel`
+> to the last `HeatLevelConf` row, bypassing the native Susanoo/heat purchase/training
+> requirements without spending the native cost. It does **not** force
+> `currentExpertMode`, `selectMap`, `effectMap` or any heat level/preset; the player
+> chooses the unlocked buffs and heat composition. Forced max heat/default and the
+> read-only menu remain #108.
+
 ### 5.5 Applying the ladder
 
 * `copies` comes from the in-save `bbee_ap` ledger (desired-state count), not from the game save.
