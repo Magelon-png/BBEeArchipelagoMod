@@ -138,15 +138,17 @@ public sealed class ApMindWatcher : WatcherBase
             return;
 
         // Locations follow the raw in-game mind level. The AP cap only decides
-        // which level the game actually applies (attrs/slots/effects).
+        // which level the game actually applies (attrs/slots/effects). Level 1 is the
+        // save's start value and fires nothing, so the warning only applies from 2 up.
         var effective = ApMindPolicy.EffectiveLevel(snapshot.RawLevel, copies);
-        if (effective == 0 && snapshot.RawLevel > 0)
+        if (effective == 0 && snapshot.RawLevel >= ApMindPolicy.FirstMilestoneLevel)
         {
             ApLog.RateLimited(
                 "mind-zero-copies",
                 TimeSpan.FromSeconds(60),
                 "Mind",
-                $"mind raw level is {snapshot.RawLevel}: raw-level locations still fire, " +
+                $"mind raw level is {snapshot.RawLevel}: raw-level locations " +
+                $"{ApMindPolicy.FirstMilestoneLevel}..{snapshot.RawLevel} still fire, " +
                 $"but effective=0 so attrs/slots/effects stay off " +
                 $"(copies={copies}; each Progressive Mind Upgrade unlocks 5 effective levels)");
         }

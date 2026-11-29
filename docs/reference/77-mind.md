@@ -44,11 +44,11 @@ effectiveMindLevel = min(consciousInfo.level, 5 × mindUpgradeCopies, 50)
 * The raw `consciousInfo.level` is never rewritten. The game may reach 52 or 91; the
   **raw** value is what fires the 49 level locations (`2..50`), while the
   **effective** value is what the game applies.
-* With **0 copies**, leveling the raw mind level still fires the raw-level locations,
-  but the game applies nothing: `effective = 0`, so attrs, slots and crystal effects stay
-  off until the first `Progressive Mind Upgrade` arrives. The watcher logs
-  `mind raw level is N: raw-level locations still fire, but effective=0 ...` once a
-  minute to make this visible.
+* With **0 copies**, leveling the raw mind level still fires the raw-level locations
+  from level 2 up, but the game applies nothing: `effective = 0`, so attrs, slots and
+  crystal effects stay off until the first `Progressive Mind Upgrade` arrives. The
+  watcher logs `mind raw level is N: raw-level locations 2..N still fire, but effective=0
+  ...` once a minute to make this visible (never at level 1, which fires nothing).
 * `ModelPlayer.GetConsciousLevelAttr()` returns the attrs for the effective level (an
   empty list at 0).
 * `ConsciousCrystalSlotConf.unlockLevel` checks use the effective level. A slot above the
