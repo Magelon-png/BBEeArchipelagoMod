@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch (#55 #56 #57 #58 #59 #60 #62 #64 #65) IMPLEMENTED and unit-tested; owner review → commit/PR pending._
+_Last updated: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) open with all required checks green; #64 resolved by the owner (rejected)._
 
 _Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
 
@@ -63,7 +63,7 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
   [#62](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/62) and
   [#65](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/65) implemented;
   [#64](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/64) delivered as a design
-  note with the owner decision deferred.
+  note and resolved by the owner decision to reject the pacing option (2026-11-29).
 - Production code is unchanged except the `tools/apworld` scripts:
   `run_generation_tests.py` (determinism check, `trap_percentage=0` spot checks,
   empty-sphere and goal assertions, and the `print_summary()` empty-goal histogram fix),
@@ -106,12 +106,12 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
   matrix + UT job; weekly Monday 04:23 UTC + manual dispatch = full 100-seed matrix with
   the CSV artifact. `pytest==9.2.0` is pinned. Sabotage acceptance was validated on
   throwaway copies (readable failures, exit 1). The pre-existing `apworld.yml` packaging
-  pipeline overlaps only on the ~5s pytest step; the owner decision (retire/narrow/keep)
-  is pending.
-- Open items: owner review → commit/PR decision; the #64 decision (the design note
-  recommends reject — the fresh production bands make the pacing premise moot);
-  post-merge GitHub steps for #57/#65; the discovery 38 §4.2/§5.7/§8.3 and reference 52
-  annotations were applied by this integration pass.
+  pipeline overlaps only on the ~5s pytest step; the owner chose to keep both workflows
+  (packaging pipeline and test/acceptance pipeline).
+- Open items: post-merge GitHub steps — the three #57 drafts (new world-side V1.1
+  `forced_max` issue, revised #57 body + retitle, scope-change comment), closing
+  #55–#60/#62/#64/#65, and the epic #66 checkbox update + closure. The discovery 38
+  §4.2/§5.7/§8.3 and reference 52 annotations were applied by this integration pass.
 
 ## Previously — issue [#90](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/90) — existing-save adoption and mismatch UX: IMPLEMENTED; unit-tested and built; in-game pass pending.
 

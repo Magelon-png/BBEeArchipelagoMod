@@ -928,8 +928,11 @@ original 4–6 targets fail at the stated rates, which is why §5.7 replaces the
   Recommended bands: sphere 1 = 3; first extra character/zone item by sphere 5; goal by
   sphere 16 (≥90%); all character/zone items by sphere 24 (≥94%); all locations under `full`
   by sphere 26 (96% pooled, 94–99% per N).
-- Goal pacing: the measured median goal sphere is 11, not 6–8. If that is too late, a future
-  issue can add early-items / priority placements; it is not a §3 rule change.
+- Goal pacing: **resolved 2026-11-29 — rejected.** The production world measures the goal at
+  p50=5 / p90=7 / p95=7 / max=10 (610-row production matrix); the earlier median-11 figure was
+  the reference simulator's. `early_items` already paces the Zone Access items and reaches
+  only the three sphere-1 checks; the custom-fill alternative is not worth its risk. See
+  `docs/reference/64-goal-pacing.md`. Not a §3 rule change.
 - Late-tail pacing: a single late sphere can contain 100+ checks (crystal/mind cleanup). If
   that is a problem, it is a #24 location-count decision, not an access-rule change.
 - Currency-granting useful/filler items for crystal/mind economy: #23 follow-up; the region

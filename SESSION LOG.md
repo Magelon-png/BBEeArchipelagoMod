@@ -65,11 +65,13 @@ A goal-relevant item can only be pulled forward if it sits in a location the fil
 otherwise fill late. The graph already forces characters and Zone 2/3/4 Access into the
 early spheres, so there is almost nothing left for `priority_locations` to relocate.
 
-### Why the decision is deferred
+### Why the owner rejected the option
 
 A custom `fill_hook` is the only mechanism that can move progression beyond sphere 1, and it
-is a large, opaque change to the fill for a goal that already lands at median sphere 5. The
-note recommends rejecting the option; the owner decision stays open.
+is a large, opaque change to the fill. The fresh 610-row production matrix measures the goal
+at p50=5 / p90=7 / max=10, so nothing is late enough to justify it. On 2026-11-29 the owner
+chose option A: no pacing option, the measured bands stay as the intended experience, and
+the decision is recorded in `docs/reference/64-goal-pacing.md` and discovery 38 §10.2.
 
 ---
 
