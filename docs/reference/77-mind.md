@@ -17,8 +17,8 @@ unlocks is still only a game unlock; it does nothing until the AP item arrives.
 > level 1 is the save's start value, #116) and 39 crystal checks (crystals 24, 33 and 45 are
 > granted at login by NPC quests, #115). The 42 crystal **items** and the 10 mind copies are
 > unchanged. Crystal locations also obey the per-crystal zone gates from #117; see
-> [`117-crystal-zone-rules.md`](117-crystal-zone-rules.md). The mod-side halves ship in the
-> same release: the watcher, adoption and `slot_data` contract use `2..50` and skip the three
+> [`117-crystal-zone-rules.md`](117-crystal-zone-rules.md). The mod-side halves ship in this
+> mod release: the watcher, adoption and `slot_data` contract use `2..50` and skip the three
 > quest-granted crystal locations.
 
 ## Files
