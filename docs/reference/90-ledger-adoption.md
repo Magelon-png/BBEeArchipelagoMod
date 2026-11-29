@@ -57,8 +57,8 @@ before applying anything". Only a *missing* ledger is adopted.
 |---|---|---|
 | Characters | `baseActorPack.dict` | Record the owned actors in the ledger as data. No grant during adoption and no revoke. The starting character is still the one-time `slot_data` grant (#75). |
 | Potentials | Not `potentialSelectList` history | Only the `Potential` items already present in the AP stream prefix rebuild `potentialLines`. |
-| Mind levels | `consciousInfo.level` | Raw prefix `1..min(raw, 50)` (#77 rule). The effective level (`min(raw, 5 × copies, 50)`) stays the attrs/slots/effects cap. This is the owner's resolution of the issue-vs-#77 conflict: #77's validated raw prefix wins. |
-| Mind crystals | `consciousCrystalPack.dict` | Owned crystals in the 42-id PC pool send their unlock location once. Out-of-pool/conf-only ids are logged and never become items or locations. The AP item set stays stream-derived (usability is not granted by ownership). |
+| Mind levels | `consciousInfo.level` | Raw prefix `2..min(raw, 50)` (#77 rule + #116). The effective level (`min(raw, 5 × copies, 50)`) stays the attrs/slots/effects cap. This is the owner's resolution of the issue-vs-#77 conflict: #77's validated raw prefix wins. |
+| Mind crystals | `consciousCrystalPack.dict` | Owned crystals in the 42-id PC pool send their unlock location once, except the three NPC quest-granted ids (24/33/45, #115). Out-of-pool/conf-only ids are logged and never become items or locations. The AP item set stays stream-derived (usability is not granted by ownership). |
 | Tactics | Live `BlessConf.All.filter(!invalid)` + `blessSelect` | Send every crossed fixed threshold once (15, 30, … 150). Invalid rows and quality 0 do not count. |
 | Bosses | `bossRecordMap` + `dungeonBossRecordMap` | Resolve stage keys as **strings** through `SceneStageBase.Get` (following `RelatedSceneName`); variants collapse to one `BossId`. Adopt only the three shared bosses (`503301`, `503601`, `503401`) because they are actor-independent. `killedBosses`/`randomedBoss` are never read. |
 | Clears | `actorRecordMap[actor].finishTimes` | Corroboration only (logged). `finishTimes > 0` does not send a clear location and is not a goal-count authority (#83). |
@@ -222,9 +222,10 @@ Use an existing non-AP save copied into a **fresh** AP namespace (do not copy th
 
 ## Known limitations / deliberate deviations
 
-* **Mind adoption uses the raw prefix** (`1..min(raw, 50)`), not the issue's
+* **Mind adoption uses the raw prefix** (`2..min(raw, 50)`), not the issue's
   `min(raw, 5 × copies, 50)` effective prefix. The owner chose to keep #77's validated rule;
-  the effective value remains the attrs/slots/effects cap.
+  the effective value remains the attrs/slots/effects cap. Level 1 is the save's start value
+  and is not a check (#116).
 * **Clear aggregates are log-only**, following #83. Adopted clears do not send locations and
   do not advance the three-character goal.
 * **Zone bosses are not adopted** even when `bossRecordMap` contains them: the save cannot

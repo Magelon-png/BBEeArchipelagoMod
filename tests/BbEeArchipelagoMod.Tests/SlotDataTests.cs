@@ -9,7 +9,7 @@ namespace BbEeArchipelagoMod.Tests;
 [TestClass]
 public sealed class SlotDataTests
 {
-    private static readonly ApWorldVersion ContractWorld = new(1, 1, 0);
+    private static readonly ApWorldVersion ContractWorld = new(1, 2, 0);
 
     [DataTestMethod]
     [DataRow("slot_data.json", 16, 4)]
@@ -23,7 +23,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(dlcCount, slot.DlcCharacters.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
         Assert.AreEqual(243, slot.ItemIds.Count);
-        Assert.AreEqual(360, slot.LocationIds.Count);
+        Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
     }
 
@@ -37,7 +37,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
         Assert.IsNull(warning);
         Assert.AreEqual(243, slot.ItemIds.Count);
-        Assert.AreEqual(360, slot.LocationIds.Count);
+        Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
         Assert.AreEqual(16, slot.Characters.Count);
         Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
@@ -54,6 +54,76 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
+    public void QuestGrantedCrystalsKeepTheirItemsButHaveNoLocation()
+    {
+        var slot = TestFixtures.ParseFixture();
+        var locationKeys = slot.LocationIds.Values.ToArray();
+        var itemKeys = slot.ItemIds.Values.ToArray();
+
+        foreach (var crystalId in new[] { 24, 33, 45 })
+        {
+            CollectionAssert.DoesNotContain(locationKeys, $"bbee_mind_crystal_{crystalId}");
+            CollectionAssert.Contains(itemKeys, $"bbee_item_mind_crystal_{crystalId}");
+        }
+
+        Assert.AreEqual(
+            39,
+            locationKeys.Count(key => key.StartsWith("bbee_mind_crystal_", System.StringComparison.Ordinal)));
+        Assert.AreEqual(
+            49,
+            locationKeys.Count(key => key.StartsWith("bbee_mind_level_", System.StringComparison.Ordinal)));
+        CollectionAssert.DoesNotContain(locationKeys, "bbee_mind_level_1");
+    }
+
+    [TestMethod]
+    public void MindLevelOneLocationIsRejectedAsRetired()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["location_ids"]!;
+        var keys = (JObject)root["location_keys"]!;
+        var levelTwo = ids.Properties()
+            .First(property => property.Value.Value<string>() == "bbee_mind_level_2");
+        ids[levelTwo.Name] = "bbee_mind_level_1";
+        var levelTwoKey = keys.Properties()
+            .First(property => property.Value.Value<string>() == "bbee_mind_level_2");
+        keys[levelTwoKey.Name] = "bbee_mind_level_1";
+
+        AssertRejected(root, "retired");
+    }
+
+    [TestMethod]
+    public void CatalogTwelveRemovedLocationsAreRetired()
+    {
+        foreach (var id in new long[] { 6304001, 6306019, 6306022, 6306033 })
+            Assert.IsTrue(ApSlotDataContract.RetiredLocationIds.Contains(id), id.ToString());
+
+        foreach (var key in new[]
+                 {
+                     "bbee_mind_level_1", "bbee_mind_crystal_24",
+                     "bbee_mind_crystal_33", "bbee_mind_crystal_45"
+                 })
+        {
+            Assert.IsTrue(ApSlotDataContract.RetiredLocationKeys.Contains(key), key);
+        }
+    }
+
+    [TestMethod]
+    public void CrystalLocationWithoutACrystalItemIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var ids = (JObject)root["location_ids"]!;
+        var keys = (JObject)root["location_keys"]!;
+        var crystalTwo = ids.Properties()
+            .First(property => property.Value.Value<string>() == "bbee_mind_crystal_2");
+        ids[crystalTwo.Name] = "bbee_mind_crystal_1";
+        var crystalTwoKey = keys.Properties()
+            .First(property => property.Value.Value<string>() == "bbee_mind_crystal_2");
+        keys[crystalTwoKey.Name] = "bbee_mind_crystal_1";
+
+        AssertRejected(root, "location_ids");
+    }
+
+    [TestMethod]
     public void PreFillerSeedWithoutTheTwoMindCurrenciesIsAccepted()
     {
         var root = TestFixtures.Slot();
@@ -66,7 +136,7 @@ public sealed class SlotDataTests
 
         Assert.IsTrue(
             TestFixtures.TryParse(
-                root, new ApWorldVersion(1, 1, 0), out var slot, out var error, out _),
+                root, new ApWorldVersion(1, 2, 0), out var slot, out var error, out _),
             error.ToString());
         Assert.AreEqual(241, slot.ItemIds.Count);
         Assert.IsFalse(slot.TryGetItemKey(6205003, out _));
@@ -139,7 +209,7 @@ public sealed class SlotDataTests
             TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(2, 0, 0), out _, out var error, out _));
         Assert.AreEqual("world_version", error.Code);
         StringAssert.Contains(error.Message, "2.0.0");
-        StringAssert.Contains(error.Message, "1.1.0");
+        StringAssert.Contains(error.Message, "1.2.0");
         StringAssert.Contains(error.Message, "Major versions must match");
     }
 
@@ -150,7 +220,7 @@ public sealed class SlotDataTests
             TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(1, 4, 2), out var slot, out var error, out var warning),
             error.ToString());
         Assert.IsNotNull(warning);
-        StringAssert.Contains(warning, "1.1.0");
+        StringAssert.Contains(warning, "1.2.0");
         StringAssert.Contains(warning, "1.4.2");
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
     }
