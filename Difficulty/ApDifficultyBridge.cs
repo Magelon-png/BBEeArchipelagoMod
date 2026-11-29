@@ -29,11 +29,18 @@ public readonly record struct ApDifficultyEnsureOutcome(
     string Mode,
     int MissingModel,
     int MissingDb,
+    int ExpertUnlocked,
+    int ExpertTotal,
+    int ExpertAdded,
+    int HeatLevel,
+    int HeatLevelMax,
+    int HeatLevelAdded,
     bool SavePending,
     string Reason)
 {
     public static ApDifficultyEnsureOutcome Failure(string reason)
-        => new(false, "unavailable", false, false, string.Empty, 0, 0, false, reason ?? string.Empty);
+        => new(false, "unavailable", false, false, string.Empty, 0, 0, 0, 0, 0, 0, 0, 0, false,
+            reason ?? string.Empty);
 }
 
 /// <summary>Snapshot of the JS difficulty module, used by diagnostics and F1.</summary>
@@ -56,8 +63,16 @@ public sealed class ApDifficultySnapshot
     public string Mode { get; init; } = string.Empty;
     public int MaxPhase { get; init; }
     public int HeatLevel { get; init; }
+    public int HeatLevelUi { get; init; }
+    public int HeatLevelMax { get; init; }
+    public int HeatLevelAdded { get; init; }
     public int ModesAdded { get; init; }
     public int DbModesAdded { get; init; }
+    public int ExpertUnlocked { get; init; }
+    public int ExpertTotal { get; init; }
+    public int ExpertLocked { get; init; }
+    public int ExpertAdded { get; init; }
+    public int ExpertUiChanged { get; init; }
     public int Applies { get; init; }
     public int Saves { get; init; }
     public int Errors { get; init; }
@@ -68,7 +83,8 @@ public sealed class ApDifficultySnapshot
     public string DiagnosticsKey
         => $"{PatchParts}|{LoginSeen}|{Applied}|{Busy}|{SavePending}|{SaveLoaded}|{SessionKey}|" +
            $"{string.Join(",", AvailableModes)}|{string.Join(",", DbAvailableModes)}|" +
-           $"{MissingModel}|{MissingDb}|{Mode}|{MaxPhase}|{HeatLevel}|{ModesAdded}|{DbModesAdded}|" +
+           $"{MissingModel}|{MissingDb}|{Mode}|{MaxPhase}|{HeatLevel}|{HeatLevelUi}|{HeatLevelMax}|{HeatLevelAdded}|" +
+           $"{ModesAdded}|{DbModesAdded}|{ExpertUnlocked}|{ExpertTotal}|{ExpertLocked}|{ExpertAdded}|{ExpertUiChanged}|" +
            $"{Applies}|{Saves}|{Errors}|{LastError}|{LastAction}";
 
     public string Describe()
@@ -76,7 +92,9 @@ public sealed class ApDifficultySnapshot
            $"login={LoginSeen} applied={Applied} busy={Busy} savePending={SavePending} " +
            $"modes=[{string.Join(",", AvailableModes)}] dbModes=[{string.Join(",", DbAvailableModes)}] " +
            $"missing=model:{MissingModel}/db:{MissingDb} mode={(Mode.Length == 0 ? "<none>" : Mode)} " +
-           $"maxPhase={MaxPhase} heat={HeatLevel} added=model:{ModesAdded}/db:{DbModesAdded} " +
+           $"maxPhase={MaxPhase} heat={HeatLevel}/{HeatLevelMax} uiHeat={HeatLevelUi} heatAdded={HeatLevelAdded} " +
+           $"added=model:{ModesAdded}/db:{DbModesAdded} " +
+           $"expert={ExpertUnlocked}/{ExpertTotal} locked={ExpertLocked} expertAdded={ExpertAdded} expertUi={ExpertUiChanged} " +
            $"applies={Applies} saves={Saves} errors={Errors} " +
            $"lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
@@ -84,8 +102,9 @@ public sealed class ApDifficultySnapshot
 
 /// <summary>
 /// C# wrapper around the <c>difficulty</c> module of <c>js/bbee_difficulty.js</c>
-/// (#87). The module only unlocks Normal/Advanced/Extreme; heat and mode forcing are
-/// V1.1. Every call is main-thread only and synchronous through the #70 JS bridge.
+/// (#87). The module unlocks Normal/Advanced/Extreme and the Expert Mode buffs; heat
+/// level/preset forcing is V1.1. Every call is main-thread only and synchronous through
+/// the #70 JS bridge.
 /// </summary>
 public static class ApDifficultyBridge
 {
@@ -138,6 +157,12 @@ public static class ApDifficultyBridge
             GetString(root, "mode"),
             GetInt(root, "missingModel"),
             GetInt(root, "missingDb"),
+            GetInt(root, "expertUnlocked"),
+            GetInt(root, "expertTotal"),
+            GetInt(root, "expertAdded"),
+            GetInt(root, "heatLevel"),
+            GetInt(root, "heatLevelMax"),
+            GetInt(root, "heatLevelAdded"),
             GetBool(root, "savePending"),
             GetString(root, "reason"));
     }
@@ -174,8 +199,16 @@ public static class ApDifficultyBridge
             Mode = GetString(root, "mode"),
             MaxPhase = GetInt(root, "maxPhase"),
             HeatLevel = GetInt(root, "heatLevel"),
+            HeatLevelUi = GetInt(root, "heatLevelUi"),
+            HeatLevelMax = GetInt(root, "heatLevelMax"),
+            HeatLevelAdded = GetInt(root, "heatLevelAdded"),
             ModesAdded = GetInt(root, "modesAdded"),
             DbModesAdded = GetInt(root, "dbModesAdded"),
+            ExpertUnlocked = GetInt(root, "expertUnlocked"),
+            ExpertTotal = GetInt(root, "expertTotal"),
+            ExpertLocked = GetInt(root, "expertLocked"),
+            ExpertAdded = GetInt(root, "expertAdded"),
+            ExpertUiChanged = GetInt(root, "expertUiChanged"),
             Applies = GetInt(root, "applies"),
             Saves = GetInt(root, "saves"),
             Errors = GetInt(root, "errors"),

@@ -89,6 +89,14 @@ public sealed class ApItemLedger
     [JsonPropertyName("bufferedFillers")]
     public List<ApLedgerFiller> BufferedFillers { get; set; } = new();
 
+    /// <summary>Distinct characters that cleared a run in this seed+slot (#83).</summary>
+    [JsonPropertyName("clearedActors")]
+    public List<int> ClearedActors { get; set; } = new();
+
+    /// <summary>True once the Archipelago goal was queued or the server reports ClientGoal (#83).</summary>
+    [JsonPropertyName("victorySent")]
+    public bool VictorySent { get; set; }
+
     [JsonPropertyName("unmappedItems")]
     public List<ApLedgerUnmappedItem> UnmappedItems { get; set; } = new();
 
@@ -363,6 +371,32 @@ public sealed class ApItemLedger
     public void Touch() => UpdatedAt = UtcNow();
 
     /// <summary>
+    /// Records one distinct character clear (#83). Returns true when the set changed, so
+    /// a repeat clear of the same character is a no-op and cannot advance the goal.
+    /// </summary>
+    public bool TryAddClearedActor(int actorId)
+    {
+        ClearedActors ??= new List<int>();
+        if (actorId <= 0 || ClearedActors.Contains(actorId))
+            return false;
+
+        ClearedActors.Add(actorId);
+        Touch();
+        return true;
+    }
+
+    /// <summary>Marks the goal as sent (#83). Returns true when the flag changed.</summary>
+    public bool TryMarkVictorySent()
+    {
+        if (VictorySent)
+            return false;
+
+        VictorySent = true;
+        Touch();
+        return true;
+    }
+
+    /// <summary>
     /// Removes the filler receipts the JS module reported as applied (#80). The game
     /// effect already happened in the same JS turn, so this must stay a plain removal:
     /// a duplicate index or a stale report is a no-op and can never double-apply.
@@ -415,6 +449,7 @@ public sealed class ApItemLedger
            $"fillers={BufferedFillers.Count} " +
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
            $"/ap{FillerBalances.AbilityPoints}/frag{FillerBalances.Fragments} " +
+           $"clears={ClearedActors.Count} victorySent={VictorySent} " +
            $"unmapped={UnmappedItems.Count} " +
            $"adopted={Adopted}";
 
@@ -451,6 +486,7 @@ public sealed class ApItemLedger
         PendingTraps ??= new List<ApLedgerTrap>();
         ActiveTraps ??= new List<ApLedgerTrap>();
         BufferedFillers ??= new List<ApLedgerFiller>();
+        ClearedActors ??= new List<int>();
         UnmappedItems ??= new List<ApLedgerUnmappedItem>();
 
         PotentialLines.RemoveAll(line => line == null);
@@ -467,6 +503,9 @@ public sealed class ApItemLedger
         BufferedFillers.RemoveAll(filler => filler == null);
         foreach (var filler in BufferedFillers)
             filler.Normalize();
+
+        ClearedActors.RemoveAll(actorId => actorId <= 0);
+        ClearedActors = ClearedActors.Distinct().OrderBy(actorId => actorId).ToList();
 
         UnmappedItems.RemoveAll(unmapped => unmapped == null);
         foreach (var unmapped in UnmappedItems)

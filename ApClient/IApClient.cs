@@ -40,6 +40,18 @@ public interface ISessionInfo
     long Generation { get; }
 
     /// <summary>
+    /// True when the server-side <c>DataStorage</c> client status for this slot was read
+    /// at least once on this connection (#83).
+    /// </summary>
+    bool ServerGoalKnown { get; }
+
+    /// <summary>
+    /// True when the server-side client status is <c>ClientGoal</c> (#83). The clear
+    /// watcher uses it to mark the local goal flag without resending.
+    /// </summary>
+    bool ServerGoalAchieved { get; }
+
+    /// <summary>
     /// Shallow copy of the login <c>slot_data</c> for #73. It is data, not the library
     /// session; values may be primitives or Newtonsoft JTokens.
     /// </summary>
@@ -78,7 +90,9 @@ public sealed class ApSessionInfo : ISessionInfo
         DateTimeOffset? connectedAt,
         long generation,
         IReadOnlyDictionary<string, object?>? slotData,
-        ApSlotData? slotDataModel)
+        ApSlotData? slotDataModel,
+        bool serverGoalKnown,
+        bool serverGoalAchieved)
     {
         State = state;
         IsConnected = isConnected;
@@ -101,6 +115,8 @@ public sealed class ApSessionInfo : ISessionInfo
         Generation = generation;
         SlotData = slotData;
         SlotDataModel = slotDataModel;
+        ServerGoalKnown = serverGoalKnown;
+        ServerGoalAchieved = serverGoalAchieved;
     }
 
     public ApClientState State { get; }
@@ -124,6 +140,8 @@ public sealed class ApSessionInfo : ISessionInfo
     public long Generation { get; }
     public IReadOnlyDictionary<string, object?>? SlotData { get; }
     public ApSlotData? SlotDataModel { get; }
+    public bool ServerGoalKnown { get; }
+    public bool ServerGoalAchieved { get; }
 
     public string Describe()
         => $"state={State} connected={IsConnected} generation={Generation} " +
@@ -131,6 +149,7 @@ public sealed class ApSessionInfo : ISessionInfo
            $"slot={(string.IsNullOrEmpty(SlotName) ? "<unset>" : SlotName)} " +
            $"team={Team} slotNumber={Slot} world={WorldVersion} " +
            $"items={ItemsReceived} checks={LocationsChecked} pendingChecks={PendingChecks} " +
+           $"serverGoal={(ServerGoalAchieved ? "achieved" : ServerGoalKnown ? "known" : "unknown")} " +
            $"backoff={BackoffSeconds}s " +
            $"lastError={(string.IsNullOrEmpty(LastError) ? "none" : LastError)}";
 }
@@ -172,6 +191,12 @@ public interface IApClient
 
     /// <summary>Queues a batch of location checks with the same rules as <see cref="CheckLocation"/>.</summary>
     bool CheckLocations(IEnumerable<long> locationIds);
+
+    /// <summary>
+    /// True when the authoritative server checked set for this connection already contains
+    /// the location. Used by #83 to merge already-sent clears and avoid a duplicate goal.
+    /// </summary>
+    bool IsLocationChecked(long locationId);
 
     /// <summary>Sends the goal status packet after the clear location (#83).</summary>
     bool SendGoalAchieved();

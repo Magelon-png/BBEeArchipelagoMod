@@ -206,14 +206,6 @@ public sealed class ApConfig
             "F11",
             "Cycle the AP log panel tabs while the panel is open.");
 
-        LogMaxEntries = file.Bind(
-            "UI",
-            "LogMaxEntries",
-            100,
-            new ConfigDescription(
-                "Entries kept per AP log tab. A relaunch starts empty; the log is never persisted.",
-                new AcceptableValueRange<int>(20, 500)));
-
         ChatHotkey = file.Bind(
             "UI",
             "ChatHotkey",
@@ -406,6 +398,24 @@ public sealed class ApConfig
             0,
             "Zone removed by the diagnostics-only repair probe; 0 removes the highest unlocked zone.");
 
+        ClearProbe = file.Bind(
+            "Diagnostics",
+            "ClearProbe",
+            false,
+            "Diagnostics only: enable a hotkey that adds one completed clear to the save ledger, for the #83 disconnected-goal test. Never enable in normal play.");
+
+        ClearProbeKey = file.Bind(
+            "Diagnostics",
+            "ClearProbeKey",
+            "Insert",
+            "Hotkey for the diagnostics-only clear probe (UnityEngine.KeyCode name).");
+
+        ClearProbeActor = file.Bind(
+            "Diagnostics",
+            "ClearProbeActor",
+            0,
+            "Actor id added by the diagnostics-only clear probe; 0 selects the first catalog actor without a clear.");
+
         ApplyLoggingFlags();
         MigrateClientSelfTestKey();
         ValidateUiHotkeys();
@@ -446,7 +456,6 @@ public sealed class ApConfig
     public ConfigEntry<int> MaxQueuedEvents { get; }
     public ConfigEntry<string> LogHotkey { get; }
     public ConfigEntry<string> LogTabHotkey { get; }
-    public ConfigEntry<int> LogMaxEntries { get; }
     public ConfigEntry<string> ChatHotkey { get; }
     public ConfigEntry<int> ChatMaxLines { get; }
     public ConfigEntry<int> ChatHistory { get; }
@@ -480,6 +489,9 @@ public sealed class ApConfig
     public ConfigEntry<bool> ZoneRepairProbe { get; }
     public ConfigEntry<string> ZoneRepairProbeKey { get; }
     public ConfigEntry<int> ZoneRepairZone { get; }
+    public ConfigEntry<bool> ClearProbe { get; }
+    public ConfigEntry<string> ClearProbeKey { get; }
+    public ConfigEntry<int> ClearProbeActor { get; }
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns

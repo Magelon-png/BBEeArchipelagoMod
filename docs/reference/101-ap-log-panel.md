@@ -21,13 +21,13 @@ dedupe keys across reconnects.
 | `ApClient/ApMessageColor.cs` | Library-free palette enum shared by the DTO and the UI. |
 | `ApClient/ApClientInbox.cs` | `ApPrintJsonData` now carries the DTO; `ApInboxKind.Hints` is the #102 feed. |
 | `ApClient/ApClient.cs` | Subscribes `session.MessageLog.OnMessageReceived` once per session, copies to the inbox on the socket thread, publishes `ApEventType.PrintJson` from the main pump, keeps the raw packet capture as a fallback. |
-| `UI/ApUiLog.cs` | Pure ring buffers and dedupe keys (Received/Sent/Server events/Hints), item/severity/palette colours, `ApUiItemType`. |
+| `UI/ApUiLog.cs` | Pure unbounded row lists and dedupe keys (Received/Sent/Server events/Hints), item/severity/palette colours, `ApUiItemType`. |
 | `UI/ApUiLogPanel.cs` | The modal panel: canvas at sorting order 30500, tabs, 13 rows, wheel scroll, Hints tab/search, footer, input isolation. |
 | `UI/ApUiTextInput.cs` | Reusable manual single-line input (also used by #103). |
 | `UI/ApHintSearch.cs` | Pure autocompletion model and status labels (also used by #102). |
 | `UI/ApUiEvents.cs` | Appends every bus event to the log, parses the structured server message, owns the chat transcript, exposes `NoteLocalCommand`. |
 | `UI/ApUiHost.cs` | F3/F11 hotkeys, open/close, blocking/dialog/scene/unload handling, `IsLogOpen`. |
-| `Config/ApConfig.cs` | `UI/LogHotkey`, `UI/LogTabHotkey`, `UI/LogMaxEntries`; conflict repair. |
+| `Config/ApConfig.cs` | `UI/LogHotkey`, `UI/LogTabHotkey`; conflict repair. |
 | `Data/ui_strings.json` | v6 English strings for the panel, server-event kinds and status lines. |
 | `Runtime/ApDiagnostics.cs` | `[AP:Diag]` gains `log=… logTab=… chat=…`. |
 | `UI/ApUiSelfTest.cs` | Steps 13/14 publish a structured chat and a hint snapshot for offline validation. |
@@ -61,14 +61,15 @@ always `false` in V1; the palette colour and the background flag are mapped.
 
 ## Buffers and dedupe keys
 
-`ApUiLog` is process-lifetime only (no persistence; a relaunch starts empty) and capped at
-`UI/LogMaxEntries` (default 100, clamp 20–500).
+`ApUiLog` is process-lifetime only (no persistence; a relaunch starts empty) and keeps the
+**full session history**: there is no per-tab entry cap. The panel renders only the visible
+window, so extra rows do not cost per-frame rendering work.
 
 | Tab | Added from | Dedupe key |
 |---|---|---|
 | Received | `ItemReceived` | the item-stream index; a full `index: 0` replay never duplicates. A row first seen in a replay is marked `(replay)`. |
 | Sent | `LocationChecked` | the numeric location id; a queued check re-sent after a reconnect never duplicates. |
-| Server events | connection/error/trap/DeathLink/adoption/victory/DLC/drift/structured messages/commands | none (ring buffer cap only). |
+| Server events | connection/error/trap/DeathLink/adoption/victory/DLC/drift/structured messages/commands | none (every line is kept). |
 | Hints | `HintsChanged` | the whole snapshot is replaced, so a reconnect/re-subscribe cannot duplicate. |
 
 The Sent row shows the item the server reported for that location when known: `ItemReceived`
@@ -107,11 +108,13 @@ no item. No item is fabricated when the location was never seen.
 
 ## Hotkeys and configuration
 
-| Key | Default | Clamp / notes |
+| Key | Default | Notes |
 |---|---|---|
 | `UI/LogHotkey` | `F3` | Opens/closes the log; refused while blocked/transitioning. |
 | `UI/LogTabHotkey` | `F11` | Cycles tabs only while the log is open. |
-| `UI/LogMaxEntries` | `100` | 20–500 entries per tab. |
+
+There is no `LogMaxEntries` setting anymore: the tabs keep the full session history and the
+panel renders only the visible rows.
 
 `ApConfig.ValidateUiHotkeys` rejects/migrates an invalid or duplicate log/chat hotkey
 (details F1, login F9, self-test F10, client self-test F12, timeout F8, clobber F7 and the
@@ -131,8 +134,8 @@ a two-row hint snapshot in steps 13/14.
 
 `tests/BbEeArchipelagoMod.Tests` compiles the pure files (`ApUiLog`, `ApHintSearch`,
 `ApChatCommands`, `ApChatLog`, `ApHint`, `ApMessageColor`) and covers: index/location dedupe,
-replay marking, caps and clamps, hint replacement, severity/item/palette colours, the
-location→item note, and full reset.
+replay marking, full-history retention (no cap), hint replacement, severity/item/palette
+colours, the location→item note, and full reset.
 
 `dotnet build` Debug/Release: 0 warnings / 0 errors. `dotnet test`: 155 passed, 0 failed.
 
@@ -141,7 +144,7 @@ location→item note, and full reset.
 Room `98140285677669190941`, 3-pack, slot `BBEETest`, 2560×1440. The owner confirmed the
 panels and the shortcut line. `LogOutput.log`:
 
-- `log panel built refRes=2560x1440 sort=30500 maxEntries=100 tab=Received|Hints`,
+- `log panel built refRes=2560x1440 sort=30500 tab=Received|Hints`,
   `log panel open tab=…`, `log panel tab=Sent|ServerEvents|Hints|Received`, and
   `log panel closed reason=hotkey|escape` — opening, all four tabs (F11/mouse), and both
   close paths work; the selected tab is remembered between opens.
@@ -158,3 +161,11 @@ panels and the shortcut line. `LogOutput.log`:
 **Still to observe:** a live item and its replay in the Received tab, a check re-sent after
 a reconnect, structured server messages with content, a native dialog over the panel, a
 scene change and a resolution/scale change while the panel is open.
+
+## Uncapped history (2026-11-29)
+
+The first #83 pass exposed that Received, Sent and Server events stopped at 100 rows. The
+100-entry ring buffer and `UI/LogMaxEntries` were removed. `ApUiLog` now keeps every row for
+the process lifetime; the panel still renders only its 13 visible rows, so scrolling is the
+only cost. Hints keep the whole server snapshot for the same reason. The retention test adds
+150 Received / 120 Sent / 110 event / 150 hint rows and asserts every row is kept.
