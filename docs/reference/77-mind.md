@@ -30,7 +30,7 @@ unlocks is still only a game unlock; it does nothing until the AP item arrives.
 | `Mind/ApMindItemHandlers.cs` | `MindUpgrade` and `MindCrystal` handlers. They only validate and let #74 advance the ledger; the game mutation is JS. |
 | `Mind/ApMindBridge.cs` | C# wrapper for `mind.arm`, `mind.apply`, `mind.state` and the diagnostics currency grant. |
 | `Mind/ApMindWatcher.cs` | 1 Hz scheduler/location sender: pushes copies/crystals, reads raw level and owned crystals, sends the 49 level and 39 crystal checks. |
-| `Mind/ApMindCurrencyProbe.cs` | Debug-only F2 currency grant for the runtime test (#122). |
+| `Mind/ApMindCurrencyProbe.cs` | Debug-only `Home` currency grant for the runtime test (#122; moved off F2 by #131). |
 | `js/bbee_mind.js` | The game override: effective attributes, crystal slot/effects/score and equip gates, `AP item required to equip` detail text, login sanitize, and diagnostics. |
 
 ## Effective level
@@ -127,11 +127,11 @@ test save, enable:
 ; Debug builds only (#122); a Release build does not bind [Diagnostics].
 [Diagnostics]
 MindCurrencyProbe = true
-MindCurrencyProbeKey = F2
+MindCurrencyProbeKey = Home
 MindCurrencyAmount = 10000
 ```
 
-Press **F2** in a loaded AP save (the login/guide-status seam is not required; the save
+Press **Home** in a loaded AP save (the login/guide-status seam is not required; the save
 must be loaded and the mind module armed). If the
 Conscious tables were not yet loaded when the save was read, the watcher logs
 `waiting for conscious tables` and re-applies once they are visible. It reads the live
@@ -200,4 +200,4 @@ The `mind=` row also reports `questGranted=3 skipped=N`: the three NPC quest-gra
 - The regenerated test room's spoiler lists `Mind Crystal — Bloodthirst`, `… — Respite`,
   `… — Flow State`, etc.; the AP server data package accepts the real item names
   (`/send BBEETest "Bloodthirst"` resolves to the crystal item).
-- In-game runtime pass: pending; use the checklist above plus the F2 currency key.
+- In-game runtime pass: pending; use the checklist above plus the Home currency key.

@@ -212,6 +212,13 @@ public sealed class ApConfig
             "F4",
             "Chat and command panel hotkey (UnityEngine.KeyCode name).");
 
+        ProgressHotkey = file.Bind(
+            "UI",
+            "ProgressHotkey",
+            "F2",
+            "Per-character Archipelago progress screen hotkey (UnityEngine.KeyCode name). " +
+            "It opens a read-only view of the per-character checks, potential lines and shared progress.");
+
         ChatMaxLines = file.Bind(
             "UI",
             "ChatMaxLines",
@@ -328,7 +335,7 @@ public sealed class ApConfig
         MindCurrencyProbeKey = file.Bind(
             "Diagnostics",
             "MindCurrencyProbeKey",
-            "F2",
+            "Home",
             "Hotkey for the diagnostics-only mind currency probe (UnityEngine.KeyCode name).");
 
         MindCurrencyAmount = file.Bind(
@@ -426,6 +433,7 @@ public sealed class ApConfig
         ApplyLoggingFlags();
 #if BBEE_DIAGNOSTICS
         MigrateClientSelfTestKey();
+        MigrateMindCurrencyProbeKey();
 #endif
         ValidateUiHotkeys();
         RemoveLegacyEntries();
@@ -466,6 +474,7 @@ public sealed class ApConfig
     public ConfigEntry<string> LogHotkey { get; }
     public ConfigEntry<string> LogTabHotkey { get; }
     public ConfigEntry<string> ChatHotkey { get; }
+    public ConfigEntry<string> ProgressHotkey { get; }
     public ConfigEntry<int> ChatMaxLines { get; }
     public ConfigEntry<int> ChatHistory { get; }
 
@@ -706,6 +715,7 @@ public sealed class ApConfig
            $"game={Game.Value} " +
            $"ui={UiEnabled.Value} hotkey={Hotkey.Value} settingsHotkey={SettingsHotkey.Value} " +
            $"logHotkey={LogHotkey.Value} logTabHotkey={LogTabHotkey.Value} chatHotkey={ChatHotkey.Value} " +
+           $"progressHotkey={ProgressHotkey.Value} " +
            $"showChip={ShowStatusChip.Value} showInRun={ShowInRunChip.Value} " +
            $"locationToasts={ShowLocationToasts.Value} nativeToasts={NativeToasts.Value} " +
            $"toastItem={ToastDurationItem.Value:0.#}s toastEvent={ToastDurationEvent.Value:0.#}s " +
@@ -781,6 +791,28 @@ public sealed class ApConfig
             ApLog.Warn("Config", $"could not migrate Diagnostics/ClientSelfTestKey: {exception.Message}");
         }
     }
+
+    /// <summary>
+    /// F2 is the #131 progress screen in both build configurations. The #77 currency
+    /// probe used to default to F2; move a value left by an older Debug build so one key
+    /// never has two actions.
+    /// </summary>
+    private void MigrateMindCurrencyProbeKey()
+    {
+        if (!string.Equals(MindCurrencyProbeKey.Value?.Trim(), "F2", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            MindCurrencyProbeKey.Value = "Home";
+            File.Save();
+            ApLog.Info("Config", "migrated Diagnostics/MindCurrencyProbeKey from F2 to Home (F2 is the progress screen).");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Warn("Config", $"could not migrate Diagnostics/MindCurrencyProbeKey: {exception.Message}");
+        }
+    }
 #endif
 
     /// <summary>
@@ -805,6 +837,7 @@ public sealed class ApConfig
         changed |= EnsureHotkey(LogHotkey, "F3", "UI/LogHotkey", used);
         changed |= EnsureHotkey(ChatHotkey, "F4", "UI/ChatHotkey", used);
         changed |= EnsureHotkey(LogTabHotkey, "F11", "UI/LogTabHotkey", used);
+        changed |= EnsureHotkey(ProgressHotkey, "F2", "UI/ProgressHotkey", used);
 
         if (!changed)
             return;

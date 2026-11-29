@@ -143,6 +143,10 @@ terminal failures publish `Disconnected` with `state=Blocked` and `fatal=true`, 
   Checks survive a disconnect and are re-sent after the next login.
 * `Connected.checked_locations` replaces the session's server set and removes confirmed
   ids from the pending set. Remaining ids are flushed in packets of at most 500.
+* The server answers a `LocationChecks` packet with a `RoomUpdate` that carries only the
+  newly confirmed ids. `session.Locations.CheckedLocationsUpdated` is subscribed per
+  session and the ids are copied to the inbox (`ServerChecks`); the pump merges them into
+  the checked set, so a check transitions pending → checked without a reconnect (#131).
 * `FlushChecks` marks ids as sent for the current session so a per-frame retry does not
   duplicate packets; the sent set is cleared on connect/backoff.
 * `SendGoalAchieved`, `SendClientStatus`, `CreateHints` and `Say` build raw packets and

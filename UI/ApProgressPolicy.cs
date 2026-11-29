@@ -1,0 +1,738 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BbEeArchipelagoMod.Bosses;
+using BbEeArchipelagoMod.Potential;
+
+namespace BbEeArchipelagoMod.UI;
+
+/// <summary>State of one location row in the progress screen (#131).</summary>
+public enum ApProgressStatus
+{
+    /// <summary>Not checked and not queued.</summary>
+    Missing,
+
+    /// <summary>Queued by a watcher; the server has not confirmed it yet.</summary>
+    Pending,
+
+    /// <summary>Present in the authoritative server checked set for this connection.</summary>
+    Checked
+}
+
+/// <summary>Which family a <see cref="ApProgressSection"/> lists.</summary>
+public enum ApProgressKind
+{
+    Zones,
+    ZoneBosses,
+    Clear,
+    MindLevels,
+    MindCrystals,
+    Tactics,
+    SharedBosses
+}
+
+/// <summary>One location row (seed-derived key, display name, status).</summary>
+public sealed class ApProgressEntry
+{
+    public ApProgressEntry(string key, string name, long locationId, ApProgressStatus status)
+    {
+        Key = key ?? string.Empty;
+        Name = name ?? string.Empty;
+        LocationId = locationId;
+        Status = status;
+    }
+
+    public string Key { get; }
+    public string Name { get; }
+    public long LocationId { get; }
+    public ApProgressStatus Status { get; }
+}
+
+/// <summary>One potential line: AP ownership (received) vs the save's ever-obtained history.</summary>
+public sealed class ApPotentialProgress
+{
+    public ApPotentialProgress(int actorId, int orderId, string name, bool received, bool inHistory)
+    {
+        ActorId = actorId;
+        OrderId = orderId;
+        Name = name ?? string.Empty;
+        Received = received;
+        InHistory = inHistory;
+    }
+
+    public int ActorId { get; }
+    public int OrderId { get; }
+    public string Name { get; }
+    public bool Received { get; }
+    public bool InHistory { get; }
+
+    /// <summary>
+    /// The save history has the line but the slot never received the item. This is the
+    /// only dangerous direction: the history is *not* AP ownership (discovery 23 §10).
+    /// Received-but-not-yet-taken is the normal state and is never a mismatch.
+    /// </summary>
+    public bool Mismatch => InHistory && !Received;
+}
+
+/// <summary>Per-character progress derived from <c>slot_data</c> + the live checked set.</summary>
+public sealed class ApActorProgress
+{
+    public ApActorProgress(
+        int actorId,
+        string name,
+        bool inSeed,
+        IReadOnlyList<ApProgressEntry> zones,
+        IReadOnlyList<ApProgressEntry> zoneBosses,
+        ApProgressEntry? clear,
+        IReadOnlyList<ApPotentialProgress> potentials)
+    {
+        ActorId = actorId;
+        Name = name ?? string.Empty;
+        InSeed = inSeed;
+        Zones = zones ?? Array.Empty<ApProgressEntry>();
+        ZoneBosses = zoneBosses ?? Array.Empty<ApProgressEntry>();
+        Clear = clear;
+        Potentials = potentials ?? Array.Empty<ApPotentialProgress>();
+
+        var rows = new List<ApProgressEntry>(Zones.Count + ZoneBosses.Count + (Clear == null ? 0 : 1));
+        rows.AddRange(Zones);
+        rows.AddRange(ZoneBosses);
+        if (Clear != null)
+            rows.Add(Clear);
+
+        Locations = rows;
+        LocationChecked = rows.Count(row => row.Status == ApProgressStatus.Checked);
+        LocationPending = rows.Count(row => row.Status == ApProgressStatus.Pending);
+        PotentialReceived = Potentials.Count(line => line.Received);
+        PotentialMismatch = Potentials.Count(line => line.Mismatch);
+    }
+
+    public int ActorId { get; }
+    public string Name { get; }
+
+    /// <summary>False when the actor has no zone location in this seed (DLC/option removed).</summary>
+    public bool InSeed { get; }
+
+    public IReadOnlyList<ApProgressEntry> Zones { get; }
+    public IReadOnlyList<ApProgressEntry> ZoneBosses { get; }
+    public ApProgressEntry? Clear { get; }
+    public IReadOnlyList<ApPotentialProgress> Potentials { get; }
+
+    public IReadOnlyList<ApProgressEntry> Locations { get; }
+    public int LocationChecked { get; }
+    public int LocationPending { get; }
+    public int LocationTotal => Locations.Count;
+
+    public int PotentialTotal => Potentials.Count;
+    public int PotentialReceived { get; }
+    public int PotentialMismatch { get; }
+}
+
+/// <summary>A shared location family with its derived counts.</summary>
+public sealed class ApProgressSection
+{
+    public ApProgressSection(ApProgressKind kind, IReadOnlyList<ApProgressEntry> entries)
+    {
+        Kind = kind;
+        Entries = entries ?? Array.Empty<ApProgressEntry>();
+    }
+
+    public ApProgressKind Kind { get; }
+    public IReadOnlyList<ApProgressEntry> Entries { get; }
+    public int Checked => Entries.Count(row => row.Status == ApProgressStatus.Checked);
+    public int Pending => Entries.Count(row => row.Status == ApProgressStatus.Pending);
+    public int Total => Entries.Count;
+}
+
+/// <summary>The shared goal row: distinct clears and the one-shot victory flag.</summary>
+public sealed class ApGoalProgress
+{
+    public ApGoalProgress(int cleared, int required, bool victorySent)
+    {
+        Cleared = Math.Max(0, cleared);
+        Required = Math.Max(1, required);
+        VictorySent = victorySent;
+    }
+
+    public int Cleared { get; }
+    public int Required { get; }
+    public bool VictorySent { get; }
+}
+
+/// <summary>Everything the #131 screen renders. Built purely from <c>slot_data</c> and live state.</summary>
+public sealed class ApProgressModel
+{
+    public ApProgressModel(
+        IReadOnlyList<ApActorProgress> actors,
+        ApProgressSection mindLevels,
+        ApProgressSection mindCrystals,
+        ApProgressSection tactics,
+        ApProgressSection sharedBosses,
+        ApGoalProgress goal,
+        bool live,
+        DateTimeOffset capturedAt,
+        int unknownKeys)
+    {
+        Actors = actors ?? Array.Empty<ApActorProgress>();
+        MindLevels = mindLevels;
+        MindCrystals = mindCrystals;
+        Tactics = tactics;
+        SharedBosses = sharedBosses;
+        Goal = goal;
+        Live = live;
+        CapturedAt = capturedAt;
+        UnknownKeys = unknownKeys;
+
+        SharedSections = new[] { mindLevels, mindCrystals, tactics, sharedBosses };
+        ActorChecked = Actors.Sum(actor => actor.LocationChecked);
+        ActorPending = Actors.Sum(actor => actor.LocationPending);
+        ActorTotal = Actors.Sum(actor => actor.LocationTotal);
+        SharedChecked = SharedSections.Sum(section => section.Checked);
+        SharedPending = SharedSections.Sum(section => section.Pending);
+        SharedTotal = SharedSections.Sum(section => section.Total);
+        PotentialReceived = Actors.Sum(actor => actor.PotentialReceived);
+        PotentialTotal = Actors.Sum(actor => actor.PotentialTotal);
+        PotentialMismatches = Actors.Sum(actor => actor.PotentialMismatch);
+        LocationChecked = ActorChecked + SharedChecked;
+        LocationPending = ActorPending + SharedPending;
+        LocationTotal = ActorTotal + SharedTotal;
+    }
+
+    public IReadOnlyList<ApActorProgress> Actors { get; }
+    public ApProgressSection MindLevels { get; }
+    public ApProgressSection MindCrystals { get; }
+    public ApProgressSection Tactics { get; }
+    public ApProgressSection SharedBosses { get; }
+    public ApGoalProgress Goal { get; }
+
+    /// <summary>True when the model comes from the current connection, false for a cached copy.</summary>
+    public bool Live { get; }
+
+    /// <summary>
+    /// Returns the same snapshot with the source flag rebased. The cache stores the model
+    /// built while live; serving it after a disconnect must not keep claiming "live".
+    /// The data (actors, sections, goal, timestamp) is shared, so the copy is cheap.
+    /// </summary>
+    public ApProgressModel WithLive(bool live)
+        => live == Live
+            ? this
+            : new ApProgressModel(
+                Actors,
+                MindLevels,
+                MindCrystals,
+                Tactics,
+                SharedBosses,
+                Goal,
+                live,
+                CapturedAt,
+                UnknownKeys);
+
+    public DateTimeOffset CapturedAt { get; }
+
+    /// <summary>Location keys the policy did not recognise (debug only).</summary>
+    public int UnknownKeys { get; }
+
+    public IReadOnlyList<ApProgressSection> SharedSections { get; }
+
+    public bool HasSlotData => LocationTotal > 0;
+
+    public int LocationChecked { get; }
+    public int LocationPending { get; }
+    public int LocationTotal { get; }
+
+    public int ActorChecked { get; }
+    public int ActorPending { get; }
+    public int ActorTotal { get; }
+    public int SharedChecked { get; }
+    public int SharedPending { get; }
+    public int SharedTotal { get; }
+
+    public int PotentialReceived { get; }
+    public int PotentialTotal { get; }
+    public int PotentialMismatches { get; }
+}
+
+/// <summary>
+/// Inputs of <see cref="ApProgressPolicy.Build"/>. The maps are passed directly (not an
+/// <c>ApSlotData</c>) so the model can be built and tested without a parsed contract, and
+/// so a synthetic key can prove the unknown-key path.
+/// </summary>
+public sealed class ApProgressInput
+{
+    public IReadOnlyDictionary<long, string>? LocationIds { get; init; }
+    public IReadOnlyDictionary<string, string>? LocationKeys { get; init; }
+    public IReadOnlyDictionary<long, string>? ItemIds { get; init; }
+    public IReadOnlyDictionary<string, string>? ItemKeys { get; init; }
+
+    public Func<long, bool>? IsChecked { get; init; }
+    public Func<long, bool>? IsPending { get; init; }
+
+    /// <summary>Ledger-owned AP potential lines (received items).</summary>
+    public IReadOnlyCollection<ApPotentialLine> ReceivedPotentials { get; init; } = Array.Empty<ApPotentialLine>();
+
+    /// <summary>Save history mapped by actor to order ids; supplied only while the screen is open.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyCollection<int>>? HistoryPotentials { get; init; }
+
+    public IReadOnlyCollection<int> ClearedActors { get; init; } = Array.Empty<int>();
+    public bool VictorySent { get; init; }
+    public int GoalCharacters { get; init; } = 3;
+    public bool Live { get; init; }
+    public DateTimeOffset CapturedAt { get; init; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Pure per-character/shared progress model for #131. Every total is derived from the
+/// seed's own <c>location_ids</c>/<c>item_ids</c>; catalog counts are never hardcoded
+/// (catalog 1.2.0 already removed Mind level 1 and the three quest-granted crystals, and
+/// a seed can omit DLC actors). The catalogs are used only to map zone-boss ids to zones.
+/// </summary>
+public static class ApProgressPolicy
+{
+    private const string CharacterItemPrefix = "bbee_item_character_";
+    private const string PotentialItemPrefix = "bbee_item_potential_";
+    private const string ZonePrefix = "bbee_";
+    private const string SharedBossPrefix = "bbee_boss_";
+    private const string MindLevelPrefix = "bbee_mind_level_";
+    private const string MindCrystalPrefix = "bbee_mind_crystal_";
+    private const string TacticsPrefix = "bbee_tactics_";
+
+    public static ApProgressModel Build(ApProgressInput? input)
+    {
+        input ??= new ApProgressInput();
+
+        var checkedFn = input.IsChecked ?? (_ => false);
+        var pendingFn = input.IsPending ?? (_ => false);
+
+        // The slot maps are display -> key. `Reverse` builds key -> display for the
+        // rows, while the scans below iterate the canonical keys (ItemIds when present).
+        var itemByKey = Reverse(input.ItemKeys);
+        var locationByKey = Reverse(input.LocationKeys);
+        var itemKeys = input.ItemIds != null
+            ? input.ItemIds.Values.ToArray()
+            : itemByKey.Keys.ToArray();
+
+        var actorZones = new Dictionary<int, List<ApProgressEntry>>();
+        var actorBosses = new Dictionary<int, List<ApProgressEntry>>();
+        var actorClears = new Dictionary<int, ApProgressEntry>();
+        var mindLevels = new List<ApProgressEntry>();
+        var mindCrystals = new List<ApProgressEntry>();
+        var tactics = new List<ApProgressEntry>();
+        var sharedBosses = new List<ApProgressEntry>();
+        var unknown = 0;
+
+        if (input.LocationIds != null)
+        {
+            foreach (var pair in input.LocationIds)
+            {
+                var key = pair.Value;
+                var name = locationByKey.TryGetValue(key, out var label) ? label : key;
+                var status = StatusOf(pair.Key, checkedFn, pendingFn);
+
+                if (TryParseShared(key, out var sharedKind))
+                {
+                    var entry = new ApProgressEntry(key, name, pair.Key, status);
+                    switch (sharedKind)
+                    {
+                        case ApProgressKind.MindLevels:
+                            mindLevels.Add(entry);
+                            break;
+                        case ApProgressKind.MindCrystals:
+                            mindCrystals.Add(entry);
+                            break;
+                        case ApProgressKind.Tactics:
+                            tactics.Add(entry);
+                            break;
+                        default:
+                            sharedBosses.Add(entry);
+                            break;
+                    }
+
+                    continue;
+                }
+
+                if (TryParseActorKey(key, out var actorId, out var family))
+                {
+                    var entry = new ApProgressEntry(key, name, pair.Key, status);
+                    switch (family)
+                    {
+                        case ApProgressKind.Zones:
+                            Bucket(actorZones, actorId).Add(entry);
+                            break;
+                        case ApProgressKind.ZoneBosses:
+                            Bucket(actorBosses, actorId).Add(entry);
+                            break;
+                        default:
+                            actorClears[actorId] = entry;
+                            break;
+                    }
+
+                    continue;
+                }
+
+                unknown++;
+            }
+        }
+
+        var received = new HashSet<ApPotentialLine>(
+            (input.ReceivedPotentials ?? Array.Empty<ApPotentialLine>())
+            .Where(line => line.ActorId > 0 && line.OrderId > 0));
+
+        var history = BuildHistory(input.HistoryPotentials);
+        var potentialNames = PotentialNames(itemKeys, itemByKey);
+        var actorNames = ActorNames(itemKeys, itemByKey, locationByKey);
+        var actors = new List<ApActorProgress>();
+
+        foreach (var actorId in KnownActors(itemKeys, received, actorZones, actorBosses, actorClears))
+        {
+            var zones = actorZones.TryGetValue(actorId, out var zoneRows)
+                ? zoneRows.OrderBy(row => ZoneSuffix(row.Key)).ToList()
+                : new List<ApProgressEntry>();
+            var bosses = actorBosses.TryGetValue(actorId, out var bossRows)
+                ? bossRows
+                    .OrderBy(row => ZoneOfBossKey(row.Key))
+                    .ThenBy(row => BossSuffix(row.Key))
+                    .ToList()
+                : new List<ApProgressEntry>();
+            actorClears.TryGetValue(actorId, out var clear);
+
+            var lines = new List<ApPotentialProgress>();
+            if (potentialNames.TryGetValue(actorId, out var byOrder))
+            {
+                history.TryGetValue(actorId, out var historyOrders);
+
+                foreach (var pair in byOrder.OrderBy(pair => pair.Key))
+                {
+                    var line = new ApPotentialLine(actorId, pair.Key);
+                    lines.Add(new ApPotentialProgress(
+                        actorId,
+                        pair.Key,
+                        pair.Value,
+                        received.Contains(line),
+                        historyOrders != null && historyOrders.Contains(pair.Key)));
+                }
+            }
+
+            // A received line that the seed's item pool does not describe is still shown:
+            // it is ownership the screen must not hide. (A validated seed cannot do this,
+            // but an unmapped-id repair or a future catalog could.)
+            foreach (var line in received)
+            {
+                if (line.ActorId != actorId || lines.Any(row => row.OrderId == line.OrderId))
+                    continue;
+
+                lines.Add(new ApPotentialProgress(actorId, line.OrderId, string.Empty, true, false));
+            }
+
+            var ordered = lines.OrderBy(row => row.OrderId).ToList();
+            actors.Add(new ApActorProgress(
+                actorId,
+                actorNames.TryGetValue(actorId, out var actorName) ? actorName : string.Empty,
+                zones.Count > 0,
+                zones,
+                bosses,
+                clear,
+                ordered));
+        }
+
+        return new ApProgressModel(
+            actors,
+            new ApProgressSection(
+                ApProgressKind.MindLevels,
+                mindLevels.OrderBy(row => NumericSuffix(row.Key, MindLevelPrefix)).ToList()),
+            new ApProgressSection(
+                ApProgressKind.MindCrystals,
+                mindCrystals.OrderBy(row => NumericSuffix(row.Key, MindCrystalPrefix)).ToList()),
+            new ApProgressSection(
+                ApProgressKind.Tactics,
+                tactics.OrderBy(row => NumericSuffix(row.Key, TacticsPrefix)).ToList()),
+            new ApProgressSection(
+                ApProgressKind.SharedBosses,
+                sharedBosses.OrderBy(row => NumericSuffix(row.Key, SharedBossPrefix)).ToList()),
+            new ApGoalProgress(
+                (input.ClearedActors ?? Array.Empty<int>()).Where(actor => actor > 0).Distinct().Count(),
+                input.GoalCharacters,
+                input.VictorySent),
+            input.Live,
+            input.CapturedAt,
+            unknown);
+    }
+
+    // ------------------------------------------------------------------ parsing
+
+    private static bool TryParseShared(string key, out ApProgressKind kind)
+    {
+        if (TryNumericSuffix(key, MindLevelPrefix, out _))
+        {
+            kind = ApProgressKind.MindLevels;
+            return true;
+        }
+
+        if (TryNumericSuffix(key, MindCrystalPrefix, out _))
+        {
+            kind = ApProgressKind.MindCrystals;
+            return true;
+        }
+
+        if (TryNumericSuffix(key, TacticsPrefix, out _))
+        {
+            kind = ApProgressKind.Tactics;
+            return true;
+        }
+
+        if (TryNumericSuffix(key, SharedBossPrefix, out _))
+        {
+            kind = ApProgressKind.SharedBosses;
+            return true;
+        }
+
+        kind = ApProgressKind.MindLevels;
+        return false;
+    }
+
+    private static bool TryParseActorKey(string key, out int actorId, out ApProgressKind kind)
+    {
+        actorId = 0;
+        kind = ApProgressKind.Zones;
+
+        if (!key.StartsWith(ZonePrefix, StringComparison.Ordinal))
+            return false;
+
+        var parts = key[ZonePrefix.Length..].Split('_');
+        if (parts.Length == 2 && string.Equals(parts[1], "clear", StringComparison.Ordinal))
+        {
+            if (!int.TryParse(parts[0], out actorId) || actorId <= 0)
+                return false;
+
+            kind = ApProgressKind.Clear;
+            return true;
+        }
+
+        if (parts.Length != 3 || !int.TryParse(parts[0], out actorId) || actorId <= 0)
+            return false;
+
+        if (string.Equals(parts[1], "zone", StringComparison.Ordinal)
+            && int.TryParse(parts[2], out var zone)
+            && zone is >= 1 and <= 6)
+        {
+            kind = ApProgressKind.Zones;
+            return true;
+        }
+
+        if (string.Equals(parts[1], "zoneboss", StringComparison.Ordinal)
+            && int.TryParse(parts[2], out var boss)
+            && boss > 0)
+        {
+            kind = ApProgressKind.ZoneBosses;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static int ZoneSuffix(string key)
+    {
+        var index = key.IndexOf("_zone_", StringComparison.Ordinal);
+        return index < 0 || !int.TryParse(key[(index + "_zone_".Length)..], out var zone)
+            ? int.MaxValue
+            : zone;
+    }
+
+    private static int BossSuffix(string key)
+    {
+        const string marker = "_zoneboss_";
+        var index = key.IndexOf(marker, StringComparison.Ordinal);
+        return index < 0 || !int.TryParse(key[(index + marker.Length)..], out var boss)
+            ? int.MaxValue
+            : boss;
+    }
+
+    private static int ZoneOfBossKey(string key)
+    {
+        var bossId = BossSuffix(key);
+        return ApBossCatalog.TryZoneOfBoss(bossId, out var zone) ? zone : int.MaxValue;
+    }
+
+    private static int NumericSuffix(string key, string prefix)
+        => TryNumericSuffix(key, prefix, out var value) ? value : int.MaxValue;
+
+    private static bool TryNumericSuffix(string key, string prefix, out int value)
+    {
+        value = 0;
+        return key.StartsWith(prefix, StringComparison.Ordinal)
+               && int.TryParse(key[prefix.Length..], out value)
+               && value > 0;
+    }
+
+    private static ApProgressStatus StatusOf(long id, Func<long, bool> isChecked, Func<long, bool> isPending)
+    {
+        if (isChecked(id))
+            return ApProgressStatus.Checked;
+
+        return isPending(id) ? ApProgressStatus.Pending : ApProgressStatus.Missing;
+    }
+
+    private static List<ApProgressEntry> Bucket(
+        Dictionary<int, List<ApProgressEntry>> map,
+        int actorId)
+    {
+        if (!map.TryGetValue(actorId, out var rows))
+        {
+            rows = new List<ApProgressEntry>();
+            map[actorId] = rows;
+        }
+
+        return rows;
+    }
+
+    // ------------------------------------------------------------------ names
+
+    private static Dictionary<string, string> Reverse(IReadOnlyDictionary<string, string>? names)
+    {
+        var reversed = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (names == null)
+            return reversed;
+
+        foreach (var pair in names)
+        {
+            if (!string.IsNullOrEmpty(pair.Key) && !string.IsNullOrEmpty(pair.Value))
+                reversed[pair.Value] = pair.Key;
+        }
+
+        return reversed;
+    }
+
+    private static Dictionary<int, Dictionary<int, string>> PotentialNames(
+        IReadOnlyCollection<string> itemKeys,
+        IReadOnlyDictionary<string, string> namesByKey)
+    {
+        var actors = new Dictionary<int, Dictionary<int, string>>();
+
+        foreach (var key in itemKeys)
+        {
+            if (!key.StartsWith(PotentialItemPrefix, StringComparison.Ordinal))
+                continue;
+
+            var parts = key[PotentialItemPrefix.Length..].Split('_');
+            if (parts.Length != 2
+                || !int.TryParse(parts[0], out var actorId)
+                || !int.TryParse(parts[1], out var orderId)
+                || actorId <= 0 || orderId <= 0)
+            {
+                continue;
+            }
+
+            if (!actors.TryGetValue(actorId, out var orders))
+            {
+                orders = new Dictionary<int, string>();
+                actors[actorId] = orders;
+            }
+
+            orders[orderId] = namesByKey.TryGetValue(key, out var name) ? name : string.Empty;
+        }
+
+        return actors;
+    }
+
+    private static Dictionary<int, string> ActorNames(
+        IReadOnlyCollection<string> itemKeys,
+        IReadOnlyDictionary<string, string> itemNamesByKey,
+        IReadOnlyDictionary<string, string> locationNamesByKey)
+    {
+        var names = new Dictionary<int, string>();
+
+        foreach (var key in itemKeys)
+        {
+            if (!key.StartsWith(CharacterItemPrefix, StringComparison.Ordinal))
+                continue;
+
+            if (!int.TryParse(key[CharacterItemPrefix.Length..], out var actorId) || actorId <= 0)
+                continue;
+
+            names[actorId] = itemNamesByKey.TryGetValue(key, out var character)
+                ? StripCharacterPrefix(character)
+                : string.Empty;
+        }
+
+        // A location name such as "Ragna the Bloodedge — Zone 1" is a reliable fallback
+        // when the character item name is missing (or the world changes the item name).
+        foreach (var pair in locationNamesByKey)
+        {
+            var key = pair.Key;
+            if (!key.StartsWith(ZonePrefix, StringComparison.Ordinal))
+                continue;
+
+            var parts = key[ZonePrefix.Length..].Split('_');
+            if (parts.Length != 3
+                || !string.Equals(parts[1], "zone", StringComparison.Ordinal)
+                || !int.TryParse(parts[0], out var actorId)
+                || actorId <= 0
+                || names.ContainsKey(actorId))
+            {
+                continue;
+            }
+
+            var display = pair.Value;
+            var dash = display.IndexOf(" — ", StringComparison.Ordinal);
+            if (dash > 0)
+                names[actorId] = display[..dash];
+        }
+
+        return names;
+    }
+
+    private static string StripCharacterPrefix(string name)
+    {
+        const string prefix = "Character: ";
+        return name.StartsWith(prefix, StringComparison.Ordinal) ? name[prefix.Length..] : name;
+    }
+
+    private static IEnumerable<int> KnownActors(
+        IReadOnlyCollection<string> itemKeys,
+        IReadOnlySet<ApPotentialLine> received,
+        Dictionary<int, List<ApProgressEntry>> actorZones,
+        Dictionary<int, List<ApProgressEntry>> actorBosses,
+        Dictionary<int, ApProgressEntry> actorClears)
+    {
+        var actors = new SortedSet<int>();
+
+        foreach (var key in itemKeys)
+        {
+            if (key.StartsWith(CharacterItemPrefix, StringComparison.Ordinal)
+                && int.TryParse(key[CharacterItemPrefix.Length..], out var actorId)
+                && actorId > 0)
+            {
+                actors.Add(actorId);
+            }
+            else if (key.StartsWith(PotentialItemPrefix, StringComparison.Ordinal))
+            {
+                var parts = key[PotentialItemPrefix.Length..].Split('_');
+                if (parts.Length == 2 && int.TryParse(parts[0], out actorId) && actorId > 0)
+                    actors.Add(actorId);
+            }
+        }
+
+        actors.UnionWith(actorZones.Keys);
+        actors.UnionWith(actorBosses.Keys);
+        actors.UnionWith(actorClears.Keys);
+        actors.UnionWith(received.Select(line => line.ActorId));
+        return actors;
+    }
+
+    private static Dictionary<int, HashSet<int>> BuildHistory(
+        IReadOnlyDictionary<int, IReadOnlyCollection<int>>? history)
+    {
+        var map = new Dictionary<int, HashSet<int>>();
+        if (history == null)
+            return map;
+
+        foreach (var pair in history)
+        {
+            if (pair.Key <= 0 || pair.Value == null)
+                continue;
+
+            map[pair.Key] = new HashSet<int>(pair.Value.Where(order => order > 0));
+        }
+
+        return map;
+    }
+}

@@ -1,4 +1,4 @@
-// @version 1
+// @version 2
 // bbee_potential.js — V1 potential-line gating for Breed offers (#76).
 //
 // The item ledger is the authority: the AP potential-line set (actorId -> orderId)
@@ -31,7 +31,7 @@
         var DAMAGE_ORDER = 99;
 
         var state = {
-            version: "1",
+            version: "2",
             armed: false,
             patched: false,
             raw: {},
@@ -221,6 +221,29 @@
                 || (module.default && module.default.ModelBreedDungeon)
                 || (typeof module.default === "function" ? module.default : null)
                 || null;
+        }
+
+        function modelPlayerClass() {
+            var module = tryRequire("Server/Model/Player");
+            if (!module) {
+                return null;
+            }
+
+            return module.ModelPlayer
+                || (module.default && module.default.ModelPlayer)
+                || (typeof module.default === "function" ? module.default : null)
+                || (typeof module === "function" ? module : null)
+                || null;
+        }
+
+        function playerInstance() {
+            var type = modelPlayerClass();
+            return type && type.Instance ? type.Instance : null;
+        }
+
+        function db() {
+            var binding = tryRequire("DataBinding");
+            return binding && (binding.DB || (binding.default && binding.default.DB)) || null;
         }
 
         // ------------------------------------------------------------ line set
@@ -715,6 +738,103 @@
             return parts.length > 0 ? parts.join(",") : "none";
         }
 
+        // ------------------------------------------------------------ save history
+
+        // The save keeps only an "ever obtained" history:
+        //   dungeonInfo.record.potentialSelectList[actorId].list
+        // The list holds BaseActorPotentialConf row ids, and one row covers one or more
+        // order ids (row.orderId is an array). AP item identity is (actorId, orderId), so
+        // this read expands each stored row through the table and returns order ids.
+        // It is never used as ownership (discovery 23 §10); #131 only flags a history
+        // line the slot never received.
+        function potentialHistory() {
+            var confMap = potentialConfById();
+            if (!confMap || Object.keys(confMap).length === 0) {
+                return {
+                    ok: false,
+                    reason: "the potential table is not loaded yet"
+                };
+            }
+
+            var list = null;
+            var source = "none";
+
+            try {
+                var player = playerInstance();
+                var info = player && player.dungeonInfo;
+                var records = info && info.record ? info.record.potentialSelectList : null;
+                if (records && typeof records === "object") {
+                    list = records;
+                    source = "player";
+                }
+            } catch (error) {
+                recordError("potential.history.player", error);
+            }
+
+            if (!list) {
+                try {
+                    var D = db();
+                    var node = D && D.Player && D.Player.BreedDungeon;
+                    var value = node && node.Value;
+                    var record = value && value.record;
+                    var records = record ? record.potentialSelectList : null;
+                    if (records && typeof records === "object") {
+                        list = records;
+                        source = "db";
+                    }
+                } catch (error) {
+                    recordError("potential.history.db", error);
+                }
+            }
+
+            if (!list) {
+                return {
+                    ok: false,
+                    reason: "the save potential history is not visible yet"
+                };
+            }
+
+            var actors = [];
+            for (var key in list) {
+                if (!Object.prototype.hasOwnProperty.call(list, key))
+                    continue;
+
+                var actorId = asInt(key, 0);
+                if (actorId <= 0)
+                    continue;
+
+                var entry = list[key];
+                var ids = entry && Array.isArray(entry.list) ? entry.list : [];
+                var orders = [];
+                for (var index = 0; index < ids.length; index++) {
+                    var row = confMap[String(asInt(ids[index], 0))];
+                    var rowOrders = row && row.orderId ? row.orderId : [];
+                    for (var orderIndex = 0; orderIndex < rowOrders.length; orderIndex++) {
+                        var order = asInt(rowOrders[orderIndex], 0);
+                        if (order > 0 && orders.indexOf(order) < 0)
+                            orders.push(order);
+                    }
+                }
+
+                if (orders.length > 0)
+                    actors.push({ actorId: actorId, orders: orders });
+            }
+
+            actors.sort(function (left, right) {
+                return left.actorId - right.actorId;
+            });
+
+            state.lastAction = "history actors=" + actors.length + " source=" + source;
+            return {
+                ok: true,
+                version: state.version,
+                source: source,
+                actors: actors,
+                errors: state.errors,
+                lastError: state.lastError
+            };
+        }
+
         // ------------------------------------------------------------ public API
 
         function applyLines(args) {
@@ -849,6 +969,7 @@
         return {
             arm: applyLines,
             apply: applyLines,
+            history: potentialHistory,
             state: snapshot
         };
     });

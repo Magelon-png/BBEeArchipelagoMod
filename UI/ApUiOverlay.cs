@@ -524,7 +524,7 @@ public sealed class ApUiOverlay : IDisposable
         _panelText.Append(ApUiTheme.Escape(_strings.Get("panel.tracker_hint")));
         _panelText.Append('\n');
         _panelText.Append("<color=#9AA3B2>")
-            .Append(ApUiTheme.Escape(HotkeyBarText()))
+            .Append(ApUiTheme.Escape(HotkeyBarText(includeProgress: true)))
             .Append("</color>");
 
         _panelBody.text = _panelText.ToString();
@@ -547,10 +547,11 @@ public sealed class ApUiOverlay : IDisposable
     }
 
     /// <summary>Active shortcuts shown on the chip and in the F1 details panel.</summary>
-    private string HotkeyBarText()
+    private string HotkeyBarText(bool includeProgress = false)
         => _strings.Format(
-            "hotkey.bar",
+            includeProgress ? "hotkey.bar.panel" : "hotkey.bar",
             ("details", ApUiTheme.Escape(_config.Hotkey.Value)),
+            ("progress", ApUiTheme.Escape(_config.ProgressHotkey.Value)),
             ("log", ApUiTheme.Escape(_config.LogHotkey.Value)),
             ("chat", ApUiTheme.Escape(_config.ChatHotkey.Value)),
             ("login", ApUiTheme.Escape(_config.SettingsHotkey.Value)));

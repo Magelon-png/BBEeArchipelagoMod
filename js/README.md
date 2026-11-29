@@ -27,7 +27,7 @@ Rules:
 | `bbee_bootstrap.js` | Story-free bootstrap (#86): `GuideManager.prototype.GetStatusFromServer` postfix, tutorial skip, the owner-validated fully-open-lobby writes, `GuideUtils.GetTotalBreedTimes` pedestal patch, `IModeSelect`/`DecorationFloorPlat` force-enable, prep-room guard and the late `BattleTutorial.SkipTutorial` fallback. It registers the `bootstrap` module and asks C# (`ApJsBridgeResult.BootstrapPolicy`) for the decision. |
 | `bbee_difficulty.js` | Mode availability + Expert buff/heat-training unlock (#87): adds Normal/Advanced/Extreme to `baseInfo.availableMode` and mirrors the list into `DB.Heat.AvailableMode`; unlocks every `ExpertModeConf` buff in `heatRecord.expertModeUnlock` and clears the active/DB `ExpertBuffList` `IsLock` flags without changing `IsOpen`/`currentExpertMode`; raises `heatRecord.currentLevel` to the last `HeatLevelConf` row without forcing a heat preset. Heat-preset forcing, the Extreme default and the read-only heat menu are V1.1 (#108). |
 | `bbee_mind.js` | Mind levels/crystals (#77): raw-level checks vs `min(raw, 5 × copies, 50)` effective attrs; crystal slot/effects/score/equip-click gates; purchased crystals stay unlocked and show `AP item required to equip` until the item arrives; the slot list, overview and level-up strip are re-locked from the effective cap to avoid raw-level HTTP errors; login sanitize (slot map + `DB.ConsciousCrystal.equiped`); one-time localized crystal-name dump; diagnostics-only currency grant. The item ledger owns the copies/crystal set; C# pushes it through `mind.arm`/`mind.apply`. |
-| `bbee_potential.js` | Breed potential-line gating (#76): wraps `OrderPotentialRandomGenerator.RandomAllOrderPotential` with a temporary `ActorPotentialPool` swap, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. The item ledger owns the `actorId → orderId` line set; C# pushes it through `potential.arm`. |
+| `bbee_potential.js` | Breed potential-line gating (#76): wraps `OrderPotentialRandomGenerator.RandomAllOrderPotential` with a temporary `ActorPotentialPool` swap, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. The item ledger owns the `actorId → orderId` line set; C# pushes it through `potential.arm`. The read-only `potential.history` entry point (#131) expands the save's `potentialSelectList` row ids to order ids for the progress screen. |
 | `bbee_zones.js` | Zone completion checks (#81) and the shared zone-access gate (#78): observe-only wrappers on `RequestFinishStageData`/`RequestSelectBlessReward`/`RequestEnterNextPhase`/`FinishPhase`, one `Zone` event per `(actor, phase)`, and the `FinishPhase`/`RequestEnterNextPhase`/`breedStageInit` gate that forces a loss instead of entering a zone without its `Zone N Access` item. The ledger owns the unlocked-zone set; C# pushes it through `zones.arm`. |
 | `bbee_bosses.js` | Boss completion checks (#82): observe-only wrappers on `RequestFinishStageData`/`RequestSelectBlessReward`, one `Boss` event per V1 boss location, `SceneStageBase` resolution with `RelatedSceneName`, and a logging-only `UpdateDungeonBossRecord` cross-check. C# pushes the frozen 3 shared + 8 zone-boss whitelists through `bosses.arm`. |
 | `bbee_tactics.js` | Tactics threshold checks (#84): reads the save-global `blessSelect` count against the live `BlessConf.All.filter(!invalid)` set, wraps `ModelPlayer.UpdateBlessRecord` and the bulk `UnlockBless` path (adopt the resulting count only), and falls back to the 1 Hz `tactics.state` poll. C# pushes the frozen ten thresholds through `tactics.arm`. |
@@ -61,7 +61,8 @@ and crystal set. A mind-file failure leaves the rest of the mod healthy and
 `bbee_potential.js` is evaluated after `bbee_mind.js` in the same wrapper. It installs
 the Breed offer-pool filter; C# arms it with the ledger-owned potential-line set. A
 potential-file failure leaves the rest of the mod healthy and `ApPotentialWatcher`
-reports the missing gate in F1.
+reports the missing gate in F1. Its `history` method is read-only: the progress screen
+(#131) calls it at 1 Hz only while open, and it never writes the save or sends a packet.
 
 `bbee_zones.js` is evaluated after `bbee_potential.js` in the same wrapper. It installs
 the zone completion observers and the shared zone-access gate; C# arms it with the
@@ -119,8 +120,8 @@ The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isO
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
 `ensure` and `state`. The mind module API is `arm`, `apply`, `state` and the
-diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply` and
-`state`. The zones module API is `arm`, `apply` and `state`. The bosses module API is
+diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply`,
+`history` and `state`. The zones module API is `arm`, `apply` and `state`. The bosses module API is
 `arm`, `apply` and `state`. The tactics module API is `arm`, `apply` and `state`. The traps
 module API is `arm`, `apply` and `state`. The filler module API is `arm`, `apply` and
 `state`. The deathlink module API is `arm`, `apply`, `ack` and `state`. The clear module

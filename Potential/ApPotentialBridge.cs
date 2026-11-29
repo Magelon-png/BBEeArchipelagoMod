@@ -59,6 +59,23 @@ public sealed class ApPotentialSnapshot
 }
 
 /// <summary>
+/// The save's ever-obtained potential history, mapped to AP order ids (#131). It is
+/// history, never AP ownership (#90, discovery 23 §10); the progress screen uses it only
+/// to flag a line that the save has but the slot never received.
+/// </summary>
+public sealed class ApPotentialHistory
+{
+    public bool Ok { get; init; }
+    public string Reason { get; init; } = string.Empty;
+    public string Source { get; init; } = string.Empty;
+    public IReadOnlyDictionary<int, IReadOnlyCollection<int>> Orders { get; init; } =
+        new Dictionary<int, IReadOnlyCollection<int>>();
+
+    public static ApPotentialHistory Unavailable(string reason)
+        => new() { Ok = false, Reason = string.IsNullOrEmpty(reason) ? "unavailable" : reason };
+}
+
+/// <summary>
 /// C# wrapper around the <c>potential</c> module of <c>js/bbee_potential.js</c> (#76).
 /// It pushes the ledger-owned line set into the server JS environment and reads the
 /// offer diagnostics. The game override itself is JavaScript.
@@ -120,6 +137,58 @@ public static class ApPotentialBridge
             Errors = GetInt(root, "errors"),
             LastError = GetString(root, "lastError"),
             LastAction = GetString(root, "lastAction")
+        };
+    }
+
+    /// <summary>
+    /// Reads the save's per-actor potential history (#131). The JS module maps each
+    /// stored potential row id to its <c>orderId</c> list, so the result is comparable
+    /// with the ledger's <c>(actorId, orderId)</c> lines. Callers must throttle it:
+    /// the progress screen reads this at 1 Hz and only while it is open.
+    /// </summary>
+    public static ApPotentialHistory ReadHistory()
+    {
+        if (!TryCall("potential.history", "{}", out var root, out var detail))
+            return ApPotentialHistory.Unavailable(detail);
+
+        if (!GetBool(root, "ok"))
+        {
+            return ApPotentialHistory.Unavailable(
+                GetString(root, "reason") is { Length: > 0 } reason ? reason : detail);
+        }
+
+        var orders = new Dictionary<int, IReadOnlyCollection<int>>();
+        if (root.ValueKind == JsonValueKind.Object
+            && root.TryGetProperty("actors", out var actors)
+            && actors.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var actor in actors.EnumerateArray())
+            {
+                if (actor.ValueKind != JsonValueKind.Object
+                    || !actor.TryGetProperty("actorId", out var actorIdElement)
+                    || !actorIdElement.TryGetInt32(out var actorId)
+                    || actorId <= 0)
+                {
+                    continue;
+                }
+
+                if (orders.ContainsKey(actorId))
+                    continue;
+
+                var values = actor.TryGetProperty("orders", out var ordersElement)
+                    ? GetIntArray(ordersElement)
+                    : Array.Empty<int>();
+
+                if (values.Count > 0)
+                    orders[actorId] = values;
+            }
+        }
+
+        return new ApPotentialHistory
+        {
+            Ok = true,
+            Source = GetString(root, "source"),
+            Orders = orders
         };
     }
 
@@ -222,6 +291,14 @@ public static class ApPotentialBridge
         {
             return Array.Empty<int>();
         }
+
+        return GetIntArray(value);
+    }
+
+    private static IReadOnlyList<int> GetIntArray(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array)
+            return Array.Empty<int>();
 
         var items = new List<int>();
         foreach (var element in value.EnumerateArray())
