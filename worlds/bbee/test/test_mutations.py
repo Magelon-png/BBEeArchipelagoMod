@@ -197,7 +197,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
     """Discovery 38 §8.3 executed against the V1 (normal) access rules."""
 
     def test_baseline_reaches_every_numbered_location(self) -> None:
-        """Anchor: the unmutated all-state reaches all 360 locations at N=17.
+        """Anchor: the unmutated all-state reaches all 356 locations at N=17.
 
         Without this anchor a broken baseline could make every delta assertion
         pass vacuously.
