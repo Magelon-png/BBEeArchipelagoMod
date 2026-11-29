@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "default": "en",
   "strings": {
     "en": {
@@ -42,7 +42,11 @@
       "toast.adoption_required": "Save adoption required.",
       "toast.victory": "Victory! Cleared with {count} characters.",
       "dialog.adopt": "Existing save without an AP ledger. Adopt it? Progression will be rebuilt; effects will not be replayed.",
+      "dialog.adopt_foreign": "This save folder has no Archipelago session record. Adopt this save folder? AP state will only be applied to this save.",
+      "dialog.adopt_mismatch": "Adoption stopped: {reason}",
       "dialog.adopt_summary": "Adopted {locations} locations and skipped {effects} one-shot effects.",
+      "toast.adopt_unknown": "Adoption: {count} unknown item(s) were recorded. A later mod version can apply them.",
+      "toast.unmapped_item": "{count} unknown item(s) recorded. A later mod version can apply them.",
       "dialog.dlc": "Missing character DLC\n\nThis seed includes characters from DLC that is not installed:\n{details}\n\nThe game cannot grant or use these characters. The seed may be unwinnable.\n\nYes opens the store page. No stays disconnected.",
       "dialog.slot_data": "Archipelago slot data was rejected:\n\n{message}",
       "dialog.save_blocked": "AP save isolation is blocked: {reason}",

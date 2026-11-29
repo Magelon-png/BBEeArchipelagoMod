@@ -177,6 +177,13 @@ public interface IApClient
     /// </summary>
     bool ItemStreamReady { get; }
 
+    /// <summary>
+    /// Requests the full <c>index: 0</c> item replay (the server answers a
+    /// <c>Sync</c> with the complete inventory). Adoption uses it so a partial
+    /// starting-inventory packet cannot be mistaken for the whole stream (#90).
+    /// </summary>
+    bool RequestItemSync();
+
     /// <summary>Forces a reconnect after a manual disconnect or a terminal block.</summary>
     bool Reconnect();
 

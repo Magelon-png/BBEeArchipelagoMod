@@ -36,6 +36,7 @@ public static class ApJsBridge
     public const string FillerRuntimeFile = "bbee_filler.js";
     public const string DeathLinkRuntimeFile = "bbee_deathlink.js";
     public const string ClearRuntimeFile = "bbee_clear.js";
+    public const string AdoptionRuntimeFile = "bbee_adoption.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -60,6 +61,7 @@ public static class ApJsBridge
     private static string? _fillerScript;
     private static string? _deathLinkScript;
     private static string? _clearScript;
+    private static string? _adoptionScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -93,6 +95,7 @@ public static class ApJsBridge
         _fillerScript = null;
         _deathLinkScript = null;
         _clearScript = null;
+        _adoptionScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -370,6 +373,26 @@ public static class ApJsBridge
                 "js",
                 "The clear script is missing; run clears and victory are not AP-controlled.",
                 key: "js-clear-missing");
+        }
+
+        try
+        {
+            _adoptionScript = loader.Require(AdoptionRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"adoption script ready ({AdoptionRuntimeFile}, {_adoptionScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{AdoptionRuntimeFile} is missing or unreadable; existing-save adoption " +
+                $"cannot read the save: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The adoption script is missing; an existing save cannot be adopted.",
+                key: "js-adoption-missing");
         }
     }
 
@@ -1050,6 +1073,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] clear module install failed: ' + ")
                 .Append("String((__bbeeClearError && (__bbeeClearError.stack || ")
                 .Append("__bbeeClearError.message)) || __bbeeClearError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_adoptionScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_adoptionScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeAdoptionError) {\n")
+                .Append("try { console.error('[AP-JS] adoption module install failed: ' + ")
+                .Append("String((__bbeeAdoptionError && (__bbeeAdoptionError.stack || ")
+                .Append("__bbeeAdoptionError.message)) || __bbeeAdoptionError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

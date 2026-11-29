@@ -86,9 +86,11 @@ only thresholds not claimed in this save, resolves each key through
 * A false `CheckLocations` answer while connected means “already checked/pending”; the keys
   are claimed so the poll does not retry forever. While disconnected nothing is claimed, so
   the next connected poll sends the prefix once.
-* The watcher is gated on AP mode and a loaded save. Unlike #77, it does **not** require the
-  item ledger: the tactics collection is pure game-save progression, so a copied or adopted
-  save can report its tactics before the #90 ledger adoption flow exists.
+* The watcher is gated on AP mode, a loaded save **and a loaded save ledger**. The
+  tactics collection itself is pure game-save progression, but since #90 no check is sent
+  while the ledger adoption is pending or declined: a declined adoption must not apply AP
+  state. A new save creates its ledger on the first applier tick, and an adopted save loads
+  it during the adoption batch, so the checks follow the normal/adopted ledger.
 
 ## Diagnostics
 

@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using BbEeArchipelagoMod.Adoption;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
 using UnityEngine;
@@ -219,7 +221,7 @@ public static class ApUiEvents
     private static ApConfig? _config;
     private static ApUiStrings? _strings;
     private static bool _replay;
-    private static bool _adoptionPrompted;
+    private static bool _foreignPrompted;
     private static bool _saveBlockDialogShown;
     private static bool _connectionExplicit;
     private static bool _reconnecting;
@@ -538,16 +540,16 @@ public static class ApUiEvents
             changed = true;
         }
 
-        if (ApSaveIsolation.State == ApSaveState.Foreign && !_adoptionPrompted && _strings != null)
+        if (ApSaveIsolation.State == ApSaveState.Foreign && !_foreignPrompted && _strings != null)
         {
-            _adoptionPrompted = true;
+            _foreignPrompted = true;
             Enqueue(ApUiNotice.Dialog(
-                _strings.Get("dialog.adopt"),
+                _strings.Get("dialog.adopt_foreign"),
                 yesNo: true,
-                key: "adopt-save",
+                key: "adopt-foreign",
                 fatal: true,
                 persistent: true,
-                onResult: OnAdoptionDecision));
+                onResult: OnForeignSaveDecision));
         }
 
         if (changed)
@@ -942,6 +944,94 @@ public static class ApUiEvents
             persistent: true));
     }
 
+    /// <summary>
+    /// One-time native Yes/No prompt for the existing-save adoption flow (#90). Returns
+    /// false while the UI strings are not loaded so the caller can retry.
+    /// </summary>
+    public static bool ShowAdoptionPrompt()
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowAdoptionPrompt());
+            return false;
+        }
+
+        if (_strings == null || _config == null)
+            return false;
+
+        ApUiLog.AddEvent(
+            KindLabel("log.label.adoption"),
+            _strings.Get("dialog.adopt"),
+            ApLogEventSeverity.Warning);
+        Enqueue(ApUiNotice.Dialog(
+            _strings.Get("dialog.adopt"),
+            yesNo: true,
+            key: $"adopt-save:{GameGate.SaveGeneration}",
+            fatal: true,
+            persistent: true,
+            onResult: OnAdoptionDecision));
+        return true;
+    }
+
+    /// <summary>Blocking adoption mismatch dialog (seed/slot/team, hash, stream or schema).</summary>
+    public static void ShowAdoptionMismatch(string reason)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowAdoptionMismatch(reason));
+            return;
+        }
+
+        if (_strings == null)
+            return;
+
+        var text = _strings.Format("dialog.adopt_mismatch", ("reason", reason));
+        ApUiLog.AddEvent(KindLabel("log.label.adoption"), text, ApLogEventSeverity.Error);
+        Enqueue(ApUiNotice.Dialog(
+            text,
+            yesNo: false,
+            key: "adopt-mismatch",
+            fatal: true,
+            persistent: true));
+    }
+
+    /// <summary>
+    /// Warning for unknown item ids recorded during adoption or a live batch (#90). The
+    /// repair queue is applied by a later mod version.
+    /// </summary>
+    public static void ShowAdoptionUnknown(int count)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowAdoptionUnknown(count));
+            return;
+        }
+
+        if (_strings == null || count <= 0)
+            return;
+
+        var text = _strings.Format("toast.adopt_unknown", ("count", count));
+        ApUiLog.AddEvent(KindLabel("log.label.adoption"), text, ApLogEventSeverity.Warning);
+        Enqueue(ApUiNotice.Toast(text, EventDuration(), force: true, key: "adopt-unknown"));
+    }
+
+    /// <summary>Warning for an item id that is not in this seed's catalog (#73/#90).</summary>
+    public static void ShowUnmappedItems(int count)
+    {
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            ApRuntimeHost.Post(() => ShowUnmappedItems(count));
+            return;
+        }
+
+        if (_strings == null || count <= 0)
+            return;
+
+        var text = _strings.Format("toast.unmapped_item", ("count", count));
+        ApUiLog.AddEvent(KindLabel("log.label.adoption"), text, ApLogEventSeverity.Warning);
+        Enqueue(ApUiNotice.Toast(text, EventDuration(), force: true, key: "unmapped-item"));
+    }
+
     /// <summary>Zone lock feedback (#80).</summary>
     public static void ShowZoneLocked(int zone)
     {
@@ -972,7 +1062,7 @@ public static class ApUiEvents
 
         State = new ApUiState();
         _replay = false;
-        _adoptionPrompted = false;
+        _foreignPrompted = false;
         _saveBlockDialogShown = false;
         _connectionExplicit = false;
         _reconnecting = false;
@@ -1264,8 +1354,16 @@ public static class ApUiEvents
             {
                 var replayFlag = Bool(root, hasRoot, "replay");
                 var index = Int(root, hasRoot, "index");
+                // While the ledger is not loaded (new save replay) or adoption is
+                // pending/active, the pre-existing inventory must not toast; the
+                // adoption summary is the only notice for it (#74/#90).
+                var adoptionPending = !ApItemApplier.LedgerLoaded
+                                      || ApItemApplier.RequiresAdoption
+                                      || ApItemApplier.IsBlocked
+                                      || ApAdoptionService.IsActive;
                 var replay = replayFlag == true
                              || _replay
+                             || adoptionPending
                              || (index == 0 && replayFlag == null);
                 var item = String(root, hasRoot, "item") ?? apEvent.Message;
                 var player = String(root, hasRoot, "player") ?? string.Empty;
@@ -1637,9 +1735,35 @@ public static class ApUiEvents
 
     private static void OnAdoptionDecision(bool accepted)
     {
-        var config = _config;
         var strings = _strings;
-        if (config == null || strings == null)
+        if (strings == null)
+            return;
+
+        if (!accepted)
+        {
+            ApAdoptionService.SetConsent(false);
+            Enqueue(ApUiNotice.Toast(
+                strings.Get("toast.adopt_declined"),
+                EventDuration(),
+                force: true,
+                key: "adopt-declined"));
+            return;
+        }
+
+        // #90 owns the rebuild, the one save and the summary; the prompt only records
+        // consent here.
+        ApAdoptionService.SetConsent(true);
+        Enqueue(ApUiNotice.Toast(
+            strings.Get("toast.adopt_pending"),
+            EventDuration(),
+            force: true,
+            key: "adopt-pending"));
+    }
+
+    private static void OnForeignSaveDecision(bool accepted)
+    {
+        var strings = _strings;
+        if (strings == null)
             return;
 
         if (!accepted)
@@ -1652,15 +1776,17 @@ public static class ApUiEvents
             return;
         }
 
-        // #88 owns the prompt, not the adoption. The ledger rebuild, one-shot
-        // suppression and sidecar acceptance belong to #90; mutating the save here
-        // would let later item/check code touch a foreign save before it is adopted.
-        ApLog.Info("UI", "adoption consent recorded; waiting for the adoption flow (#90)");
+        if (!ApSaveIsolation.AcceptForeignNamespace())
+        {
+            ApLog.Warn("UI", "the foreign save namespace could not be adopted");
+            return;
+        }
+
         Enqueue(ApUiNotice.Toast(
-            strings.Get("toast.adopt_pending"),
+            strings.Get("toast.adopt_accepted"),
             EventDuration(),
             force: true,
-            key: "adopt-pending"));
+            key: "adopt-accepted"));
     }
 
     private static void Enqueue(ApUiNotice notice)

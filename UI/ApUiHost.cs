@@ -56,6 +56,7 @@ public sealed class ApUiHost : MonoBehaviour
     private double _nextBlockProbe;
     private double _nextStateSync;
     private double _nextDialogAt;
+    private double _nextDialogPollAt;
     private double _nextAutoOpenAttempt;
     private bool _lastBlocking;
     private bool _lastTransitioning;
@@ -582,16 +583,41 @@ public sealed class ApUiHost : MonoBehaviour
 
         if (_activeDialog != null)
         {
-            // The native DialogBox can be closed by a path that does not invoke the
-            // JS callback (back/close input, scene teardown, engine edge cases). Once
-            // it has had time to appear, a missing window means the dialog is gone;
-            // clear the active slot so the overlay/F10 cannot stay blocked forever.
-            // The 2.5 s grace leaves room for the JS poll to deliver a Yes/No result
-            // after RecycleWindow (the close animation is 600 ms).
-            if (now - _activeDialog.StartedAt > 2.5 && !IsDialogBoxOpen())
+            // The game's JS callback and Puerts timers have proven unreliable for the
+            // native Yes/No result (the #88 safety net observed "closed without a
+            // result"). Poll `DialogBox.windowResult` from C# every 100 ms; this is the
+            // primary result path for the adoption consent (#90).
+            if (now >= _nextDialogPollAt)
+            {
+                _nextDialogPollAt = now + 0.1;
+                if (ApUiBridge.TryPollDialog(
+                        _activeDialog.Id,
+                        out var settled,
+                        out var accepted,
+                        out var pollReason))
+                {
+                    if (settled)
+                    {
+                        ApLog.Info(
+                            "UI",
+                            $"native dialog poll settled id={_activeDialog.Id} " +
+                            $"accepted={accepted} reason={(string.IsNullOrEmpty(pollReason) ? "result" : pollReason)}");
+                        FinishDialog(accepted);
+                        return;
+                    }
+                }
+            }
+
+            // A confirm-only dialog can still be closed by a path that never reports a
+            // result. Yes/No decisions must not be auto-declined here: the poll above
+            // owns them, and a missing native callback would otherwise turn a click into
+            // the opposite answer.
+            if (!_activeDialog.YesNo
+                && now - _activeDialog.StartedAt > 2.5
+                && !IsDialogBoxOpen())
             {
                 ApLog.Warn("UI", $"native dialog '{_activeDialog.Key}' closed without a result; clearing");
-                FinishDialog(!_activeDialog.YesNo);
+                FinishDialog(true);
                 return;
             }
 
@@ -642,6 +668,7 @@ public sealed class ApUiHost : MonoBehaviour
 
         request.StartedAt = now;
         _activeDialog = request;
+        _nextDialogPollAt = 0;
         _dialogForceHidden = true;
 
         if (!ApUiBridge.TryShowDialog(request.Id, request.Text, request.YesNo))
@@ -705,6 +732,7 @@ public sealed class ApUiHost : MonoBehaviour
         _activeDialog = null;
         _dialogForceHidden = false;
         _nextDialogAt = Time.unscaledTimeAsDouble + 0.5;
+        _nextDialogPollAt = 0;
         ApLog.Info("UI", $"native dialog result id={result.RequestId} ok={result.Ok}");
 
         try
@@ -725,6 +753,7 @@ public sealed class ApUiHost : MonoBehaviour
         _activeDialog = null;
         _dialogForceHidden = false;
         _nextDialogAt = Time.unscaledTimeAsDouble + 0.5;
+        _nextDialogPollAt = 0;
 
         if (active == null)
             return;
@@ -745,6 +774,7 @@ public sealed class ApUiHost : MonoBehaviour
         _activeDialog = null;
         _dialogForceHidden = false;
         _nextDialogAt = Time.unscaledTimeAsDouble + 0.5;
+        _nextDialogPollAt = 0;
 
         if (active == null)
             return;

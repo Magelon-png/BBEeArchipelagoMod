@@ -11,6 +11,126 @@ Rules:
 
 ---
 
+## 2026-11-29 — Issue #90: adoption rebuilds state from the stream, never from a replay
+
+### Why adoption is a consent flow, not a second replay
+
+A save without `bbee_ap` is not corrupt: it may be older than the mod, imported, or have
+lost the ledger. Replaying the stream would re-grant characters, re-queue traps and re-apply
+fillers whose effects already happened. The flow therefore rebuilds only the AP-owned
+desired state from the prefix that was already received, records unknown ids, moves the
+cursor to the stream end and commits once. The player sees one consent prompt before the
+rebuild and one summary after it; a decline leaves the save and the namespace untouched.
+
+### Why the cursor is anchored to a connected replay
+
+Adoption cannot know how many items the server thinks the slot has while offline. Setting a
+cursor from a stale or empty local stream would make the next replay look like "new items"
+and re-apply the very effects adoption exists to skip. The service therefore waits for the
+connected `ReceivedItems` replay. AP sends no packet at all for an empty stream
+(discovery 17 / #74), so an empty view is accepted only after a connected grace window;
+otherwise a slow replay would be indistinguishable from "nothing was ever applied".
+
+### Why the save facts and the stream facts are used for different things
+
+The save is authoritative for what the game owns (characters, raw mind level, crystals,
+tactics, boss records). The AP stream is authoritative for what the mod granted (potential
+lines, mind copies, crystal usability, zone access). Adoption never converts save progression
+into items: an owned crystal that is not in the stream gets its unlock location but not the
+usability item; an owned character is recorded as data but not granted. Conversely, the
+desired-state sets are rebuilt from the stream, because those items were already received
+and skipping them would silently downgrade the player.
+
+### Why mind follows #77's raw prefix
+
+Issue #90 text says the effective prefix (`min(raw, 5 × copies, 50)`), which conflicts with
+the owner-validated #77 rule that the raw level fires the 50 checks. The owner resolved it in
+favor of #77: adoption sends `1..min(raw,50)` and the effective value stays the cap for
+attrs/slots/effects. This keeps live level-ups and adoption on one rule.
+
+### Why only the shared bosses are adopted
+
+`bossRecordMap`/`dungeonBossRecordMap` are global and cannot prove which character killed a
+zone boss; discovery 08 and #82 already rejected deriving per-character checks from them. The
+three shared bosses are actor-independent, so the save can corroborate them safely. The keys
+are passed as strings to `SceneStageBase.Get` and followed through `RelatedSceneName`, so
+`boss_suea`/`boss_sueam` collapse to one `BossId`.
+
+### Why clears stay corroboration-only
+
+`actorRecordMap.finishTimes > 0` proves an actor cleared at least once, but it is not bound to
+the AP seed and cannot distinguish this seed's clears. The owner chose to follow #83: the
+aggregate is read and logged (so a support log explains the save) but it sends no clear
+location and never advances the three-character goal. The live `Quit` edge and the AP checked
+set remain the only clear sources.
+
+### Why the unmapped repair pass distinguishes adopted history
+
+The unknown-id queue is the only record of an item the mod could not apply. For a normal
+ledger the cursor stops before it, so a later version naturally re-applies it and the queue
+entry only needs pruning. For an adopted ledger the cursor is already past it, so the repair
+pass must apply the now-known receipt from its recorded stream position. Trap/filler entries
+are pruned instead: replaying a historical one-shot effect after adoption would violate the
+core guarantee. The pass also keeps entries whose recorded position no longer matches the
+replay, because guessing an item identity is worse than leaving a diagnostic.
+
+### Verification shape
+
+The family plan, stream rebuild and repair policy are pure and unit-tested; the save reader is
+a read-only JS module checked by a Node mock harness. The in-game pass needs a real non-AP
+save copied into a fresh namespace: accept the prompt, verify one save/summary, no item
+toasts, no re-grant and no trap/filler replay, then a second load without a second summary.
+
+### In-game validation (2026-11-29)
+
+The first attempt exposed a #88 dialog defect rather than an adoption one: the game's JS
+callback and the Puerts `setInterval` poll failed to deliver the Yes/No result, the host's
+`closed without a result` safety net defaulted to `false`, and the consent was declined.
+The primary result path is now a C# `ui.dialogPoll` call every 100 ms that reads
+`DialogBox.windowResult`; confirm-only dialogs keep the close fallback, but a Yes/No answer
+is never auto-declined. The next run logged `poll settled … accepted=True` for both
+prompts and the adoption ran.
+
+The clean imported-save run adopted a 4-item pre-existing prefix (`cursor=4`, `adopted=True`,
+one save), queued 43 corroborated checks, and then received 39 items as the **rewards for
+those checks**. Those rewards were applied live (cursor 43, `replay skipped 43/43`); they are
+not a replay of pre-adoption effects. The `effects=0` summary is the proof: the prefix had no
+trap/filler, while the new trap/filler rewards legitimately apply afterwards. A previous
+run's stale ledger (`cursor=61`, old hash) produced the expected `BLOCK_HASH` before the
+namespace was reset; the clean rerun had no ledger error. This distinction is now recorded in
+the #90 reference so a future pass does not mistake the reward stream for a failed adoption.
+
+The second load was also validated (2026-11-29): the namespace was `ready`, the ledger read
+at cursor 43 with `adopted=True`, `replay skipped 43/43`, the server reported `checked=43`,
+and there was no adoption prompt, summary, `applied` line, duplicate check or item toast for
+the pre-existing inventory.
+
+The decline path was then tested. The consent decline itself worked (`poll settled
+accepted=False`, no ledger, no summary), but the tactics watcher still sent its four threshold
+checks because #84 deliberately gated it on AP mode + a loaded save rather than the ledger.
+A declined adoption must apply no AP state, so `ApTacticsWatcher` now waits for
+`ApItemApplier.LedgerLoaded`; the #84 quick-copied-save path is superseded by #90 adoption.
+The clean retest passed: the foreign prompt was accepted, `checked=0` on connect, the
+adoption prompt was declined, and no tactics/check line followed.
+
+The mismatch path was tested with the #83 ledger save (`seed 2424…`, slot 2) placed in the
+2119 namespace. The applier read it and blocked before any item (`BLOCKED: the save ledger
+belongs to seed '2424…', but the server seed is '2119…'`), showed the `adopt-mismatch`
+dialog, and did not apply/save anything; the character firewall also refused the
+starting-character grant. The blocked replay still produced item toasts, so item toasts are
+now suppressed whenever the ledger is blocked (as well as while it is unloaded/adoption is
+active).
+
+The unknown-id repair was tested with a synthetic room: the start inventory contained
+`6200999`, absent from the first `slot_data`, so adoption recorded `unmapped=1` at index 0
+with `adopted=True`. The same room was restarted with `6200999` mapped to
+`bbee_item_character_102201`; the next load logged `unmapped repair resolved=1 applied=1
+remaining=0`, `replay skipped 44/44` and `ledger saved … unmapped=0 adopted=True`. This
+confirms the later-version repair path for an adopted ledger.
+
+---
+
+
 ## 2026-11-29 — Issue #87 follow-up: Expert buffs and training progress are V1, heat forcing is not
 
 ### Why the modes alone were not enough
