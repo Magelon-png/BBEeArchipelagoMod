@@ -384,6 +384,70 @@ def phase_dump(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _one_line(text: str, limit: int = 1200) -> str:
+    """Collapse a multi-line traceback into one readable log line."""
+
+    collapsed = " ".join((text or "").split())
+    if len(collapsed) <= limit:
+        return collapsed
+    return collapsed[: limit - 3] + "..."
+
+
+def _reset_ut_settings_caches(ut_settings) -> None:
+    """Drop UT's cached settings object and its one-shot world-group cache.
+
+    ``settings.get_settings`` caches the ``Settings`` instance on the function
+    itself, and ``settings._update_cache`` latches the world-group name cache
+    on its first call.  Clearing both makes the next lookup rebuild them from
+    the now-complete world registry.
+    """
+
+    from settings import get_settings
+
+    if getattr(get_settings, "_cache", None) is not None:
+        delattr(get_settings, "_cache")
+    name_cache = getattr(ut_settings, "_world_settings_name_cache", None)
+    if isinstance(name_cache, dict):
+        name_cache.clear()
+    if hasattr(ut_settings, "_world_settings_name_cache_updated"):
+        ut_settings._world_settings_name_cache_updated = False
+
+
+def _ensure_tracker_settings(ut_settings, TrackerWorld):
+    """Return the tracker settings group, rebuilding UT's caches if stale.
+
+    UT resolves world settings groups lazily through a one-shot cache built
+    from the world registry at the first settings access.  If that access
+    happens before ``worlds.tracker`` registers, ``universal_tracker`` is never
+    resolvable in that process and ``TrackerWorld.settings`` silently returns
+    ``None``; ``run_generator`` then fails inside a bare
+    ``HostImportException`` (which UT hides behind a KeyError in its own
+    logger).  Rebuilding the caches after every world is registered makes the
+    result independent of import order and of the host Python patch release.
+    """
+
+    from settings import get_settings
+
+    for attempt in (1, 2):
+        try:
+            getattr(get_settings(), "universal_tracker")
+            tracker_settings = TrackerWorld.settings
+        except Exception:
+            tracker_settings = None
+        if tracker_settings is not None:
+            return tracker_settings
+        if attempt == 1:
+            _reset_ut_settings_caches(ut_settings)
+
+    available = sorted(getattr(ut_settings, "_world_settings_name_cache", {}) or {})
+    raise SystemExit(
+        "Universal Tracker could not resolve its own 'universal_tracker' settings "
+        "group, so the YAML-less regeneration cannot run. World groups known to "
+        f"the settings cache: {available or 'none'}. This usually means the "
+        "tracker world registered after the one-shot settings cache was built."
+    )
+
+
 def phase_ut(args: argparse.Namespace) -> int:
     ut_path: Path = args.ut_path.resolve()
     if not (ut_path / "worlds" / "tracker" / "TrackerCore.py").is_file():
@@ -405,7 +469,7 @@ def phase_ut(args: argparse.Namespace) -> int:
     import Utils
     from NetUtils import NetworkItem
     from worlds import AutoWorldRegister
-    from worlds.tracker import UT_VERSION
+    from worlds.tracker import UT_VERSION, TrackerWorld
     from worlds.tracker.TrackerCore import TrackerCore
 
     if UT_WORLD not in AutoWorldRegister.world_types:
@@ -421,11 +485,13 @@ def phase_ut(args: argparse.Namespace) -> int:
     if getattr(world_cls, "ut_can_gen_without_yaml", False) is not True:
         raise SystemExit("The world does not opt into UT's YAML-less mode.")
 
-    # Touch the settings group the way the client does, so TrackerWorld.settings
-    # is populated before run_generator's _set_host_settings reads it.
-    from settings import get_settings
+    # Resolve and pin TrackerWorld.settings before any generation runs.  UT's
+    # settings cache is one-shot, so rebuild it once every world is registered;
+    # otherwise run_generator raises a bare HostImportException that UT then
+    # hides behind a KeyError in its own logger.
+    import settings as ut_settings
 
-    get_settings().universal_tracker  # noqa: B018 - populates TrackerWorld.settings
+    _ensure_tracker_settings(ut_settings, TrackerWorld)
 
     entries = json.loads(payload_path.read_text(encoding="utf-8"))["entries"]
     selected = set(_selected_configs(args))
@@ -498,11 +564,23 @@ def _run_one_ut(entry, world_cls, TrackerCore, NetworkItem, temp_root: Path, log
     core.set_slot_params(UT_WORLD, 1, "BBEE", 1)
     # This is the YAML-less entry point: write_empty_yaml + re_gen_passthrough +
     # one generation, exactly as TrackerClient does on Connected.
-    core.initalize_tracker_core(world_cls, slot_data)
+    try:
+        core.initalize_tracker_core(world_cls, slot_data)
+    except Exception as error:
+        # UT's failure path logs a UT_STATUS line before its log priorities are
+        # set up and raises KeyError('ut_status'); the real cause lives in
+        # core.gen_error (a HostImportException traceback is never printed).
+        gen_error = _one_line(getattr(core, "gen_error", "") or "")
+        if gen_error:
+            return (
+                f"UT core initialization raised {type(error).__name__}: {error}; "
+                f"gen_error: {gen_error}"
+            )
+        raise
     if core.tracker_disabled:
-        return f"UT disabled tracking: {core.gen_error or 'world requested it'}"
+        return f"UT disabled tracking: {_one_line(core.gen_error) or 'world requested it'}"
     if core.multiworld is None:
-        return f"UT generation failed: {core.gen_error or 'no multiworld'}"
+        return f"UT generation failed: {_one_line(core.gen_error) or 'no multiworld'}"
     if core.player_id != 1 or core.get_current_world() is None:
         return "UT did not register player 1"
 
