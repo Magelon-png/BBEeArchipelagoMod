@@ -48,6 +48,12 @@ The topology is otherwise the §3.3 graph.
 | `Menu -> crystal_<id>` | band 1: `Post First Run`; bands 2–5: the matching zone entry rule; bands 6–9: `Post Clear` (no individual crystal item gate) |
 | `Menu -> Tactics` | `Post Clear` |
 
+> **2026-11-29 annotation.** The two mind-band rows above are the pre-#77 rule (band *k* needs *k*
+> copies). The implemented rule in [`rules.py`](../../worlds/bbee/rules.py) follows the raw in-game
+> level: every band is gated only by `Post First Run`, `Progressive Mind Upgrade` copies cap the
+> *effective* level (attrs, slots, effects) instead of gating the bands, and the zone gates require
+> 1/2/3 copies for zones 2/3/4. See [`docs/reference/56-mutation-tests.md`](56-mutation-tests.md).
+
 `can_use_advanced` and `can_use_extreme` are always true in V1: the only
 supported difficulty model is `normal`, so Normal, Advanced and Extreme are available
 from the start. The zone-access chain is chained, not just checked at the zone:
@@ -130,6 +136,11 @@ sphere bands:
 - `minimal`: the goal is reachable in every seed;
 - measured goal spheres: full p50/p90/p95/max = **10 / 12 / 13 / 16**, minimal
   **10 / 12 / 12 / 16**, within the discovery 38 §5.7 bands.
+
+> **2026-11-29 annotation.** Those production numbers are the historical 1,200-seed baseline. The
+> fresh production measurement (610 rows, 2026-11-29, 1.2.0 catalog with the #117 crystal zone
+> rules) is goal p50=5, p90=7, p95=8, max=10; see
+> [`docs/reference/55-generation-tests.md`](55-generation-tests.md).
 
 The old §5.2 bands (goal by sphere 8, all locations by 15) are superseded; the script
 reports them and fails only on graph regressions.

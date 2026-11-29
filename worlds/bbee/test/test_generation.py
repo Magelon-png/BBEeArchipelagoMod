@@ -37,6 +37,23 @@ def _sphere_sizes(multiworld) -> list[int]:
     return sizes
 
 
+def _placements(multiworld) -> list[tuple[int, str, str]]:
+    """Ordered (sphere index, location name, item name) placement mapping.
+
+    Locations inside a sphere are sorted by name because the generator yields a
+    set; the sphere sequence itself is the part being compared.
+    """
+
+    mapping: list[tuple[int, str, str]] = []
+    for index, sphere in enumerate(multiworld.get_spheres(), start=1):
+        if not sphere:
+            break
+        for location in sorted(sphere, key=lambda candidate: candidate.name):
+            item_name = location.item.name if location.item is not None else ""
+            mapping.append((index, location.name, item_name))
+    return mapping
+
+
 class GenerationSmokeTest(unittest.TestCase):
     def test_full_seeds_have_three_check_sphere_one(self) -> None:
         for seed in range(1, 6):
@@ -44,7 +61,7 @@ class GenerationSmokeTest(unittest.TestCase):
                 multiworld = _generate(seed, "full")
                 sizes = _sphere_sizes(multiworld)
                 self.assertEqual(sizes[0], 3)
-                self.assertEqual(len(multiworld.itempool), 360)
+                self.assertEqual(len(multiworld.itempool), 356)
                 state = multiworld.get_all_state(False)
                 for location in multiworld.get_locations(1):
                     if location.address is not None:
@@ -52,6 +69,17 @@ class GenerationSmokeTest(unittest.TestCase):
                             location.can_reach(state), f"{location.name} unreachable"
                         )
                 self.assertTrue(multiworld.has_beaten_game(state))
+
+    def test_generation_is_deterministic(self) -> None:
+        # Same seed + config twice: the sphere shape and the full placement
+        # mapping must be identical.  Two seeds keep the suite fast; the
+        # 100-seed script checks the first seed of every config.
+        for seed in (1, 2):
+            with self.subTest(seed=seed):
+                first = _generate(seed, "full")
+                second = _generate(seed, "full")
+                self.assertEqual(_sphere_sizes(first), _sphere_sizes(second))
+                self.assertEqual(_placements(first), _placements(second))
 
     def test_minimal_seed_reaches_the_goal(self) -> None:
         for seed in range(1, 4):

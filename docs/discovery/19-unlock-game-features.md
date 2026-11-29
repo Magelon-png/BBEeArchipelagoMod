@@ -715,6 +715,14 @@ Hibiki branch returned `already-owned`; see §4.6/§4.7 for the remaining checks
 | Tasks | `RefreshTasks` | Creates tasks, auto-grants finished rewards | Task rewards are global |
 | Initial resources | `InitPlayerResource` | Grants `PlayerInitRes` once per `contentTag` | `resTag` prevents repeats |
 | Initial plot fragment | `CheckInitPlotFrag` | Grants 1001 if no plot/fragment | Cosmetic |
+
+> **2026-11-29 annotation (#115).** The `CheckCrystalStatus` grant is visible in practice: the
+> #86 bootstrap puts the main quest chain in `EQuestState.Reward`, so crystals 24
+> (Straightforward), 33 (Plenty of Chances) and 45 (Mixture Replenishment) are granted for
+> free on the second login and would fire their checks. The owner keeps the vanilla grant (no
+> firewall, no save rewrite) and removes their **locations** from the catalog instead; the
+> items stay because the AP item still gates equipping. The other four `GetFromNpc` pool
+> crystals are out of scope until their own quests reach `Reward`.
 | Safety analyzer | `RecoverPlayerStatus` | Grants `4001` if quest 5 Reward + 1 actor + no analyzer | AP conflict if quests are forced |
 
 **Client-side refresh is separate.** A quest write made at `GetStatusFromServer` is not

@@ -1,6 +1,8 @@
 # STATUS
 
-_Last updated: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
+_Last updated: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) open with all required checks green; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116._
+
+_Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
 
 _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
 
@@ -50,7 +52,80 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
   the training stage tree should be unlocked. A post-restart screenshot is the only
   remaining visual check.
 
-## Now — issue [#90](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/90) — existing-save adoption and mismatch UX: IMPLEMENTED; unit-tested and built; in-game pass pending.
+## Now — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch — IMPLEMENTED; unit-tested; awaiting review/PR.
+
+- Batch: [#55](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/55),
+  [#56](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/56),
+  [#57](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/57),
+  [#58](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/58),
+  [#59](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/59),
+  [#60](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/60),
+  [#62](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/62) and
+  [#65](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/65) implemented;
+  [#64](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/64) delivered as a design
+  note and resolved by the owner decision to reject the pacing option (2026-11-29).
+- Production code is unchanged except the `tools/apworld` scripts:
+  `run_generation_tests.py` (determinism check, `trap_percentage=0` spot checks,
+  empty-sphere and goal assertions, and the `print_summary()` empty-goal histogram fix),
+  `build_apworld.py` (ships `worlds/bbee/docs/` as `bbee/docs/`) and the new
+  `run_ut_tests.py` (CI entry point). No `worlds/bbee` production module was touched.
+- Tests (Archipelago 0.6.8, `/tmp/opencode/Archipelago` tag `0.6.8`, `pytest 9.2.0`):
+  **224 passed / 7,875 subtests**, from 148 passed / 5,885 subtests: +20 difficulty,
+  +17 mutation (732 subtests), +16 Universal Tracker (78), +9 multiworld (20), +3
+  DLC-matrix methods (134 subtests), +1 generation determinism, +3 packaging
+  (docs-in-archive, archive determinism, template acceptance), +4 crystal zone rules
+  (#117: rule table, gated, zone-1 free, ungated).
+- Acceptance matrix (610 rows = 6 configs × 100 seeds + two `trap0` spot checks × 5 seeds,
+  plus 8 determinism re-generations of the first seed of every config), re-measured on the
+  1.2.0 catalog with the #117 crystal zone rules: hard assertions **PASS**. Per-config goal
+  min/median/max: `n17-full` 3/6/9, `n17-min` 3/6/9, `n15-full` 3/5/10, `n15-min` 3/5/10,
+  `n13-full` 3/5/8, `n13-min` 3/5/8; pooled p50=5, p90=7, p95=8, max=10; sphere 1 = 3
+  checks in every row; the `trap_percentage=0` spot checks keep full reachability. The fresh
+  bands supersede the reference-simulator §5.7 baseline.
+- Catalog 1.2.0 (#117, with the world-side halves of #115/#116): locations **356** (was 360;
+  crystals 24/33/45 are quest-granted at login and no longer emit checks, and Mind level 1
+  is the save's start value, so levels are 2..50), crystal checks **39**, mind checks **49**,
+  per-actor checks still 15 (shared locations 101). `CrystalZoneRuleTest` pins the 25-entry
+  `CRYSTAL_RULE_ZONE` table: zone 1 free, zone 2/3/4/5 gates for the in-game unlock zones,
+  and the owner's Zone 3 Access gate for 11 crystals; Concussive Strikes stays band-only
+  (no derivable zone). Items are unchanged (42 crystals, 10 mind copies).
+  `world_version` is **1.2.0**; the mod must ship #115/#116 before a 1.2.0 seed is playable
+  (connect-time drift check), and the four removed location ids are retired.
+- Universal Tracker: pinned to the `FarisTheAncient/Archipelago` tag `Tracker_v0.3.8`
+  (commit `d923c759a6e1a5e318635422fce0d47edcff06cb`). YAML-less `TrackerCore`
+  regeneration matches the normal generation 12/12 pairs sphere-by-sphere. Unknown
+  item/location ids and retired difficulty values already raise `SlotDataError`, so there
+  is no production gap; `tools/apworld/run_ut_tests.py` is the CI entry point.
+- Mutations: the discovery 38 §8.3 drift is documented (conservative crystal band rule,
+  #77 raw mind bands, `post_clear` scope, precollect/victory). Failures name the mutated
+  row, and a deliberately wrong expectation was verified to fail.
+- Multiworld: mixed-world fixture via `setup_multiworld`. Cross-game item links are
+  impossible in AP (`Cannot ItemLink across games`), so a 3-player BBEe+BBEe+dummy link
+  proves the real link semantics; progression balancing relocates cross-world items in
+  7/10 seeds and never moves BBEe-own items; the solo no-op is documented.
+- Docs: the player page
+  [`worlds/bbee/docs/en_BlazBlue Entropy Effect.md`](worlds/bbee/docs/en_BlazBlue%20Entropy%20Effect.md)
+  ships in the apworld as `bbee/docs/en_*.md`, is LEXICON-clean (no internal mode names),
+  and is covered by a template-acceptance generation test. Reference docs 55/56/57/58/59/
+  62/64/65 added.
+- #57 closeout: the revised-scope tests are in place; the owner approved the three GitHub
+  drafts (new world-side V1.1 `forced_max` issue, revised #57 body + retitle, scope-change
+  comment) to be posted after merge. The draft cross-reference still carries a `#TBD`
+  placeholder pending the new issue number.
+- CI: `.github/workflows/ap-world-tests.yml` (new). PR/push = pytest + 6-config × 3-seed
+  matrix + UT job; weekly Monday 04:23 UTC + manual dispatch = full 100-seed matrix with
+  the CSV artifact. `pytest==9.2.0` is pinned. Sabotage acceptance was validated on
+  throwaway copies (readable failures, exit 1). The pre-existing `apworld.yml` packaging
+  pipeline overlaps only on the ~5s pytest step; the owner chose to keep both workflows
+  (packaging pipeline and test/acceptance pipeline).
+- Open items: post-merge GitHub steps — the three #57 drafts (new world-side V1.1
+  `forced_max` issue, revised #57 body + retitle, scope-change comment), closing
+  #55–#60/#62/#64/#65 and the epic #66 checkbox update + closure (with #117 now covered by
+  the epic). The mod-side halves of #115/#116 (epic #68) must land before a 1.2.0 seed is
+  playable. The discovery 38 §4.2/§5.7/§8.3 and reference 52 annotations were applied by
+  this integration pass.
+
+## Previously — issue [#90](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/90) — existing-save adoption and mismatch UX: IMPLEMENTED; unit-tested and built; in-game pass pending.
 
 - `Adoption/ApAdoptionSnapshot.cs` parses the read-only save snapshot returned by
   `js/bbee_adoption.js`: owned actors, raw mind level, owned crystals, live valid tactics,

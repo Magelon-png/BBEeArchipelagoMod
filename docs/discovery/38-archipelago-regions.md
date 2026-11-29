@@ -323,6 +323,11 @@ The equivalence is useful for tests: the goal never needs a zone-boss, a shared 
 a crystal, a tactic, a potential line, `Zone 5 Access`, or Expert. The starting character’s
 precollected item counts as one of the three.
 
+> **2026-11-29 annotation.** This is the pre-gate design. The implemented zone gates require the
+> zone-4 crystal and mind budget (5/10/15 crystals and 1/2/3 Progressive Mind Upgrade copies), so
+> the goal does carry that budget even though it still needs no mind-level, crystal or tactic
+> *location*; see [`docs/reference/56-mutation-tests.md`](../reference/56-mutation-tests.md).
+
 ### 4.3 Difficulty event rules
 
 ```text
@@ -506,6 +511,14 @@ The design targets above were measured with the real Archipelago 0.6.8 generator
 sphere code. The harness is [`tools/seed_simulation/`](../../tools/seed_simulation/README.md);
 the per-seed data is
 [`docs/data/38-seed_simulation.csv`](../data/38-seed_simulation.csv).
+
+> **2026-11-29 annotation.** The production world (`worlds/bbee`), measured with the production
+> acceptance matrix (610 rows: 6 configs × 100 seeds + two `trap0` spot checks of 5 seeds, plus
+> 8 determinism re-generations), shows goal p50=5, p90=7, p95=8, max=10 (full; minimal differs
+> only in p95=7) and sphere 1 = 3 checks in every row. The measurement was refreshed for the
+> 1.2.0 catalog, which adds the #117 crystal zone rules and drops four locations (#115/#116).
+> The reference-simulator bands below are the historical baseline; see
+> [`docs/reference/55-generation-tests.md`](../reference/55-generation-tests.md).
 
 Method:
 
@@ -811,6 +824,20 @@ original 4–6 targets fail at the stated rates, which is why §5.7 replaces the
 | Switch `difficulty_model` to `native_heat` | Zone 5/6 still reachable after the proxies; `full` should be reported as best-effort |
 | Remove the starting actor’s precollected item | Sphere 1 has no character; `victory` unreachable |
 
+> **2026-11-29 annotation — four rows above are superseded by the implemented, owner-validated
+> rules.** The mutation suite that pins the current behaviour is
+> [`docs/reference/56-mutation-tests.md`](../reference/56-mutation-tests.md):
+>
+> * *Remove one crystal item* — no crystal item gates any location under the adopted conservative
+>   band rule, so removing one flips nothing.
+> * *Remove one Progressive Mind Upgrade* — the mind bands follow the raw-level rule (#77) and
+>   copies cap the effective attrs only, so one copy flips nothing. The real boundary is the zone
+>   gate: 4 copies open zone 5, 3 do not.
+> * *Remove `post_clear`* — it gates Tactics and the crystal bands 6-9 only; the Extreme bosses
+>   hang off zone 6, not off the clear milestone.
+> * *Remove the starting actor’s precollected item* — the 3-distinct-clear goal stays reachable
+>   through the N-1 other characters; the mutation loses exactly that actor’s 15 locations.
+
 ### 8.4 Manual seed review
 
 - Generate three seeds: N=17 `full`, N=15 `full`, N=13 `minimal`.
@@ -903,8 +930,12 @@ original 4–6 targets fail at the stated rates, which is why §5.7 replaces the
   Recommended bands: sphere 1 = 3; first extra character/zone item by sphere 5; goal by
   sphere 16 (≥90%); all character/zone items by sphere 24 (≥94%); all locations under `full`
   by sphere 26 (96% pooled, 94–99% per N).
-- Goal pacing: the measured median goal sphere is 11, not 6–8. If that is too late, a future
-  issue can add early-items / priority placements; it is not a §3 rule change.
+- Goal pacing: **resolved 2026-11-29 — rejected.** The production world measures the goal at
+  p50=5 / p90=7 / p95=8 / max=10 (610-row production matrix on the 1.2.0 catalog); the earlier
+  median-11 figure was
+  the reference simulator's. `early_items` already paces the Zone Access items and reaches
+  only the three sphere-1 checks; the custom-fill alternative is not worth its risk. See
+  `docs/reference/64-goal-pacing.md`. Not a §3 rule change.
 - Late-tail pacing: a single late sphere can contain 100+ checks (crystal/mind cleanup). If
   that is a problem, it is a #24 location-count decision, not an access-rule change.
 - Currency-granting useful/filler items for crystal/mind economy: #23 follow-up; the region

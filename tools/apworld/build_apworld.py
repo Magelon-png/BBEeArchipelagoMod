@@ -4,9 +4,13 @@
 The artifact is ``bbee.apworld`` (the ``.apworld`` extension is required; it is a ZIP
 container internally, never a ``.zip`` release file). The layout is the one
 Archipelago itself produces: every file lives under a top-level ``bbee/`` directory
-and ``bbee/archipelago.json`` carries the manifest. The build is intentionally
-dependency-free (no Archipelago import) so it can run in CI before the AP checkout is
-set up.
+and ``bbee/archipelago.json`` carries the manifest. The world's player documentation
+ships in the same layout as the official worlds: ``worlds/<game>/docs/en_<Game>.md``
+in the source tree becomes ``bbee/docs/en_<Game>.md`` inside the archive, which is
+where the web host looks for a world's game-info page. The file list is sorted and
+every zip entry gets a fixed timestamp, so the artifact is byte-identical across
+builds. The build is intentionally dependency-free (no Archipelago import) so it can
+run in CI before the AP checkout is set up.
 
 Usage (from the repository root)::
 
@@ -27,6 +31,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WORLD_SOURCE = REPO_ROOT / "worlds" / "bbee"
 VERSION_FILE = WORLD_SOURCE / "version.py"
 MANIFEST_FILE = WORLD_SOURCE / "archipelago.json"
+
+# Player documentation. The web host scans a world's ``docs`` folder for
+# ``{language}_{game}.md`` game-info pages (``WebWorld.game_info_languages``);
+# English is the only language this world ships.
+WORLD_DOCS = WORLD_SOURCE / "docs"
+GAME = "BlazBlue Entropy Effect"
+GAME_INFO_PAGE = WORLD_DOCS / ("en_" + GAME + ".md")
+
 DEFAULT_OUT = REPO_ROOT / "dist" / "bbee.apworld"
 
 TOP_LEVEL = "bbee"
@@ -68,7 +80,7 @@ def _read_version_constants() -> dict[str, str]:
 
 
 def _validate_manifest(manifest: dict, constants: dict[str, str]) -> None:
-    if manifest.get("game") != "BlazBlue Entropy Effect":
+    if manifest.get("game") != GAME:
         raise BuildError(f"unexpected manifest game: {manifest.get('game')!r}")
     if manifest.get("world_version") != constants["WORLD_VERSION"]:
         raise BuildError(
@@ -85,6 +97,9 @@ def _validate_manifest(manifest: dict, constants: dict[str, str]) -> None:
 
 
 def _iter_release_files() -> list[Path]:
+    # Every world file is shipped except the test suites and build caches. The
+    # player documentation under ``docs/`` is included by this same glob and lands
+    # in the archive at ``bbee/docs/<file>.md``, the layout the web host expects.
     files: list[Path] = []
     for path in sorted(WORLD_SOURCE.rglob("*")):
         if not path.is_file():
@@ -111,6 +126,9 @@ def build(out_path: Path) -> tuple[int, int]:
     constants = _read_version_constants()
     _validate_manifest(manifest, constants)
 
+    if not GAME_INFO_PAGE.is_file():
+        raise BuildError(f"the world documentation page is missing: {GAME_INFO_PAGE}")
+
     files = _iter_release_files()
     if Path("archipelago.json") not in files:
         raise BuildError("archipelago.json is missing from the world source")
@@ -136,6 +154,7 @@ def build(out_path: Path) -> tuple[int, int]:
             f"{TOP_LEVEL}/world.py",
             f"{TOP_LEVEL}/data.py",
             f"{TOP_LEVEL}/archipelago.json",
+            f"{TOP_LEVEL}/docs/{GAME_INFO_PAGE.name}",
         }
         missing = required - set(names)
         if missing:

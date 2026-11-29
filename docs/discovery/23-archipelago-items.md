@@ -464,6 +464,10 @@ fresh save when no normal line is unlocked. They are not locations and not items
   `effectiveMindLevel = min(consciousInfo.level, 5 × copies, 50)`.
 * 0 copies → effective 0: no mind attrs/effects, but the **raw-level** checks still fire.
   Leveling raw 1→50 sends `bbee_mind_level_1..50` without any copy.
+
+> **2026-11-29 annotation (#116).** The world now ships `bbee_mind_level_2..50` (49 checks):
+> `ModelPlayer.Login` sets `consciousInfo.level = 1` on a new save, so level 1 would fire for
+> free and is not a milestone. The raw-prefix adoption rule follows the same catalog.
 * 10 copies → effective cap 50. The item raises the effective cap; the player still levels
   raw in game.
 * The applied count is the **#17 ledger count** (0..10), not the raw received-item length and not
@@ -708,6 +712,11 @@ bbee_mind_crystal_<crystalId>                  42 locations
 bbee_<actorId>_zoneboss_<BossId>               136 locations
 bbee_mind_level_<n>                            50 locations (1..50)
 ```
+
+> **2026-11-29 annotation (#115/#116).** The shipped catalog is `bbee_mind_level_<n>` for
+> `n=2..50` (49 locations; level 1 is not a check) and 39 crystal locations (crystals
+> 24/33/45 are quest-granted at login). The family counts in the block above are the
+> discovery-time design; the catalog CSV is the source of truth.
 
 The starting character has **no item key and no location key**; it is `slot_data.starting_character`
 (an actor id). The retired keys `bbee_item_bootstrap_character` and `bbee_start` must not be

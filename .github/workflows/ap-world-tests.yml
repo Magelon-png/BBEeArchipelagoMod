@@ -1,0 +1,235 @@
+# Issue #65 — CI for the AP world tests and the seed simulation.
+#
+# Two jobs, split by event:
+#   * world-tests  (pull_request / push to dev): the pytest suite, the
+#                  6-config x 3-seed generation matrix and the YAML-less
+#                  Universal Tracker comparison;
+#   * full-matrix (schedule / workflow_dispatch): the 6-config x 100-seed
+#                  acceptance matrix, uploaded as a CSV artifact.
+#
+# Every command below is copy-pasteable locally; docs/reference/65-ci.md maps
+# each one to its local equivalent.  The jobs use no secrets and never read a
+# game asset, a DLL or a copyrighted table: the world, its catalogs and the
+# pinned runners are the only inputs.
+
+name: AP world tests
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  schedule:
+    # Weekly, Monday 04:23 UTC: a quiet hour, offset from the top of the hour.
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+# Superseded pull-request runs are cancelled.  Scheduled and dispatch runs get
+# their own group and are never cancelled, so a push to dev cannot kill a
+# 100-seed acceptance run.
+concurrency:
+  group: ap-world-tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Pins.  AP_VERSION is the server/generator target (AP 0.6.8 requires Python
+  # 3.11-3.13).  UT_REF/UT_COMMIT must match tools/apworld/run_ut_tests.py; the
+  # script fails loudly when the checkout is not at UT_COMMIT.
+  AP_VERSION: "0.6.8"
+  UT_REPO: "https://github.com/FarisTheAncient/Archipelago.git"
+  UT_REF: "Tracker_v0.3.8"
+  UT_COMMIT: "d923c759a6e1a5e318635422fce0d47edcff06cb"
+
+  # Pinned headless generator requirements, exactly the list in
+  # tools/seed_simulation/README.md.  pytest is the only extra package, pinned to
+  # the version the suite was validated with locally.
+  AP_HEADLESS_REQUIREMENTS: >-
+    colorama==0.4.6 websockets==13.1 jellyfish==1.2.1 jinja2==3.1.6
+    schema==0.7.8 platformdirs==4.10.1 orjson==3.11.7 pathspec==1.0.4
+    certifi==2026.2.25 PyYAML==6.0.3 typing_extensions==4.15.0 bsdiff4==1.2.6
+
+  # Runner-local paths (inside the job workspace, never the host).
+  AP_PATH: ${{ github.workspace }}/Archipelago
+  AP_VENV: ${{ github.workspace }}/.venv/ap
+  UT_PATH: ${{ github.workspace }}/ArchipelagoUT
+  UT_VENV: ${{ github.workspace }}/.venv/ut
+
+  # Archipelago otherwise tries to install the Launcher/Kivy stack.
+  SKIP_REQUIREMENTS_UPDATE: "1"
+  # Deterministic generation: both runner scripts also re-exec themselves with
+  # this value when it is missing.
+  PYTHONHASHSEED: "0"
+
+jobs:
+  # -------------------------------------------------------------------------
+  # Pull request / push to dev: the fast, complete correctness gate.
+  # -------------------------------------------------------------------------
+  world-tests:
+    name: World tests, 3-seed matrix and Universal Tracker
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MATRIX_SEEDS: "3"
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache the pip download cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py313-${{ hashFiles('tools/seed_simulation/README.md', 'tools/apworld/run_ut_tests.py') }}
+
+      - name: Cache the Archipelago checkout
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.AP_PATH }}
+          key: ap-checkout-${{ runner.os }}-${{ env.AP_VERSION }}-${{ hashFiles('tools/seed_simulation/README.md') }}
+
+      - name: Check out Archipelago ${{ env.AP_VERSION }}
+        run: |
+          # A restored cache is normally complete; if it is not a git work tree,
+          # drop it instead of trusting a corrupted cache entry.
+          if ! git -C "$AP_PATH" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            rm -rf "$AP_PATH"
+          fi
+          if [ ! -f "$AP_PATH/Generate.py" ]; then
+            git clone --depth 1 --branch "$AP_VERSION" \
+              https://github.com/ArchipelagoMW/Archipelago.git "$AP_PATH"
+          fi
+          git -C "$AP_PATH" log -1 --format='Archipelago checkout: %h %s'
+
+      - name: Create the headless virtual environment
+        run: |
+          python3 -m venv "$AP_VENV"
+          "$AP_VENV/bin/python" -m pip install --quiet --upgrade pip
+          "$AP_VENV/bin/python" -m pip install --quiet \
+            ${{ env.AP_HEADLESS_REQUIREMENTS }} pytest==9.2.0
+
+      - name: Link worlds/bbee into the Archipelago checkout
+        # -f -n keeps this idempotent: a restored checkout cache already carries
+        # the link.  run_generation_tests.py re-verifies the link target.
+        run: ln -sfn "$GITHUB_WORKSPACE/worlds/bbee" "$AP_PATH/worlds/bbee"
+
+      - name: Run the world test suite
+        working-directory: ${{ env.AP_PATH }}
+        run: |
+          AP_TEST_WORLDS=bbee "$AP_VENV/bin/python" -m pytest worlds/bbee/test -q
+
+      - name: Run the generation matrix (3 seeds per config)
+        run: |
+          "$AP_VENV/bin/python" tools/apworld/run_generation_tests.py \
+            --ap-path "$AP_PATH" \
+            --seeds "$MATRIX_SEEDS" \
+            --out build/apworld-generation.csv
+
+      - name: Cache the Universal Tracker checkout
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.UT_PATH }}
+          key: ut-checkout-${{ runner.os }}-${{ env.UT_REF }}-${{ hashFiles('tools/apworld/run_ut_tests.py') }}
+
+      - name: Check out Universal Tracker ${{ env.UT_REF }}
+        run: |
+          if ! git -C "$UT_PATH" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            rm -rf "$UT_PATH"
+          fi
+          if [ ! -f "$UT_PATH/Generate.py" ]; then
+            git clone --depth 1 --branch "$UT_REF" "$UT_REPO" "$UT_PATH"
+          fi
+          git -C "$UT_PATH" rev-parse HEAD
+
+      - name: Create the Universal Tracker headless virtual environment
+        # run_ut_tests.py installs its own pinned headless requirements into
+        # this venv on first use (no kivy/kivymd; those are the tracker UI).
+        run: python3 -m venv "$UT_VENV"
+
+      - name: Run the YAML-less Universal Tracker comparison
+        run: |
+          "$AP_VENV/bin/python" tools/apworld/run_ut_tests.py \
+            --ap-path "$AP_PATH" \
+            --ap-python "$AP_VENV/bin/python" \
+            --ut-path "$UT_PATH" \
+            --ut-venv "$UT_VENV" \
+            --ut-ref "$UT_REF" \
+            --ut-commit "$UT_COMMIT"
+
+  # -------------------------------------------------------------------------
+  # Schedule / manual dispatch: the full 100-seed acceptance matrix.
+  # -------------------------------------------------------------------------
+  full-matrix:
+    name: Full 100-seed generation matrix
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MATRIX_SEEDS: "100"
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache the pip download cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py313-${{ hashFiles('tools/seed_simulation/README.md', 'tools/apworld/run_ut_tests.py') }}
+
+      - name: Cache the Archipelago checkout
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.AP_PATH }}
+          key: ap-checkout-${{ runner.os }}-${{ env.AP_VERSION }}-${{ hashFiles('tools/seed_simulation/README.md') }}
+
+      - name: Check out Archipelago ${{ env.AP_VERSION }}
+        run: |
+          if ! git -C "$AP_PATH" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            rm -rf "$AP_PATH"
+          fi
+          if [ ! -f "$AP_PATH/Generate.py" ]; then
+            git clone --depth 1 --branch "$AP_VERSION" \
+              https://github.com/ArchipelagoMW/Archipelago.git "$AP_PATH"
+          fi
+          git -C "$AP_PATH" log -1 --format='Archipelago checkout: %h %s'
+
+      - name: Create the headless virtual environment
+        run: |
+          python3 -m venv "$AP_VENV"
+          "$AP_VENV/bin/python" -m pip install --quiet --upgrade pip
+          "$AP_VENV/bin/python" -m pip install --quiet \
+            ${{ env.AP_HEADLESS_REQUIREMENTS }} pytest==9.2.0
+
+      - name: Link worlds/bbee into the Archipelago checkout
+        run: ln -sfn "$GITHUB_WORKSPACE/worlds/bbee" "$AP_PATH/worlds/bbee"
+
+      - name: Run the full generation matrix (100 seeds per config)
+        run: |
+          "$AP_VENV/bin/python" tools/apworld/run_generation_tests.py \
+            --ap-path "$AP_PATH" \
+            --seeds "$MATRIX_SEEDS" \
+            --out build/apworld-generation.csv
+
+      - name: Upload the generation CSV
+        # The script writes the CSV before it reports the hard assertions, so a
+        # red run still publishes the evidence.  The UT script writes only JSON
+        # into its own temp directory, so there is no UT artifact.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apworld-generation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/apworld-generation.csv
+          if-no-files-found: warn
+          retention-days: 90
