@@ -152,7 +152,8 @@ is shown instead.
 | `UI/SettingsHotkey` | Login hotkey, default `F9`. |
 
 The password is not a config entry. Timeouts/backoff/debug entries remain for #72.
-`Diagnostics/ClientSelfTestKey` is migrated from the old `F9` default to `F12` because
+`Diagnostics/ClientSelfTestKey` (Debug builds only since #122) is migrated from the old
+`F9` default to `F12` because
 `F9` is the login hotkey.
 
 ## 6. F1 status

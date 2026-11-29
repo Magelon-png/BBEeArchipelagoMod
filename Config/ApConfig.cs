@@ -228,6 +228,7 @@ public sealed class ApConfig
                 "Sent chat lines recalled with Up/Down.",
                 new AcceptableValueRange<int>(5, 50)));
 
+#if BBEE_DIAGNOSTICS
         VerbosePacketLog = file.Bind(
             "Diagnostics",
             "VerbosePacketLog",
@@ -415,9 +416,17 @@ public sealed class ApConfig
             "ClearProbeActor",
             0,
             "Actor id added by the diagnostics-only clear probe; 0 selects the first catalog actor without a clear.");
+#else
+        // Release builds do not bind the Diagnostics section at all (#122); a stale
+        // section left by a Debug build is removed from the file so it cannot advertise
+        // or re-enable a probe.
+        RemoveDiagnosticsEntries();
+#endif
 
         ApplyLoggingFlags();
+#if BBEE_DIAGNOSTICS
         MigrateClientSelfTestKey();
+#endif
         ValidateUiHotkeys();
         RemoveLegacyEntries();
     }
@@ -460,7 +469,8 @@ public sealed class ApConfig
     public ConfigEntry<int> ChatMaxLines { get; }
     public ConfigEntry<int> ChatHistory { get; }
 
-    // Diagnostics
+#if BBEE_DIAGNOSTICS
+    // Diagnostics (Debug builds only)
     public ConfigEntry<bool> VerbosePacketLog { get; }
     public ConfigEntry<bool> VerboseJsLog { get; }
     public ConfigEntry<bool> LogItemStream { get; }
@@ -492,6 +502,7 @@ public sealed class ApConfig
     public ConfigEntry<bool> ClearProbe { get; }
     public ConfigEntry<string> ClearProbeKey { get; }
     public ConfigEntry<int> ClearProbeActor { get; }
+#endif
 
     /// <summary>
     /// Reloads the BepInEx file and re-applies the diagnostics switches. Returns
@@ -699,10 +710,13 @@ public sealed class ApConfig
            $"locationToasts={ShowLocationToasts.Value} nativeToasts={NativeToasts.Value} " +
            $"toastItem={ToastDurationItem.Value:0.#}s toastEvent={ToastDurationEvent.Value:0.#}s " +
            $"maxUiQueue={MaxQueuedEvents.Value} " +
+#if BBEE_DIAGNOSTICS
            $"verbosePacket={VerbosePacketLog.Value} verboseJs={VerboseJsLog.Value} " +
            $"logItems={LogItemStream.Value} uiSelfTest={UiSelfTest.Value} " +
            $"clientSelfTest={ClientSelfTest.Value} godmode={GodMode.Value} " +
-           $"zoneRepair={ZoneRepairProbe.Value}";
+           $"zoneRepair={ZoneRepairProbe.Value} " +
+#endif
+           $"build={ApVersion.BuildConfiguration.ToLowerInvariant()}";
 
     // Keys from the pre-#89 model. The password is session-only, AP is active when the
     // slot is set, auto-connect is always on, and DeathLink comes from slot_data.
@@ -746,6 +760,7 @@ public sealed class ApConfig
         }
     }
 
+#if BBEE_DIAGNOSTICS
     /// <summary>
     /// F9 is the #89 login hotkey. #72's diagnostics-only self-test previously
     /// defaulted to F9; move an old value out of the way so both cannot fire.
@@ -766,6 +781,7 @@ public sealed class ApConfig
             ApLog.Warn("Config", $"could not migrate Diagnostics/ClientSelfTestKey: {exception.Message}");
         }
     }
+#endif
 
     /// <summary>
     /// Rejects or migrates a UI log/chat hotkey that collides with another mod binding
@@ -777,11 +793,13 @@ public sealed class ApConfig
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         AddHotkey(used, Hotkey);
         AddHotkey(used, SettingsHotkey);
+#if BBEE_DIAGNOSTICS
         AddHotkey(used, UiSelfTestKey);
         AddHotkey(used, ClientSelfTestKey);
         AddHotkey(used, ClientSelfTestTimeoutKey);
         AddHotkey(used, ClobberProbeKey);
         AddHotkey(used, MindCurrencyProbeKey);
+#endif
 
         var changed = false;
         changed |= EnsureHotkey(LogHotkey, "F3", "UI/LogHotkey", used);
@@ -930,8 +948,93 @@ public sealed class ApConfig
 
     private void ApplyLoggingFlags()
     {
+#if BBEE_DIAGNOSTICS
         ApLog.VerbosePacketLog = VerbosePacketLog.Value;
         ApLog.VerboseJsLog = VerboseJsLog.Value;
         ApLog.LogItemStream = LogItemStream.Value;
+#else
+        // The Diagnostics section is not bound in a Release build (#122).
+        ApLog.VerbosePacketLog = false;
+        ApLog.VerboseJsLog = false;
+        ApLog.LogItemStream = false;
+#endif
     }
+
+#if !BBEE_DIAGNOSTICS
+    /// <summary>
+    /// Drops a stale [Diagnostics] section left behind by a Debug build. The entries are
+    /// not bound in Release, so keeping them would only confuse a user into thinking a
+    /// probe can still be enabled there (#122).
+    /// </summary>
+    private void RemoveDiagnosticsEntries()
+    {
+        try
+        {
+            if (!ScrubSectionFile(File.ConfigFilePath, "Diagnostics"))
+                return;
+
+            ReloadQuietly();
+            ApLog.Info("Config", "diagnostics entries are Debug-only; removed the [Diagnostics] section.");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Warn("Config", $"could not remove the Debug-only diagnostics entries: {exception.Message}");
+        }
+    }
+
+    private static bool ScrubSectionFile(string path, string sectionName)
+    {
+        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+            return false;
+
+        var lines = System.IO.File.ReadAllLines(path);
+        var output = new List<string>(lines.Length);
+        var inSection = false;
+        var changed = false;
+
+        foreach (var line in lines)
+        {
+            var trimmed = line.Trim();
+
+            if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
+            {
+                inSection = string.Equals(trimmed[1..^1].Trim(), sectionName, StringComparison.OrdinalIgnoreCase);
+                if (inSection)
+                {
+                    changed = true;
+                    continue;
+                }
+
+                output.Add(line);
+                continue;
+            }
+
+            if (inSection)
+            {
+                changed = true;
+                continue;
+            }
+
+            output.Add(line);
+        }
+
+        if (!changed)
+            return false;
+
+        var temporary = path + ".ap-tmp";
+        System.IO.File.WriteAllLines(temporary, output, new UTF8Encoding(false));
+
+        try
+        {
+            System.IO.File.Replace(temporary, path, null);
+        }
+        catch
+        {
+            System.IO.File.Copy(temporary, path, true);
+            System.IO.File.Delete(temporary);
+        }
+
+        return true;
+    }
+#endif
 }

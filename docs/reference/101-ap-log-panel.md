@@ -118,17 +118,18 @@ panel renders only the visible rows.
 
 `ApConfig.ValidateUiHotkeys` rejects/migrates an invalid or duplicate log/chat hotkey
 (details F1, login F9, self-test F10, client self-test F12, timeout F8, clobber F7 and the
-other new keys) and saves the repaired file with a warning.
+other new keys) and saves the repaired file with a warning. The diagnostics keys only
+exist in Debug builds (#122).
 
-`F8` is reserved by the Hints tab for "request the selected hint"; the diagnostics-only
+`F8` is reserved by the Hints tab for "request the selected hint"; the Debug-only
 send-timeout probe also defaults to `F8`, so enabling both at once is a conflict the player
 can see in the config file.
 
 ## Diagnostics
 
 `[AP:Diag]` now includes `log={received,sent,events,hints} logTab={tab} chat={lines,follow,offset}`,
-plus `IsLogOpen`/`IsChatOpen`. The self-test (F10) publishes a structured `Chat` message and
-a two-row hint snapshot in steps 13/14.
+plus `IsLogOpen`/`IsChatOpen`. The Debug-only self-test (F10, #122) publishes a structured
+`Chat` message and a two-row hint snapshot in steps 13/14.
 
 ## Tests
 

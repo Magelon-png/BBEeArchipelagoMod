@@ -81,3 +81,22 @@ summaries).
 
 - When you need the user to test the plugin, provide the user with instructions. Ask the user if they want the mod copied in the plugin folder before testing. Never launch the game by yourself.
 - Always make sure the current working branch is up-to-date with the remote state before starting to work.
+
+## Diagnostics-only code and Release builds
+
+Diagnostics probes, cheats, test grants and self-tests are development aids. They must be
+**compiled out of `Release`** and must never be enabled in normal play.
+
+- Mechanism: `BbEeArchipelagoMod.csproj` defines `BBEE_DIAGNOSTICS` and removes the
+  diagnostics sources from the compilation when `BbeeEnableDiagnostics != true`. The
+  switch defaults to **Debug only**; override it solely for a throwaway local test build
+  with `dotnet build -c Release -p:BbeeEnableDiagnostics=true`.
+- Any diagnostics-only class **must** live under `Diagnostics/` or be named `*Probe.cs` /
+  `*SelfTest.cs`, so the Release exclusion keeps applying automatically.
+- Every `[Diagnostics]` config binding, probe registration and diagnostics hotkey must sit
+  inside `#if BBEE_DIAGNOSTICS` (or in one of the excluded files). A Release build must not
+  bind the `[Diagnostics]` section, register a diagnostics hotkey, install a cheat hook, or
+  advertise a probe in F1/startup/config.
+- `tests/BbEeArchipelagoMod.Tests/DiagnosticsReleaseGuardTests.cs` enforces the exclusion
+  and the binding/hotkey guards; update it deliberately if a new production hotkey is
+  added.
