@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace BbEeArchipelagoMod.Mind;
 
@@ -22,14 +23,37 @@ public static class ApMindCatalog
 
     public static IReadOnlySet<int> CrystalIdSet { get; } = new HashSet<int>(CrystalIds);
 
+    /// <summary>
+    /// Crystals 24 (Straightforward), 33 (Plenty of Chances) and 45 (Mixture
+    /// Replenishment) are granted by NPC quests when an AP save starts (#115). The
+    /// vanilla grant is kept, but they have no unlock location; their items still gate
+    /// equipping.
+    /// </summary>
+    public static readonly IReadOnlyList<int> QuestGrantedCrystalIds = new[] { 24, 33, 45 };
+
+    public static IReadOnlySet<int> QuestGrantedCrystalIdSet { get; } =
+        new HashSet<int>(QuestGrantedCrystalIds);
+
+    /// <summary>Crystals that still have a `bbee_mind_crystal_` location (39).</summary>
+    public static IReadOnlyList<int> LocatedCrystalIds { get; } =
+        CrystalIds.Where(id => !QuestGrantedCrystalIdSet.Contains(id)).ToArray();
+
     public static IEnumerable<string> LocationKeys()
     {
-        for (var level = 1; level <= ApMindPolicy.LevelCap; level++)
+        // Level 1 is the save's start value and is not a check (#116).
+        for (var level = ApMindPolicy.FirstMilestoneLevel; level <= ApMindPolicy.LevelCap; level++)
             yield return ApMindPolicy.LevelKey(level);
 
-        foreach (var crystalId in CrystalIds)
+        foreach (var crystalId in LocatedCrystalIds)
             yield return ApMindPolicy.CrystalKey(crystalId);
     }
 
     public static bool IsKnownCrystal(int crystalId) => CrystalIdSet.Contains(crystalId);
+
+    public static bool IsQuestGrantedCrystal(int crystalId)
+        => QuestGrantedCrystalIdSet.Contains(crystalId);
+
+    /// <summary>True for a crystal the world publishes an unlock location for.</summary>
+    public static bool HasLocation(int crystalId)
+        => IsKnownCrystal(crystalId) && !IsQuestGrantedCrystal(crystalId);
 }

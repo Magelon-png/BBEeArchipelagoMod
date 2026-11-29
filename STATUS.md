@@ -1,10 +1,56 @@
 # STATUS
 
-_Last updated: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) merged as `559e9d3`; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116; default accessibility switched to `full` (1.2.1)._
+_Last updated: 2026-11-29 — mod-side halves of [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115)/[#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116) IMPLEMENTED and IN-GAME VALIDATED on a fresh 1.2.0 room: 356-location contract accepted, level 1 fires no check, the 3 quest-granted crystals report `questGranted=3 skipped=3`, leveling sends `2..N` once and reconnect is duplicate-free; world 1.2.1 (default accessibility `full`) is merged as `#127`; no PR yet._
+
+_Previous update: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) merged as `559e9d3`; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116; default accessibility switched to `full` (1.2.1)._
 
 _Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
 
 _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
+
+## Now — mod-side halves of issues [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115)/[#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116): IMPLEMENTED; unit-tested, built and in-game validated on a fresh 1.2.0 room.
+
+- `Mind/ApMindPolicy.cs`: `FirstMilestoneLevel = 2`; `RawLevelMilestones` returns
+  `2..min(raw, 50)` (49 entries max); `IsLevelKey` is `2..50`; `LevelCap` stays 50 for the
+  effective cap. The `bbee_mind_level_<n>` key format is unchanged.
+- `Mind/ApMindCatalog.cs`: frozen quest-granted set `{24, 33, 45}`, `IsQuestGrantedCrystal`,
+  `HasLocation`, `LocatedCrystalIds` (39) and 88 handled keys (49 levels + 39 crystals); level 1
+  is no longer advertised.
+- `Mind/ApMindWatcher.cs`: sends levels from 2, skips the three quest-granted crystals without
+  the `unknown location key` warning, and F1 `mind=` adds `questGranted=3 skipped=N`.
+- `Adoption/ApAdoptionPolicy.cs`: the raw prefix is `2..raw`; the quest-granted crystals are
+  counted as `questGranted=` in the plan summary and never become locations; out-of-pool ids
+  keep the existing ignored/warn path.
+- `ApClient/ApSlotData.cs`: `WorldVersion` **1.2.1**, `LocationCount` **356**, 49 mind-level and
+  39 mind-crystal locations, level 1 rejected by the key validator, and the crystal item/location
+  pairing is now `locations ⊆ items` (the three quest-granted crystals are item-only).
+- `tests/.../Fixtures/slot_data*.json` regenerated from the 1.2.1 world (243 items, 356
+  locations each). `TestFixtures` uses the 1.2.1 contract.
+- Tests: `dotnet build` Debug/Release 0 warnings / 0 errors; `dotnet test` **320 passed**
+  (+6: level-1 never a milestone, quest-granted catalog set, 88 handled keys, fixture item-only
+  crystals, retired level-1 rejection, unpaired-crystal rejection).
+- Docs: [`docs/reference/77-mind.md`](docs/reference/77-mind.md), `63-slot-data.md` (already
+  356), `86-bootstrap.md` pitfall 10, `90-ledger-adoption.md`, `117-crystal-zone-rules.md`,
+  `docs/V1 milestones.md`, `tools/seed_simulation/README.md`, discovery 19 §6, 23 §5.1/§5.2,
+  24 §14.2/§14.3 (annotations).
+- In-game pass **PASS** (2026-11-29, room `68728891733871672675`, fresh save slot 1,
+  3-DLC N=16): `slot_data accepted … world=1.2.0 … locations=356`, drift
+  `server=341 declared=356 unknownServer=0 absentFromServer=15 unhandled=0` (the 15 Naoto
+  rows). First login `raw=1`: no `sent … raw mind level` line and F1
+  `sent=levels:0` — level 1 is gone. The three quest-granted crystals are owned
+  (`owned=3`, `questGranted=3`, `skipped=3`) with no crystal check for 24/33/45 and no
+  `unknown location key` warning. Two legitimate crystals (17, 18) each fired once.
+  A second pass (same room/save) leveled raw 1→4→10→11: the watcher sent `2..4` (3),
+  `5..10` (6) and `11` (1) exactly once each — server locations
+  `Mind Upgrade — Level 2..11`, no Level 1. A manual disconnect/reconnect then reported
+  `checked=12 missing=329` and sent **no** level or crystal check again
+  (`save loaded isNew=False`, `mind armed … crystals=1`).
+  Defect found and fixed: the 0-copy diagnostic still said “raw-level locations still fire”
+  at raw 1; it now only warns from level 2 and names the `2..N` prefix.
+  Not exercised in-game: the raw 52 cap and the old-save-that-sent-level-1 case
+  (covered by policy tests).
+- Local test setup used for that pass: no new seed needed; the 1.2.0 room above was
+  generated with the worktree world and served on `ws://127.0.0.1:38281`.
 
 ## Bug fix — issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87) follow-up: V1 Expert buff + heat-training unlock (2026-11-29)
 

@@ -19,8 +19,8 @@ public sealed class ApAdoptionPolicyTests
         var plan = ApAdoptionPolicy.Plan(new ApAdoptionSnapshot
         {
             Ok = true,
-            RawMindLevel = 52, // #77: the raw prefix, capped at 50
-            OwnedCrystals = new[] { 2, 99, 2, 42 }, // 99 is out of the PC pool
+            RawMindLevel = 52, // #77/#116: the raw prefix 2..50, capped at 50
+            OwnedCrystals = new[] { 2, 99, 2, 42, 24 }, // 99 is out of the pool, 24 is quest-granted
             CollectedTactics = 50,
             ValidTactics = 297,
             BossIds = new[] { 503301, 503301, 350601, 503401 }, // 350601 is a zone boss
@@ -31,18 +31,21 @@ public sealed class ApAdoptionPolicyTests
             }
         });
 
-        Assert.AreEqual(50, plan.Summary.MindLevels);
+        Assert.AreEqual(49, plan.Summary.MindLevels);
         Assert.AreEqual(2, plan.Summary.Crystals);
+        Assert.AreEqual(1, plan.Summary.QuestGrantedCrystals);
         Assert.AreEqual(3, plan.Summary.Tactics);
         Assert.AreEqual(2, plan.Summary.Bosses);
         Assert.AreEqual(1, plan.Summary.ClearCorroborations);
         CollectionAssert.AreEqual(new[] { 99 }, plan.IgnoredCrystals.ToArray());
-        Assert.AreEqual(57, plan.Summary.Locations);
-        Assert.AreEqual(57, plan.LocationKeys.Count);
-        CollectionAssert.Contains(plan.LocationKeys.ToList(), "bbee_mind_level_1");
+        Assert.AreEqual(56, plan.Summary.Locations);
+        Assert.AreEqual(56, plan.LocationKeys.Count);
+        CollectionAssert.DoesNotContain(plan.LocationKeys.ToList(), "bbee_mind_level_1");
+        CollectionAssert.Contains(plan.LocationKeys.ToList(), "bbee_mind_level_2");
         CollectionAssert.Contains(plan.LocationKeys.ToList(), "bbee_mind_level_50");
         CollectionAssert.DoesNotContain(plan.LocationKeys.ToList(), "bbee_mind_level_51");
         CollectionAssert.Contains(plan.LocationKeys.ToList(), "bbee_mind_crystal_2");
+        CollectionAssert.DoesNotContain(plan.LocationKeys.ToList(), "bbee_mind_crystal_24");
         CollectionAssert.Contains(plan.LocationKeys.ToList(), "bbee_tactics_45");
         CollectionAssert.DoesNotContain(plan.LocationKeys.ToList(), "bbee_tactics_60");
         CollectionAssert.Contains(plan.LocationKeys.ToList(), "bbee_boss_503301");

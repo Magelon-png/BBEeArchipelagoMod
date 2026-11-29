@@ -175,6 +175,11 @@ Runtime evidence is filled in after the in-game pass; unit/build checks are list
    `BaseActor`.
 9. **The story write is fresh-save only.** A progressed save is never rewritten; a restart
    with `normal_try_times == 0` only verifies the already-open state and posts nothing.
+10. **The forced `Reward` quests also grant quest-reward crystals.** On the next login,
+    `CheckCrystalStatus` grants the `GetFromNpc` crystals whose quest is `Reward` (24, 33 and
+    45 in the current chain). Keep the vanilla grant and never emit their unlock locations;
+    see [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115) and
+    [`77-mind.md`](77-mind.md).
 
 ## Verification
 
