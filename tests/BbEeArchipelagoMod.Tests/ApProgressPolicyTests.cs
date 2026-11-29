@@ -1,0 +1,371 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.UI;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BbEeArchipelagoMod.Tests;
+
+/// <summary>
+/// #131: the pure progress model must derive every total from the seed, group the four
+/// per-actor families, keep the shared families separate, and never hardcode a catalog
+/// count. The potential mismatch is the only flagged direction (history without the item).
+/// </summary>
+[TestClass]
+public sealed class ApProgressPolicyTests
+{
+    private const int Ragna = 100101;
+
+    [TestMethod]
+    public void GroupsPerActorFamiliesFromSlotData()
+    {
+        var slot = TestFixtures.ParseFixture();
+        var checkedIds = new HashSet<long>
+        {
+            slot.LocationIds.First(pair => pair.Value == "bbee_100101_zone_1").Key,
+            slot.LocationIds.First(pair => pair.Value == "bbee_100101_zoneboss_350601").Key
+        };
+        var pendingIds = new HashSet<long>
+        {
+            slot.LocationIds.First(pair => pair.Value == "bbee_100101_zone_2").Key
+        };
+
+        var model = Build(slot, checkedIds, pendingIds);
+        var ragna = model.Actors.Single(actor => actor.ActorId == Ragna);
+
+        Assert.IsTrue(ragna.InSeed, "Ragna has zone locations in the seed.");
+        Assert.AreEqual("Ragna the Bloodedge", ragna.Name);
+        Assert.AreEqual(6, ragna.Zones.Count);
+        Assert.AreEqual(8, ragna.ZoneBosses.Count);
+        Assert.IsNotNull(ragna.Clear);
+        Assert.AreEqual(15, ragna.LocationTotal);
+        Assert.AreEqual(2, ragna.LocationChecked);
+        Assert.AreEqual(1, ragna.LocationPending);
+
+        Assert.AreEqual(ApProgressStatus.Checked, ragna.Zones.Single(row => row.Key.EndsWith("_zone_1")).Status);
+        Assert.AreEqual(ApProgressStatus.Pending, ragna.Zones.Single(row => row.Key.EndsWith("_zone_2")).Status);
+        Assert.AreEqual(ApProgressStatus.Missing, ragna.Zones.Single(row => row.Key.EndsWith("_zone_3")).Status);
+        Assert.AreEqual(
+            "Ragna the Bloodedge — Zone 1",
+            ragna.Zones.Single(row => row.Key.EndsWith("_zone_1")).Name);
+
+        // Bosses are ordered by zone and then boss id, and carry the seed display name.
+        Assert.AreEqual(1, ZoneOfBoss(ragna.ZoneBosses[0].Key));
+        Assert.AreEqual(1, ZoneOfBoss(ragna.ZoneBosses[1].Key));
+        Assert.AreEqual(2, ZoneOfBoss(ragna.ZoneBosses[2].Key));
+    }
+
+    [TestMethod]
+    public void TotalsComeFromTheSeedAndNotFromFrozenCounts()
+    {
+        var model = Build(TestFixtures.ParseFixture());
+
+        Assert.AreEqual(17, model.Actors.Count);
+        Assert.AreEqual(255, model.ActorTotal, "17 actors x (6 zones + 8 bosses + 1 clear).");
+        Assert.AreEqual(49, model.MindLevels.Total);
+        Assert.AreEqual(39, model.MindCrystals.Total);
+        Assert.AreEqual(10, model.Tactics.Total);
+        Assert.AreEqual(3, model.SharedBosses.Total);
+        Assert.AreEqual(101, model.SharedTotal);
+        Assert.AreEqual(356, model.LocationTotal);
+        Assert.IsTrue(model.HasSlotData);
+        Assert.AreEqual(0, model.UnknownKeys);
+    }
+
+    [TestMethod]
+    public void RetiredLocationKeysAreAbsent()
+    {
+        var model = Build(TestFixtures.ParseFixture());
+        var keys = AllKeys(model);
+
+        Assert.IsFalse(keys.Contains("bbee_mind_level_1"), "Mind level 1 is retired by catalog 1.2.0.");
+        Assert.IsFalse(keys.Contains("bbee_mind_crystal_24"));
+        Assert.IsFalse(keys.Contains("bbee_mind_crystal_33"));
+        Assert.IsFalse(keys.Contains("bbee_mind_crystal_45"));
+        Assert.IsFalse(keys.Contains("bbee_start"));
+    }
+
+    [TestMethod]
+    public void ActorWithoutZoneLocationsIsNotInTheSeedButKeepsPotentialLines()
+    {
+        // A future seed can omit an actor from the location map while its character and
+        // potential items stay in the pool (the DLC/option case).
+        var locationIds = new Dictionary<long, string> { [1] = "bbee_100201_zone_1" };
+        var locationKeys = new Dictionary<string, string>
+        {
+            ["Jin Kisaragi — Zone 1"] = "bbee_100201_zone_1"
+        };
+        var itemIds = new Dictionary<long, string>
+        {
+            [6200001] = "bbee_item_character_100101",
+            [6200002] = "bbee_item_character_100201",
+            [6201001] = "bbee_item_potential_100101_1",
+            [6201002] = "bbee_item_potential_100201_2"
+        };
+        var itemKeys = new Dictionary<string, string>
+        {
+            ["Character: Ragna the Bloodedge"] = "bbee_item_character_100101",
+            ["Character: Jin Kisaragi"] = "bbee_item_character_100201",
+            ["Ragna the Bloodedge — Attack"] = "bbee_item_potential_100101_1",
+            ["Jin Kisaragi — Inferno Divider"] = "bbee_item_potential_100201_2"
+        };
+
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = locationIds,
+            LocationKeys = locationKeys,
+            ItemIds = itemIds,
+            ItemKeys = itemKeys,
+            ReceivedPotentials = new[] { new ApPotentialLine(Ragna, 1) }
+        });
+
+        var ragna = model.Actors.Single(actor => actor.ActorId == Ragna);
+        Assert.IsFalse(ragna.InSeed, "Ragna has no zone location in this synthetic seed.");
+        Assert.AreEqual(0, ragna.LocationTotal);
+        Assert.AreEqual(1, ragna.PotentialTotal);
+        Assert.AreEqual(1, ragna.PotentialReceived);
+
+        var jin = model.Actors.Single(actor => actor.ActorId == 100201);
+        Assert.IsTrue(jin.InSeed);
+        Assert.AreEqual(1, jin.LocationTotal);
+    }
+
+    [TestMethod]
+    public void MismatchIsOnlyHistoryWithoutTheReceivedItem()
+    {
+        var slot = TestFixtures.ParseFixture();
+        var received = new[]
+        {
+            new ApPotentialLine(Ragna, 1),
+            new ApPotentialLine(Ragna, 4)
+        };
+        var history = new Dictionary<int, IReadOnlyCollection<int>>
+        {
+            // order 1 is owned and in history (normal), order 2 is history-only (mismatch),
+            // order 7 is neither. Order 4 is received but not taken yet (normal).
+            [Ragna] = new[] { 1, 2 }
+        };
+
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = slot.LocationIds,
+            LocationKeys = slot.LocationKeys,
+            ItemIds = slot.ItemIds,
+            ItemKeys = slot.ItemKeys,
+            ReceivedPotentials = received,
+            HistoryPotentials = history,
+            Live = true
+        });
+
+        var ragna = model.Actors.Single(actor => actor.ActorId == Ragna);
+        var owned = ragna.Potentials.Single(line => line.OrderId == 1);
+        var historyOnly = ragna.Potentials.Single(line => line.OrderId == 2);
+        var takenButNotOwned = ragna.Potentials.Single(line => line.OrderId == 4);
+        var missing = ragna.Potentials.Single(line => line.OrderId == 7);
+
+        Assert.IsTrue(owned.Received);
+        Assert.IsTrue(owned.InHistory);
+        Assert.IsFalse(owned.Mismatch);
+
+        Assert.IsFalse(historyOnly.Received);
+        Assert.IsTrue(historyOnly.InHistory);
+        Assert.IsTrue(historyOnly.Mismatch);
+
+        Assert.IsTrue(takenButNotOwned.Received);
+        Assert.IsFalse(takenButNotOwned.InHistory);
+        Assert.IsFalse(takenButNotOwned.Mismatch, "Received-but-not-taken is the normal state.");
+
+        Assert.IsFalse(missing.Mismatch);
+        Assert.AreEqual(1, model.PotentialMismatches);
+        Assert.AreEqual(2, ragna.PotentialReceived);
+
+        Assert.AreEqual("Ragna the Bloodedge — Attack", owned.Name);
+    }
+
+    [TestMethod]
+    public void UnknownKeysAreIgnoredAndCounted()
+    {
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = new Dictionary<long, string>
+            {
+                [1] = "bbee_100101_zone_1",
+                [2] = "bbee_unknown_family_1"
+            },
+            LocationKeys = new Dictionary<string, string>
+            {
+                ["Ragna — Zone 1"] = "bbee_100101_zone_1",
+                ["Mystery"] = "bbee_unknown_family_1"
+            },
+            ItemIds = new Dictionary<long, string>
+            {
+                [6200001] = "bbee_item_character_100101"
+            },
+            ItemKeys = new Dictionary<string, string>
+            {
+                ["Character: Ragna the Bloodedge"] = "bbee_item_character_100101"
+            }
+        });
+
+        Assert.AreEqual(1, model.UnknownKeys);
+        var ragna = model.Actors.Single();
+        Assert.AreEqual(1, ragna.Zones.Count);
+        Assert.AreEqual(1, model.LocationTotal);
+    }
+
+    [TestMethod]
+    public void CheckedWinsOverPending()
+    {
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = new Dictionary<long, string> { [1] = "bbee_mind_level_2" },
+            LocationKeys = new Dictionary<string, string> { ["Mind Upgrade — Level 2"] = "bbee_mind_level_2" },
+            IsChecked = id => id == 1,
+            IsPending = id => id == 1
+        });
+
+        var entry = model.MindLevels.Entries.Single();
+        Assert.AreEqual(ApProgressStatus.Checked, entry.Status);
+        Assert.AreEqual(0, model.MindLevels.Pending);
+    }
+
+    [TestMethod]
+    public void GoalUsesTheLedgerFacts()
+    {
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            ClearedActors = new[] { 100101, 100201, 100101 },
+            VictorySent = true,
+            GoalCharacters = 3
+        });
+
+        Assert.AreEqual(2, model.Goal.Cleared);
+        Assert.AreEqual(3, model.Goal.Required);
+        Assert.IsTrue(model.Goal.VictorySent);
+    }
+
+    [TestMethod]
+    public void NoSlotDataProducesAnEmptyModel()
+    {
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            ReceivedPotentials = new[] { new ApPotentialLine(Ragna, 1) }
+        });
+
+        Assert.IsFalse(model.HasSlotData);
+        Assert.AreEqual(0, model.LocationTotal);
+        Assert.AreEqual(1, model.Actors.Count, "A received line still names its actor.");
+        Assert.AreEqual(1, model.Actors[0].PotentialTotal);
+    }
+
+    [TestMethod]
+    public void CacheKeepsTheSnapshotAcrossADisconnectKeyedByIdentity()
+    {
+        var cache = new ApProgressCache();
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            Live = true,
+            CapturedAt = DateTimeOffset.UtcNow
+        });
+
+        var key = ApProgressCache.KeyOf("12345", 1, 2);
+        cache.Store(key, generation: 7, model);
+
+        Assert.IsTrue(cache.TryGet(ApProgressCache.KeyOf("12345", 1, 2), out var cached));
+        Assert.AreSame(model, cached);
+        Assert.IsTrue(cached.Live);
+        Assert.AreEqual(7, cache.Generation);
+
+        Assert.IsFalse(cache.TryGet(ApProgressCache.KeyOf("54321", 1, 2), out _), "Another seed must not reuse the snapshot.");
+        Assert.IsFalse(cache.TryGet(ApProgressCache.KeyOf("12345", 1, 3), out _), "Another slot must not reuse the snapshot.");
+
+        cache.Reset();
+        Assert.IsFalse(cache.TryGet(key, out _));
+    }
+
+    [TestMethod]
+    public void CachedLiveSnapshotIsRebasedToOfflineWhenServed()
+    {
+        // The cache stores the snapshot built while connected, so its Live flag is true.
+        // The service rebases it on read; the model itself never promotes an offline copy.
+        var live = ApProgressPolicy.Build(new ApProgressInput { Live = true });
+        var cache = new ApProgressCache();
+        cache.Store("seed|1|1", 1, live);
+
+        Assert.IsTrue(cache.TryGet("seed|1|1", out var restored));
+        Assert.IsTrue(restored.Live, "the stored snapshot keeps the capture-time flag");
+
+        var offlineView = restored.WithLive(false);
+        Assert.IsFalse(offlineView.Live);
+        Assert.IsFalse(offlineView.WithLive(false).Live);
+        Assert.IsTrue(offlineView.WithLive(true).Live);
+    }
+
+    [TestMethod]
+    public void WithLiveRebasesOnlyTheSourceFlag()
+    {
+        var slot = TestFixtures.ParseFixture();
+        var live = Build(slot);
+        Assert.IsTrue(live.Live);
+
+        var offline = live.WithLive(false);
+
+        Assert.IsFalse(offline.Live);
+        Assert.AreSame(live.Actors, offline.Actors);
+        Assert.AreSame(live.Goal, offline.Goal);
+        Assert.AreSame(live.MindLevels, offline.MindLevels);
+        Assert.AreEqual(live.SharedSections.Count, offline.SharedSections.Count);
+        for (var index = 0; index < live.SharedSections.Count; index++)
+            Assert.AreSame(live.SharedSections[index], offline.SharedSections[index]);
+        Assert.AreEqual(live.LocationTotal, offline.LocationTotal);
+        Assert.AreEqual(live.PotentialMismatches, offline.PotentialMismatches);
+        Assert.AreEqual(live.CapturedAt, offline.CapturedAt);
+        Assert.IsTrue(live.Live, "the live snapshot must stay untouched");
+        Assert.AreSame(offline, offline.WithLive(false), "rebasing to the same value is a no-op");
+    }
+
+    private static ApProgressModel Build(
+        ApSlotData slot,
+        IReadOnlySet<long>? checkedIds = null,
+        IReadOnlySet<long>? pendingIds = null)
+        => ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = slot.LocationIds,
+            LocationKeys = slot.LocationKeys,
+            ItemIds = slot.ItemIds,
+            ItemKeys = slot.ItemKeys,
+            IsChecked = id => checkedIds != null && checkedIds.Contains(id),
+            IsPending = id => pendingIds != null && pendingIds.Contains(id),
+            ClearedActors = Array.Empty<int>(),
+            Live = true
+        });
+
+    private static HashSet<string> AllKeys(ApProgressModel model)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var section in model.SharedSections)
+        {
+            foreach (var entry in section.Entries)
+                keys.Add(entry.Key);
+        }
+
+        foreach (var actor in model.Actors)
+        {
+            foreach (var entry in actor.Locations)
+                keys.Add(entry.Key);
+        }
+
+        return keys;
+    }
+
+    private static int ZoneOfBoss(string key)
+    {
+        const string marker = "_zoneboss_";
+        var index = key.IndexOf(marker, StringComparison.Ordinal);
+        var bossId = int.Parse(key[(index + marker.Length)..]);
+        return BbEeArchipelagoMod.Bosses.ApBossCatalog.TryZoneOfBoss(bossId, out var zone) ? zone : -1;
+    }
+}

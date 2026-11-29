@@ -18,14 +18,28 @@ The vanilla `preLabels` order inside a line is preserved.
 | `Potential/ApPotentialCatalog.cs` | The frozen 171 normal `(actorId, orderId)` pairs from `docs/data/23-potential_items.csv`. Pure; unit-tested. |
 | `Potential/ApPotentialPolicy.cs` | Pure plan signature (`lines:…` / `disabled`). An empty enabled set is a real plan and must still arm the JS module. Unit-tested. |
 | `Potential/ApPotentialItemHandler.cs` | `Potential` family handler. Validates the pair against the catalog and lets #74 advance the ledger; no game mutation and no save write. |
-| `Potential/ApPotentialBridge.cs` | C# wrapper for `potential.arm` and `potential.state` (`apply` is a JS alias used by the module API). |
+| `Potential/ApPotentialBridge.cs` | C# wrapper for `potential.arm`, `potential.state` and the read-only `potential.history` (`apply` is a JS alias used by the module API). |
 | `Potential/ApPotentialWatcher.cs` | 1 Hz scheduler: pushes the ledger-owned line set into the JS module and caches the last snapshot for F1. |
-| `js/bbee_potential.js` | The game override: temporary `ActorPotentialPool` swap, damage-filler gate, cross-line `preLabels` closure, Breed-only scoping and diagnostics. |
+| `js/bbee_potential.js` | The game override: temporary `ActorPotentialPool` swap, damage-filler gate, cross-line `preLabels` closure, Breed-only scoping, diagnostics and the read-only `history` read (#131). |
 | `Items/ApItemApplier.cs` | `PotentialLines` exposes the ledger-owned desired-state set. |
 
 The #74 ledger owns the set. A duplicate line item is a ledger no-op and still advances
 the cursor. No line is adopted from a save’s `potentialSelectList` history: the history is
 not AP ownership.
+
+## Save history (#131)
+
+`potential.history` is a **read-only** entry point added for the progress screen
+([`131-progress-screen.md`](131-progress-screen.md)). It reads
+`dungeonInfo.record.potentialSelectList` (DB mirror fallback), maps each stored
+`BaseActorPotentialConf` row id to its `orderId` array and returns
+`{ ok, source, actors: [{ actorId, orders }] }`. The list stores row ids, not order ids,
+which is why the expansion happens in JavaScript.
+
+It installs no wrapper, never writes the save and never sends a packet, and returns
+`ok=false` while the player model or the potential table is unavailable. C# reads it at
+1 Hz only while the progress screen is open. The screen uses it **only** to flag a
+history line that the slot never received; received-but-not-taken is the normal state.
 
 ## Why the mutation is JavaScript and the set is C#
 

@@ -28,8 +28,8 @@ public static class ApMindCurrencyProbe
             ApLog.Warn(
                 "Mind",
                 $"invalid Diagnostics/MindCurrencyProbeKey " +
-                $"'{config.MindCurrencyProbeKey.Value}'; falling back to F2.");
-            key = KeyCode.F2;
+                $"'{config.MindCurrencyProbeKey.Value}'; falling back to Home.");
+            key = KeyCode.Home;
         }
 
         _amount = Math.Max(1, Math.Min(1_000_000, config.MindCurrencyAmount.Value));

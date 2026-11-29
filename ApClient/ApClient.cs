@@ -81,6 +81,8 @@ public sealed class ApClient : IApClient
     private volatile bool _messageLogSubscribed;
     private ArchipelagoSession? _messageLogSession;
     private Archipelago.MultiClient.Net.Helpers.MessageLogHelper.MessageReceivedHandler? _messageLogHandler;
+    private ArchipelagoSession? _checkedLocationsSession;
+    private Archipelago.MultiClient.Net.Helpers.LocationCheckHelper.CheckedLocationsUpdatedHandler? _checkedLocationsHandler;
     private IReadOnlyList<ApHint> _hintsSnapshot = Array.Empty<ApHint>();
     private int _dlcRetryCount;
     private int _itemsReceived;
@@ -121,6 +123,7 @@ public sealed class ApClient : IApClient
     public static void Initialize(ApClientConfig config)
     {
         Shutdown();
+        ApProgressService.Reset();
         _instance = new ApClient(config);
         ApLog.Info("Client", $"facade ready {config.Describe()}");
         ApLog.Info("Client", $"state={_instance._state} save={ApSaveIsolation.State}");
@@ -324,6 +327,11 @@ public sealed class ApClient : IApClient
 
     public bool IsLocationChecked(long locationId)
         => locationId > 0 && _serverChecked.Contains(locationId);
+
+    public bool IsLocationPending(long locationId)
+        => locationId > 0
+           && _pendingChecks.Contains(locationId)
+           && !_serverChecked.Contains(locationId);
 
     public bool SendGoalAchieved() => SendStatus(ArchipelagoClientState.ClientGoal);
 
@@ -758,6 +766,10 @@ public sealed class ApClient : IApClient
             case ApInboxKind.Hints:
                 OnHints((ApHintsData)entry.Payload!);
                 break;
+
+            case ApInboxKind.ServerChecks:
+                MergeServerChecks(entry.Payload as long[]);
+                break;
         }
     }
 
@@ -1052,6 +1064,35 @@ public sealed class ApClient : IApClient
         _locationsChecked = _serverChecked.Count;
     }
 
+    /// <summary>
+    /// Merges the newly confirmed ids from a <c>RoomUpdate</c> (#131). A RoomUpdate carries
+    /// only the new checks, so this must grow the mirror, not replace it. The pending/sent
+    /// entries are removed here, which is what turns a queued check into "checked".
+    /// </summary>
+    private void MergeServerChecks(IEnumerable<long>? confirmed)
+    {
+        if (confirmed == null)
+            return;
+
+        var added = 0;
+        foreach (var id in confirmed)
+        {
+            if (id <= 0)
+                continue;
+
+            if (_serverChecked.Add(id))
+                added++;
+
+            _pendingChecks.Remove(id);
+            _sentChecks.Remove(id);
+        }
+
+        _locationsChecked = _serverChecked.Count;
+
+        if (added > 0)
+            ApLog.Js($"server confirmed checks new={added} total={_serverChecked.Count}");
+    }
+
     private void OnReceivedItems(ApReceivedItemsData received)
     {
         // The first ReceivedItems after a login is the server's full replay. AP 0.6.8
@@ -1304,6 +1345,24 @@ public sealed class ApClient : IApClient
         {
             ApLog.Exception("Client", "hint feed subscription failed; the Hints tab stays empty", exception);
         }
+
+        // #131: the server answers a LocationChecks packet with a RoomUpdate that carries
+        // only the newly confirmed ids. The library exposes that set through
+        // CheckedLocationsUpdated; without it the local mirror would stay frozen at the
+        // login snapshot and a queued check could never become "checked".
+        _checkedLocationsSession = session;
+        _checkedLocationsHandler = (ids) => OnServerChecksUpdated(ids, generation);
+        try
+        {
+            session.Locations.CheckedLocationsUpdated += _checkedLocationsHandler;
+            ApLog.Info("Client", "server checked-locations feed subscribed.");
+        }
+        catch (Exception exception)
+        {
+            _checkedLocationsSession = null;
+            _checkedLocationsHandler = null;
+            ApLog.Exception("Client", "checked-locations subscription failed; pending checks stay pending until the next login", exception);
+        }
     }
 
     /// <summary>
@@ -1358,16 +1417,58 @@ public sealed class ApClient : IApClient
         _messageLogSubscribed = false;
         _hintsSnapshot = Array.Empty<ApHint>();
 
-        if (session == null || handler == null)
+        if (session != null && handler != null)
+        {
+            try
+            {
+                session.MessageLog.OnMessageReceived -= handler;
+            }
+            catch
+            {
+                // The session may already be disposed; no action needed.
+            }
+        }
+
+        var checkedSession = _checkedLocationsSession;
+        var checkedHandler = _checkedLocationsHandler;
+        _checkedLocationsSession = null;
+        _checkedLocationsHandler = null;
+
+        if (checkedSession == null || checkedHandler == null)
             return;
 
         try
         {
-            session.MessageLog.OnMessageReceived -= handler;
+            checkedSession.Locations.CheckedLocationsUpdated -= checkedHandler;
         }
         catch
         {
             // The session may already be disposed; no action needed.
+        }
+    }
+
+    /// <summary>
+    /// Socket thread: copy the newly confirmed location ids and enqueue them. The pump
+    /// merges them into the authoritative checked set on the Unity thread (#131).
+    /// </summary>
+    private void OnServerChecksUpdated(
+        System.Collections.ObjectModel.ReadOnlyCollection<long> ids,
+        long generation)
+    {
+        try
+        {
+            if (ids == null || ids.Count == 0)
+                return;
+
+            var copy = new long[ids.Count];
+            for (var index = 0; index < ids.Count; index++)
+                copy[index] = ids[index];
+
+            Enqueue(ApInboxKind.ServerChecks, generation, copy);
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("Client", "checked-locations callback failed", exception);
         }
     }
 

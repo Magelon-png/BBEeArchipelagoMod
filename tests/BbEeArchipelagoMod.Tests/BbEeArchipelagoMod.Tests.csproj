@@ -62,6 +62,8 @@
         <Compile Include="../../ApClient/ApHint.cs" Link="Source/ApHint.cs"/>
         <Compile Include="../../ApClient/ApMessageColor.cs" Link="Source/ApMessageColor.cs"/>
         <Compile Include="../../UI/ApUiLog.cs" Link="Source/ApUiLog.cs"/>
+        <Compile Include="../../UI/ApProgressPolicy.cs" Link="Source/ApProgressPolicy.cs"/>
+        <Compile Include="../../UI/ApProgressCache.cs" Link="Source/ApProgressCache.cs"/>
         <Compile Include="../../UI/ApHintSearch.cs" Link="Source/ApHintSearch.cs"/>
         <Compile Include="../../UI/ApChatCommands.cs" Link="Source/ApChatCommands.cs"/>
         <Compile Include="../../UI/ApChatLog.cs" Link="Source/ApChatLog.cs"/>

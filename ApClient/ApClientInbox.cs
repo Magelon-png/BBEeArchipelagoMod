@@ -15,7 +15,8 @@ internal enum ApInboxKind
     SocketError,
     DeathLink,
     PrintJson,
-    Hints
+    Hints,
+    ServerChecks
 }
 
 /// <summary>

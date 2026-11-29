@@ -198,8 +198,15 @@ Existing `UI/Enabled`, `UI/ShowStatusChip`, `UI/ShowInRunChip`, `UI/Hotkey`,
 | `UI/ToastDurationItem` | `2` | Item toast duration in seconds (1–10). |
 | `UI/ToastDurationEvent` | `3` | Connection/trap/DeathLink/error duration (1–10). |
 | `UI/MaxQueuedEvents` | `64` | UI notice queue cap (8–512); routine toasts drop first. |
+| `UI/ProgressHotkey` | `F2` | Read-only per-character progress screen (#131). |
 | `Diagnostics/UiSelfTest` | `false` | Enable the synthetic UI event hotkey (**Debug only**, #122). |
 | `Diagnostics/UiSelfTestKey` | `F10` | KeyCode for the self-test (**Debug only**, #122). |
+
+The AP modals share one imperative host: `ApUiHost.AnyPanelOpen` covers the log
+(#101), the chat (#103) and the progress screen (#131), so opening one refuses the
+others and native dialogs keep their precedence. The progress screen is documented in
+[`131-progress-screen.md`](131-progress-screen.md); it is read-only and never sends a
+check, creates a hint or writes the save.
 
 The self-test is diagnostics-only and is not compiled into a Release build. Pressing the
 key cycles through a synthetic

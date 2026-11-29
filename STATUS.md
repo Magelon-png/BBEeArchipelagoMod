@@ -1,6 +1,8 @@
 # STATUS
 
-_Last updated: 2026-11-29 — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) (end-to-end versioning) IMPLEMENTED: the published policy and release checklist are in `docs/reference/versioning.md`; `worlds/bbee/version.py` is the single source and generates `ApClient/Generated/ApClientVersions.g.cs`; client connect behavior is direction-aware; CI and tests gate world/client/manifest/CHANGELOG/fixture drift. 330 mod tests and 226 world tests pass; 0 build warnings/errors. Pending PR._
+_Last updated: 2026-11-29 — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) (per-character progress screen) IMPLEMENTED: `UI/ApProgressPolicy.cs` builds the model from `slot_data` (no frozen counts), `UI/ApProgressCache.cs`/`UI/ApProgressService.cs` own the offline snapshot, `UI/ApProgressScreen.cs` is the F2 modal (character list + detail pane, Shared tab), `js/bbee_potential.js` v2 adds the read-only `potential.history`, and `IApClient.IsLocationPending` exposes the pending set. 343 mod tests pass; Debug rebuild 0 warnings / 0 errors. In-game pass in progress: the first pass found a disconnected source-label defect (fixed, see below)._
+
+_Previous update: 2026-11-29 — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) (end-to-end versioning) IMPLEMENTED: the published policy and release checklist are in `docs/reference/versioning.md`; `worlds/bbee/version.py` is the single source and generates `ApClient/Generated/ApClientVersions.g.cs`; client connect behavior is direction-aware; CI and tests gate world/client/manifest/CHANGELOG/fixture drift. 330 mod tests and 226 world tests pass; 0 build warnings/errors. Merged as PR [#132](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/132)._
 
 _Previous update: 2026-11-29 — issue [#122](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/122) (Release diagnostics strip) IMPLEMENTED and **both passes are PASS**: Debug kept every probe and F1 field; the Release launch reports `build=release`, registers only the production hotkeys and removed the `[Diagnostics]` section from the config. The F1 panel now shows a `Build` line (`Debug`/`Release`); Release rebuilt and copied. 323 tests pass in Debug/Release with 0 warnings / 0 errors. Merged as PR [#130](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/130)._
 
@@ -12,7 +14,69 @@ _Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED;
 
 _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
 
-## Now — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) — end-to-end versioning: IMPLEMENTED; unit-tested and world-tested.
+## Now — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) — per-character progress screen: IMPLEMENTED; unit-tested and built.
+
+- Model (`UI/ApProgressPolicy.cs`, pure + 11 tests): groups `bbee_<actor>_zone_<n>`,
+  `bbee_<actor>_zoneboss_<boss>`, `bbee_<actor>_clear`, `bbee_boss_<id>`,
+  `bbee_mind_level_<n>`, `bbee_mind_crystal_<id>` and `bbee_tactics_<n>` from the seed's
+  own maps; every total is derived (17 × 15 = 255 actor rows + 101 shared = 356 in the
+  1.2.1 fixture); unknown keys are ignored and counted; an actor with no zone location is
+  "not in this seed" but keeps its potential lines.
+- Statuses: `Checked` from `IApClient.IsLocationChecked`, `Pending` from the new
+  read-only `IApClient.IsLocationPending(id)` (the sender is unchanged), `Missing`
+  otherwise; checked wins if both predicates match. The client now subscribes to the
+  per-session `Locations.CheckedLocationsUpdated` feed (the server answers a
+  `LocationChecks` with a `RoomUpdate` carrying the new ids) and merges them on the pump,
+  so a queued check becomes checked without a reconnect. Potential lines are `received`
+  (ledger), `history` (save) and `mismatch` only for history-without-item;
+  received-but-not-taken is never flagged.
+- Save history: `js/bbee_potential.js` v2 adds the read-only `potential.history`, which
+  expands the stored `BaseActorPotentialConf` row ids to the AP order ids
+  (`row.orderId` is an array) and falls back to `DB.Player.BreedDungeon.Value.record`.
+  `ApPotentialBridge.ReadHistory()` is called at 1 Hz only while the screen is open.
+- Offline: `UI/ApProgressCache.cs` keys the last live model by seed/team/slot; the
+  generation is stored but not keyed (a disconnect increments it). `ApProgressService`
+  never promotes a cached model to live; it shows `Last updated Ns/m ago (offline)`, and
+  before any connection only the local received lines plus "Connect to load progress".
+- UI: `UI/ApProgressScreen.cs` — 1120×700 at sorting order 30500, input isolation and
+  raycaster only while open, full destroy on close. Characters tab: 17-row list + detail
+  pane (zones, bosses, clear, potentials with `✓/…/·/!` markers and colors); Shared tab:
+  Mind levels/crystals, Tactics, shared bosses and the goal. Tab header/`Tab` switching,
+  wheel + arrow/Page scrolling, `Esc` close. `ApUiHost.AnyPanelOpen` now
+  includes the screen; F3/F4/F9 and native dialogs keep precedence.
+- Hotkey/config: `UI/ProgressHotkey` default `F2`; `ValidateUiHotkeys` repairs a
+  collision to F2 after the log/chat keys (it never steals their defaults);
+  `Diagnostics/MindCurrencyProbeKey` moved to `Home` with a config migration (and the
+  probe fallback). F1/startup adds `progress=open=… chars=x/y shared=x/y mismatches=N
+  source=live|cache|none potentials=x/y hotkey=F2`.
+- Strings: `Data/ui_strings.json` v12 (`progress.*`), LEXICON-clean (Mind, Tactics,
+  Potential; no internal mode names).
+- Docs: new
+  [`docs/reference/131-progress-screen.md`](docs/reference/131-progress-screen.md) (the
+  issue text said `118-`, but 118 is the merged #80 PR; the repo convention is the issue
+  number); updates to 63, 76, 77, 88, 101, 103 and `js/README.md`.
+- Validation: `dotnet build -c Debug -t:Rebuild` 0 warnings / 0 errors; `dotnet test`
+  **342 passed** (+11 `ApProgressPolicyTests` + 1 guard test); `node --check
+  js/bbee_potential.js` and a Node mock harness pass (player/DB paths, missing
+  save/table, no gate mutation).
+- In-game pass (Debug, 2026-11-29): the screen works, `pending → checked` and the modal
+  precedence are validated; the log shows `progress=open=False chars=0/255 shared=12/101
+  source=cache` after `/disconnect` (the label fix) and `server checked-locations feed
+  subscribed.` on reconnect, with no AP errors.
+- **Defect found and fixed:** after `/disconnect` the source line still said `Live
+  progress`, because the cache returned the model built while connected (its `Live` flag
+  was `true`). `ApProgressModel.WithLive(false)` now rebases the flag on every
+  cache/fallback read; data, timestamp and key are unchanged. The old cache test only
+  covered an offline-built model and was replaced by the live-snapshot case plus a
+  data-identity rebase test (`343` tests now).
+- **F1 prefix fix:** `ApProgressService.Describe()` returned `progress=…` while
+  `ApDiagnostics` already prefixes the row, producing `progress=progress=open=…` in the
+  log. It now returns only `open=… chars=…/… …`.
+- Remaining checks: Release open/close, offline timestamp after a longer disconnect, and
+  glyph/clipping verification on the owner's resolution.
+- No world change, so the plugin version stays `0.1.0`; no PR yet.
+
+## Previously — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) — end-to-end versioning: IMPLEMENTED; unit-tested and world-tested.
 
 - Policy: [`docs/reference/versioning.md`](docs/reference/versioning.md) defines the semver
   rules, major/minor/patch criteria with repository examples, the four version numbers,

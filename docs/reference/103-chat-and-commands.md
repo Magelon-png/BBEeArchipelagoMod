@@ -108,7 +108,7 @@ toasts and there is no unread badge in V1.
 
 | Key | Default | Clamp |
 |---|---|---|
-| `UI/ChatHotkey` | `F4` | must not collide with F1/F3/F7/F8/F9/F10/F11/F12; repaired with a warning. |
+| `UI/ChatHotkey` | `F4` | must not collide with F1/F2/F3/F7/F8/F9/F10/F11/F12; repaired with a warning. |
 | `UI/ChatMaxLines` | `200` | 50–1000. |
 | `UI/ChatHistory` | `20` | 5–50. |
 
