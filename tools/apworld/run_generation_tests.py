@@ -6,6 +6,10 @@ it links ``worlds/bbee`` into an Archipelago 0.6.8 checkout and runs the real
 ``Generate`` + ``Main`` pipeline with ``--skip_output``.  It asserts the hard
 graph properties from discovery 38 §8.2 and reports the measured sphere bands.
 
+The matrix also checks determinism (the first seed of every config is generated
+twice) and runs small ``trap_percentage=0`` spot checks.  See
+``docs/reference/55-generation-tests.md`` for the contract.
+
 The world must be importable from ``worlds/bbee``; the script creates that link
 when it is missing.  It never writes game assets or into the repository except
 the optional CSV output.
@@ -50,7 +54,32 @@ CSV_FIELDS = (
     "sphere_sizes",
     "status",
     "outlier_reason",
+    # Appended last so older CSVs stay readable column-by-column: empty for the
+    # seeds that are not re-generated, "1"/"0" for the first seed of a config.
+    "deterministic",
 )
+
+# Metrics compared between the two runs of the determinism check.
+DETERMINISM_FIELDS = (
+    "starting_character",
+    "sphere_sizes",
+    "goal_sphere",
+    "unreachable_count",
+    "progression_unreachable",
+    "item_count",
+    "location_count",
+    "first_char_zone_item_sphere",
+    "max_char_zone_item_sphere",
+)
+
+EMPTY_SPHERE_REASON = "empty sphere"
+NONDETERMINISTIC_REASON = "non-deterministic generation"
+
+# trap_percentage=0 spot checks are small samples; run at most this many seeds.
+TRAP0_SEED_LIMIT = 5
+# Do not apply the loose measured bands to a handful of seeds: an 85% threshold
+# over five rows would require 5/5 and turn fill variance into a false failure.
+MIN_BAND_SAMPLE = 10
 
 
 @dataclass(frozen=True)
@@ -60,9 +89,11 @@ class SimConfig:
     dlc_owned: tuple[str, ...]
     accessibility: str
     difficulty_model: str
+    # None means "use --trap-percentage"; 0 marks a trap-off spot check.
+    trap_percentage: int | None = None
 
 
-CONFIGS: tuple[SimConfig, ...] = tuple(
+BASE_CONFIGS: tuple[SimConfig, ...] = tuple(
     SimConfig(
         name=f"n{n}-{accessibility}-{difficulty}",
         n=n,
@@ -78,6 +109,24 @@ CONFIGS: tuple[SimConfig, ...] = tuple(
     for accessibility in ("full", "minimal")
     for difficulty in ("normal",)
 )
+
+# trap_percentage=0 + death_link=false spot checks (discovery 38 §5.7.1).  They
+# are generated with the same hard assertions as their base config; only the
+# sample size differs.
+TRAP0_CONFIGS: tuple[SimConfig, ...] = tuple(
+    SimConfig(
+        name=f"{config.name}-trap0",
+        n=config.n,
+        dlc_owned=config.dlc_owned,
+        accessibility=config.accessibility,
+        difficulty_model=config.difficulty_model,
+        trap_percentage=0,
+    )
+    for config in BASE_CONFIGS
+    if config.name in ("n17-full-normal", "n17-minimal-normal")
+)
+
+CONFIGS: tuple[SimConfig, ...] = BASE_CONFIGS + TRAP0_CONFIGS
 
 
 def install_world(ap_path: Path, *, force: bool = False) -> None:
@@ -146,6 +195,15 @@ def run_one(Generate, Main, player_dir: Path, output_dir: Path, config: SimConfi
     return multiworld, real_seed
 
 
+def run_and_collect(Generate, Main, player_dir: Path, output_dir: Path, config: SimConfig,
+                    seed: int, trap_percentage: int, CollectionState) -> dict:
+    multiworld, real_seed = run_one(
+        Generate, Main, player_dir, output_dir, config, seed, trap_percentage
+    )
+    world = multiworld.worlds[1]
+    return extract_metrics(multiworld, world, config, real_seed, CollectionState)
+
+
 def extract_metrics(multiworld, world, config: SimConfig, seed: int, CollectionState) -> dict:
     player = 1
     real_locations = {loc for loc in multiworld.get_locations(player) if loc.address is not None}
@@ -153,35 +211,43 @@ def extract_metrics(multiworld, world, config: SimConfig, seed: int, CollectionS
 
     check_spheres: list[tuple[set, set]] = []
     unreachable = set(real_locations)
-    for sphere in multiworld.get_spheres():
-        if not sphere:
-            break
-        real = {loc for loc in sphere if loc.address is not None}
-        if not real:
-            continue
-        check_spheres.append((sphere, real))
-        unreachable -= real
-
     state = CollectionState(multiworld)
     goal_sphere = None
     first_char_zone_sphere = None
     max_char_zone_sphere = None
+    empty_sphere_before_goal: int | None = None
     # Character and zone-access names only.
     char_zone_names = {
         item.name
         for item in multiworld.itempool
         if item.name.startswith("Character: ") or item.name.startswith("Zone ")
     }
-    for index, (sphere_all, sphere_real) in enumerate(check_spheres, start=1):
-        for location in sphere_all:
+    # Iterate the raw spheres so a completely empty sphere is still observable.
+    # ``get_spheres`` stops at the first empty sphere (it yields the unreachable
+    # set next).  A sphere that only holds address-None event locations is a
+    # legitimate milestone sphere; only a sphere with no entries at all before
+    # the goal is a graph defect.
+    for raw_index, sphere in enumerate(multiworld.get_spheres(), start=1):
+        if not sphere:
+            if goal_sphere is None:
+                empty_sphere_before_goal = raw_index
+            break
+        real = {loc for loc in sphere if loc.address is not None}
+        # Collect every item before testing the goal, including event items.
+        for location in sphere:
             state.collect(location.item, True, location)
-        for location in sphere_real:
-            if location.item is not None and location.item.name in char_zone_names:
-                if first_char_zone_sphere is None:
-                    first_char_zone_sphere = index
-                max_char_zone_sphere = index
+        if real:
+            check_spheres.append((sphere, real))
+            unreachable -= real
+            index = len(check_spheres)
+            for location in real:
+                if location.item is not None and location.item.name in char_zone_names:
+                    if first_char_zone_sphere is None:
+                        first_char_zone_sphere = index
+                    max_char_zone_sphere = index
         if goal_sphere is None and multiworld.has_beaten_game(state):
-            goal_sphere = index
+            # ``goal_sphere`` is a check-sphere index, matching sphere_sizes.
+            goal_sphere = len(check_spheres)
 
     progression_unreachable = sum(
         1 for location in unreachable if location.item is not None and location.item.advancement
@@ -192,6 +258,10 @@ def extract_metrics(multiworld, world, config: SimConfig, seed: int, CollectionS
         outlier_reasons.append("no check spheres")
     if len(check_spheres) and len(check_spheres[0][1]) != 3:
         outlier_reasons.append(f"sphere 1 has {len(check_spheres[0][1])} checks, expected 3")
+    if empty_sphere_before_goal is not None:
+        outlier_reasons.append(
+            f"{EMPTY_SPHERE_REASON} {empty_sphere_before_goal} before the goal"
+        )
     if goal_sphere is None:
         outlier_reasons.append("goal unreachable")
     if config.accessibility == "full" and unreachable:
@@ -244,6 +314,7 @@ def error_row(config: SimConfig, seed: int, error: BaseException) -> dict:
         "sphere_sizes": "",
         "status": "error",
         "outlier_reason": message,
+        "deterministic": "",
     }
 
 
@@ -294,7 +365,16 @@ def print_summary(rows: list[dict]) -> list[str]:
     for accessibility in ("full", "minimal"):
         hist: dict[int, int] = {}
         for row in rows:
-            if row["accessibility"] == accessibility and row["status"] == "ok":
+            # A status=ok row can still carry an empty goal_sphere: the goal was
+            # unreachable (a sabotaged goal rule, for example).  The hard
+            # assertions report that row with its config and seed; the histogram
+            # only counts rows that actually measured a goal.  Same guard as
+            # ``_numbers``.
+            if (
+                row["accessibility"] == accessibility
+                and row["status"] == "ok"
+                and row["goal_sphere"] not in ("", None)
+            ):
                 key = int(row["goal_sphere"])
                 hist[key] = hist.get(key, 0) + 1
         print(f"  {accessibility:7}: " + ", ".join(f"{key}:{value}" for key, value in sorted(hist.items())))
@@ -324,11 +404,27 @@ def check_hard_assertions(rows: list[dict]) -> list[str]:
     for row in rows:
         if row["status"] != "ok":
             continue
+        if row.get("deterministic") == "0":
+            failures.append(f"{row['config']} seed {row['seed']}: {NONDETERMINISTIC_REASON}")
+            break
+
+    for row in rows:
+        if row["status"] != "ok":
+            continue
         if int(row["item_count"]) != int(row["location_count"]):
             failures.append(f"{row['config']} seed {row['seed']}: item_count != location_count")
             break
         if not row["sphere_sizes"].split("|")[0] == "3":
             failures.append(f"{row['config']} seed {row['seed']}: sphere 1 is not 3 checks")
+            break
+        if EMPTY_SPHERE_REASON in row["outlier_reason"]:
+            failures.append(f"{row['config']} seed {row['seed']}: empty sphere before the goal")
+            break
+        if row["goal_sphere"] == "":
+            failures.append(
+                f"{row['config']} seed {row['seed']}: "
+                f"goal unreachable under {row['accessibility']}"
+            )
             break
         if row["accessibility"] == "full":
             if int(row["unreachable_count"]) != 0:
@@ -337,15 +433,14 @@ def check_hard_assertions(rows: list[dict]) -> list[str]:
             if int(row["progression_unreachable"]) != 0:
                 failures.append(f"{row['config']} seed {row['seed']}: progression item unreachable")
                 break
-        if row["accessibility"] == "minimal" and row["goal_sphere"] == "":
-            failures.append(f"{row['config']} seed {row['seed']}: goal unreachable under minimal")
-            break
 
     # Loose measured bands.  The exact measured medians are in discovery 38
     # §5.7; these thresholds only catch a broken graph, not fill variance.
     for config in CONFIGS:
         subset = [row for row in rows if row["config"] == config.name and row["status"] == "ok"]
-        if not subset:
+        # A tiny row count (trap0 spot checks, small --seeds smoke runs) cannot
+        # support an 85% band; only the hard per-row assertions apply there.
+        if len(subset) < MIN_BAND_SAMPLE:
             continue
         goals = _numbers(subset, "goal_sphere")
         spheres = _numbers(subset, "sphere_count")
@@ -419,26 +514,61 @@ def main(argv: list[str] | None = None) -> int:
     output_dir.mkdir()
     try:
         for config in selected:
-            print(f"running {config.name} ({args.seeds} seeds)", flush=True)
+            trap_percentage = (
+                config.trap_percentage
+                if config.trap_percentage is not None
+                else args.trap_percentage
+            )
+            # The trap-off variants are spot checks, not a second full matrix.
+            seed_limit = (
+                min(args.seeds, TRAP0_SEED_LIMIT)
+                if config.trap_percentage == 0
+                else args.seeds
+            )
+            print(f"running {config.name} ({seed_limit} seeds)", flush=True)
             for index, seed in enumerate(seeds, start=1):
+                if index > seed_limit:
+                    break
                 try:
-                    multiworld, real_seed = run_one(
+                    row = run_and_collect(
                         Generate,
                         Main,
                         player_dir,
                         output_dir,
                         config,
                         seed,
-                        trap_percentage=args.trap_percentage,
+                        trap_percentage,
+                        CollectionState,
                     )
-                    world = multiworld.worlds[1]
-                    rows.append(
-                        extract_metrics(multiworld, world, config, real_seed, CollectionState)
-                    )
+                    row["deterministic"] = ""
+                    if index == 1:
+                        # Determinism: regenerate the first seed of every config
+                        # and compare only the graph metrics, not fill internals.
+                        repeat = run_and_collect(
+                            Generate,
+                            Main,
+                            player_dir,
+                            output_dir,
+                            config,
+                            seed,
+                            trap_percentage,
+                            CollectionState,
+                        )
+                        is_deterministic = all(
+                            row[field] == repeat[field] for field in DETERMINISM_FIELDS
+                        )
+                        row["deterministic"] = "1" if is_deterministic else "0"
+                        if not is_deterministic:
+                            row["outlier_reason"] = "; ".join(
+                                reason
+                                for reason in (row["outlier_reason"], NONDETERMINISTIC_REASON)
+                                if reason
+                            )
+                    rows.append(row)
                 except BaseException as error:  # record fill failures instead of aborting
                     rows.append(error_row(config, seed, error))
                 if index % 25 == 0:
-                    print(f"  {index}/{args.seeds}", flush=True)
+                    print(f"  {index}/{seed_limit}", flush=True)
     finally:
         if not args.keep_temp:
             import shutil
