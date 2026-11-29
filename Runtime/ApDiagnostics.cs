@@ -66,6 +66,7 @@ public static class ApDiagnostics
             $"fillers={ApFillerWatcher.Describe()} " +
             $"deathlink={ApDeathLinkWatcher.Describe()} " +
             $"clear={ApClearWatcher.Describe()} " +
+            $"progress={ApProgressService.Describe()} " +
 #if BBEE_DIAGNOSTICS
             $"godmode={BreedGodMode.Describe()} " +
             $"reborn={BreedRebornProbe.Describe()} " +

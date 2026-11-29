@@ -166,6 +166,11 @@ catalog or major world-version mismatch. The three constants are generated from
 `worlds/bbee/version.py`; see the [versioning policy](versioning.md). See
 [`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md).
 
+The per-character progress screen (#131, [`131-progress-screen.md`](131-progress-screen.md))
+reads these maps directly and derives every row and total from the seed. It must never
+reuse the frozen 15/356/49/39 counts: a seed can omit actors and a future catalog can
+retire keys, so the screen lists exactly what `location_ids`/`item_ids` contain.
+
 ## What may change safely
 
 | Change | Handling |

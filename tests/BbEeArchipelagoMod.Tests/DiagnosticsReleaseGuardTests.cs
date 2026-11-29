@@ -109,6 +109,50 @@ public sealed class DiagnosticsReleaseGuardTests
             "to ProductionHotkeyFiles: " + string.Join(", ", offenders));
     }
 
+    /// <summary>
+    /// #131: the progress screen key is production, and the Debug-only mind-currency probe
+    /// must no longer default to F2. A probe that keeps F2 would register two actions on
+    /// one key in Debug and trip a misleading collision migration.
+    /// </summary>
+    [TestMethod]
+    public void ProgressHotkeyIsProductionOnlyAndDebugProbeLeftF2()
+    {
+        var root = FindRepositoryRoot();
+        var config = File.ReadAllText(Path.Combine(root, "Config", "ApConfig.cs"));
+
+        var progress = Regex.Match(
+            config,
+            "ProgressHotkey = file\\.Bind\\(\\s*\"UI\",\\s*\"ProgressHotkey\",\\s*\"([^\"]+)\"");
+        Assert.IsTrue(progress.Success, "Config/ApConfig.cs must bind UI/ProgressHotkey.");
+        Assert.AreEqual("F2", progress.Groups[1].Value, "The progress screen default is F2.");
+
+        var probe = Regex.Match(
+            config,
+            "MindCurrencyProbeKey = file\\.Bind\\(\\s*\"Diagnostics\",\\s*\"MindCurrencyProbeKey\",\\s*\"([^\"]+)\"");
+        Assert.IsTrue(probe.Success, "Config/ApConfig.cs must bind Diagnostics/MindCurrencyProbeKey.");
+        Assert.AreNotEqual(
+            "F2",
+            probe.Groups[1].Value,
+            "The Debug-only mind-currency probe must not default to the progress key.");
+
+        var registrarFiles = EnumeratePluginSources(root)
+            .Where(relative => !IsExcludedFromRelease(relative))
+            .Where(relative =>
+            {
+                var text = File.ReadAllText(Path.Combine(root, relative));
+                return text.Contains("\"ui.progress\"", StringComparison.Ordinal)
+                       && text.Contains("ApHotkeys.Register", StringComparison.Ordinal);
+            })
+            .ToList();
+
+        Assert.AreEqual(
+            1,
+            registrarFiles.Count,
+            "The progress hotkey must be registered by exactly one production file: " +
+            string.Join(", ", registrarFiles));
+        Assert.AreEqual("UI/ApUiHost.cs", registrarFiles[0]);
+    }
+
     private static IEnumerable<string> EnumeratePluginSources(string root)
         => Directory
             .EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)

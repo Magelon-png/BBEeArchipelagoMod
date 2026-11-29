@@ -205,6 +205,13 @@ public interface IApClient
     /// </summary>
     bool IsLocationChecked(long locationId);
 
+    /// <summary>
+    /// True when the mod has queued the location but the server has not confirmed it yet
+    /// (#131). <see cref="ISessionInfo.PendingChecks"/> is only a count; this is the
+    /// read-only per-id view the progress screen needs. It never changes the sender.
+    /// </summary>
+    bool IsLocationPending(long locationId);
+
     /// <summary>Sends the goal status packet after the clear location (#83).</summary>
     bool SendGoalAchieved();
 

@@ -100,8 +100,9 @@ no item. No item is fabricated when the location was never seen.
 - The game keeps running behind the panel (footer line), matching the POC caveat.
 - The status chip shows a dedicated bottom label with the active shortcuts (details /
   log / chat / login) so the log and chat panels are discoverable without reading the
-  config; the F1 details panel repeats the same line. The shortcut bar is a separate TMP
-  label, not a fourth line of the clipped status text.
+  config; the F1 details panel repeats the same line and also lists the progress key
+  (#131). The shortcut bar is a separate TMP label, not a fourth line of the clipped
+  status text.
 - Switching tabs re-applies the per-tab visibility immediately (the Hints search field and
   proposal rows are only active on the Hints tab); a runtime tab switch is equivalent to a
   fresh open, so the search never requires closing and reopening the panel.
@@ -117,9 +118,13 @@ There is no `LogMaxEntries` setting anymore: the tabs keep the full session hist
 panel renders only the visible rows.
 
 `ApConfig.ValidateUiHotkeys` rejects/migrates an invalid or duplicate log/chat hotkey
-(details F1, login F9, self-test F10, client self-test F12, timeout F8, clobber F7 and the
-other new keys) and saves the repaired file with a warning. The diagnostics keys only
-exist in Debug builds (#122).
+(details F1, login F9, progress F2, self-test F10, client self-test F12, timeout F8,
+clobber F7 and the other new keys) and saves the repaired file with a warning. The
+diagnostics keys only exist in Debug builds (#122).
+
+Only one AP modal is open at a time: `ApUiHost.AnyPanelOpen` includes the log, the chat
+(#103) and the progress screen (#131), and a native dialog or a real blocking window
+closes the open panel. See [`131-progress-screen.md`](131-progress-screen.md).
 
 `F8` is reserved by the Hints tab for "request the selected hint"; the Debug-only
 send-timeout probe also defaults to `F8`, so enabling both at once is a conflict the player

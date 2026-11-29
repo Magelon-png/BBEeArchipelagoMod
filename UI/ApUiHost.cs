@@ -41,6 +41,7 @@ public sealed class ApUiHost : MonoBehaviour
     private ApSettingsScreen? _settingsScreen;
     private ApUiLogPanel? _logPanel;
     private ApUiChat? _chatPanel;
+    private ApProgressScreen? _progressScreen;
     private ApUiDialogRequest? _activeDialog;
 
     private bool _built;
@@ -86,6 +87,9 @@ public sealed class ApUiHost : MonoBehaviour
 
     /// <summary>True while the chat panel (#103) owns the input.</summary>
     public static bool IsChatOpen => _instance?._chatPanel is { IsOpen: true };
+
+    /// <summary>True while the per-character progress screen (#131) owns the input.</summary>
+    public static bool IsProgressOpen => _instance?._progressScreen is { IsOpen: true };
 
     public bool IsBuilt => _built;
 
@@ -174,7 +178,7 @@ public sealed class ApUiHost : MonoBehaviour
             }
 
             MaybeAutoOpenLogin(now);
-            TickLogAndChat(now);
+            TickPanels(now);
 
             if (!config.UiEnabled.Value)
             {
@@ -375,7 +379,7 @@ public sealed class ApUiHost : MonoBehaviour
         if (!_built && _overlay == null)
             return;
 
-        CloseLogAndChat("ui disabled");
+        ClosePanels("ui disabled");
         _overlay?.Dispose();
         _overlay = null;
         _built = false;
@@ -839,6 +843,14 @@ public sealed class ApUiHost : MonoBehaviour
         var logKey = ParseHotkey(config.LogHotkey.Value, KeyCode.F3, "UI/LogHotkey");
         ApHotkeys.Register("ui.log", logKey, ToggleLog, CanOpenLog);
 
+        var progressKey = ParseHotkey(config.ProgressHotkey.Value, KeyCode.F2, "UI/ProgressHotkey");
+        ApHotkeys.Register(
+            "ui.progress",
+            progressKey,
+            ToggleProgress,
+            () => IsProgressOpen
+                  || (_instance != null && _instance.CanOpenPanel()));
+
         var tabKey = ParseHotkey(config.LogTabHotkey.Value, KeyCode.F11, "UI/LogTabHotkey");
         ApHotkeys.Register(
             "ui.logtab",
@@ -865,7 +877,9 @@ public sealed class ApUiHost : MonoBehaviour
     }
 
     private bool AnyPanelOpen
-        => _logPanel is { IsOpen: true } || _chatPanel is { IsOpen: true };
+        => _logPanel is { IsOpen: true }
+           || _chatPanel is { IsOpen: true }
+           || _progressScreen is { IsOpen: true };
 
     /// <summary>True when a modal AP panel may take the input right now.</summary>
     private bool CanOpenPanel()
@@ -956,6 +970,36 @@ public sealed class ApUiHost : MonoBehaviour
         }
     }
 
+    private static void ToggleProgress()
+    {
+        var instance = _instance;
+        if (instance == null || instance._strings == null)
+            return;
+
+        if (instance._progressScreen is { IsOpen: true })
+        {
+            instance._progressScreen.Close("hotkey");
+            return;
+        }
+
+        if (!instance.CanOpenPanel())
+            return;
+
+        try
+        {
+            instance._progressScreen ??= new ApProgressScreen(instance._strings, Plugin.Configuration);
+            SetExternalModal(true);
+            instance._progressScreen.Open();
+        }
+        catch (Exception exception)
+        {
+            ApLog.Exception("UI", "progress screen could not be opened", exception);
+            instance._progressScreen?.Dispose();
+            instance._progressScreen = null;
+            SetExternalModal(false);
+        }
+    }
+
     private static void CycleLogTab()
     {
         var instance = _instance;
@@ -970,7 +1014,7 @@ public sealed class ApUiHost : MonoBehaviour
     /// a loading/movie transition or a real blocking window takes over. Closing always
     /// releases the input isolation and the raycaster.
     /// </summary>
-    private void TickLogAndChat(double now)
+    private void TickPanels(double now)
     {
         if (_logPanel != null)
         {
@@ -1007,6 +1051,24 @@ public sealed class ApUiHost : MonoBehaviour
                 _chatPanel.Tick(now);
             }
         }
+
+        if (_progressScreen != null)
+        {
+            if (!_progressScreen.IsOpen)
+            {
+                _progressScreen.Dispose();
+                _progressScreen = null;
+                SetExternalModal(false);
+            }
+            else if (PanelsBlocked())
+            {
+                _progressScreen.Close("blocked");
+            }
+            else
+            {
+                _progressScreen.Tick(now);
+            }
+        }
     }
 
     private bool PanelsBlocked()
@@ -1014,30 +1076,35 @@ public sealed class ApUiHost : MonoBehaviour
            || (ApUiBlocking.Blocking && !ApUiBlocking.IsTitleInfoNonBlocking)
            || _activeDialog != null;
 
-    private void CloseLogAndChat(string reason)
+    private void ClosePanels(string reason)
     {
         if (_logPanel is { IsOpen: true })
             _logPanel.Close(reason);
 
         if (_chatPanel is { IsOpen: true })
             _chatPanel.Close(reason);
+
+        if (_progressScreen is { IsOpen: true })
+            _progressScreen.Close(reason);
     }
 
-    private void DisposeLogAndChat()
+    private void DisposePanels()
     {
         try
         {
             _logPanel?.Dispose();
             _chatPanel?.Dispose();
+            _progressScreen?.Dispose();
         }
         catch (Exception exception)
         {
-            ApLog.Exception("UI", "log/chat dispose failed", exception);
+            ApLog.Exception("UI", "panel dispose failed", exception);
         }
         finally
         {
             _logPanel = null;
             _chatPanel = null;
+            _progressScreen = null;
         }
     }
 
@@ -1246,7 +1313,7 @@ public sealed class ApUiHost : MonoBehaviour
         if (instance._settingsScreen is { IsOpen: true })
             return;
 
-        instance.CloseLogAndChat("login requested");
+        instance.ClosePanels("login requested");
         instance._loginOpenRequested = true;
         instance._loginOpenReason = reason ?? string.Empty;
         instance._autoOpenDone = false;
@@ -1441,7 +1508,7 @@ public sealed class ApUiHost : MonoBehaviour
         try
         {
             AbandonActiveDialog("scene unload");
-            CloseLogAndChat("scene-unload");
+            ClosePanels("scene-unload");
 
             // The first-run login is built before SceneLogin exists and must survive
             // the SceneEntry -> SceneLogin transition; the POC re-applied the input
@@ -1486,10 +1553,11 @@ public sealed class ApUiHost : MonoBehaviour
             ApHotkeys.Unregister("ui.log");
             ApHotkeys.Unregister("ui.logtab");
             ApHotkeys.Unregister("ui.chat");
+            ApHotkeys.Unregister("ui.progress");
 #if BBEE_DIAGNOSTICS
             ApUiSelfTest.Unregister();
 #endif
-            DisposeLogAndChat();
+            DisposePanels();
             _settingsScreen?.Dispose();
             _settingsScreen = null;
             ApUiInputIsolation.End();

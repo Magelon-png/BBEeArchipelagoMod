@@ -11,7 +11,7 @@ Rules:
 
 ---
 
-## 2026-11-29 — Per-character progress screen issue filed (#131)
+## 2026-11-29 — Per-character progress screen (#131) IMPLEMENTED
 
 ### Why the screen reads two different sources for potentials
 
@@ -32,13 +32,60 @@ the existing catalogs are used only to map zone-boss ids to zones.
 
 ### Why F2 and why the section is shared
 
-F2 is the free production key next to F1; the Debug-only Mind-currency probe that currently
-owns F2 will move, keeping one key = one action in both configurations. Mind, crystals,
+F2 is the free production key next to F1; the Debug-only Mind-currency probe that owned F2
+moved to Home, keeping one key = one action in both configurations. Mind, crystals,
 Tactics and shared bosses have no character owner, so they get a separate Shared section
 instead of being duplicated or dropped.
 
+### Why the save history is expanded in JavaScript
+
+`potentialSelectList[actorId].list` stores `BaseActorPotentialConf` **row ids**, and one
+row covers one or more `orderId`s (`row.orderId` is an array). AP identity is
+`(actorId, orderId)`, so the expansion needs the live game table. `potential.history` does
+it read-only and returns order ids; C# only joins them with the ledger. The read happens at
+1 Hz while the screen is open, never in the background.
+
+### Why the offline cache ignores the generation
+
+The checked set is authoritative only for the current connection, so the last live model
+is cached. The key is seed/team/slot: a disconnect increments the generation, and including
+it in the key would erase the snapshot exactly when the player wants to read it. The
+generation is still stored for diagnostics, and an offline model is never relabeled live.
+The cache also does not rewrite itself offline, so a check queued while disconnected shows
+as pending only after the reconnect.
+
+**Defect found in the first in-game pass:** the cached snapshot is the model built while
+connected, so its `Live` flag stayed `true`; after `/disconnect` the screen and F1 kept
+saying "Live progress". `ApProgressModel.WithLive(false)` now rebases the source flag on
+every cache/fallback read (shared actors/sections/goal/timestamp, so the copy is cheap)
+while the stored snapshot keeps its capture-time flag. The unit test that only covered an
+offline-built model was replaced by one that stores a live model and asserts the rebased
+view, plus a rebase test that checks the data identity.
+
+The second pass also caught a cosmetic F1 defect: `ApProgressService.Describe()` returned
+a string that already started with `progress=`, and `ApDiagnostics` prefixes the row name,
+so the log read `progress=progress=open=…`. `Describe()` now returns only the row value
+(`open=… chars=…/… …`), matching the other watcher rows.
+
+### Why pending needed a new client accessor
+
+`Session.PendingChecks` is only a count. The screen must distinguish "queued, not yet
+confirmed" from "checked", so `IApClient.IsLocationPending(id)` was added as a read-only
+view of the existing `_pendingChecks` set; the sender path is unchanged.
+
+### Why the client now listens to CheckedLocationsUpdated
+
+The checked mirror was only replaced by `Connected.checked_locations`, so a check sent
+mid-session stayed pending until the next login. The server actually answers a
+`LocationChecks` packet with a `RoomUpdate` containing only the new ids (AP 0.6.8
+`MultiServer.py`), and MultiClient.Net exposes them through
+`Locations.CheckedLocationsUpdated`. Subscribing per session and merging those ids on the
+main pump is the only way the screen can honor "pending, then checked" without a
+reconnect. The existing login snapshot still replaces the set, and the sender, dedupe and
+event flow are untouched.
+
 Issue: [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131), sub-issue of
-epic #68. Not implemented yet.
+epic #68. See [`docs/reference/131-progress-screen.md`](docs/reference/131-progress-screen.md).
 
 ---
 
