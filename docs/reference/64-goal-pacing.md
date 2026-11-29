@@ -1,8 +1,9 @@
 # Goal pacing option (#64)
 
 > Issue: [#64](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/64).
-> Status: **design note — decision pending.** Nothing is implemented; no option, no
-> `slot_data` field, no template change exists in this branch.
+> Status: **design note — owner decision: reject (2026-11-29).** No pacing option,
+> `slot_data` field or template change is implemented; the measured bands stand as the
+> intended experience. The decision and its rationale are recorded in §4.
 >
 > Sibling documents: [AP world options](51-apworld-options.md),
 > [regions/rules](52-apworld-regions.md), [`slot_data`](63-slot-data.md).
@@ -345,8 +346,9 @@ Two further constraints follow from the existing project rules:
 
 ### A. Reject — keep the measured bands, zero code
 
-The production world already meets every band with headroom (goal p50 10, p90 12, p95 13,
-max 16) and sphere 1 is exactly 3 in every seed. The original 6–8 target is explicitly
+The production world already meets every band with headroom (the earlier production
+baseline measured goal p50 10 / p90 12 / p95 13 / max 16; the current 610-row production
+matrix measures p50=5 / p90=7 / p95=7 / max=10) and sphere 1 is exactly 3 in every seed. The original 6–8 target is explicitly
 superseded, and the goal is 23 progression pickups deep because of the zone
 crystal/mind budget, not because the fill places characters badly. If the goal still feels
 late in play, the honest levers are the zone pacing arithmetic (discovery 38 §4.1) or the
@@ -419,8 +421,9 @@ owner wants to act on #64.**
 Reasoning:
 
 1. The goal band is not a fill-quality defect: 23 progression pickups are required, 18 of
-   them crystals/mind copies, and the measured production band (10 / 12 / 13 / 16) already
-   meets every asserted threshold. §5.2's 6–8 target is retired by the project's own
+   them crystals/mind copies, and the measured production band (10 / 12 / 13 / 16 at the
+   time of this analysis; the current matrix is 5 / 7 / 7 / 10) already meets every asserted
+   threshold. §5.2's 6–8 target is retired by the project's own
    decision record.
 2. Every cheap lever is a **three-slot sphere-1 lever**. `early_items` is already
    oversubscribed 5:3, which means the only band a pacing option can plausibly move is the
@@ -435,7 +438,31 @@ If the owner's goal is "the goal must feel closer", the cheapest honest answer m
 document the measured band as the intended experience (option A) and revisit the zone
 crystal/mind arithmetic as a separate rule-change issue.
 
-## 5. Open questions for the owner
+### Owner decision (2026-11-29): A — reject
+
+The owner chose **A**. No pacing option is implemented: the `worlds/bbee` options, the item
+pool, `slot_data`, the template and the fill are unchanged by #64, and the measured bands
+stand as the intended experience.
+
+Why:
+
+1. The premise is gone: the current production acceptance matrix (610 rows at
+   `tools/apworld/run_generation_tests.py --seeds 100`, 2026-11-29) measures the goal at
+   p50=5, p90=7, p95=7, max=10 — earlier than every asserted band, so there is nothing
+   "late" left to pace.
+2. Every cheap lever is already spent: `early_items` acts only on the three sphere-1 checks
+   and is already oversubscribed 5:3 by the five Zone Access items; `priority_locations`
+   cannot express the request on this graph; start hints are not logic.
+3. The remaining lever (a custom fill hook) is the only one with real headroom and the only
+   one with a credible correctness risk, which does not justify rewriting the fill for a
+   goal that lands at sphere 5.
+4. Goal depth is set by the zone gates (15 crystals + 3 mind copies to reach zone 4), not by
+   character placement; changing that is a rule change outside #64.
+
+Discovery 38 §10.2's goal-pacing item is resolved by this decision. The open questions in
+§5 are closed with no implementation, and the A/B evidence requirements in §4 are obsolete.
+
+## 5. Open questions for the owner (closed by the decision above)
 
 1. **Decision criterion.** What improvement counts as acceptance — goal median only, or
    also p90/p95 (a shorter tail is what "feels late" usually means)? Please fix this before
