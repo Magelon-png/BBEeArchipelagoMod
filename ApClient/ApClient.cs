@@ -1675,6 +1675,16 @@ public sealed class ApClient : IApClient
                 parsed.WorldVersion.ToString(),
                 ApSlotDataContract.InstalledWorldVersion.ToString());
         }
+        else if (parsed.WorldVersion.CompareTo(ApSlotDataContract.InstalledWorldVersion) != 0)
+        {
+            // Patch differences and older server minors are compatible by policy:
+            // keep them out of the player-facing log (and do not toast).
+            ApLog.Debug(
+                "Client",
+                $"world_version {parsed.WorldVersion} differs from installed " +
+                $"{ApSlotDataContract.InstalledWorldVersion}; compatible within major " +
+                $"{ApSlotDataContract.InstalledWorldVersion.Major}.");
+        }
 
         var dlc = ApDlcEntitlement.Check(parsed);
         switch (dlc.Status)

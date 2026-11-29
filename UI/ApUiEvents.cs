@@ -733,7 +733,10 @@ public static class ApUiEvents
             persistent: true));
     }
 
-    /// <summary>Same-major world_version mismatch: visible but non-blocking (#73).</summary>
+    /// <summary>
+    /// Same-major, newer-server-minor world_version mismatch: visible but non-blocking
+    /// (#73, policy in docs/reference/versioning.md).
+    /// </summary>
     public static void ShowWorldVersionWarning(string server, string installed)
     {
         if (!ApRuntimeHost.IsMainThread)

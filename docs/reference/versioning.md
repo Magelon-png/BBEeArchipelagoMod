@@ -1,0 +1,193 @@
+# Versioning policy — AP world, `slot_data` and client (#128)
+
+> Issue: [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128).
+> Sources of truth: [`worlds/bbee/version.py`](../../worlds/bbee/version.py) and
+> [`worlds/bbee/archipelago.json`](../../worlds/bbee/archipelago.json).
+> Sibling contracts: [`63-slot-data.md`](63-slot-data.md),
+> [`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md),
+> [`51-apworld-options.md`](51-apworld-options.md),
+> [`65-ci.md`](65-ci.md).
+
+This document is required reading at the start of a session (`AGENTS.md`). It defines
+how the **world** (`bbee.apworld`) and the **client** (the BepInEx mod) are versioned,
+and how a client decides whether a seed is playable.
+
+## 1. Semantic versioning
+
+`WORLD_VERSION` follows `MAJOR.MINOR.PATCH`:
+
+| Bump | Meaning |
+|---|---|
+| **Major** | Incompatible with previous versions. A newer client cannot safely read an older seed, or an older client cannot safely play a newer seed. |
+| **Minor** | Adds features while staying backwards compatible within the same major. Old seeds stay readable; an older client connects but may miss the new features. |
+| **Patch** | Bug fixes only. Always backwards compatible within the same major. |
+
+"Backwards compatible" means **both directions within a major**:
+
+- a newer release reads and plays seeds produced by an older release of the same major;
+- an older client connects to a newer world when the difference is additive. It may
+  not understand the new features, so it warns (never blocks) for a newer server minor.
+
+### Repository examples
+
+| Change | Bump | Why |
+|---|---|---|
+| 1.2.0 removed four location checks (`bbee_start`, Mind level 1, three quest-granted crystals) and added crystal zone rules | **minor** | The ids are retired, never reused, and the remaining ids/keys stay readable; a 1.1 client may miss the new rules but can still load the seed. |
+| 1.2.1 switched the default `accessibility` from `minimal` to `full` | **patch** | No wire, id or catalog change; existing seeds keep their recorded option. |
+| `forced_max` (V1.1 heat lock) as a new `difficulty_model` value and option behaviour | **minor** | Additive option value; an older client sees only the values it knows and `slot_data` stays readable. |
+| A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
+| A `slot_data` shape change, or removing/renaming a location/item id without a retiree | **major** | Old seeds or old clients can no longer be interpreted safely; requires a `schema_version` bump and a migration note. |
+
+### What is a major change here
+
+- a `slot_data` shape change (missing/renamed/retyped field, new required field);
+- removed or renamed location/item ids **without** keeping them in the retiree lists;
+- a logic change that strands an already generated old seed;
+- a client change that cannot read an older seed's state or save ledger.
+
+A **major bump requires a matching `schema_version` bump and a migration note** in the
+CHANGELOG and this document. `schema_version` and `WORLD_VERSION` major must never
+diverge.
+
+### What is a minor change
+
+- new option values or options that are additive and default-safe;
+- appended items, locations, checks, characters or boss rows;
+- new client features that read older seeds unchanged;
+- new zones/rules that only affect newly generated seeds and leave old seeds playable.
+
+### What is a patch
+
+Bug fixes only: no wire-shape change, no id/key rename or removal, no new required
+field, no changed `slot_data` semantics.
+
+## 2. The four version numbers
+
+| Version | Location | Meaning | Compatibility |
+|---|---|---|---|
+| `WORLD_VERSION` | `worlds/bbee/version.py` (mirrored in `archipelago.json` and the generated client file) | release of the apworld | semver; see the matrix below |
+| `SCHEMA_VERSION` | `version.py` → generated client contract | shape of `slot_data` | **exact match**; a mismatch is a blocking dialog |
+| `CATALOG_VERSION` | `version.py` → generated client contract | ids/keys/catalog generation (append-only today) | **exact match**; a mismatch is a blocking dialog |
+| Plugin version | `BbEeArchipelagoMod.csproj` `<Version>` → `MyPluginInfo.PLUGIN_VERSION` | client release, shown in logs and F1 | informational; bumped when the client changes |
+
+Relationships:
+
+- a `schema_version` bump **implies** a `WORLD_VERSION` major bump;
+- a catalog/id change implies **at least** a `WORLD_VERSION` minor bump;
+- a new client-only feature bumps the plugin version and, when it changes the observable
+  contract, the `WORLD_VERSION` minor;
+- `archipelago.json` must always repeat the current `WORLD_VERSION` and
+  `MINIMUM_AP_VERSION`;
+- `MINIMUM_AP_VERSION` is the Archipelago platform floor (currently `0.6.8`), not the
+  world version.
+
+### Why schema and catalog stay exact-match
+
+The client must never guess a numeric id or a field shape. A `schema_version` mismatch
+means the object could have different fields; a `catalog_version` mismatch means the
+id/key maps may describe a different catalog. Both fail closed with a blocking dialog.
+A future relaxation would require a stricter reversible map, a migration path for old
+seeds, and a `schema_version` bump plus a migration note; it is out of scope for V1.
+
+## 3. Single source of truth
+
+`worlds/bbee/version.py` is the only version source. The mod ships as a DLL, so the
+three contract constants are generated from it into
+[`ApClient/Generated/ApClientVersions.g.cs`](../../ApClient/Generated/ApClientVersions.g.cs):
+
+```bash
+# after bumping worlds/bbee/version.py
+python3 tools/apworld/check_versions.py --write   # regenerate the client file
+python3 tools/apworld/check_versions.py --check   # CI gate / local verification
+```
+
+The checker fails when any of these disagree:
+
+- `version.py` vs `archipelago.json` (`world_version`, `minimum_ap_version`);
+- the generated C# file vs `version.py`;
+- the CHANGELOG's top entry vs `WORLD_VERSION`;
+- every checked-in `slot_data*.json` fixture vs the schema/catalog/world versions and
+  the client's `ItemCount`/`LocationCount`;
+- the C# `VersionContractTests` repeats the client-side assertions so a stale generated
+  file fails `dotnet test` too.
+
+Do **not** hand-edit the generated file.
+
+## 4. Connect-time compatibility
+
+The mod validates `slot_data` on `Connected` (`ApClient/ApSlotData.cs`). The decision
+is direction-aware:
+
+| Server world vs installed client | Result |
+|---|---|
+| same version | connect normally |
+| patch differs (either direction) | connect normally; debug log only |
+| server minor **older** than the client | connect normally (the client understands older data) |
+| server minor **newer** than the client | connect; show a warning that the seed uses newer world features and the mod should be updated; item flow is not blocked |
+| major differs | **block** the slot with a clear dialog naming both versions; update the mod or use a matching seed |
+| unparsable version | **block** |
+
+`schema_version` and `catalog_version` mismatches are always blocking, regardless of
+`WORLD_VERSION`. The warning names both versions and the direction; it is a toast, not
+a dialog, and the session continues.
+
+## 5. Universal Tracker and the AP floor
+
+Universal Tracker regenerates from the **installed** world's `slot_data` and checksums
+the world. A world minor/patch bump therefore requires the matching `bbee.apworld` to be
+installed for UT; a mismatched `.apworld` produces UT's checksum warning and is not a
+supported acceptance state. `MINIMUM_AP_VERSION` (`0.6.8`) is the floor for the AP
+server/generator; the UT pin is documented in
+[`tools/apworld/run_ut_tests.py`](../../tools/apworld/run_ut_tests.py) and
+[`65-ci.md`](65-ci.md).
+
+## 6. Release checklist
+
+No release without the following bookkeeping:
+
+1. Decide the bump with section 1.
+2. Update `worlds/bbee/version.py`:
+   - `WORLD_VERSION` always;
+   - `SCHEMA_VERSION` only for a major wire-shape change;
+   - `CATALOG_VERSION` for a catalog/id change.
+3. Update `worlds/bbee/archipelago.json` (`world_version`, `minimum_ap_version` when the
+   AP floor changes).
+4. Add the `## <WORLD_VERSION> — <date>` entry at the top of
+   [`worlds/bbee/CHANGELOG.md`](../../worlds/bbee/CHANGELOG.md). A major entry needs the
+   migration note.
+5. Regenerate the client contract:
+   `python3 tools/apworld/check_versions.py --write`.
+6. Regenerate the `slot_data` fixtures after a catalog/option change, using the commands
+   in [`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md):
+   `tools/apworld/export_slot_data_fixture.py` for `slot_data.json`,
+   `slot_data-n16.json` and `slot_data-n13.json`.
+7. Bump `BbEeArchipelagoMod.csproj` `<Version>` when the client itself changes.
+8. Update the version/current-count tables in `63-slot-data.md` and this document.
+9. Run the gates:
+   ```bash
+   python3 tools/apworld/check_versions.py --check
+   python3 -m pytest worlds/bbee/test -q          # from the Archipelago checkout
+   dotnet test tests/BbEeArchipelagoMod.Tests
+   dotnet build -c Debug && dotnet build -c Release
+   ```
+
+## 7. CI enforcement
+
+- `.github/workflows/apworld.yml`: `check_versions.py --check` before packaging;
+  `build_apworld.py` also rejects a missing CHANGELOG entry; the world pytest suite
+  includes `VersionContractTest`.
+- `.github/workflows/ap-world-tests.yml`: the same checker runs before the pytest and
+  generation matrix, so a client/fixture/version drift fails on every `dev` PR.
+- `dotnet test`: `VersionContractTests` compares the compiled contract with
+  `version.py`, `archipelago.json`, the CHANGELOG and all shipped fixtures.
+
+## 8. Current values
+
+| Value | Current |
+|---|---|
+| `WORLD_VERSION` | `1.2.1` |
+| `SCHEMA_VERSION` | `1` |
+| `CATALOG_VERSION` | `1` |
+| `MINIMUM_AP_VERSION` | `0.6.8` |
+| Plugin version | `0.1.0` |
+| Items / locations | `243` / `356` |

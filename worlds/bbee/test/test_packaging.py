@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,58 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(manifest["world_version"], version.WORLD_VERSION)
         self.assertEqual(manifest["minimum_ap_version"], version.MINIMUM_AP_VERSION)
         self.assertEqual(manifest["compatible_version"], 7)
+
+
+class VersionContractTest(unittest.TestCase):
+    """Issue #128: version.py is the only source for the client and the fixtures."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.repo = _repo_root()
+        if cls.repo is None:
+            raise unittest.SkipTest("the mod sources are not available next to the world")
+
+    def test_manifest_generated_client_and_changelog_agree(self) -> None:
+        manifest = json.loads(
+            (Path(__file__).resolve().parents[1] / "archipelago.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(manifest["world_version"], version.WORLD_VERSION)
+        self.assertEqual(manifest["minimum_ap_version"], version.MINIMUM_AP_VERSION)
+
+        generated = (
+            self.repo / "ApClient" / "Generated" / "ApClientVersions.g.cs"
+        ).read_text(encoding="utf-8")
+        self.assertIn(f"public const int SchemaVersion = {version.SCHEMA_VERSION};", generated)
+        self.assertIn(f"public const int CatalogVersion = {version.CATALOG_VERSION};", generated)
+        self.assertIn(f'public const string WorldVersion = "{version.WORLD_VERSION}";', generated)
+
+        changelog = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIsNotNone(
+            re.search(
+                rf"^##\s+{re.escape(version.WORLD_VERSION)}(?:\s|$)",
+                changelog,
+                re.MULTILINE,
+            )
+        )
+
+    def test_shipped_client_fixtures_match_the_catalog(self) -> None:
+        slot_data = (self.repo / "ApClient" / "ApSlotData.cs").read_text(encoding="utf-8")
+        item_count = int(re.search(r"public const int ItemCount\s*=\s*(\d+);", slot_data).group(1))
+        location_count = int(
+            re.search(r"public const int LocationCount\s*=\s*(\d+);", slot_data).group(1)
+        )
+
+        fixtures = sorted(
+            (self.repo / "tests" / "BbEeArchipelagoMod.Tests" / "Fixtures").glob("slot_data*.json")
+        )
+        self.assertEqual(3, len(fixtures), "the three shipped slot_data fixtures are required")
+        for fixture in fixtures:
+            payload = json.loads(fixture.read_text(encoding="utf-8"))
+            self.assertEqual(payload["schema_version"], version.SCHEMA_VERSION, fixture.name)
+            self.assertEqual(payload["catalog_version"], version.CATALOG_VERSION, fixture.name)
+            self.assertEqual(payload["world_version"], version.WORLD_VERSION, fixture.name)
+            self.assertEqual(len(payload["item_ids"]), item_count, fixture.name)
+            self.assertEqual(len(payload["location_ids"]), location_count, fixture.name)
 
 
 class ApworldBuildTest(unittest.TestCase):

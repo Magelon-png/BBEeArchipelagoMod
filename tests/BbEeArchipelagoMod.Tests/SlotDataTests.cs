@@ -9,7 +9,8 @@ namespace BbEeArchipelagoMod.Tests;
 [TestClass]
 public sealed class SlotDataTests
 {
-    private static readonly ApWorldVersion ContractWorld = new(1, 2, 1);
+    private static readonly ApWorldVersion ContractWorld =
+        ApSlotDataContract.InstalledWorldVersion;
 
     [DataTestMethod]
     [DataRow("slot_data.json", 16, 4)]
@@ -136,7 +137,7 @@ public sealed class SlotDataTests
 
         Assert.IsTrue(
             TestFixtures.TryParse(
-                root, new ApWorldVersion(1, 2, 1), out var slot, out var error, out _),
+                root, ApSlotDataContract.InstalledWorldVersion, out var slot, out var error, out _),
             error.ToString());
         Assert.AreEqual(241, slot.ItemIds.Count);
         Assert.IsFalse(slot.TryGetItemKey(6205003, out _));
@@ -214,24 +215,90 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
-    public void WorldMinorMismatchWarnsAndPasses()
+    public void WorldMinorOlderThanClientConnectsWithoutWarning()
     {
         Assert.IsTrue(
-            TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(1, 4, 2), out var slot, out var error, out var warning),
+            TestFixtures.TryParse(
+                TestFixtures.Slot(),
+                new ApWorldVersion(1, 4, 2),
+                out var slot,
+                out var error,
+                out var warning),
             error.ToString());
-        Assert.IsNotNull(warning);
-        StringAssert.Contains(warning, "1.2.1");
-        StringAssert.Contains(warning, "1.4.2");
+        Assert.IsNull(warning);
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
     }
 
     [TestMethod]
-    public void WorldPatchMismatchWarnsAndPasses()
+    public void WorldMinorNewerThanClientWarnsAndPasses()
     {
         Assert.IsTrue(
-            TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(1, 0, 1), out _, out var error, out var warning),
+            TestFixtures.TryParse(
+                TestFixtures.Slot(),
+                new ApWorldVersion(1, 0, 0),
+                out var slot,
+                out var error,
+                out var warning),
             error.ToString());
         Assert.IsNotNull(warning);
+        StringAssert.Contains(warning, "1.2.1");
+        StringAssert.Contains(warning, "1.0.0");
+        StringAssert.Contains(warning.ToLowerInvariant(), "newer");
+        Assert.AreEqual(ContractWorld, slot.WorldVersion);
+    }
+
+    [TestMethod]
+    public void WorldPatchOlderThanClientConnectsWithoutWarning()
+    {
+        Assert.IsTrue(
+            TestFixtures.TryParse(
+                TestFixtures.Slot(),
+                new ApWorldVersion(1, 2, 2),
+                out _,
+                out var error,
+                out var warning),
+            error.ToString());
+        Assert.IsNull(warning);
+    }
+
+    [TestMethod]
+    public void WorldPatchNewerThanClientConnectsWithoutWarning()
+    {
+        Assert.IsTrue(
+            TestFixtures.TryParse(
+                TestFixtures.Slot(),
+                new ApWorldVersion(1, 2, 0),
+                out _,
+                out var error,
+                out var warning),
+            error.ToString());
+        Assert.IsNull(warning);
+    }
+
+    [TestMethod]
+    public void EqualWorldVersionConnectsCleanly()
+    {
+        Assert.IsTrue(
+            TestFixtures.TryParse(
+                TestFixtures.Slot(),
+                ContractWorld,
+                out _,
+                out var error,
+                out var warning),
+            error.ToString());
+        Assert.IsNull(warning);
+    }
+
+    [TestMethod]
+    public void MalformedWorldVersionIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["world_version"] = "1.2";
+
+        Assert.IsFalse(
+            TestFixtures.TryParse(root, ContractWorld, out _, out var error, out _));
+        Assert.AreEqual("world_version", error.Code);
+        StringAssert.Contains(error.Message, "semantic version");
     }
 
     [TestMethod]
