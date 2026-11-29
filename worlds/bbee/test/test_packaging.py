@@ -163,7 +163,7 @@ class TemplateAcceptanceTest(unittest.TestCase):
         # The resolved template options, as the world sees them.
         self.assertEqual(set(world.options.dlc_owned.value), set())
         self.assertTrue(world.options.include_collab_characters.value)
-        self.assertEqual(world.options.accessibility.current_key, "minimal")
+        self.assertEqual(world.options.accessibility.current_key, "full")
         self.assertEqual(world.options.difficulty_model.current_key, "normal")
         self.assertEqual(world.options.trap_percentage.value, 50)
         self.assertNotIn(world.starting_actor, data.DLC_ACTORS)
