@@ -31,6 +31,7 @@ Rules:
 | `bbee_filler.js` | Buffered filler items (#80): while a Breed run is active, applies EP and Repair Kit on the next safe main-thread tick (EP through the run's server model + client map/HUD; the kit refills a used flask, never `SetHP`), with a `breedSelfPlayerLoad` prefix for kits queued before the room. AP/Fragmented Mind apply on a safe lobby tick only. The ledger owns the receipts/amounts; C# pushes them through `filler.arm`, the tick returns its consumed list from `filler.apply` and the room hooks report it with `FillerState`. |
 | `bbee_deathlink.js` | DeathLink (#85): wraps `BattleBreed.prototype.NotifyPlayerDie` for one outgoing local-death event per run (filtered to `dead == Battle.PlayerSelf`), and `deathlink.apply` gates a received link on an individual Breed run with `run.dungeon.finished == false`. A live fight uses `MannulBattleLose`; rest/shop/event rooms, reward selection and the boss show use `BattleBreedRun.Quit(LoseQuit)` after recycling `PDAssistant`. `suppress` is set before the kill, kept through the run end and cleared only when the next run starts. C# pushes the session generation through `deathlink.arm` and acks sent entries. |
 | `bbee_clear.js` | Run clear checks and victory progress (#83): wraps `BattleBreedRun.Quit` for `WinQuit`/`Phase6FinalQuit` and emits one `Clear` event when the run is resolved (`dungeon.finished` or the final phase is finished); the 1 Hz `clear.state` poll adopts a restored finished final phase. `LoseQuit`, `MenuQuit`, timeouts, the results screen and Co-op/Team never emit. C# owns the `bbee_<actorId>_clear` check, the per-seed cleared set and the one-shot goal after three distinct clears. |
+| `bbee_adoption.js` | Read-only existing-save snapshot (#90): owned actors (`baseActorPack.dict`), raw mind level, owned pool crystals, the live valid tactics count, distinct `BossId`s resolved from `bossRecordMap`/`dungeonBossRecordMap` through `SceneStageBase.Get` (string keys, `RelatedSceneName`), and per-actor clear aggregates (corroboration only). It installs no wrapper and never mutates the save; C# owns the consent prompt, the ledger rebuild, the single save and the summary. |
 
 `bbee_characters.js` is evaluated by `ApJsBridge` **after** `bbee_runtime.js`, in the same
 wrapper and environment, so it reuses the runtime's module registry and the existing
@@ -105,6 +106,11 @@ the save-ledger cleared set and the one-shot goal; the JS never sends an AP pack
 clear-file failure leaves the rest of the mod healthy and `ApClearWatcher` reports the
 missing observer in F1.
 
+`bbee_adoption.js` is evaluated after `bbee_clear.js` in the same wrapper. It is a
+read-only module (`read`/`state`): it installs no patch, never writes the save and never
+sends a packet. `ApAdoptionService` uses it for the existing-save consent flow; a
+missing script blocks adoption (the ledger is never replayed instead).
+
 The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
@@ -114,7 +120,7 @@ diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply
 `arm`, `apply` and `state`. The tactics module API is `arm`, `apply` and `state`. The traps
 module API is `arm`, `apply` and `state`. The filler module API is `arm`, `apply` and
 `state`. The deathlink module API is `arm`, `apply`, `ack` and `state`. The clear module
-API is `arm`, `apply` and `state`.
+API is `arm`, `apply` and `state`. The adoption module API is `read` and `state`.
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health

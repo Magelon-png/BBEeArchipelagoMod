@@ -1,6 +1,8 @@
 # STATUS
 
-_Last updated: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
+
+_Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
 
 ## Bug fix — issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87) follow-up: V1 Expert buff + heat-training unlock (2026-11-29)
 
@@ -48,9 +50,98 @@ _Last updated: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and 
   the training stage tree should be unlocked. A post-restart screenshot is the only
   remaining visual check.
 
-## Now
+## Now — issue [#90](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/90) — existing-save adoption and mismatch UX: IMPLEMENTED; unit-tested and built; in-game pass pending.
 
-**Issue [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83) — run clear and victory: IMPLEMENTED; test 1 validated in-game; remaining checks pending.**
+- `Adoption/ApAdoptionSnapshot.cs` parses the read-only save snapshot returned by
+  `js/bbee_adoption.js`: owned actors, raw mind level, owned crystals, live valid tactics,
+  resolved `BossId`s and per-actor clear aggregates.
+- `Adoption/ApAdoptionPolicy.cs` (pure) plans the corroborated locations and rebuilds the
+  ledger from the AP stream prefix:
+  - characters: owned `baseActorPack.dict` actors recorded as data (no grant, no revoke);
+  - potentials: only the `Potential` items already in the stream (never
+    `potentialSelectList` history);
+  - mind: the #77 raw prefix `1..min(raw,50)` (owner decision: #77 wins over #90's effective
+    wording; the effective value stays the attrs/slots/effects cap);
+  - crystals: owned pool crystals → their unlock locations once; out-of-pool/conf-only ids
+    are logged and never items;
+  - tactics: every crossed fixed threshold once (live valid count);
+  - bosses: only the 3 shared bosses from `bossRecordMap`/`dungeonBossRecordMap`, resolved
+    as **strings** through `SceneStageBase.Get` + `RelatedSceneName` (variant keys collapse);
+    zone bosses are never adopted (the save cannot bind them to an actor);
+  - clears: `finishTimes > 0` is logged corroboration only; no location and no goal count
+    (owner decision: follow #83);
+  - zones: never adopted from the save;
+  - traps/fillers: counted as skipped one-shot effects, never queued or replayed;
+  - desired-state item sets (potential/mind copies/crystals/zone access) are rebuilt from
+    the stream prefix; `lastAppliedIndex = stream.Count`, the prefix hash is stored and
+    `adopted = true`.
+- `Adoption/ApAdoptionBridge.cs` + `Adoption/ApAdoptionService.cs`: one native Yes/No consent
+  prompt, a 10 s empty-stream grace window (AP sends no packet for an empty stream), a 3 s
+  table grace window, one commit/save by the applier, one summary dialog, and an outbox that
+  queues the corroborated locations once and retries across a disconnect. A declined
+  adoption is sticky for the loaded save. The flow requires a connected session because the
+  cursor is anchored to the server replay.
+- `Items/ApUnmappedRepairPolicy.cs` + the applier repair pass: recorded `unmappedItems` are
+  applied from their recorded stream position when a later version learns the id; historical
+  trap/filler entries are pruned without replaying, and normal-ledger entries below the
+  cursor are pruned because the stream walk already applied them.
+- Detection/UX: seed/team/slot/slot-name/starting-character mismatches, a corrupt or too-new
+  schema, `BLOCK_AHEAD`, `BLOCK_HASH` and an unreadable save show `dialog.adopt_mismatch`
+  and apply nothing; unknown item ids show a warning toast. A foreign namespace still uses
+  its own `dialog.adopt_foreign` provenance prompt before adoption.
+- UI: `ApUiEvents.ShowAdoptionPrompt`, `ShowAdoptionMismatch`, `ShowAdoptionUnknown`,
+  `ShowUnmappedItems`; the overlay shows `AP: adoption required` for a ledger adoption too.
+  New strings in `Data/ui_strings.json` (version 10).
+- JS: `js/bbee_adoption.js` (`@version 1`) is installed after `bbee_clear.js` in every
+  `JsEnv`; it installs no wrapper, never writes the save and never sends a packet. A missing
+  script blocks adoption instead of replaying the stream.
+- Diagnostics: F1/startup prints `adoption=…` (phase, consent, snapshot, plan counts,
+  pending/sent keys, error); `ledger=` keeps `adopted=True` and `unmapped=N`.
+- Tests: Debug/Release 0 warnings / 0 errors; `dotnet test` **314 passed** (10 new
+  `ApAdoptionPolicyTests` + 6 `ApUnmappedRepairPolicyTests`); `node --check
+  js/bbee_adoption.js` (node:22 Docker) and a Node mock harness pass (full save facts,
+  variant boss collapse, missing player retry, missing tables, read-only/idempotent reads).
+- Docs: [`docs/reference/90-ledger-adoption.md`](docs/reference/90-ledger-adoption.md),
+  `docs/reference/74`, `docs/reference/77`, `docs/reference/82`, `docs/reference/88`,
+  `js/README.md`.
+- **In-game pass (2026-11-29, room `21193290946636893040`, imported vanilla slot 1).**
+  - Foreign namespace prompt accepted → sidecar created.
+  - Native Yes/No results fixed with the C# `ui.dialogPoll` path:
+    `native dialog poll settled … accepted=True reason=result` for both prompts.
+  - Adoption plan: `locations=43 effects=0 characters=7 mind=32 crystals=6 tactics=4
+    bosses=1 clearCorroborations=2`.
+  - `adoption created ledger … cursor=4 … adopted=True`, one `ledger saved`.
+  - 43 checks queued once (32 mind levels, 6 crystals, 4 tactics, 1 shared boss).
+  - The server answered those checks with 39 reward items; they were applied as **live**
+    items afterwards (cursor 43, `replay skipped 43/43`), including characters/traps/fillers
+    placed at the adopted locations. This is the expected AP reward flow, not a replay:
+    the adopted prefix was the 4 pre-existing starting items and `effects=0` confirms no
+    historical one-shot effect was re-applied.
+  - A previous run's stale ledger (`cursor=61`, old hash) correctly produced `BLOCK_HASH`
+    before the namespace was reset; that was a stale save, not an adoption defect.
+  - Second load (2026-11-29): namespace `ready` (no foreign prompt), `ledger read …
+    cursor=43 … adopted=True`, `replay skipped cursor=43/43`, `checked=43` on connect,
+    no adoption prompt/summary, no `applied index=`, no duplicate checks, and no item
+    toasts for the pre-existing inventory. **Pass.**
+  - Decline retest (2026-11-29): with the ledger-gated tactics watcher, the foreign
+    prompt was accepted, `checked=0` on connect, the adoption prompt was declined
+    (`poll settled accepted=False`), `adoption declined`, and **no** `[AP:Tactics]` /
+    check-send line followed. **Pass.**
+  - Mismatch test (2026-11-29): a save containing the #83 ledger (`seed 2424…`,
+    slot 2) was placed in the 2119 namespace. The applier read it and blocked before
+    any item: `BLOCKED: the save ledger belongs to seed '2424…', but the server seed
+    is '2119…'`; `adopt-mismatch` dialog shown; no adoption prompt, no `applied`
+    line, no ledger save. The item toasts for the blocked replay were suppressed in
+    the same pass. **Pass.**
+  - Unknown-id repair (2026-11-29, synthetic room): the start inventory contained
+    item id `6200999`, absent from the first `slot_data` (adoption recorded
+    `unmapped=1` at index 0, `adopted=True`). The same room was restarted with
+    `6200999 → bbee_item_character_102201` in `slot_data`; the next load logged
+    `unmapped repair resolved=1 applied=1 remaining=0`, `replay skipped 44/44`
+    and `ledger saved … unmapped=0 adopted=True`. **Pass.**
+  - All #90 checks are now validated; remaining work is cleanup/PR.
+
+## Previously — issue [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83) — run clear and victory: IMPLEMENTED; test 1 validated in-game; remaining checks pending.
 
 - `Clear/ApClearCatalog.cs` freezes the 17 V1 actors, the `bbee_<actorId>_clear` keys and
   the 3-distinct-character goal. `HandledLocationKeys` advertises all 17 keys to #73.

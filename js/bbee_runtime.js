@@ -232,6 +232,72 @@ function uiToast(args) {
     }
 }
 
+var pendingDialogs = Object.create(null);
+
+function normalizeDialogResult(value) {
+    if (typeof value === "boolean") {
+        return value;
+    }
+    if (typeof value === "number") {
+        return value !== 0;
+    }
+    var text = String(value == null ? "" : value).toUpperCase();
+    return text !== "NO"
+        && text !== "CANCEL"
+        && text !== "CLOSE"
+        && text !== "FALSE"
+        && text !== "0";
+}
+
+function uiDialogPoll(args) {
+    var requestId = String((args && args.requestId) || "");
+    var entry = requestId ? pendingDialogs[requestId] : null;
+    if (!entry) {
+        // The dedicated bridge may have already delivered this result; C# keeps
+        // waiting for its queued callback instead of treating this as a decline.
+        return { ok: true, settled: false, reason: "not-pending" };
+    }
+
+    if (entry.settled) {
+        return { ok: true, settled: true, accepted: !!entry.accepted };
+    }
+
+    var value = entry.box ? entry.box.windowResult : null;
+    if (value !== null && value !== undefined) {
+        entry.finish(normalizeDialogResult(value));
+        return { ok: true, settled: true, accepted: !!entry.accepted };
+    }
+
+    // The native callback is unreliable in this build and Puerts timers may not
+    // tick, so C# polls this method. Only conclude "closed" after a short grace and
+    // several consecutive missing polls.
+    if (Date.now() - entry.createdAt >= 2000) {
+        try {
+            var UIUtil = unwrapDefault(tryRequire("Core/UIUtil"));
+            var DialogBox = unwrapDefault(tryRequire("Window/DialogBox"));
+            var open = !!(UIUtil && DialogBox && UIUtil.FindWindow(DialogBox));
+            if (!open) {
+                entry.missing += 1;
+                if (entry.missing >= 3) {
+                    entry.finish(!entry.yesNo);
+                    return {
+                        ok: true,
+                        settled: true,
+                        accepted: !!entry.accepted,
+                        reason: "closed"
+                    };
+                }
+            } else {
+                entry.missing = 0;
+            }
+        } catch (error) {
+            recordError("ui.dialog.pollState", error);
+        }
+    }
+
+    return { ok: true, settled: false };
+}
+
 function uiDialog(args) {
     var UIUtil = unwrapDefault(tryRequire("Core/UIUtil"));
     var DialogBox = unwrapDefault(tryRequire("Window/DialogBox"));
@@ -247,32 +313,52 @@ function uiDialog(args) {
         return { ok: false, reason: "missing-argument" };
     }
 
+    var now = Date.now();
+    for (var oldKey in pendingDialogs) {
+        if (now - pendingDialogs[oldKey].createdAt > 300000) {
+            delete pendingDialogs[oldKey];
+        }
+    }
+
     var yesNo = !!(args && args.yesNo);
-    var settled = false;
+    var entry = {
+        requestId: requestId,
+        yesNo: yesNo,
+        box: null,
+        settled: false,
+        accepted: false,
+        missing: 0,
+        createdAt: now,
+        finish: null
+    };
+
     var timer = null;
-    var box = null;
 
     function finish(ok) {
-        if (settled) {
+        if (entry.settled) {
             return;
         }
-        settled = true;
+
+        entry.settled = true;
+        entry.accepted = !!ok;
 
         if (timer !== null) {
             clearInterval(timer);
             timer = null;
         }
 
+        // Best-effort bridge delivery; the C# `ui.dialogPoll` path is the primary
+        // result channel, so a missing/invisible injected type is not fatal.
         var target = resolveUiBridge();
         try {
             if (target && typeof target.DialogResult === "function") {
-                target.DialogResult(requestId, !!ok);
+                target.DialogResult(requestId, entry.accepted);
                 return;
             }
 
             var fallback = resolveBridge();
             if (fallback && typeof fallback.DialogResult === "function") {
-                fallback.DialogResult(requestId, !!ok);
+                fallback.DialogResult(requestId, entry.accepted);
                 return;
             }
 
@@ -284,9 +370,11 @@ function uiDialog(args) {
         }
     }
 
+    entry.finish = finish;
+
     try {
         // Do not stack a second DialogBox: the game only allows one.
-        box = UIUtil.FindWindow(DialogBox);
+        var box = UIUtil.FindWindow(DialogBox);
         if (box) {
             return { ok: false, reason: "dialog-box-busy" };
         }
@@ -295,6 +383,9 @@ function uiDialog(args) {
         if (!box) {
             return { ok: false, reason: "dialog-box-acquire-failed" };
         }
+
+        entry.box = box;
+        pendingDialogs[requestId] = entry;
 
         // The window keeps the last result; reset it so a close path that does not
         // call SetWindowResult cannot report a stale answer from a previous dialog.
@@ -305,29 +396,27 @@ function uiDialog(args) {
             mode,
             text,
             function (result) {
-                finish(result !== "NO");
+                finish(normalizeDialogResult(result));
             },
             {});
 
-        // The game calls the callback after RecycleWindow, and that path has been
-        // unreliable in this build. Poll the window instead: windowResult is set by
-        // SetWindowResult at the start of the click, before the 600 ms close animation,
-        // so read it on every tick. Reading only after the window is gone loses the
-        // result when RecycleWindow resets the wrapper or the C# safety net fires first.
+        // Secondary path: the game calls the callback after RecycleWindow, and that
+        // path has been unreliable in this build. Poll the window as well; C# polls
+        // `ui.dialogPoll` independently if the Puerts timer does not tick.
         var ticks = 0;
         timer = setInterval(function () {
             ticks += 1;
             try {
-                if (settled) {
+                if (entry.settled) {
                     return;
                 }
 
-                if (box && typeof box.windowResult === "boolean") {
-                    finish(box.windowResult);
+                if (entry.box && entry.box.windowResult !== null
+                    && entry.box.windowResult !== undefined) {
+                    finish(normalizeDialogResult(entry.box.windowResult));
                     return;
                 }
 
-                // Give AcquireWindow/Init a moment to register the window.
                 if (ticks < 5) {
                     return;
                 }
@@ -339,7 +428,6 @@ function uiDialog(args) {
                     return;
                 }
 
-                // Closed by a path that did not set a result (scene unload/back).
                 finish(!yesNo);
             } catch (error) {
                 recordError("ui.dialog.poll", error);
@@ -347,8 +435,10 @@ function uiDialog(args) {
             }
         }, 100);
 
-        return { ok: true };
+        return { ok: true, requestId: requestId };
     } catch (error) {
+        delete pendingDialogs[requestId];
+
         if (timer !== null) {
             clearInterval(timer);
             timer = null;
@@ -1042,6 +1132,9 @@ function handle(requestJson) {
                 break;
             case "ui.dialog":
                 result = uiDialog(request.args || {});
+                break;
+            case "ui.dialogPoll":
+                result = uiDialogPoll(request.args || {});
                 break;
             case "items.ledger.read":
                 result = itemsReadLedger();

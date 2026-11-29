@@ -1116,10 +1116,17 @@ public sealed class ApClient : IApClient
     }
 
     /// <summary>Requests the full <c>index: 0</c> replay after a gap/overlap mismatch.</summary>
-    private void RequestSync()
+    private void RequestSync() => RequestItemSync();
+
+    /// <summary>
+    /// Forces the full <c>index: 0</c> item replay. The server answers a <c>Sync</c>
+    /// with the complete inventory; adoption uses it to avoid freezing a partial
+    /// starting-inventory packet (#90).
+    /// </summary>
+    public bool RequestItemSync()
     {
         if (_state != ApClientState.Connected || _session == null)
-            return;
+            return false;
 
         // The server answers a Sync with index 0. Flag it as a replay before sending so
         // the UI suppresses toasts for items that the ledger already owns (#17/#74).
@@ -1129,10 +1136,11 @@ public sealed class ApClient : IApClient
         {
             _streamReplayOpen = false;
             ApLog.Warn("Client", "could not request an item stream Sync replay.");
-            return;
+            return false;
         }
 
         ApLog.Info("Client", "requested an item stream Sync replay; the next index 0 is a replay.");
+        return true;
     }
 
     private void PublishItemReceived(ApItemData item, int streamIndex, bool replay)

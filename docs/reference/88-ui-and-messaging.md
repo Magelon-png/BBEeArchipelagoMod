@@ -146,7 +146,8 @@ toast was confirmed on screen; replay items still produce no toast.
   `Checked N locations: first (+N-1 more)` (only when `UI/ShowLocationToasts` is on);
 - an item replay (`replay:true`, or `ApUiEvents.SetReplay(true)`) updates counts and
   the F1 history but never toasts;
-- adoption produces one summary dialog, not a stream of toasts;
+- adoption produces one consent prompt, one summary dialog and (when items are unknown)
+  one warning toast, not a stream of toasts (#90);
 - routine toasts are dropped before forced ones when `UI/MaxQueuedEvents` is full.
 
 ## 6. Event payload contract
@@ -179,7 +180,11 @@ replay consistent.
 The public `ApUiEvents.Show*` methods exist for features that need a dialog/toast
 without inventing an event: `ShowDlcMissing`, `ShowFatalError`,
 `ShowIdentityMismatch`, `ShowInfo`, `ShowDecision`, `ShowToast`, `ShowVictory`,
-`ShowAdoptionSummary`, `ShowZoneLocked`, plus `SetReplay` and `SetFillerBuffer`.
+`ShowAdoptionPrompt`, `ShowAdoptionMismatch`, `ShowAdoptionSummary`,
+`ShowAdoptionUnknown`, `ShowUnmappedItems`, `ShowZoneLocked`, plus `SetReplay` and
+`SetFillerBuffer`. The adoption prompt is a Yes/No dialog whose callback records
+consent in `ApAdoptionService`; the summary is published as an `Adopted` event with
+`locations`/`effects`.
 
 ## 7. Configuration
 
@@ -222,9 +227,15 @@ defect.
 
 The pass exposed and fixed: startup/critical dialog re-queue rules (persistent only),
 F10 blocked while `ApUiHost.HasOpenDialog`, `[HideFromIl2Cpp]` for private UI methods,
-and the direct `DialogBox`/`windowResult` poll plus the C# closure safety net. The
-JS `windowResult` poll is the intended result path; the C# closure check exists so a
-game/engine path that discards the result cannot leave the overlay hidden.
+and the direct `DialogBox`/`windowResult` poll plus the C# closure safety net.
+
+**2026-11-29 (#90):** the JS callback and the Puerts `setInterval` poll proved unreliable
+for Yes/No results — the host logged `closed without a result` and defaulted the answer
+to `false`, which declined the adoption consent. The primary result path is now a
+C#-driven `ui.dialogPoll` call every 100 ms in `ApUiHost.PumpDialogs`: it reads
+`DialogBox.windowResult` in the game environment and returns `{settled, accepted}`.
+Confirm-only dialogs keep the old close-without-result fallback; a Yes/No dialog is
+never auto-declined while the native result is missing.
 
 Runtime validation requires the game to be launched by the user. Check for:
 `[AP:UI] C# dialog result bridge registered`, `[AP:UI] overlay built sort=30000 …`,
@@ -252,12 +263,9 @@ Known limits / next owners:
 
 - The AP client (#72) has not landed: the UI currently shows `AP: idle` and the
   configured seed/slot; real connection data arrives with #72's events.
-- The adoption prompt is only a consent UI: it shows the native Yes/No dialog and
-  acknowledges the answer with a toast for the session, but it deliberately does
-  **not** call `ApSaveIsolation.AcceptForeignNamespace()` and has no persistent
-  consent flag. The ledger rebuild, one-shot-effect suppression and sidecar
-  acceptance remain #90; accepting here must not let later item/check code touch a
-  foreign save before it is adopted.
+- The adoption prompt is now wired to #90: accepting a foreign-folder prompt calls
+  `ApSaveIsolation.AcceptForeignNamespace()`, and the separate missing-ledger prompt is
+  handled by `ApAdoptionService` (consent, rebuild, one save, summary).
 - DLC/missing-pack and identity-mismatch dialogs are exposed but have no caller
   until #21/#72.
 - #89 owns the login screen and input isolation; it can call
