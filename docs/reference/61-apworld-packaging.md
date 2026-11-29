@@ -29,7 +29,13 @@ bbee/
   world.py
   README.md
   CHANGELOG.md
+  docs/
+    en_BlazBlue Entropy Effect.md
 ```
+
+The player documentation page is required: the build fails when
+`worlds/bbee/docs/en_BlazBlue Entropy Effect.md` is missing, and the web host reads a
+world's game-info page from `bbee/docs/en_<Game>.md` inside the archive.
 
 The manifest is `bbee/archipelago.json`:
 

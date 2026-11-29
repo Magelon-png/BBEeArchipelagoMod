@@ -11,6 +11,225 @@ Rules:
 
 ---
 
+## 2026-11-29 — Issue #65: CI is two jobs because a 610-row matrix is not a pull-request gate
+
+### Why the workflow is split by event
+
+The suite and a 3-seed matrix answer "did this change break the graph?" in a couple of
+minutes; the 100-seed matrix answers "did the bands move?" and costs most of an hour. Running
+the second on every PR would push contributors to skip CI or wait half an hour for a red
+line about fill variance. The fast gate therefore runs on `pull_request`/`push` to `dev` and
+the full matrix only on the weekly schedule and manual dispatch. The concurrency rules keep
+that asymmetry honest: superseded PR runs are cancelled, scheduled runs are never cancelled
+by a push.
+
+### Why the sabotage check mattered more than a green run
+
+A workflow that has only ever passed proves nothing about its failure path. Removing a
+location's rule and a goal item on a throwaway copy produced the expected red jobs with
+readable names (the pytest case names the location, the matrix case names the config and
+seed), and both exited non-zero. That exercise also found the reporting bug below.
+
+### Why the goal-histogram crash was a reporting bug, not a graph bug
+
+`print_summary()` built the goal histogram with a bare `int(row["goal_sphere"])`. A row can
+legitimately be `status=ok` with an empty `goal_sphere` — that is exactly what a sabotaged
+goal rule produces — so the summary raised `ValueError` before printing the failure list.
+The job still failed, but the operator lost the one line that explains why. The histogram now
+skips empty values with the same guard `_numbers()` already used, so the readable
+`goal unreachable under …` line survives. This is the only delivered production-adjacent
+change in the batch, and it is covered by a synthetic `print_summary` call plus the 3-seed
+regression run.
+
+### Why the packaging pipeline overlap is an owner decision
+
+`.github/workflows/apworld.yml` already runs pytest with `paths:` filters, packaging and
+`validate_apworld.py`. The new workflow's pytest step duplicates roughly five seconds of
+that. Retiring, narrowing or keeping both is a repository-policy call, not a #65 deliverable,
+so it is recorded as an open question instead of silently changing the release pipeline.
+
+---
+
+## 2026-11-29 — Issue #64: every goal-pacing lever except a custom fill hook is already used up
+
+### Why `early_items` cannot buy anything
+
+The world already places five Zone Access items as `early_items`, and sphere 1 is always
+exactly three checks, so the early slot is oversubscribed by the items that gate everything.
+Adding an extra character to `early_items` would compete with the zone items for the same
+sphere-1 budget, not create new early progression.
+
+### Why `priority_locations` is near-zero
+
+A goal-relevant item can only be pulled forward if it sits in a location the filler would
+otherwise fill late. The graph already forces characters and Zone 2/3/4 Access into the
+early spheres, so there is almost nothing left for `priority_locations` to relocate.
+
+### Why the decision is deferred
+
+A custom `fill_hook` is the only mechanism that can move progression beyond sphere 1, and it
+is a large, opaque change to the fill for a goal that already lands at median sphere 5. The
+note recommends rejecting the option; the owner decision stays open.
+
+---
+
+## 2026-11-29 — Issue #62: cross-game links are impossible in AP, so the link test links two BBEe slots
+
+### Why the fixture needs a mixed world
+
+A solo world cannot show that an item link is *real*: with one slot the fill would place the
+same items anyway. The fixture therefore sets up a BBEe + BBEe + dummy multiworld and proves
+that a linked item can appear in another slot's locations.
+
+### Why there is no BBEe↔other-game link test
+
+Archipelago rejects `ItemLink` across games (`Cannot ItemLink across games`). Writing such a
+test would pin a behaviour the platform forbids, so the two-BBEe-slot link is the strongest
+legal proof of link semantics.
+
+### Why progression balancing is measured, not asserted
+
+PB decides placements from the whole multiworld at fill time. The test asserts only the
+invariants that must always hold: BBEe's own items never move between its own players, and
+cross-world items are relocated in most seeds (7/10 in the measured set). Asserting a
+relocation in every seed would fail on legitimate PB no-ops, and the solo PB no-op is
+documented so a future reader does not mistake it for a broken test.
+
+---
+
+## 2026-11-29 — Issue #60: the player page ships inside the apworld, not next to it
+
+### Why the page lives in the world source
+
+Archipelago's web host reads a world's game-info page from `worlds/<game>/docs/en_<Game>.md`
+inside the installed `.apworld`. Keeping the page at that path in the source tree means the
+packaging step needs no special case: the existing release glob ships it, and the build now
+fails loudly if the file is missing rather than publishing a world with no documentation.
+
+### Why a generation test asserts the template
+
+`tools/apworld/templates/bbee.yaml` is the player-facing contract, so a comment that leaks
+internal shorthand or an option that disappears from the template is a real defect. The
+template-acceptance test parses the YAML, checks every option and default, and rejects the
+internal mode names; the LEXICON rule is therefore enforced by the suite instead of by
+review.
+
+### Why the page is LEXICON-clean
+
+The page is the only player-facing surface shipped with the world. Internal `Master`/`Expert`
+must read **Advanced**/**Extreme** there, and `native_heat`/`forced_max` are V1.1 concepts
+that would only confuse a player who cannot select them.
+
+---
+
+## 2026-11-29 — Issue #59: the tracker's real gaps were already closed; the version is now pinned
+
+### Why no production change was needed
+
+Unknown item/location ids and retired `difficulty_model` values already raise `SlotDataError`
+in the wire validation, so a tracker that ignores unknown entries cannot make the mod apply
+garbage. The issue's "restore gap" premise did not survive the review; adding more
+defensive code would have hidden the loud failure that makes a version mismatch diagnosable.
+
+### Why the comparison runs through `TrackerCore`
+
+Testing through the tracker's UI is not testable headlessly and would pull in kivy. Driving
+`TrackerCore` with no player YAML exercises exactly the path the mod cares about — regenerate
+the world from `slot_data` alone — and proves it matches the normal generation sphere by
+sphere across 12/12 seed pairs. That is why the pin moved from "source-verified design" to a
+tag and commit the runner refuses to deviate from.
+
+---
+
+## 2026-11-29 — Issue #58: the entitlement matrix is exhaustive because the schema does not filter for us
+
+### Why all 16 DLC subsets
+
+The entitled set is resolved in `generate_early`, and every excluded actor must contribute
+zero regions, zero locations and zero items. Spot-checking two subsets would not catch an
+off-by-one in the shared geography or a location that survives because its name does not
+start with the actor's. Enumerating all 16 subsets × the collab toggle and asserting the
+counts arithmetically (15 locations and 6 regions per actor, 105 and 58 shared) makes an
+exclusion bug impossible to hide behind a name check.
+
+### Why characters are placed N-1
+
+`slot_data.characters` lists the *other* characters: the starting actor arrives as a
+precollected event, not as a placed item. Writing the test against the real schema instead of
+"one item per entitled actor" is what exposed the mistake in the first place; the assertion
+now pins `starting_character + characters == entitled_actors`.
+
+---
+
+## 2026-11-29 — Issue #57: the scope was already revised by #87; the tests pin the revision
+
+### Why the issue text and the code disagree
+
+#87 retired `native_heat`, made `forced_max` unavailable in V1 and simplified the zone 5/6
+rules. The #57 body still described the heat-progress difficulty model, so the tests here are
+revised-scope tests: they assert only `normal`, reject the retired and reserved option values,
+and pin the zone gates as they ship.
+
+### Why the closeout splits into a world-side and a mod-side issue
+
+A forced-heat lock has two halves. The mod side (forcing the selection, read-only menu) is
+#108 and belongs to V1.1; the world side (a `forced_max` difficulty model plus its logic) is a
+new issue that must not be smuggled into V1 through the #57 body. The three GitHub drafts —
+the new world-side issue, the revised #57 body with its retitle, and a scope-change comment —
+were approved by the owner to be posted after the merge; the drafts reference a `#TBD`
+placeholder until that issue number exists.
+
+---
+
+## 2026-11-29 — Issue #56: the mutation suite pins the implemented rules, not the §8.3 spec
+
+### Why every §8.3 disagreement was resolved in favour of the code
+
+Discovery 38 §8.3 was written before the conservative crystal bands, the #77 raw-level mind
+rule and the flexible `post_clear` scope existed. A mutation test that asserts the historical
+expectation would fail against correct code, and "fixing" the code to match the old table
+would regress owner-validated behaviour. Each row was therefore re-derived from the
+implemented rule and documented as drift instead of silently rewritten:
+
+- removing one crystal item flips nothing, because no crystal item gates a location;
+- removing one mind copy flips nothing, because the bands follow the raw level and the copies
+  only cap effective attrs (the real boundary is 4 copies for zone 5, 3 is not enough);
+- removing `post_clear` loses Tactics and crystal bands 6–9 only, because the Extreme bosses
+  hang off zone 6;
+- removing the starting actor's precollected item keeps the 3-distinct-clear goal reachable
+  through the N-1 other characters, losing exactly that actor's 15 locations.
+
+### Why the assertions are exact deltas
+
+"Something became unreachable" is satisfied by a broken graph as well as by the intended
+mutation. Every case asserts the exact location set that must disappear, so a mutation that
+overshoots fails. The failure message names the mutated row, and a deliberately wrong
+expectation was confirmed to fail — a mutation suite that cannot fail is worse than none.
+
+---
+
+## 2026-11-29 — Issue #55: the production matrix replaced the reference simulator as the source of truth
+
+### Why the empty-sphere rule needed a precise definition
+
+`get_spheres()` stops at the first empty sphere, and address-`None` milestone events create
+spheres with no checks. Treating both as defects would have flagged every correct seed;
+treating both as fine would have hidden a real pre-goal gap. The assertion counts only real
+checks, collects event items before testing the goal, and fails only on an empty sphere
+*before* the goal. A sabotage run now produces `empty sphere … before the goal` instead of a
+confusing downstream failure.
+
+### Why the measured bands dropped by half
+
+The §5.7 baseline came from the reference simulator, which implemented the conservative gates
+differently and ran the retired difficulty models. Measuring the production world with the
+production acceptance matrix gives goal p50=5 / p90=7 / p95=7 / max=10 against the simulator's
+median 11 — the goal is far earlier than the historical document claims. The reference bands
+are kept as history with a dated annotation; the CSV from the acceptance run is the number to
+quote from now on.
+
+---
+
 ## 2026-11-29 — Issue #90: adoption rebuilds state from the stream, never from a replay
 
 ### Why adoption is a consent flow, not a second replay

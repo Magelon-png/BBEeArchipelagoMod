@@ -323,6 +323,11 @@ The equivalence is useful for tests: the goal never needs a zone-boss, a shared 
 a crystal, a tactic, a potential line, `Zone 5 Access`, or Expert. The starting character’s
 precollected item counts as one of the three.
 
+> **2026-11-29 annotation.** This is the pre-gate design. The implemented zone gates require the
+> zone-4 crystal and mind budget (5/10/15 crystals and 1/2/3 Progressive Mind Upgrade copies), so
+> the goal does carry that budget even though it still needs no mind-level, crystal or tactic
+> *location*; see [`docs/reference/56-mutation-tests.md`](../reference/56-mutation-tests.md).
+
 ### 4.3 Difficulty event rules
 
 ```text
@@ -506,6 +511,12 @@ The design targets above were measured with the real Archipelago 0.6.8 generator
 sphere code. The harness is [`tools/seed_simulation/`](../../tools/seed_simulation/README.md);
 the per-seed data is
 [`docs/data/38-seed_simulation.csv`](../data/38-seed_simulation.csv).
+
+> **2026-11-29 annotation.** The production world (`worlds/bbee`), measured with the production
+> acceptance matrix (610 rows: 6 configs × 100 seeds + two `trap0` spot checks of 5 seeds, plus
+> 8 determinism re-generations), shows goal p50=5, p90=7, p95=7, max=10 and sphere 1 = 3 checks
+> in every row. The reference-simulator bands below are the historical baseline; see
+> [`docs/reference/55-generation-tests.md`](../reference/55-generation-tests.md).
 
 Method:
 
@@ -810,6 +821,20 @@ original 4–6 targets fail at the stated rates, which is why §5.7 replaces the
 | Remove `post_clear` (simulate no clear) | Tactics and Expert bosses unreachable |
 | Switch `difficulty_model` to `native_heat` | Zone 5/6 still reachable after the proxies; `full` should be reported as best-effort |
 | Remove the starting actor’s precollected item | Sphere 1 has no character; `victory` unreachable |
+
+> **2026-11-29 annotation — four rows above are superseded by the implemented, owner-validated
+> rules.** The mutation suite that pins the current behaviour is
+> [`docs/reference/56-mutation-tests.md`](../reference/56-mutation-tests.md):
+>
+> * *Remove one crystal item* — no crystal item gates any location under the adopted conservative
+>   band rule, so removing one flips nothing.
+> * *Remove one Progressive Mind Upgrade* — the mind bands follow the raw-level rule (#77) and
+>   copies cap the effective attrs only, so one copy flips nothing. The real boundary is the zone
+>   gate: 4 copies open zone 5, 3 do not.
+> * *Remove `post_clear`* — it gates Tactics and the crystal bands 6-9 only; the Extreme bosses
+>   hang off zone 6, not off the clear milestone.
+> * *Remove the starting actor’s precollected item* — the 3-distinct-clear goal stays reachable
+>   through the N-1 other characters; the mutation loses exactly that actor’s 15 locations.
 
 ### 8.4 Manual seed review
 

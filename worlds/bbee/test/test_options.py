@@ -1,7 +1,8 @@
-"""Options, entitled set and starting-character draw (issue #51)."""
+"""Options, entitled set and starting-character draw (issues #51, #58)."""
 
 from __future__ import annotations
 
+import itertools
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -9,7 +10,7 @@ from unittest import mock
 from Options import OptionError
 from test.general import setup_multiworld
 
-from worlds.bbee import data
+from worlds.bbee import data, slot_data
 from worlds.bbee.options import BBeeOptions, StartingCharacter
 from worlds.bbee.world import BbEeWorld
 
@@ -106,6 +107,232 @@ class EntitledDrawTest(unittest.TestCase):
         self.assertFalse(world.entitled_actors and any(
             actor in data.COLLAB_ACTORS for actor in world.entitled_actors
         ))
+
+
+# All 16 subsets of the four PC DLC packs, empty first (deterministic order).
+DLC_SUBSETS: tuple[frozenset[str], ...] = tuple(
+    frozenset(combination)
+    for size in range(len(data.DLC_TAGS) + 1)
+    for combination in itertools.combinations(data.DLC_TAGS, size)
+)
+
+
+def _excluded_actors(owned: set[str], include_collab: bool) -> frozenset[int]:
+    """The actors the options must filter out, derived independently of the world."""
+    excluded = {data.DLC_ACTOR_BY_TAG[tag] for tag in data.DLC_TAGS if tag not in owned}
+    if not include_collab:
+        excluded |= data.COLLAB_ACTORS
+    return frozenset(excluded)
+
+
+def _actor_names(actor: int) -> frozenset[str]:
+    """Every catalog location/item/region name that belongs only to ``actor``."""
+    name = data.ACTOR_NAMES[actor]
+    names = {
+        *(data.ZONE_LOCATION[(actor, zone)].name for zone in data.ZONES),
+        *(
+            location.name
+            for zone in data.ZONES
+            if zone <= 4
+            for location in data.ZONE_BOSS_LOCATIONS[(actor, zone)]
+        ),
+        data.CLEAR_LOCATION[actor].name,
+        data.CHARACTER_ITEM_BY_ACTOR[actor].name,
+        *(item.name for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor]),
+        *(data.region_zone_name(actor, zone) for zone in data.ZONES),
+    }
+    assert all(name in entry for entry in names), (actor, names)
+    return frozenset(names)
+
+
+def _actor_ids(actor: int) -> tuple[frozenset[int], frozenset[int]]:
+    """The location ids and item ids the catalog reserves for ``actor``."""
+    location_ids = {
+        *(data.ZONE_LOCATION[(actor, zone)].location_id for zone in data.ZONES),
+        *(
+            location.location_id
+            for zone in data.ZONES
+            if zone <= 4
+            for location in data.ZONE_BOSS_LOCATIONS[(actor, zone)]
+        ),
+        data.CLEAR_LOCATION[actor].location_id,
+    }
+    item_ids = {
+        data.CHARACTER_ITEM_BY_ACTOR[actor].item_id,
+        *(item.item_id for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor]),
+    }
+    return frozenset(location_ids), frozenset(item_ids)
+
+
+def _mentions_actor(text: str, actor_name: str) -> bool:
+    """True when a location/item/region name is dedicated to ``actor_name``.
+
+    The actor name is always a prefix of a per-actor name (``"X — Zone 1"``,
+    ``"X Zone 1"``) or follows the ``"Character: "`` prefix, so a plain substring
+    search would false-positive on ``"Fenrir/Bullet Rain"``.
+    """
+    return (
+        text == f"Character: {actor_name}"
+        or text.startswith(f"{actor_name} —")
+        or text.startswith(f"{actor_name} Zone ")
+    )
+
+
+class DlcEntitlementMatrixTest(unittest.TestCase):
+    """Issue #58: every DLC subset x collab toggle filters before creation.
+
+    The entitled set is resolved in ``generate_early``, so every excluded actor must
+    contribute zero regions, zero locations and zero items — not merely be absent
+    from ``starting_character``.
+    """
+
+    steps = ("generate_early", "create_regions", "create_items", "set_rules")
+
+    def _generate(
+        self,
+        seed: int,
+        owned: set[str],
+        include_collab: bool,
+        starting_character: int | str = "random",
+    ):
+        return setup_multiworld(
+            BbEeWorld,
+            steps=self.steps,
+            seed=seed,
+            options=options_for(
+                dlc_owned=set(owned),
+                include_collab_characters=include_collab,
+                starting_character=starting_character,
+            ),
+        )
+
+    def test_all_16_subsets_with_and_without_collab(self) -> None:
+        for index, owned in enumerate(DLC_SUBSETS):
+            for include_collab in (True, False):
+                seed = 1000 + 2 * index + int(include_collab)
+                with self.subTest(owned=sorted(owned), include_collab=include_collab):
+                    self._assert_configuration(seed, owned, include_collab)
+
+    def _assert_configuration(
+        self, seed: int, owned: frozenset[str], include_collab: bool
+    ) -> None:
+        multiworld = self._generate(seed, owned, include_collab)
+        world = multiworld.worlds[1]
+        excluded = _excluded_actors(set(owned), include_collab)
+
+        # 11 always-entitled actors + the owned packs + the two collab characters.
+        expected_n = 11 + len(owned) + (2 if include_collab else 0)
+        self.assertEqual(len(world.entitled_actors), expected_n)
+        self.assertEqual(
+            sorted(world.entitled_actors), sorted(data.ACTOR_SET - excluded)
+        )
+
+        locations = list(multiworld.get_locations(1))
+        location_names = {location.name for location in locations}
+        location_ids = {
+            location.address for location in locations if location.address is not None
+        }
+        item_names = [item.name for item in multiworld.itempool]
+        item_ids = {item.code for item in multiworld.itempool if item.code is not None}
+        region_names = {region.name for region in multiworld.get_regions(1)}
+
+        # Zero contribution, arithmetically: 15 locations per actor (6 zone, 8 zone
+        # boss, 1 clear) plus 105 shared ones, and 6 regions per actor plus the 58
+        # shared ones (see regions.py).
+        self.assertEqual(len(location_ids), 15 * expected_n + 105)
+        self.assertEqual(len(region_names), 6 * expected_n + 58)
+        # The two milestone events keep address=None and are not placed locations.
+        self.assertEqual(len(locations) - len(location_ids), 2)
+
+        for actor in sorted(excluded):
+            name = data.ACTOR_NAMES[actor]
+            with self.subTest(excluded_actor=name):
+                catalog_names = _actor_names(actor)
+                excluded_location_ids, excluded_item_ids = _actor_ids(actor)
+                self.assertEqual(
+                    sorted(catalog_names & location_names),
+                    [],
+                    f"{name} still owns locations",
+                )
+                self.assertEqual(
+                    sorted(catalog_names & set(item_names)),
+                    [],
+                    f"{name} still owns items",
+                )
+                self.assertEqual(
+                    sorted(catalog_names & region_names),
+                    [],
+                    f"{name} still owns regions",
+                )
+                self.assertEqual(excluded_location_ids & location_ids, frozenset())
+                self.assertEqual(excluded_item_ids & item_ids, frozenset())
+
+        # No remaining name in the seed may reference an excluded actor at all.
+        mentions = sorted(
+            f"{actor_name}: {text}"
+            for text in (*location_names, *item_names, *region_names)
+            for actor_name in (data.ACTOR_NAMES[actor] for actor in excluded)
+            if _mentions_actor(text, actor_name)
+        )
+        self.assertEqual(mentions, [])
+
+        # The draw never lands on an excluded actor and never double-places it.
+        self.assertIn(world.starting_actor, world.entitled_actors)
+        self.assertNotIn(world.starting_actor, excluded)
+        self.assertNotIn(world.starting_actor, world.placed_characters)
+        self.assertEqual(
+            sorted([world.starting_actor, *world.placed_characters]),
+            sorted(world.entitled_actors),
+        )
+
+        # slot_data must describe this exact entitled set (63-slot-data.md).
+        payload = world.fill_slot_data()
+        slot_data.validate_slot_data(payload)
+        self.assertEqual(payload["starting_character"], world.starting_actor)
+        self.assertEqual(
+            payload["characters"],
+            sorted(actor for actor in world.entitled_actors if actor != world.starting_actor),
+        )
+        self.assertEqual(len(payload["characters"]), expected_n - 1)
+        self.assertEqual(
+            sorted([payload["starting_character"], *payload["characters"]]),
+            sorted(world.entitled_actors),
+        )
+        self.assertEqual(
+            payload["dlc_characters"],
+            sorted(data.DLC_ACTORS & set(world.entitled_actors)),
+        )
+        self.assertEqual(
+            payload["dlc_characters"],
+            sorted(data.DLC_ACTOR_BY_TAG[tag] for tag in owned),
+        )
+        self.assertEqual(payload["options"]["dlc_owned"], sorted(owned))
+        self.assertEqual(
+            payload["options"]["include_collab_characters"], include_collab
+        )
+
+    def test_unowned_dlc_start_is_rejected(self) -> None:
+        for tag, actor in data.DLC_ACTOR_BY_TAG.items():
+            owned = set(data.DLC_TAGS) - {tag}
+            with self.subTest(tag=tag, actor=actor):
+                with self.assertRaises(OptionError) as context:
+                    self._generate(
+                        58, owned, include_collab=True, starting_character=actor
+                    )
+                # The error names the missing pack and never substitutes an actor.
+                self.assertIn(tag, str(context.exception))
+
+    def test_disabled_collab_start_is_rejected(self) -> None:
+        for actor in sorted(data.COLLAB_ACTORS):
+            with self.subTest(actor=actor):
+                with self.assertRaises(OptionError) as context:
+                    self._generate(
+                        58,
+                        set(data.DLC_TAGS),
+                        include_collab=False,
+                        starting_character=actor,
+                    )
+                self.assertIn("include_collab_characters", str(context.exception))
 
 
 class StartingCharacterPrecollectTest(unittest.TestCase):
