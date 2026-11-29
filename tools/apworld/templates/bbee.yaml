@@ -72,8 +72,8 @@ BlazBlue Entropy Effect:
     # Valid values: Rachel, Hazama, Bullet, Naoto.
     #
     # An empty list means no DLC, so the four DLC actors and their 15 locations
-    # each are excluded.  This is the player-declared half of discovery 21; the
-    # mod still validates the actual install at connect.
+    # each are excluded.  List only the packs you own: the mod verifies the real
+    # install when it connects, and a pack you do not own never becomes playable.
     []
 
   include_collab_characters:

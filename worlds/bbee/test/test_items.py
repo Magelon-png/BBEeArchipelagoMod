@@ -57,10 +57,10 @@ class BudgetTestMixin:
         filler_count = sum(counts[item.name] for item in data.FILLER_ITEMS)
         self.assertEqual(trap_count + filler_count, self.expected_remaining)
 
-        # The dynamic-N budget: T + F = 14N - 122 + E.
+        # The dynamic-N budget: T + F = 14N - 126 + E.
         self.assertEqual(
             trap_count + filler_count,
-            14 * self.expected_n - 122 + _excluded_potential_lines(self.world),
+            14 * self.expected_n - 126 + _excluded_potential_lines(self.world),
         )
 
         self.assertEqual(
@@ -148,19 +148,19 @@ class BudgetTestMixin:
 
 class N17BudgetTest(BudgetTestMixin, BBeeTestBase):
     expected_n = 17
-    expected_locations = 360
-    expected_remaining = 116
+    expected_locations = 356
+    expected_remaining = 112
 
     def test_n17_default_split(self) -> None:
         counts = _counts(self.world)
-        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 58)
-        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 58)
+        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 56)
+        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 56)
 
 
 class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
     expected_n = 15
-    expected_locations = 330
-    expected_remaining = 110
+    expected_locations = 326
+    expected_remaining = 106
 
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
@@ -174,8 +174,8 @@ class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
 
 class N13BudgetTest(BudgetTestMixin, BBeeN13TestBase):
     expected_n = 13
-    expected_locations = 300
-    expected_remaining = 102
+    expected_locations = 296
+    expected_remaining = 98
 
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
@@ -193,7 +193,7 @@ class TrapPercentageBoundsTest(BBeeTestBase):
     def test_zero_percent_is_all_filler(self) -> None:
         counts = _counts(self.world)
         self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 0)
-        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 116)
+        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 112)
 
 
 class FullTrapPercentageTest(BBeeTestBase):
@@ -201,5 +201,5 @@ class FullTrapPercentageTest(BBeeTestBase):
 
     def test_hundred_percent_is_all_traps(self) -> None:
         counts = _counts(self.world)
-        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 116)
+        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 112)
         self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 0)

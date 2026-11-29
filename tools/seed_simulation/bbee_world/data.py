@@ -236,14 +236,14 @@ ZONE_BOSSES_BY_ZONE: dict[int, tuple[int, ...]] = {
 
 assert len(ITEM_DEFS) == 243, f"expected 243 item definitions, got {len(ITEM_DEFS)}"
 assert len(ITEM_NAME_TO_ID) == len(ITEM_DEFS), "duplicate item names in the catalog"
-assert len(LOCATION_DEFS) == 360, f"expected 360 locations, got {len(LOCATION_DEFS)}"
+assert len(LOCATION_DEFS) == 356, f"expected 356 locations, got {len(LOCATION_DEFS)}"
 assert len(LOCATION_NAME_TO_ID) == len(LOCATION_DEFS), "duplicate location names in the catalog"
 assert len(ACTORS) == 17
 assert len(POTENTIAL_ITEMS_BY_ACTOR) == 17
 assert sum(len(items) for items in POTENTIAL_ITEMS_BY_ACTOR.values()) == 171
 assert len(CRYSTAL_ITEM_BY_ID) == 42
-assert len(CRYSTAL_LOCATION) == 42
-assert len(MIND_LEVEL_LOCATION) == 50
+assert len(CRYSTAL_LOCATION) == 39
+assert len(MIND_LEVEL_LOCATION) == 49
 assert len(TACTICS_LOCATION) == 10
 assert len(SHARED_BOSS_LOCATIONS) == 3
 assert len(ZONE_LOCATION) == 17 * 6

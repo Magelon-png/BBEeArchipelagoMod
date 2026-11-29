@@ -28,8 +28,8 @@ def create_all_locations(world: Any) -> None:
     """Populate every region created by :mod:`regions`.
 
     Per entitled actor: six zone checks, two zone-boss checks in each of zones
-    1..4, and one clear check in zone 4.  Shared: three boss checks, 50 mind
-    levels in ten bands of five, ten tactics thresholds and 42 crystal unlocks.
+    1..4, and one clear check in zone 4.  Shared: three boss checks, 49 mind
+    level checks in ten bands, ten tactics thresholds and 39 crystal checks.
     The two milestone events are address-``None`` event locations.
     """
 
@@ -61,7 +61,10 @@ def create_all_locations(world: Any) -> None:
     for band, region in enumerate(world.mind_band_regions, start=1):
         first_level = (band - 1) * data.MIND_LEVELS_PER_BAND + 1
         for level in range(first_level, first_level + data.MIND_LEVELS_PER_BAND):
-            _add_location(world, region, data.MIND_LEVEL_LOCATION[level])
+            # Level 1 is the save's initial value and is not a check (#116).
+            location = data.MIND_LEVEL_LOCATION.get(level)
+            if location is not None:
+                _add_location(world, region, location)
 
     for crystal_id, region in world.crystal_regions.items():
         _add_location(world, region, data.CRYSTAL_LOCATION[crystal_id])

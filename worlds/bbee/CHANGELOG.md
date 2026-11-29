@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.0 — 2026-11-29
+
+Mind crystal zone rules and the owner-corrected location set (#117, with the world-side
+halves of #115 and #116).
+
+* Locations drop from 360 to **356** at N=17 (N=15: 326, N=13: 296):
+  * the three quest-granted mind crystals (24 Straightforward, 33 Plenty of Chances,
+    45 Mixture Replenishment) no longer emit checks (#115); their items stay in the pool
+    because the AP item still gates equipping;
+  * Mind Upgrade level 1 is not a check (#116): levels are **2..50** (49 checks).
+* Crystal locations (42 items, **39 checks**) gain per-crystal zone gates (#117):
+  the in-game unlock zone for 14 crystals (zone 1 is free) plus the owner's Zone 3 Access
+  gate for 11 crystals; Concussive Strikes stays band-only until its zone is confirmed.
+  The mode is recorded for V1.1 and ignored in V1.
+* Crystal **items** and the Progressive Mind Upgrade copies are unchanged.
+* `world_version` is **1.2.0**; the mod must ship the #115/#116 halves before a 1.2.0 seed
+  is playable. The four removed location ids/keys are retired.
+* Tests: 224 world tests / 7,875 subtests; the 610-row generation matrix passes with
+  0 unreachable locations under `full` and the goal reachable in every seed.
+
 ## 1.1.0 — 2026-11-27
 
 Difficulty model cleanup for the forced-difficulty mod (#87).

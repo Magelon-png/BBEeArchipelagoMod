@@ -35,6 +35,13 @@
 | What is deliberately excluded? | Themes, difficulties and dungeon templates as separate locations; **other** ordinary phase bosses (Reki, Nine the Phantom, Floating Mind, Nan-01 and the zone-5 bonus pool); boss families; perfect/timeout finishes; repeat kills; Boss Rush/Challenge/story/PvP/team/co-op/Explore/Dead Cell/ICEY modes; achievements/tasks; potential lines, character unlocks, currency and traps (those are items/effects); tactic-type checks (documented future, §17); victory (a goal, not a location). |
 | Are mind upgrades locations and items? | **Yes, both.** The save-level mind/“Conscious” level is **91 rows in the live `ConsciousLevelConf`**; V1 contributes **50 shared raw-level locations** (`bbee_mind_level_<n>`, n=1..50, raw clamped at 50) and uses the **effective cap** `min(raw, 5 × copies, 50)` for game attrs/slots/effects. The item side is one **Progressive Mind Upgrade** item with **10 copies**, each copy unlocking 5 effective levels (10 × 5 = 50). The raw game level may rise above 50 (table has 91 rows); the **raw** level fires the 50 checks and the **effective** level is what the game applies (§14). |
 | What are the mind crystal locations? | **V1, 42 shared locations.** One location per PC-pool crystal unlock (`bbee_mind_crystal_<crystalId>`) plus one item per crystal (`bbee_item_mind_crystal_<crystalId>`) to gate usability. The PC pool is 42 crystals; a first acquisition fires the location once, and a crystal level-up (1→2→3) does not. See §14.3. |
+
+> **2026-11-29 annotation (#115/#116/#117).** The catalog is now **356 locations at N=17**:
+> **49** mind-level checks (`2..50`; level 1 is the save's start value), **39** crystal checks
+> (crystals 24/33/45 are quest-granted at login), and the per-actor/zone/shared/tactics rows
+> unchanged. Crystal locations also carry the per-crystal zone gates from #117 (the in-game
+> unlock zone plus the owner's Zone 3 Access gate); the mode is recorded for V1.1 only. The
+> 42 crystal **items** and the 10 mind copies are unchanged.
 | Are zone 1–4 bosses locations? | **Yes, 136 V1 locations: 17 characters × 8 bosses.** Each of zones 1–4 has a 50/50 pair: Watcher/Sweeper, Sand Serpent/Tree of Origin, Defiling Eye/Arakune, Nan-Fire Bite/Oread. A location fires when that character's run finishes the boss room with the matching `BossId`. The game's boss records are global, so these are **per-character live-edge** checks, not save-adoptable. See §16. |
 | Are tactic-type checks V1? | **No** (2026-11-25 review). The “use 5 different tactics of the same type” family (119 potential checks) was removed from V1 and is documented as a future candidate in §17. |
 | Are tactics collected locations? | **Yes, in V1.** The save-level tactics/bless collection (`dungeonInfo.record.blessSelect`) has **298 valid tactics in the current dump** (335 rows, 37 `invalid`; 198 single-series + 100 dual-series) and **297 in the live 2026-11-25 build** (§15.7). V1 adds **10 shared threshold checks, one every 15 tactics up to 150**: `15`, `30`, `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150` (`bbee_tactics_<n>`). The per-character **zone-boss** family is separate (§16); the 119 tactic-type checks are documented but not V1 (§17). The threshold count is save-global, not per character; adoption sends every threshold `<= current count` once. There is no `all` threshold. |
@@ -545,6 +552,9 @@ the queue: clear location before the goal.
   human-readable, stable and used in logs, `slot_data`, AP state and tests.
 * Mind keys are `bbee_mind_level_<n>` (n=1..50) and `bbee_mind_crystal_<crystalId>` in V1. The
   numeric `n`/`crystalId` are game-data identities, not names.
+
+> **2026-11-29 annotation (#116).** The shipped catalog uses `bbee_mind_level_<n>` for
+> `n=2..50`; level 1 is not a check. The key format is unchanged.
 * Tactics keys are `bbee_tactics_<n>` for the fixed thresholds (15, 30, …, 150). The key uses
   the threshold, not the tactic id; the collection is global, not per tactic. There is no `all`
   key: the last check is `bbee_tactics_150`.
