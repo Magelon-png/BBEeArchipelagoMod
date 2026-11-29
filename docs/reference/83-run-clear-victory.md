@@ -188,10 +188,11 @@ does not resolve a phase, so it cannot emit a clear.
 ## Diagnostics-only clear probe
 
 `Diagnostics/ClearProbe` adds one completed clear to the save ledger so the
-disconnected-goal test does not require three full runs. It is disabled by default and
-must never be enabled in normal play.
+disconnected-goal test does not require three full runs. It is disabled by default,
+must never be enabled in normal play, and exists only in **Debug** builds (#122).
 
 ```ini
+; Debug builds only; a Release build has no [Diagnostics] section.
 [Diagnostics]
 ClearProbe = true
 ClearProbeKey = Insert

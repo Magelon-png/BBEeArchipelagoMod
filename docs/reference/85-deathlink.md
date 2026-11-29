@@ -138,9 +138,10 @@ A received link logs the applied kind or the drop reason. A malformed event is r
   fight `MannulBattleLose`, non-fight `Quit(LoseQuit)`, pause recycle, suppress/no-echo,
   second-link drop, next-run suppression clear, finished-run drop, no-run drop, disabled
   drop, generation-change outbox clear, Co-op class exclusion.
-- Reborn test aid: `Diagnostics/RebornProbe` (default off) on `Diagnostics/RebornProbeKey`
-  (default `F5`) adds one `ExtraRebornCount` to the current individual Breed player; see
-  [`god-mode.md`](god-mode.md) §12.
+- Reborn test aid (**Debug builds only**, #122): `Diagnostics/RebornProbe` (default off)
+  on `Diagnostics/RebornProbeKey` (default `F5`) adds one `ExtraRebornCount` to the
+  current individual Breed player; see [`god-mode.md`](god-mode.md) §12. Neither the entry
+  nor the probe exists in a Release build.
 - Second-slot bounce: `tools/apworld/send_deathlink.py` connects to a running room as
   `BBEEDeath`, announces the `DeathLink` tag and sends one real `Bounce`; it does not need a
   second game client. Run it inside the server image:

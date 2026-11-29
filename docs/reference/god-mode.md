@@ -5,8 +5,8 @@
 > signals.
 >
 > Verified on 2026-11-23 in three in-game sessions (see §8). The throwaway POC was removed
-> afterwards. The same probe was re-added deliberately as a **diagnostics-only** in-mod
-> feature for the #78 zone-access pass; see §11 for its config, hotkey and kill switch.
+> afterwards. The same probe was re-added deliberately as a **Debug-only** in-mod feature
+> for the #78 zone-access pass (#122); see §11 for its config, hotkey and kill switch.
 
 ## 1. What it does
 
@@ -349,17 +349,19 @@ archived outside the repository.
 - [ ] Poll F8 every frame, not inside a 1 Hz tick.
 - [ ] Keep a `godmode.off` file fallback.
 - [ ] Log `blockedHpLoss` and `scaledHpLoss` so a wrong player test is visible immediately.
-- [ ] Remove the cheat before normal play.
+- [ ] Keep the cheat out of Release; #122 compiles it out (`BBEE_DIAGNOSTICS`).
 
 ## 11. In-mod diagnostics probe (re-added for the #78 pass)
 
-The production mod now contains the same cheat as `Diagnostics/BreedGodMode.cs`, kept
+A **Debug-only** build contains the same cheat as `Diagnostics/BreedGodMode.cs`, kept
 deliberately as a **test aid** and disabled by default. It exists because the #78 zone-gate
-acceptance needs full Normal/Advanced/Extreme runs.
+acceptance needs full Normal/Advanced/Extreme runs. Since #122 a Release build removes the
+`Diagnostics/` folder from the compilation and does not bind the `[Diagnostics]` section,
+so the hook, hotkey and entries do not exist there.
 
 | Item | Value |
 |---|---|
-| Config switch | `[Diagnostics] GodMode` (default `false`) |
+| Config switch | `[Diagnostics] GodMode` (default `false`, Debug builds only) |
 | Damage multiplier | `[Diagnostics] GodModeDamageMultiplier` (default `5`, range 1–100) |
 | Runtime toggle | `[Diagnostics] GodModeKey` (default `F8`) |
 | Kill switch | empty file `<BepInEx>/config/BbEeArchipelagoMod/godmode.off` |
@@ -379,17 +381,19 @@ Implementation notes:
   both at once.
 
 This probe changes real HP loss; it does not touch the save, statistics or achievements.
-Disable it (`GodMode=false` or the kill-switch file) for normal play.
+Disable it (`GodMode=false` or the kill-switch file) for normal play; Release builds do
+not contain it at all.
 
 ## 12. Reborn stack probe (re-added for the #85 pass)
 
 The DeathLink acceptance needs a controlled reborn: a first HP-zero must revive, and only
-the next HP-zero may send a link. `Diagnostics/BreedRebornProbe.cs` adds one reborn stack to
-the current individual Breed player.
+the next HP-zero may send a link. In a **Debug-only** build,
+`Diagnostics/BreedRebornProbe.cs` adds one reborn stack to the current individual Breed
+player; Release builds exclude it (#122).
 
 | Item | Value |
 |---|---|
-| Config switch | `[Diagnostics] RebornProbe` (default `false`) |
+| Config switch | `[Diagnostics] RebornProbe` (default `false`, Debug builds only) |
 | Hotkey | `[Diagnostics] RebornProbeKey` (default `F5`) |
 | Guard | a loaded save and an individual Breed run |
 | Effect | reads `BattleBase.Cur.PlayerSelf.Attr`, then calls `SetExtraRebornCount(ExtraRebornCount + 1)` |

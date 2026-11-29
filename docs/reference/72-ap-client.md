@@ -157,8 +157,11 @@ terminal failures publish `Disconnected` with `state=Blocked` and `fatal=true`, 
 
 F1/startup includes `client=state=... generation=... backoff=... attempt=...
 items=... checks=... pendingChecks=... inbox=... dropped=... error=...`.
-Per-packet logs use `Diagnostics/VerbosePacketLog`; item-stream logs use
-`Diagnostics/LogItemStream`.
+
+**Debug builds only (#122).** The `Diagnostics/*` entries and the self-test hotkeys below
+are not bound and do not exist in a Release build; a Release config has no
+`[Diagnostics]` section. Per-packet logs use `Diagnostics/VerbosePacketLog`;
+item-stream logs use `Diagnostics/LogItemStream`.
 
 `Diagnostics/ClientSelfTest` (default off), `ClientSelfTestKey` (default F12; F9 is the
 login hotkey since #89) and

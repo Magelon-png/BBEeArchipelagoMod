@@ -8,7 +8,9 @@ using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.DeathLink;
 using BbEeArchipelagoMod.Difficulty;
+#if BBEE_DIAGNOSTICS
 using BbEeArchipelagoMod.Diagnostics;
+#endif
 using BbEeArchipelagoMod.Dlc;
 using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
@@ -183,6 +185,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             // instead of only at the first login (#73).
             ApDlcEntitlement.EnsureCatalog();
             ApClient.Initialize(ApClientConfig.From(config));
+#if BBEE_DIAGNOSTICS
             ApClientSelfTest.Register(config);
             ApClobberProbe.Register(config);
             ApCharacterRepairProbe.Register(config);
@@ -193,6 +196,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApClearProbe.Register(config);
             BreedGodMode.Register(config);
             BreedRebornProbe.Register(config);
+#endif
         }
         catch (Exception exception)
         {
@@ -214,6 +218,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
 
         try
         {
+#if BBEE_DIAGNOSTICS
             ApClientSelfTest.Unregister();
             ApClobberProbe.Unregister();
             ApCharacterRepairProbe.Unregister();
@@ -224,6 +229,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApClearProbe.Unregister();
             BreedGodMode.Unregister();
             BreedRebornProbe.Unregister();
+#endif
             ApItemApplier.Reset();
             ApCharacterService.Reset();
             ApBootstrapService.Reset();
@@ -313,6 +319,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             ApCharacterService.Shutdown();
             ApBootstrapService.Shutdown();
             ApDifficultyService.Shutdown();
+#if BBEE_DIAGNOSTICS
             ApCharacterRepairProbe.Unregister();
             ApCharacterTokenProbe.Unregister();
             ApMindCurrencyProbe.Unregister();
@@ -322,6 +329,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
             BreedGodMode.Unregister();
             BreedRebornProbe.Unregister();
             ApClobberProbe.Unregister();
+#endif
             ApClient.Shutdown();
             ApJsBridge.Shutdown();
             GameGate.Shutdown();
