@@ -1,6 +1,8 @@
 # STATUS
 
-_Last updated: 2026-11-29 — issue [#122](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/122) (Release diagnostics strip) IMPLEMENTED and **both passes are PASS**: Debug kept every probe and F1 field; the Release launch reports `build=release`, registers only the production hotkeys and removed the `[Diagnostics]` section from the config. The F1 panel now shows a `Build` line (`Debug`/`Release`); Release rebuilt and copied. 323 tests pass in Debug/Release with 0 warnings / 0 errors. Pending commit/PR._
+_Last updated: 2026-11-29 — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) (end-to-end versioning) IMPLEMENTED: the published policy and release checklist are in `docs/reference/versioning.md`; `worlds/bbee/version.py` is the single source and generates `ApClient/Generated/ApClientVersions.g.cs`; client connect behavior is direction-aware; CI and tests gate world/client/manifest/CHANGELOG/fixture drift. 330 mod tests and 226 world tests pass; 0 build warnings/errors. Pending PR._
+
+_Previous update: 2026-11-29 — issue [#122](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/122) (Release diagnostics strip) IMPLEMENTED and **both passes are PASS**: Debug kept every probe and F1 field; the Release launch reports `build=release`, registers only the production hotkeys and removed the `[Diagnostics]` section from the config. The F1 panel now shows a `Build` line (`Debug`/`Release`); Release rebuilt and copied. 323 tests pass in Debug/Release with 0 warnings / 0 errors. Merged as PR [#130](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/130)._
 
 _Previous update: 2026-11-29 — mod-side halves of [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115)/[#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116) IMPLEMENTED and IN-GAME VALIDATED on a fresh 1.2.0 room: 356-location contract accepted, level 1 fires no check, the 3 quest-granted crystals report `questGranted=3 skipped=3`, leveling sends `2..N` once and reconnect is duplicate-free; world 1.2.1 (default accessibility `full`) is merged as `#127`; no PR yet._
 
@@ -10,7 +12,41 @@ _Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED;
 
 _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
 
-## Now — issue [#122](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/122) — Release diagnostics strip: IMPLEMENTED; Debug in-game PASS; Release copied for the launch check.
+## Now — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) — end-to-end versioning: IMPLEMENTED; unit-tested and world-tested.
+
+- Policy: [`docs/reference/versioning.md`](docs/reference/versioning.md) defines the semver
+  rules, major/minor/patch criteria with repository examples, the four version numbers,
+  the connect-time matrix, UT/AP-minimum constraints, the release checklist and the CI
+  gates. `AGENTS.md` now lists it as session-start reading and forbids an unbookkept bump.
+- Single source: `worlds/bbee/version.py` is authoritative. New
+  `tools/apworld/check_versions.py` generates/verifies
+  `ApClient/Generated/ApClientVersions.g.cs` (the three contract constants are no longer
+  hand-written in `ApSlotData.cs`). It also checks `archipelago.json`, the current
+  `CHANGELOG.md` entry, all three `slot_data` fixtures and the client
+  `ItemCount`/`LocationCount`.
+- Connect behavior (`ApClient/ApSlotData.cs`, `ApClient/ApClient.cs`): major mismatch and
+  malformed versions block; a **newer server minor** warns with both versions and keeps
+  item flow; an **older server minor** and any patch difference connect without a warning
+  and log at debug only. `schema_version`/`catalog_version` stay exact-match blocks.
+- Tests: `VersionContractTests` (3) checks world sources/generated file/CHANGELOG/fixtures
+  and the parse/major-compatibility matrix; `SlotDataTests` now covers equal, patch ±,
+  minor ±, major ± and malformed outcomes. World `VersionContractTest` repeats the gate
+  under pytest.
+- CI: `check_versions.py --check` runs in `apworld.yml` (with `ApClient/**` and fixture
+  path triggers) and in both `ap-world-tests.yml` jobs; `build_apworld.py` also rejects a
+  missing CHANGELOG entry.
+- Docs: links from `63-slot-data.md`, `51-apworld-options.md`, `61-apworld-packaging.md`,
+  `73-slot-data-dlc-drift.md`, `65-ci.md`, `tools/apworld/README.md` and
+  `worlds/bbee/CHANGELOG.md`; the stale 1.1.0 manifest and 360-location references in the
+  packaging/options docs are corrected to 1.2.1/356.
+- Validation: `check_versions.py --check` OK; `build_apworld.py` OK; world pytest
+  **226 passed / 7,875 subtests**; `dotnet test` **330 passed** in Debug and Release;
+  Debug/Release rebuilds 0 warnings / 0 errors.
+- Not changed: plugin version stays `0.1.0` (owner decision); the issue's 1.1.0/360 drift
+  note was already obsolete because #115/#116 synced the client and fixtures to 1.2.1/356.
+- Next: commit/PR on request.
+
+## Previously — issue [#122](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/122) — Release diagnostics strip: IMPLEMENTED; Debug in-game PASS; Release copied for the launch check.
 
 - Build switch: `BbEeArchipelagoMod.csproj` defines `BBEE_DIAGNOSTICS` and removes
   `Diagnostics/**/*.cs`, `**/*Probe.cs` and `**/*SelfTest.cs` from the compilation when

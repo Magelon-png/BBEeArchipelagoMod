@@ -5,6 +5,8 @@ Scripts for the production world in [`worlds/bbee`](../../worlds/bbee):
 | Script | Purpose |
 |---|---|
 | `generate_world_data.py` | regenerate the static catalog blocks in `worlds/bbee/data.py` from `docs/data` |
+| `check_versions.py` | verify/generate the client version contract and check the manifest, CHANGELOG and `slot_data` fixtures |
+| `export_slot_data_fixture.py` | regenerate the checked-in `slot_data` fixtures from the real world |
 | `run_generation_tests.py` | run the 100-seed acceptance matrix through the real AP generator |
 | `build_apworld.py` | build a deterministic, asset-free `bbee.apworld` (`.apworld` extension enforced) |
 | `generate_test_world.py` | generate a real test world and `multidata.archipelago` from the `.apworld` |
@@ -23,6 +25,9 @@ documented in [`tools/seed_simulation/README.md`](../seed_simulation/README.md).
 
 ```bash
 # from the repository root
+python tools/apworld/check_versions.py --check        # world/client/fixture/CHANGELOG gate
+python tools/apworld/check_versions.py --write        # after bumping version.py
+
 python tools/apworld/generate_world_data.py --check
 python tools/apworld/generate_world_data.py --write   # after catalog changes
 
@@ -66,5 +71,6 @@ The full local test-server walkthrough is
 The release artifact must be named `bbee.apworld`; `.zip` is only the extension of
 the generated seed archive (`AP_*.zip`), not of the world. The generation CSV and the
 apworld are build artifacts (`build/`, `dist/`, ignored by git). The release checklist
-is in
+is in [`docs/reference/versioning.md`](../../docs/reference/versioning.md) and the
+packaging details in
 [`docs/reference/61-apworld-packaging.md`](../../docs/reference/61-apworld-packaging.md).

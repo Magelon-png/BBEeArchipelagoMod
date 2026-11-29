@@ -31,6 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WORLD_SOURCE = REPO_ROOT / "worlds" / "bbee"
 VERSION_FILE = WORLD_SOURCE / "version.py"
 MANIFEST_FILE = WORLD_SOURCE / "archipelago.json"
+CHANGELOG_FILE = WORLD_SOURCE / "CHANGELOG.md"
 
 # Player documentation. The web host scans a world's ``docs`` folder for
 # ``{language}_{game}.md`` game-info pages (``WebWorld.game_info_languages``);
@@ -96,6 +97,15 @@ def _validate_manifest(manifest: dict, constants: dict[str, str]) -> None:
         raise BuildError("archipelago.json must set compatible_version to 7 for AP 0.6.8 zips")
 
 
+def _validate_changelog(constants: dict[str, str]) -> None:
+    """Issue #128: a release cannot ship without its CHANGELOG entry."""
+
+    version = constants["WORLD_VERSION"]
+    text = CHANGELOG_FILE.read_text(encoding="utf-8")
+    if not re.search(rf"^##\s+{re.escape(version)}(?:\s|$)", text, re.MULTILINE):
+        raise BuildError(f"{CHANGELOG_FILE} has no '## {version}' entry")
+
+
 def _iter_release_files() -> list[Path]:
     # Every world file is shipped except the test suites and build caches. The
     # player documentation under ``docs/`` is included by this same glob and lands
@@ -125,6 +135,7 @@ def build(out_path: Path) -> tuple[int, int]:
     manifest = json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
     constants = _read_version_constants()
     _validate_manifest(manifest, constants)
+    _validate_changelog(constants)
 
     if not GAME_INFO_PAGE.is_file():
         raise BuildError(f"the world documentation page is missing: {GAME_INFO_PAGE}")
