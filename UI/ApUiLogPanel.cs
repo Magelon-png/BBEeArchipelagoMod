@@ -12,7 +12,7 @@ namespace BbEeArchipelagoMod.UI;
 
 /// <summary>
 /// Modal AP log panel (#101) with a fourth Hints tab (#102): Received, Sent, Server
-/// events and Hints, 13 visible rows of a 100-entry ring buffer, mouse-wheel scrolling
+/// events and Hints, 13 visible rows of the full session history, mouse-wheel scrolling
 /// and the POC's autocompleting hint search. It is built on the shared
 /// <see cref="ApUiTheme"/> at sorting order 30500, acquires
 /// <see cref="ApUiInputIsolation"/> and a <see cref="GraphicRaycaster"/> only while it
@@ -457,7 +457,7 @@ public sealed class ApUiLogPanel : IDisposable
         ApLog.Info(
             "UI",
             $"log panel built refRes={_baseReference.x:0}x{_baseReference.y:0} sort=30500 " +
-            $"maxEntries={ApUiLog.MaxEntries} tab={TabName(_tab)}");
+            $"tab={TabName(_tab)}");
     }
 
     private void BuildHeader(Transform panel)

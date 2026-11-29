@@ -51,6 +51,37 @@ public sealed class ItemLedgerTests
     }
 
     [TestMethod]
+    public void ClearStateRoundTripsAndDeduplicatesActors()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+
+        Assert.IsTrue(ledger.TryAddClearedActor(100101));
+        Assert.IsFalse(ledger.TryAddClearedActor(100101));
+        Assert.IsTrue(ledger.TryAddClearedActor(100201));
+        Assert.IsFalse(ledger.TryAddClearedActor(0));
+        Assert.IsFalse(ledger.VictorySent);
+        Assert.IsTrue(ledger.TryMarkVictorySent());
+        Assert.IsFalse(ledger.TryMarkVictorySent());
+
+        Assert.IsTrue(ApItemLedger.TryParse(ledger.Serialize(), out var parsed, out var error), error);
+        CollectionAssert.AreEqual(new[] { 100101, 100201 }, parsed.ClearedActors.ToArray());
+        Assert.IsTrue(parsed.VictorySent);
+    }
+
+    [TestMethod]
+    public void LegacyLedgerWithoutClearStateStartsEmpty()
+    {
+        var json = "{\"schema\":1,\"seed\":\"s\",\"team\":0,\"slot\":0,\"slotName\":\"n\"," +
+                   "\"startingCharacter\":100101,\"lastAppliedIndex\":0," +
+                   "\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var ledger, out var error), error);
+        Assert.IsNotNull(ledger.ClearedActors);
+        Assert.AreEqual(0, ledger.ClearedActors.Count);
+        Assert.IsFalse(ledger.VictorySent);
+    }
+
+    [TestMethod]
     public void LegacySchemaFieldIsAccepted()
     {
         var json = "{\"schema\":1,\"seed\":\"s\",\"team\":0,\"slot\":0,\"slotName\":\"n\"," +

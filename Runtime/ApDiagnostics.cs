@@ -1,6 +1,7 @@
 using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Characters;
+using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.DeathLink;
@@ -60,6 +61,7 @@ public static class ApDiagnostics
             $"traps={ApTrapsWatcher.Describe()} " +
             $"fillers={ApFillerWatcher.Describe()} " +
             $"deathlink={ApDeathLinkWatcher.Describe()} " +
+            $"clear={ApClearWatcher.Describe()} " +
             $"godmode={BreedGodMode.Describe()} " +
             $"reborn={BreedRebornProbe.Describe()} " +
             $"saveLoaded={GameGate.IsSaveLoaded} " +

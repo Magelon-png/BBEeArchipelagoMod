@@ -51,24 +51,32 @@ public sealed class ApUiLogTests
     }
 
     [TestMethod]
-    public void RowsAreCappedAtTheConfiguredMaximum()
+    public void TabsKeepTheFullSessionHistory()
     {
-        ApUiLog.Configure(20);
-        for (var index = 0; index < 30; index++)
-            ApUiLog.AddReceived("Item " + index, "Player", ApUiItemType.Filler, index, replay: false);
+        for (var index = 0; index < 150; index++)
+            Assert.IsTrue(ApUiLog.AddReceived("Item " + index, "Player", ApUiItemType.Filler, index, replay: false));
 
-        Assert.AreEqual(20, ApUiLog.ReceivedCount);
-        Assert.AreEqual("Item 29", ApUiLog.Received[0].Main);
-    }
+        for (var index = 0; index < 120; index++)
+            Assert.IsTrue(ApUiLog.AddSent("Location " + index, "Item", 6300000 + index));
 
-    [TestMethod]
-    public void ConfigureClampsTheMaximum()
-    {
-        ApUiLog.Configure(1);
-        Assert.AreEqual(ApUiLog.MinMaxEntries, ApUiLog.MaxEntries);
+        for (var index = 0; index < 110; index++)
+            ApUiLog.AddEvent("Event", "line " + index, ApLogEventSeverity.Info);
 
-        ApUiLog.Configure(5000);
-        Assert.AreEqual(ApUiLog.MaxMaxEntries, ApUiLog.MaxEntries);
+        var hints = new List<ApHintRow>();
+        for (var index = 0; index < 150; index++)
+            hints.Add(new ApHintRow("12:00", "Item " + index, "Location", "Player", ApHintStatus.NoPriority, found: false));
+        ApUiLog.SetHints(hints);
+
+        Assert.AreEqual(150, ApUiLog.ReceivedCount);
+        Assert.AreEqual(120, ApUiLog.SentCount);
+        Assert.AreEqual(110, ApUiLog.EventCount);
+        Assert.AreEqual(150, ApUiLog.HintCount);
+
+        Assert.AreEqual("Item 149", ApUiLog.Received[0].Main);
+        Assert.AreEqual("Location 119", ApUiLog.Sent[0].Main);
+        Assert.AreEqual("line 109", ApUiLog.Events[0].Main);
+        Assert.AreEqual("Item 0", ApUiLog.Hints[0].Item);
+        Assert.AreEqual("Item 149", ApUiLog.Hints[149].Item);
     }
 
     [TestMethod]
