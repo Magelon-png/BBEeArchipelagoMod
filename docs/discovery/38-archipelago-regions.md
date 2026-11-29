@@ -514,8 +514,10 @@ the per-seed data is
 
 > **2026-11-29 annotation.** The production world (`worlds/bbee`), measured with the production
 > acceptance matrix (610 rows: 6 configs × 100 seeds + two `trap0` spot checks of 5 seeds, plus
-> 8 determinism re-generations), shows goal p50=5, p90=7, p95=7, max=10 and sphere 1 = 3 checks
-> in every row. The reference-simulator bands below are the historical baseline; see
+> 8 determinism re-generations), shows goal p50=5, p90=7, p95=8, max=10 (full; minimal differs
+> only in p95=7) and sphere 1 = 3 checks in every row. The measurement was refreshed for the
+> 1.2.0 catalog, which adds the #117 crystal zone rules and drops four locations (#115/#116).
+> The reference-simulator bands below are the historical baseline; see
 > [`docs/reference/55-generation-tests.md`](../reference/55-generation-tests.md).
 
 Method:
@@ -929,7 +931,8 @@ original 4–6 targets fail at the stated rates, which is why §5.7 replaces the
   sphere 16 (≥90%); all character/zone items by sphere 24 (≥94%); all locations under `full`
   by sphere 26 (96% pooled, 94–99% per N).
 - Goal pacing: **resolved 2026-11-29 — rejected.** The production world measures the goal at
-  p50=5 / p90=7 / p95=7 / max=10 (610-row production matrix); the earlier median-11 figure was
+  p50=5 / p90=7 / p95=8 / max=10 (610-row production matrix on the 1.2.0 catalog); the earlier
+  median-11 figure was
   the reference simulator's. `early_items` already paces the Zone Access items and reaches
   only the three sphere-1 checks; the custom-fill alternative is not worth its risk. See
   `docs/reference/64-goal-pacing.md`. Not a §3 rule change.

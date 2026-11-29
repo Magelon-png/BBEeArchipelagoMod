@@ -424,7 +424,7 @@ class TwoPlayerCompletabilityTest(MultiworldTestCase):
                 self.assertEqual(len(multiworld.get_game_players(data.GAME)), 1)
                 self.assertEqual(
                     len(multiworld.itempool),
-                    360 + len(DUMMY_LOCATION_NAME_TO_ID),
+                    356 + len(DUMMY_LOCATION_NAME_TO_ID),
                     "the BBEe and dummy pools must both be complete",
                 )
 

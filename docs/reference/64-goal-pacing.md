@@ -348,7 +348,7 @@ Two further constraints follow from the existing project rules:
 
 The production world already meets every band with headroom (the earlier production
 baseline measured goal p50 10 / p90 12 / p95 13 / max 16; the current 610-row production
-matrix measures p50=5 / p90=7 / p95=7 / max=10) and sphere 1 is exactly 3 in every seed. The original 6–8 target is explicitly
+matrix on the 1.2.0 catalog measures p50=5 / p90=7 / p95=8 / max=10) and sphere 1 is exactly 3 in every seed. The original 6–8 target is explicitly
 superseded, and the goal is 23 progression pickups deep because of the zone
 crystal/mind budget, not because the fill places characters badly. If the goal still feels
 late in play, the honest levers are the zone pacing arithmetic (discovery 38 §4.1) or the
@@ -447,9 +447,9 @@ stand as the intended experience.
 Why:
 
 1. The premise is gone: the current production acceptance matrix (610 rows at
-   `tools/apworld/run_generation_tests.py --seeds 100`, 2026-11-29) measures the goal at
-   p50=5, p90=7, p95=7, max=10 — earlier than every asserted band, so there is nothing
-   "late" left to pace.
+   `tools/apworld/run_generation_tests.py --seeds 100`, 2026-11-29, 1.2.0 catalog) measures
+   the goal at p50=5, p90=7, p95=8, max=10 — earlier than every asserted band, so there is
+   nothing "late" left to pace.
 2. Every cheap lever is already spent: `early_items` acts only on the three sphere-1 checks
    and is already oversubscribed 5:3 by the five Zone Access items; `priority_locations`
    cannot express the request on this graph; start hints are not logic.

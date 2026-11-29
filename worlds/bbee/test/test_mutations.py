@@ -147,7 +147,17 @@ def _crystal_locations(world, bands: Iterable[int]) -> set[str]:
     bands = set(bands)
     names: set[str] = set()
     for crystal_id, band in data.CRYSTAL_BAND_BY_ID.items():
-        if band in bands:
+        if band in bands and crystal_id in world.crystal_regions:
+            names |= _region_locations(world.crystal_regions[crystal_id])
+    return names
+
+
+def _zone_gated_crystal_locations(world, zone: int) -> set[str]:
+    """Crystal locations whose per-crystal rule needs ``zone`` (issue #117)."""
+
+    names: set[str] = set()
+    for crystal_id, required_zone in data.CRYSTAL_RULE_ZONE.items():
+        if required_zone == zone and crystal_id in world.crystal_regions:
             names |= _region_locations(world.crystal_regions[crystal_id])
     return names
 
@@ -229,6 +239,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
+            | _zone_gated_crystal_locations(self.world, zone)
             | _crystal_locations(self.world, POST_CLEAR_CRYSTAL_BANDS)
             | _tactics_locations(self.world)
         )
@@ -255,6 +266,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
+            | _zone_gated_crystal_locations(self.world, zone)
             | _crystal_locations(self.world, POST_CLEAR_CRYSTAL_BANDS)
             | _tactics_locations(self.world)
         )
@@ -281,6 +293,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
+            | _zone_gated_crystal_locations(self.world, zone)
             | _crystal_locations(self.world, POST_CLEAR_CRYSTAL_BANDS)
             | _tactics_locations(self.world)
         )
@@ -308,6 +321,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
+            | _zone_gated_crystal_locations(self.world, zone)
         )
         self.assert_exact_delta(self.world, state, expected, f"remove {row} ({name})")
         self.assertTrue(

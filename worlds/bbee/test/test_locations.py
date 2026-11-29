@@ -38,7 +38,7 @@ def _expected_names(world) -> set[str]:
 class LocationCatalogTest(BBeeTestBase):
     def test_every_catalog_row_is_created_for_n17(self) -> None:
         real = _real_locations(self.multiworld)
-        self.assertEqual(len(real), 360)
+        self.assertEqual(len(real), 356)
         self.assertEqual({location.name for location in real}, _expected_names(self.world))
 
     def test_each_entitled_actor_has_fifteen_locations(self) -> None:
@@ -82,7 +82,7 @@ class LocationCatalogTest(BBeeTestBase):
             self.assertEqual(location.parent_region.name, "Extreme Bosses")
 
     def test_mind_levels_are_banded(self) -> None:
-        for level in range(1, 51):
+        for level in sorted(data.MIND_LEVEL_LOCATION):
             band = (level - 1) // data.MIND_LEVELS_PER_BAND + 1
             location = self.world.multiworld.get_location(
                 data.MIND_LEVEL_LOCATION[level].name, self.player
@@ -112,13 +112,13 @@ class LocationCatalogTest(BBeeTestBase):
             self.assertNotIn(location, _real_locations(self.multiworld))
 
     def test_region_count(self) -> None:
-        self.assertEqual(len(self.multiworld.regions), 58 + 6 * len(self.world.entitled_actors))
+        self.assertEqual(len(self.multiworld.regions), 55 + 6 * len(self.world.entitled_actors))
 
 
 class N15LocationTest(BBeeN15TestBase):
     def test_n15_removes_only_the_excluded_actor(self) -> None:
         real = _real_locations(self.multiworld)
-        self.assertEqual(len(real), 330)
+        self.assertEqual(len(real), 326)
         self.assertEqual({location.name for location in real}, _expected_names(self.world))
         self.assertFalse(
             any("100401" in key for key in self.world.created_location_keys)
@@ -131,7 +131,7 @@ class N15LocationTest(BBeeN15TestBase):
 class N13LocationTest(BBeeN13TestBase):
     def test_n13_has_no_dlc_region_or_location(self) -> None:
         real = _real_locations(self.multiworld)
-        self.assertEqual(len(real), 300)
+        self.assertEqual(len(real), 296)
         self.assertEqual({location.name for location in real}, _expected_names(self.world))
         for actor in data.DLC_ACTORS:
             self.assertFalse(

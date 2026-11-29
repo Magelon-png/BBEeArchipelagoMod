@@ -1,43 +1,43 @@
-itemId,crystalId,priority,scoreL1,scoreL2,scoreL3,effectsL1,effectsL2,effectsL3,type,itemKey,itemName
-6203001,2,1,20,30,40,15011321,15011322,15011323,123,bbee_item_mind_crystal_2,Bloodthirst
-6203002,3,2,20,30,40,15021471,15021472,15021473,133,bbee_item_mind_crystal_3,Violent Impact
-6203003,4,3,20,30,40,15021481,15021482,15021483,138,bbee_item_mind_crystal_4,Giant Slayer
-6203004,5,4,20,30,40,15022431,15022432,15022433,133,bbee_item_mind_crystal_5,Trap Resistance
-6203005,6,5,20,30,40,15912511,15912521,15912531,133,bbee_item_mind_crystal_6,Indestructible
-6203006,7,6,20,30,40,15024391,15024392,15024393,137,bbee_item_mind_crystal_7,Strong Momentum
-6203007,8,7,20,30,40,15032381,15032382,15032383,134,bbee_item_mind_crystal_8,Blind Rage
-6203008,10,8,20,30,40,15033281,15033282,15033283,133,bbee_item_mind_crystal_10,Infiltration
-6203009,13,9,20,30,40,15034311,15034312,15034313,124,bbee_item_mind_crystal_13,Exhilaration
-6203010,14,10,20,30,40,641,642,643,135,bbee_item_mind_crystal_14,Not Dead Yet
-6203011,15,11,20,30,40,15912611,15912621,15912631,139,bbee_item_mind_crystal_15,Concussive Strikes
-6203012,16,12,20,30,40,15041171,15041172,15041173,133,bbee_item_mind_crystal_16,Defensive Combo
-6203013,17,13,20,30,40,15041181,15041182,15041183,132,bbee_item_mind_crystal_17,Perseverance
-6203014,18,14,20,30,40,950,951,952,132,bbee_item_mind_crystal_18,The More The Merrier
-6203015,20,15,20,30,40,1350,1351,1352,133,bbee_item_mind_crystal_20,Emotional Value
-6203016,21,16,20,30,40,1850,1851,1852,133,bbee_item_mind_crystal_21,Respite
-6203017,22,17,20,30,40,3150,3151,3152,133,bbee_item_mind_crystal_22,Discount
-6203018,23,18,20,30,40,15082051,15082052,15082053,139,bbee_item_mind_crystal_23,Domination
-6203019,24,19,20,30,40,15082061,15082062,15082063,139,bbee_item_mind_crystal_24,Straightforward
-6203020,25,20,20,30,40,15082031,15082032,15082033,133,bbee_item_mind_crystal_25,Take Initiative
-6203021,28,21,20,30,40,15051151,15051152,15051153,132,bbee_item_mind_crystal_28,Compliment of Death
-6203022,33,22,20,30,40,5203 6301,5204 6301,5205 6301,139,bbee_item_mind_crystal_33,Plenty of Chances
-6203023,34,23,20,30,40,601,602,603,139,bbee_item_mind_crystal_34,Blooming Vigor
-6203024,35,24,20,30,40,651,652,653,122,bbee_item_mind_crystal_35,Expanded Foundation
-6203025,36,25,20,30,40,5416,5417,5418,25,bbee_item_mind_crystal_36,Chance Boost: Light
-6203026,37,26,20,30,40,5404,5405,5406,25,bbee_item_mind_crystal_37,Chance Boost: Ice
-6203027,38,27,20,30,40,5401,5402,5403,25,bbee_item_mind_crystal_38,Chance Boost: Fire
-6203028,39,28,20,30,40,5407,5408,5409,25,bbee_item_mind_crystal_39,Chance Boost: Lightning
-6203029,40,29,20,30,40,5413,5414,5415,25,bbee_item_mind_crystal_40,Chance Boost: Dark
-6203030,41,30,20,30,40,5410,5411,5412,25,bbee_item_mind_crystal_41,Chance Boost: Poison
-6203031,42,31,20,30,40,5419,5420,5421,25,bbee_item_mind_crystal_42,Chance Boost: Blade
-6203032,43,32,20,30,40,681,682,683,139,bbee_item_mind_crystal_43,Curse to Boon
-6203033,45,33,20,30,40,661,662,663,139,bbee_item_mind_crystal_45,Mixture Replenishment
-6203034,46,34,20,30,40,15912011,15912021,15912031,136,bbee_item_mind_crystal_46,Mixture Enhancement
-6203035,47,35,20,30,40,15821211,15821212,15821213,133,bbee_item_mind_crystal_47,Vengeful Wrath
-6203036,48,36,20,30,40,161,162,163,51,bbee_item_mind_crystal_48,Starting Well-off
-6203037,51,37,20,30,40,5305 5315,5306 5316,5307 5317,133,bbee_item_mind_crystal_51,Solo Performance
-6203038,52,38,20,30,40,5302,5303,5304,132,bbee_item_mind_crystal_52,Perennial
-6203039,53,39,20,30,40,15912111,15912121,15912131,167,bbee_item_mind_crystal_53,Terminal Predator
-6203040,54,40,20,30,40,5005 5008,5006 5009,5007 5010,168,bbee_item_mind_crystal_54,Recycling Expert
-6203041,55,41,20,30,40,7201,7202,7203,169,bbee_item_mind_crystal_55,Legacy Protocol
-6203042,56,42,20,30,40,15912411,15912421,15912431,170,bbee_item_mind_crystal_56,Flow State
+itemId,crystalId,priority,scoreL1,scoreL2,scoreL3,effectsL1,effectsL2,effectsL3,type,itemKey,itemName,quest_grant,location,rule_zone,rule_mode
+6203001,2,1,20,30,40,15011321,15011322,15011323,123,bbee_item_mind_crystal_2,Bloodthirst,0,1,3,
+6203002,3,2,20,30,40,15021471,15021472,15021473,133,bbee_item_mind_crystal_3,Violent Impact,0,1,1,Master
+6203003,4,3,20,30,40,15021481,15021482,15021483,138,bbee_item_mind_crystal_4,Giant Slayer,0,1,,
+6203004,5,4,20,30,40,15022431,15022432,15022433,133,bbee_item_mind_crystal_5,Trap Resistance,0,1,1,Master
+6203005,6,5,20,30,40,15912511,15912521,15912531,133,bbee_item_mind_crystal_6,Indestructible,0,1,2,Master
+6203006,7,6,20,30,40,15024391,15024392,15024393,137,bbee_item_mind_crystal_7,Strong Momentum,0,1,,
+6203007,8,7,20,30,40,15032381,15032382,15032383,134,bbee_item_mind_crystal_8,Blind Rage,0,1,3,
+6203008,10,8,20,30,40,15033281,15033282,15033283,133,bbee_item_mind_crystal_10,Infiltration,0,1,2,Master
+6203009,13,9,20,30,40,15034311,15034312,15034313,124,bbee_item_mind_crystal_13,Exhilaration,0,1,3,
+6203010,14,10,20,30,40,641,642,643,135,bbee_item_mind_crystal_14,Not Dead Yet,0,1,,
+6203011,15,11,20,30,40,15912611,15912621,15912631,139,bbee_item_mind_crystal_15,Concussive Strikes,0,1,,
+6203012,16,12,20,30,40,15041171,15041172,15041173,133,bbee_item_mind_crystal_16,Defensive Combo,0,1,3,Master
+6203013,17,13,20,30,40,15041181,15041182,15041183,132,bbee_item_mind_crystal_17,Perseverance,0,1,3,Normal
+6203014,18,14,20,30,40,950,951,952,132,bbee_item_mind_crystal_18,The More The Merrier,0,1,4,Normal
+6203015,20,15,20,30,40,1350,1351,1352,133,bbee_item_mind_crystal_20,Emotional Value,0,1,3,Master
+6203016,21,16,20,30,40,1850,1851,1852,133,bbee_item_mind_crystal_21,Respite,0,1,4,Master
+6203017,22,17,20,30,40,3150,3151,3152,133,bbee_item_mind_crystal_22,Discount,0,1,4,Master
+6203018,23,18,20,30,40,15082051,15082052,15082053,139,bbee_item_mind_crystal_23,Domination,0,1,,
+6203019,24,19,20,30,40,15082061,15082062,15082063,139,bbee_item_mind_crystal_24,Straightforward,1,0,,
+6203020,25,20,20,30,40,15082031,15082032,15082033,133,bbee_item_mind_crystal_25,Take Initiative,0,1,5,Master
+6203021,28,21,20,30,40,15051151,15051152,15051153,132,bbee_item_mind_crystal_28,Compliment of Death,0,1,1,Normal
+6203022,33,22,20,30,40,5203 6301,5204 6301,5205 6301,139,bbee_item_mind_crystal_33,Plenty of Chances,1,0,,
+6203023,34,23,20,30,40,601,602,603,139,bbee_item_mind_crystal_34,Blooming Vigor,0,1,,
+6203024,35,24,20,30,40,651,652,653,122,bbee_item_mind_crystal_35,Expanded Foundation,0,1,3,
+6203025,36,25,20,30,40,5416,5417,5418,25,bbee_item_mind_crystal_36,Chance Boost: Light,0,1,3,
+6203026,37,26,20,30,40,5404,5405,5406,25,bbee_item_mind_crystal_37,Chance Boost: Ice,0,1,3,
+6203027,38,27,20,30,40,5401,5402,5403,25,bbee_item_mind_crystal_38,Chance Boost: Fire,0,1,3,
+6203028,39,28,20,30,40,5407,5408,5409,25,bbee_item_mind_crystal_39,Chance Boost: Lightning,0,1,3,
+6203029,40,29,20,30,40,5413,5414,5415,25,bbee_item_mind_crystal_40,Chance Boost: Dark,0,1,3,
+6203030,41,30,20,30,40,5410,5411,5412,25,bbee_item_mind_crystal_41,Chance Boost: Poison,0,1,3,
+6203031,42,31,20,30,40,5419,5420,5421,25,bbee_item_mind_crystal_42,Chance Boost: Blade,0,1,3,
+6203032,43,32,20,30,40,681,682,683,139,bbee_item_mind_crystal_43,Curse to Boon,0,1,,
+6203033,45,33,20,30,40,661,662,663,139,bbee_item_mind_crystal_45,Mixture Replenishment,1,0,,
+6203034,46,34,20,30,40,15912011,15912021,15912031,136,bbee_item_mind_crystal_46,Mixture Enhancement,0,1,,
+6203035,47,35,20,30,40,15821211,15821212,15821213,133,bbee_item_mind_crystal_47,Vengeful Wrath,0,1,5,Master
+6203036,48,36,20,30,40,161,162,163,51,bbee_item_mind_crystal_48,Starting Well-off,0,1,,
+6203037,51,37,20,30,40,5305 5315,5306 5316,5307 5317,133,bbee_item_mind_crystal_51,Solo Performance,0,1,5,Master
+6203038,52,38,20,30,40,5302,5303,5304,132,bbee_item_mind_crystal_52,Perennial,0,1,,Normal
+6203039,53,39,20,30,40,15912111,15912121,15912131,167,bbee_item_mind_crystal_53,Terminal Predator,0,1,,
+6203040,54,40,20,30,40,5005 5008,5006 5009,5007 5010,168,bbee_item_mind_crystal_54,Recycling Expert,0,1,,
+6203041,55,41,20,30,40,7201,7202,7203,169,bbee_item_mind_crystal_55,Legacy Protocol,0,1,,
+6203042,56,42,20,30,40,15912411,15912421,15912431,170,bbee_item_mind_crystal_56,Flow State,0,1,,

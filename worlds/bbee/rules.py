@@ -80,7 +80,7 @@ def zone_entry_rule(world: Any, zone: int) -> Rule:
 
 
 def mind_band_rule(world: Any, band: int) -> Rule:
-    """The 50 mind-level locations follow the raw in-game level.
+    """The 49 mind-level locations (2..50) follow the raw in-game level.
 
     ``Progressive Mind Upgrade`` copies cap the *effective* level used by the game
     (attrs, slots, effects); they do not gate the raw-level checks. All bands are
@@ -105,6 +105,24 @@ def crystal_band_rule(world: Any, band: int) -> Rule:
     if band <= 5:
         return zone_entry_rule(world, band)
     return has_item(world, data.POST_CLEAR_EVENT)
+
+
+def crystal_location_rule(world: Any, crystal_id: int) -> Rule:
+    """Band pacing plus the per-crystal zone gate (issue #117).
+
+    The band rule keeps the 5-crystals-per-zone pacing.  A crystal whose in-game
+    unlock needs a zone additionally requires that ``Zone N Access`` item; zone 1
+    is free, and the recorded mode is V1.1 data only (all modes are available
+    from the start in V1).
+    """
+
+    band_rule = crystal_band_rule(world, data.CRYSTAL_BAND_BY_ID[crystal_id])
+    zone = data.CRYSTAL_RULE_ZONE.get(crystal_id)
+    if zone is None or zone == 1:
+        return band_rule
+    access = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
+    player = world.player
+    return lambda state: band_rule(state) and state.has(access, player)
 
 
 def tactics_rule(world: Any) -> Rule:
@@ -164,7 +182,7 @@ def connect_all_regions(world: Any) -> None:
         menu.connect(
             region,
             f"Menu -> {data.region_crystal_name(crystal_id)}",
-            rule=crystal_band_rule(world, data.CRYSTAL_BAND_BY_ID[crystal_id]),
+            rule=crystal_location_rule(world, crystal_id),
         )
 
     menu.connect(world.tactics_region, "Menu -> Tactics", rule=tactics_rule(world))

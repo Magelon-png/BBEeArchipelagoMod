@@ -33,6 +33,7 @@ BLOCKS = (
     "ITEM_ROWS",
     "POTENTIAL_ROWS",
     "CRYSTAL_ROWS",
+    "CRYSTAL_RULE_ROWS",
     "LOCATION_ROWS",
     "ZONE_BOSS_ROWS",
 )
@@ -75,6 +76,13 @@ def build_blocks() -> dict[str, str]:
         f"    ({int(row['crystalId'])}, {row['itemKey']!r}),"
         for row in crystals
     ]
+    # Per-crystal zone requirement (issue #117).  ``rule_zone`` empty means the
+    # location only follows the band rule; zone 1 is free.
+    crystal_rule_lines = [
+        f"    ({int(row['crystalId'])}, {int(row['rule_zone'])}),"
+        for row in crystals
+        if (row.get("rule_zone") or "").strip()
+    ]
     location_lines = [
         f"    ({int(row['locationId'])}, {row['key']!r}, {row['locationName']!r}, "
         f"{row['family']!r}, {int(row['character']) if row['character'] else 'None'}),"
@@ -94,6 +102,7 @@ def build_blocks() -> dict[str, str]:
         "ITEM_ROWS": _render("ITEM_ROWS", item_lines),
         "POTENTIAL_ROWS": _render("POTENTIAL_ROWS", potential_lines),
         "CRYSTAL_ROWS": _render("CRYSTAL_ROWS", crystal_lines),
+        "CRYSTAL_RULE_ROWS": _render("CRYSTAL_RULE_ROWS", crystal_rule_lines),
         "LOCATION_ROWS": _render("LOCATION_ROWS", location_lines),
         "ZONE_BOSS_ROWS": _render("ZONE_BOSS_ROWS", zone_boss_lines),
     }

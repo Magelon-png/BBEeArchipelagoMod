@@ -61,7 +61,7 @@ class GenerationSmokeTest(unittest.TestCase):
                 multiworld = _generate(seed, "full")
                 sizes = _sphere_sizes(multiworld)
                 self.assertEqual(sizes[0], 3)
-                self.assertEqual(len(multiworld.itempool), 360)
+                self.assertEqual(len(multiworld.itempool), 356)
                 state = multiworld.get_all_state(False)
                 for location in multiworld.get_locations(1):
                     if location.address is not None:

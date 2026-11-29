@@ -1,6 +1,6 @@
 """Region creation for the discovery 38 §3 graph.
 
-Region count at N=17 is 160 with per-crystal gates (161 in the discovery table,
+Region count at N=17 is 157 with per-crystal gates (161 in the discovery table,
 which also counts a ``victory`` region).  Here victory is the completion rule,
 not a region: it adds no locations and no items, so the extra region would be
 empty.

@@ -17,7 +17,7 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape version of `slot_data` (currently `1`) |
-| `world_version` | str | apworld release (`1.1.0`); UT must match it |
+| `world_version` | str | apworld release (`1.2.0`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `1`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
@@ -31,12 +31,12 @@ never guesses a number.
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
 | `item_ids` | object | numeric AP item id (string) → canonical key, all 243 definitions |
 | `item_keys` | object | AP item name → canonical key, all 243 definitions |
-| `location_ids` | object | numeric AP location id (string) → canonical key, all 360 rows |
-| `location_keys` | object | AP location name → canonical key, all 360 rows |
+| `location_ids` | object | numeric AP location id (string) → canonical key, all 356 rows |
+| `location_keys` | object | AP location name → canonical key, all 356 rows |
 | `trap_items` | object | trap AP name → key (3 tiers) |
 | `zone_access_items` | object | zone (`"2".."6"`) → key |
 
-`item_ids` and `location_ids` are **complete and reversible**: 243 unique keys and 360
+`item_ids` and `location_ids` are **complete and reversible**: 243 unique keys and 356
 unique keys, all values present in the catalog. They are published for the whole
 catalog, not filtered to the entitled set, because the mod needs to recognise old or
 foreign ids at connect. `characters` + `starting_character` is exactly the entitled
@@ -47,7 +47,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 1,
-  "world_version": "1.1.0",
+  "world_version": "1.2.0",
   "catalog_version": 1,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],

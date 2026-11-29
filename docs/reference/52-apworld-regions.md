@@ -138,7 +138,8 @@ sphere bands:
   **10 / 12 / 12 / 16**, within the discovery 38 §5.7 bands.
 
 > **2026-11-29 annotation.** Those production numbers are the historical 1,200-seed baseline. The
-> fresh production measurement (610 rows, 2026-11-29) is goal p50=5, p90=7, max=10; see
+> fresh production measurement (610 rows, 2026-11-29, 1.2.0 catalog with the #117 crystal zone
+> rules) is goal p50=5, p90=7, p95=8, max=10; see
 > [`docs/reference/55-generation-tests.md`](55-generation-tests.md).
 
 The old §5.2 bands (goal by sphere 8, all locations by 15) are superseded; the script

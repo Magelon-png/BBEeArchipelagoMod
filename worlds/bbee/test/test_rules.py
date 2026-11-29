@@ -213,12 +213,17 @@ class ForcedMaxRulesTest(BBeeTestBase):
         self.assertTrue(_region_reachable(self.world, state, "Mind Band 10"))
 
     def test_crystal_bands_follow_zone_pacing_not_individual_items(self) -> None:
-        band_one = next(
-            crystal_id for crystal_id, band in data.CRYSTAL_BAND_BY_ID.items() if band == 1
-        )
-        band_two = next(
-            crystal_id for crystal_id, band in data.CRYSTAL_BAND_BY_ID.items() if band == 2
-        )
+        # Pick crystals without a zone gate (zone 1 counts as free) so this test
+        # keeps asserting the band rule; the zone gates have their own class below.
+        def _ungated(band: int) -> int:
+            return next(
+                crystal_id
+                for crystal_id, crystal_band in data.CRYSTAL_BAND_BY_ID.items()
+                if crystal_band == band and data.CRYSTAL_RULE_ZONE.get(crystal_id, 1) <= 1
+            )
+
+        band_one = _ungated(1)
+        band_two = _ungated(2)
 
         state = _state(self.world)
         self.assertFalse(
@@ -260,6 +265,73 @@ class ForcedMaxRulesTest(BBeeTestBase):
                 state.remove(item)
         after = _reachable_names(self.world, state)
         self.assertEqual(before, after)
+
+
+class CrystalZoneRuleTest(BBeeTestBase):
+    """Issue #117: per-crystal zone gates beyond the band rule."""
+
+    def test_rule_table_membership(self) -> None:
+        expected = {
+            # Group 1: the zone of the in-game unlock (zone 1 is free).
+            3: 1,
+            5: 1,
+            28: 1,
+            6: 2,
+            10: 2,
+            16: 3,
+            17: 3,
+            20: 3,
+            18: 4,
+            21: 4,
+            22: 4,
+            25: 5,
+            47: 5,
+            51: 5,
+            # Group 2: owner balance gate on Zone 3 Access.
+            2: 3,
+            8: 3,
+            13: 3,
+            35: 3,
+            36: 3,
+            37: 3,
+            38: 3,
+            39: 3,
+            40: 3,
+            41: 3,
+            42: 3,
+        }
+        self.assertEqual(data.CRYSTAL_RULE_ZONE, expected)
+        # Concussive Strikes (15) is GetFromNpc: no derivable zone, band rule only.
+        self.assertNotIn(15, data.CRYSTAL_RULE_ZONE)
+
+    def test_gated_crystal_requires_its_zone_access(self) -> None:
+        # Crystal 2 (Blind Rage) is band 1 and group 2: Zone 3 Access.
+        state = _state(self.world)
+        _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
+        self.assertFalse(
+            _region_reachable(self.world, state, data.region_crystal_name(2))
+        )
+        _collect_zone_access(self.world, state, 3)
+        self.assertTrue(
+            _region_reachable(self.world, state, data.region_crystal_name(2))
+        )
+
+    def test_zone_one_rule_is_free(self) -> None:
+        # Crystal 3 (Violent Impact) records zone 1, which needs no access item.
+        state = _state(self.world)
+        _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
+        self.assertTrue(
+            _region_reachable(self.world, state, data.region_crystal_name(3))
+        )
+
+    def test_ungated_crystal_needs_no_zone_access(self) -> None:
+        # Crystal 4 (Giant Slayer) has no zone rule.
+        self.assertNotIn(4, data.CRYSTAL_RULE_ZONE)
+        state = _state(self.world)
+        _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
+        self.assertTrue(
+            _region_reachable(self.world, state, data.region_crystal_name(4))
+        )
 
 
 class NormalAlwaysAvailableTest(BBeeTestBase):
