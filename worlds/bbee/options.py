@@ -1,8 +1,9 @@
 """Player options for the BlazBlue Entropy Effect world.
 
-``accessibility`` is the standard AP option but its V1 default is ``minimal``.
-The only supported V1 difficulty model is ``normal``: Normal, Advanced and
-Extreme are available from the start. ``forced_max`` is reserved for V1.1.
+``accessibility`` is the standard AP option but its default is ``full``: the
+V1 logic allows every check in a seed, and the completionist default matches
+the measured production graph. ``minimal`` stays available for short,
+goal-focused seeds.
 """
 
 from __future__ import annotations
@@ -23,9 +24,9 @@ from .data import DLC_TAGS
 
 
 class BBeeAccessibility(Accessibility):
-    """The standard accessibility option, defaulting to ``minimal`` for V1."""
+    """The standard accessibility option, defaulting to ``full`` (owner decision)."""
 
-    default = Accessibility.option_minimal
+    default = Accessibility.option_full
 
 
 class DlcOwned(OptionSet):

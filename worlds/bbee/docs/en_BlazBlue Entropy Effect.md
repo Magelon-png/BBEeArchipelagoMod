@@ -136,7 +136,7 @@ With 17 entitled characters a slot has **356 checks**; 15 characters give 326 an
 
 | Option | Default | Description |
 |---|---|---|
-| `accessibility` | `minimal` | `minimal` guarantees the three-clear goal; `full` guarantees every check in the seed. |
+| `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the three-clear goal. |
 | `dlc_owned` | `[]` | The PC DLC character packs you own: `Rachel`, `Hazama`, `Bullet`, `Naoto`. |
 | `include_collab_characters` | `true` | Include the collab characters ICEY and The Prisoner. |
 | `difficulty_model` | `normal` | Normal, Advanced and Extreme are all available from the start. |
@@ -153,11 +153,12 @@ needed to play.
 
 ### `accessibility`
 
-- **`minimal`** (default): only the three-clear goal is guaranteed to be reachable. Some
-  optional checks (deep crystals, some tactics) may be out of reach in that particular seed.
-  This is the safe default because the logic is deliberately conservative.
-- **`full`**: every check in the seed is guaranteed reachable with the items in your slot.
-  Recommended if you want to complete everything, and required by most "100%" runs.
+- **`full`** (default): every check in the seed is guaranteed reachable with the items in
+  your slot. This is the default so a seed can be completed 100% without checking the
+  option.
+- **`minimal`**: only the three-clear goal is guaranteed to be reachable. Some optional
+  checks (deep crystals, some tactics) may be out of reach in that particular seed. Choose
+  it for a short, goal-focused seed.
 
 Either way you can always play extra runs: `full` is about the generator's promise, not
 about locking content away from you.
@@ -238,8 +239,8 @@ Whatever you like. All three modes are available from the start in V1, no item u
 and the shortest route to a clear is Normal through zone 4.
 
 **Which accessibility should I pick?**
-`minimal` is the default and is fine for a normal playthrough: only the three clears are
-promised. Choose `full` if you want every check in your slot to be reachable.
+`full` is the default: every check in your slot is reachable. Choose `minimal` only if you
+want a shorter, goal-focused seed where some optional checks may be out of reach.
 
 **Are Co-op and Team runs supported?**
 No. Only individual Breed runs send checks and count toward the goal.
