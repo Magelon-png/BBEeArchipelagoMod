@@ -11,13 +11,14 @@ namespace BbEeArchipelagoMod.Mind;
 /// <summary>
 /// 1 Hz watcher for the V1 mind contract (#77). It pushes the ledger-owned cap and
 /// crystal set into <c>js/bbee_mind.js</c>, reads the save's raw level and owned
-/// crystals, and sends the 50 mind-level + 42 crystal locations in order. The game
+/// crystals, and sends the 49 mind-level + 39 crystal locations in order. The game
 /// mutation lives in JS; this class is the scheduler and location sender.
 /// </summary>
 public sealed class ApMindWatcher : WatcherBase
 {
     private string _lastPlanSignature = string.Empty;
     private readonly HashSet<string> _unknownKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<int> _skippedQuestGranted = new();
     private Dictionary<string, long>? _keyIds;
     private string _keyMapSignature = string.Empty;
     private int _sentLevels;
@@ -33,10 +34,12 @@ public sealed class ApMindWatcher : WatcherBase
     public static ApMindSnapshot? LastSnapshot { get; private set; }
     public static int SentLevels => Sentinel?.SentLevelsValue ?? 0;
     public static int SentCrystals => Sentinel?.SentCrystalsValue ?? 0;
+    public static int SkippedQuestGranted => Sentinel?.SkippedQuestGrantedValue ?? 0;
     private static ApMindWatcher? Sentinel { get; set; }
 
     private int SentLevelsValue => _sentLevels;
     private int SentCrystalsValue => _sentCrystals;
+    private int SkippedQuestGrantedValue => _skippedQuestGranted.Count;
 
     public override IEnumerable<string> HandledLocationKeys => ApMindCatalog.LocationKeys();
 
@@ -44,7 +47,8 @@ public sealed class ApMindWatcher : WatcherBase
     {
         var snapshot = LastSnapshot;
         var state = snapshot == null ? "state=unavailable" : snapshot.Describe();
-        return $"{state} sent=levels:{SentLevels}/crystals:{SentCrystals}";
+        return $"{state} questGranted={ApMindCatalog.QuestGrantedCrystalIds.Count} " +
+               $"skipped={SkippedQuestGranted} sent=levels:{SentLevels}/crystals:{SentCrystals}";
     }
 
     protected override void OnSaveLoadedCore(bool isNew)
@@ -53,6 +57,7 @@ public sealed class ApMindWatcher : WatcherBase
         _keyMapSignature = string.Empty;
         _keyIds = null;
         _unknownKeys.Clear();
+        _skippedQuestGranted.Clear();
         _sentLevels = 0;
         _sentCrystals = 0;
         _nextTablesRetryAt = 0;
@@ -65,6 +70,7 @@ public sealed class ApMindWatcher : WatcherBase
         _keyMapSignature = string.Empty;
         _keyIds = null;
         _unknownKeys.Clear();
+        _skippedQuestGranted.Clear();
         _sentLevels = 0;
         _sentCrystals = 0;
         _nextTablesRetryAt = 0;
@@ -96,6 +102,7 @@ public sealed class ApMindWatcher : WatcherBase
             return;
 
         LastSnapshot = snapshot;
+        UpdateQuestGrantedSkips(snapshot);
         if (!snapshot.Armed || !snapshot.Patched)
             return;
 
@@ -131,15 +138,17 @@ public sealed class ApMindWatcher : WatcherBase
             return;
 
         // Locations follow the raw in-game mind level. The AP cap only decides
-        // which level the game actually applies (attrs/slots/effects).
+        // which level the game actually applies (attrs/slots/effects). Level 1 is the
+        // save's start value and fires nothing, so the warning only applies from 2 up.
         var effective = ApMindPolicy.EffectiveLevel(snapshot.RawLevel, copies);
-        if (effective == 0 && snapshot.RawLevel > 0)
+        if (effective == 0 && snapshot.RawLevel >= ApMindPolicy.FirstMilestoneLevel)
         {
             ApLog.RateLimited(
                 "mind-zero-copies",
                 TimeSpan.FromSeconds(60),
                 "Mind",
-                $"mind raw level is {snapshot.RawLevel}: raw-level locations still fire, " +
+                $"mind raw level is {snapshot.RawLevel}: raw-level locations " +
+                $"{ApMindPolicy.FirstMilestoneLevel}..{snapshot.RawLevel} still fire, " +
                 $"but effective=0 so attrs/slots/effects stay off " +
                 $"(copies={copies}; each Progressive Mind Upgrade unlocks 5 effective levels)");
         }
@@ -195,10 +204,26 @@ public sealed class ApMindWatcher : WatcherBase
         return enabled;
     }
 
+    /// <summary>
+    /// The three NPC quest-granted crystals are free at login and have no location (#115).
+    /// Their items still gate equipping, so they are owned but must not emit a check.
+    /// </summary>
+    private void UpdateQuestGrantedSkips(ApMindSnapshot snapshot)
+    {
+        _skippedQuestGranted.Clear();
+        foreach (var crystal in snapshot.OwnedCrystals)
+        {
+            if (ApMindCatalog.IsQuestGrantedCrystal(crystal.Id))
+                _skippedQuestGranted.Add(crystal.Id);
+        }
+    }
+
     private int SendLevels(IApClient client, ApSlotData slotData, int rawLevel)
     {
         var keys = new List<string>();
-        for (var level = 1; level <= Math.Min(rawLevel, ApMindPolicy.LevelCap); level++)
+        for (var level = ApMindPolicy.FirstMilestoneLevel;
+             level <= Math.Min(rawLevel, ApMindPolicy.LevelCap);
+             level++)
         {
             var key = ApMindPolicy.LevelKey(level);
             if (!HasClaimed(key))
@@ -216,6 +241,11 @@ public sealed class ApMindWatcher : WatcherBase
         foreach (var crystal in owned)
         {
             if (!ApMindCatalog.IsKnownCrystal(crystal.Id))
+                continue;
+
+            // Quest-granted crystals are free at login and have no location (#115).
+            // They are skipped silently: their items still gate equipping.
+            if (ApMindCatalog.IsQuestGrantedCrystal(crystal.Id))
                 continue;
 
             var key = ApMindPolicy.CrystalKey(crystal.Id);

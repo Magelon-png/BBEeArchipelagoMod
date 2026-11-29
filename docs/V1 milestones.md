@@ -19,13 +19,15 @@ Those are the milestones for the first version of the plugin.
   forced loss; a restored run in a locked zone ends at the next stage init. See discovery 23 §3.3
 - Potential as items: one item per normal `(actorId, orderId)` line; all 171 lines are included
   in every seed (no sampling; see discovery 23 §4)
-- Mind upgrades: 50 shared **raw-level** locations (`bbee_mind_level_1..50`); one Progressive
+- Mind upgrades: 49 shared **raw-level** locations (`bbee_mind_level_2..50`; level 1 is the
+  save's start value and is not a check, #116); one Progressive
   Mind Upgrade item with **10 copies**, each raising the effective cap by 5. The live
   `ConsciousLevelConf` has 91 rows; V1 caps the raw location prefix at 50, the raw level may
   rise above it and still fires no extra checks, and game effects/slots are capped at
   `min(raw, 5 × copies, 50)` — see discovery 23 §5.1 and discovery 24 §14
-- Mind crystals: **V1** — 42 crystal items and 42 crystal unlock locations (one per PC-pool
-  crystal). A crystal unlocked in-game is not usable until its item is received; the unlock
+- Mind crystals: **V1** — 42 crystal items and 39 crystal unlock locations (one per PC-pool
+  crystal with a location). Crystals 24/33/45 are quest-granted at login and are not checks
+  (#115). A crystal unlocked in-game is not usable until its item is received; the unlock
   location fires once on first acquisition — see discovery 24 §14.3
 - Tactics collected: 10 shared threshold locations, one every 15 tactics up to 150 (`15`, `30`,
   `45`, `60`, `75`, `90`, `105`, `120`, `135`, `150`; 298 valid in the offline dump, **297 live**,
@@ -38,9 +40,9 @@ Those are the milestones for the first version of the plugin.
   character finishes the matching boss room. The 3 zone-5/6 bosses stay shared — see discovery
   24 §16
 - Locations: 6 zones per character (run depth levels 1–6) + 3 shared zone-5/6 bosses (Susanoo,
-  Take-Mikazuchi, Izanami) + 136 zone 1–4 boss checks + 1 clear per character + 50 shared mind
-  levels + 10 tactics thresholds + 42 crystal unlocks = **360 locations**; the seed total is also
-  **360** (no bootstrap location: the starting character is `slot_data`, not a check); see
+  Take-Mikazuchi, Izanami) + 136 zone 1–4 boss checks + 1 clear per character + 49 shared mind
+  levels + 10 tactics thresholds + 39 crystal unlocks = **356 locations**; the seed total is also
+  **356** (no bootstrap location: the starting character is `slot_data`, not a check); see
   discovery 24 and discovery 23 §1
 - Region graph / logic: one region per `(character, zone)` plus shared boss/mind/crystal/tactics
   regions; the character item gates `Zone 1`, shared `Zone n Access` gates each step, and
@@ -65,8 +67,8 @@ Those are the milestones for the first version of the plugin.
 - Randomized items: characters (17 definitions, 16 placed per seed) + zone access (5), potential
   lines (171), progressive mind upgrades (10 copies), mind crystals (42), traps (3 tiers over the
   15 pool-1 debuffs, 61 copies by default) and Exchange Points/Repair Kit filler (55 copies by
-  default, buffered when received outside a Breed run); the placed pool is exactly 360 items for
-  360 locations, plus one precollected starting-character item that is never placed — see
+  default, buffered when received outside a Breed run); the placed pool is exactly 356 items for
+  356 locations, plus one precollected starting-character item that is never placed — see
   discovery 23. There are **no difficulty items in V1**; the optional V1.1 Heat Regulator ladder
   (10 copies, `useful`) is specified in discovery 20
 - Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in

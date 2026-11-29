@@ -4,7 +4,8 @@
 > document's owner. It also records the **world-side** halves of
 > [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115) (quest-granted mind
 > crystal locations) and [#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116)
-> (Mind Upgrade level 1); their mod-side halves remain in epic #68.
+> (Mind Upgrade level 1); the mod-side halves ship together with this document's rules
+> (epic #68).
 > Status: **implemented**, `world_version` **1.2.0**.
 >
 > Sibling documents: [mind](77-mind.md), [`slot_data`](63-slot-data.md),
@@ -129,7 +130,7 @@ generation matrix is the guard. The 6-config acceptance matrix runs with the new
 
 ## Versioning and coupling
 
-`world_version` is **1.2.0** (major unchanged). The mod must ship the #115/#116 halves
-before a 1.2.0 seed is playable: the mod's connect-time drift check refuses a world version
-it does not know, and an old seed that still contains the four locations is intentionally
+`world_version` is **1.2.0** (major unchanged). A 1.2.0 seed needs the mod release that
+ships the #115/#116 halves: it validates the 356-location set (49 mind levels, 39 crystal
+locations) and an old seed that still contains the four locations is intentionally
 unsupported (the ids are retired). The heat-based V1.1 work stays in #108.

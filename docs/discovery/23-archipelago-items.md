@@ -463,7 +463,8 @@ fresh save when no normal line is unlocked. They are not locations and not items
 * Each copy raises the **effective** cap by 5:
   `effectiveMindLevel = min(consciousInfo.level, 5 × copies, 50)`.
 * 0 copies → effective 0: no mind attrs/effects, but the **raw-level** checks still fire.
-  Leveling raw 1→50 sends `bbee_mind_level_1..50` without any copy.
+  Leveling raw 1→50 sends `bbee_mind_level_2..50` (level 1 is the save's start value) without
+  any copy.
 
 > **2026-11-29 annotation (#116).** The world now ships `bbee_mind_level_2..50` (49 checks):
 > `ModelPlayer.Login` sets `consciousInfo.level = 1` on a new save, so level 1 would fire for
@@ -472,7 +473,7 @@ fresh save when no normal line is unlocked. They are not locations and not items
   raw in game.
 * The applied count is the **#17 ledger count** (0..10), not the raw received-item length and not
   a UI event counter. Extra copies beyond 10 are ignored.
-* Classification `useful` for the goal. The 50 mind-level checks follow raw progression and are
+* Classification `useful` for the goal. The 49 mind-level checks follow raw progression and are
   not gated by copies; the copies are power/comfort (effective attrs/slots), not check access.
   They are not required for the 3-clear victory.
 
@@ -483,15 +484,21 @@ cap is within the game table. It is a **design/policy cap** (10 copies × 5). Th
 normal; the clamp to 50 must stay, and discovery 24’s old “assert 30 rows / cap 30” wording is
 superseded.
 
-### 5.2 Mind crystals (42 items + 42 unlock locations)
+### 5.2 Mind crystals (42 items + 39 unlock locations)
 
-Mind crystals are **V1** (owner review 2026-11-25): 42 items and 42 unlock locations.
+Mind crystals are **V1** (owner review 2026-11-25): 42 items and 39 unlock locations.
+
+> **2026-11-29 annotation (#115).** Crystals 24 (Straightforward), 33 (Plenty of Chances) and
+> 45 (Mixture Replenishment) are granted by `CheckCrystalStatus` when the NPC quests reach
+> `Reward` at login (the #86 bootstrap forces those quests). The vanilla grant is kept, but
+> those three have **no location** (the mod has a frozen exclusion set); their items stay in the
+> pool and still gate equipping.
 
 * One item per PC-pool crystal: `bbee_item_mind_crystal_<crystalId>`, 42 definitions, all in the
   default per-seed pool.
-* One location per first acquisition: `bbee_mind_crystal_<crystalId>`, 42 locations (see
-  discovery 24 §14.3). The location fires once when the save first owns the crystal; a crystal
-  level-up (1→2→3) is not a new location.
+* One location per first acquisition: `bbee_mind_crystal_<crystalId>`, 39 locations (see
+  discovery 24 §14.3; 24/33/45 are excluded). The location fires once when the save first owns
+  the crystal; a crystal level-up (1→2→3) is not a new location.
 * Effect: the crystal becomes **equippable**. The game may unlock/purchase it in-game
   (fragments, crystal task, quest reward); the purchase stays **visibly unlocked**. Until the
   AP item arrives, `ModifyCrystalSlot` rejects equipping, the detail text says

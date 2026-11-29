@@ -18,7 +18,7 @@ rules.
   * `docs/data/23-item_catalog.csv` (243 definitions)
   * `docs/data/23-potential_items.csv` (171 lines)
   * `docs/data/23-mind_crystals.csv` (42 crystals)
-  * `docs/data/24-location_catalog.csv` (360 locations)
+  * `docs/data/24-location_catalog.csv` (356 locations)
   * `docs/data/24-zone_bosses.csv` (8 zone bosses)
 * Builds the dynamic entitled actor set from `dlc_owned` and `include_collab_characters`.
 * Creates the region graph from discovery 38 §3/§4/§7.1 and the 3-distinct-clear goal.

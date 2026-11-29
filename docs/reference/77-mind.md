@@ -17,18 +17,19 @@ unlocks is still only a game unlock; it does nothing until the AP item arrives.
 > level 1 is the save's start value, #116) and 39 crystal checks (crystals 24, 33 and 45 are
 > granted at login by NPC quests, #115). The 42 crystal **items** and the 10 mind copies are
 > unchanged. Crystal locations also obey the per-crystal zone gates from #117; see
-> [`117-crystal-zone-rules.md`](117-crystal-zone-rules.md). The mod-side halves of #115/#116
-> remain in epic #68.
+> [`117-crystal-zone-rules.md`](117-crystal-zone-rules.md). The mod-side halves ship in this
+> mod release: the watcher, adoption and `slot_data` contract use `2..50` and skip the three
+> quest-granted crystal locations.
 
 ## Files
 
 | File | Responsibility |
 |---|---|
-| `Mind/ApMindPolicy.cs` | Pure effective-level policy `min(raw, 5 × copies, 50)` plus raw-level milestones 1..50, level keys, crystal keys. Unit-tested. |
-| `Mind/ApMindCatalog.cs` | The frozen 42 PC crystal ids and the 92 handled location keys. |
+| `Mind/ApMindPolicy.cs` | Pure effective-level policy `min(raw, 5 × copies, 50)` plus raw-level milestones 2..50, level keys, crystal keys. Unit-tested. |
+| `Mind/ApMindCatalog.cs` | The frozen 42 PC crystal ids, the 3 quest-granted ids (24/33/45) and the 88 handled location keys (49 levels + 39 crystals). |
 | `Mind/ApMindItemHandlers.cs` | `MindUpgrade` and `MindCrystal` handlers. They only validate and let #74 advance the ledger; the game mutation is JS. |
 | `Mind/ApMindBridge.cs` | C# wrapper for `mind.arm`, `mind.apply`, `mind.state` and the diagnostics currency grant. |
-| `Mind/ApMindWatcher.cs` | 1 Hz scheduler/location sender: pushes copies/crystals, reads raw level and owned crystals, sends the 50 level and 42 crystal checks. |
+| `Mind/ApMindWatcher.cs` | 1 Hz scheduler/location sender: pushes copies/crystals, reads raw level and owned crystals, sends the 49 level and 39 crystal checks. |
 | `Mind/ApMindCurrencyProbe.cs` | Diagnostics-only F2 currency grant for the runtime test. |
 | `js/bbee_mind.js` | The game override: effective attributes, crystal slot/effects/score and equip gates, `AP item required to equip` detail text, login sanitize, and diagnostics. |
 
@@ -41,13 +42,13 @@ effectiveMindLevel = min(consciousInfo.level, 5 × mindUpgradeCopies, 50)
 * `mindUpgradeCopies` is the #74 ledger counter (0..10), never the raw item count or a
   UI event counter. The 11th copy is a ledger no-op and still advances the cursor.
 * The raw `consciousInfo.level` is never rewritten. The game may reach 52 or 91; the
-  **raw** value is what fires the 50 level locations (capped at 50), while the
+  **raw** value is what fires the 49 level locations (`2..50`), while the
   **effective** value is what the game applies.
-* With **0 copies**, leveling the raw mind level still fires the raw-level locations,
-  but the game applies nothing: `effective = 0`, so attrs, slots and crystal effects stay
-  off until the first `Progressive Mind Upgrade` arrives. The watcher logs
-  `mind raw level is N: raw-level locations still fire, but effective=0 ...` once a
-  minute to make this visible.
+* With **0 copies**, leveling the raw mind level still fires the raw-level locations
+  from level 2 up, but the game applies nothing: `effective = 0`, so attrs, slots and
+  crystal effects stay off until the first `Progressive Mind Upgrade` arrives. The
+  watcher logs `mind raw level is N: raw-level locations 2..N still fire, but effective=0
+  ...` once a minute to make this visible (never at level 1, which fires nothing).
 * `ModelPlayer.GetConsciousLevelAttr()` returns the attrs for the effective level (an
   empty list at 0).
 * `ConsciousCrystalSlotConf.unlockLevel` checks use the effective level. A slot above the
@@ -156,18 +157,23 @@ F1/startup print `mind=…`:
 * `lockBlocks`, `sanitized`, `storyTasks` (precompleted task count), `sent=levels:…/crystals:…`,
   `errors`, `lastAction`, `lastError`.
 
-`ApMindWatcher.HandledLocationKeys` advertises all 92 keys to the #73 drift report.
+`ApMindWatcher.HandledLocationKeys` advertises all 88 keys to the #73 drift report.
+The `mind=` row also reports `questGranted=3 skipped=N`: the three NPC quest-granted crystals
+(24/33/45) that the save owns and that produce no check.
 
 ## Acceptance checklist
 
 - Fresh save, 0 copies: effective 0, no mind attrs/effects; raw-level checks still fire
-  (raw 3 → checks 1–3).
-- 1 copy + raw 3: effective 3, checks 1–3, attrs level 3.
-- Raw 10 + 1 copy: effective 5, checks **1–10**, slots above 5 locked, attrs capped at 5.
-- 2 copies: effective 10, checks 1–10 (catch-up exactly once).
-- Raw 50 + 10 copies: all 50 checks; reload adoption sends `1..50` once.
-- Raw 52 + 0 copies: checks `1..50`, effective 0; + 10 copies: checks stay `1..50`,
-  never `51/52`.
+  (raw 1 → no check; raw 3 → checks 2–3).
+- 1 copy + raw 3: effective 3, checks 2–3, attrs level 3.
+- Raw 10 + 1 copy: effective 5, checks **2–10**, slots above 5 locked, attrs capped at 5.
+- 2 copies: effective 10, checks 2–10 (catch-up exactly once).
+- Raw 50 + 10 copies: all 49 checks; reload adoption sends `2..50` once.
+- Raw 52 + 0 copies: checks `2..50`, effective 0; + 10 copies: checks stay `2..50`,
+  never `1/51/52`.
+- A fresh save shows no `bbee_mind_level_1` and F1 `sent=levels:0` until raw level 2.
+- The three quest-granted crystals (24/33/45) are owned at login and send no location;
+  F1 shows `questGranted=3 skipped=3` and no `unknown location key` warning.
 - A crystal purchased without its AP item stays visibly unlocked but is not equippable,
   shows `AP item required to equip`, and has no effect; after the item it is usable. The
   unlock location fires once.

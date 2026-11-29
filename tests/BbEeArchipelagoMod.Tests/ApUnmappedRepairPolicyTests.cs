@@ -147,7 +147,7 @@ public sealed class ApUnmappedRepairPolicyTests
             names[$"Test item {property.Name}"] = property.Value.ToString();
         root["item_keys"] = names;
 
-        return TestFixtures.Parse(root, new ApWorldVersion(1, 1, 0));
+        return TestFixtures.Parse(root, new ApWorldVersion(1, 2, 1));
     }
 
     private static ApItemStream StreamOf(params long[] itemIds)

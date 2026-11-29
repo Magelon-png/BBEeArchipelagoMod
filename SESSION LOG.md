@@ -28,6 +28,65 @@ mismatch.
 
 ---
 
+## 2026-11-29 — Mod-side #115/#116: the 1.2.0 location set is now a strict mod contract
+
+### Why level 1 is not a milestone
+
+`ModelPlayer.Login` writes `consciousInfo.level = 1` on a fresh save before the player does
+anything. Sending `bbee_mind_level_1` therefore handed out a check for the start value, on
+every new save, in both the live watcher and #90 adoption. The fix is in the pure policy
+(`RawLevelMilestones` starts at 2), not in the game state: the raw level still drives the
+checks, and the effective cap stays 50. Keeping the key format and only changing the range
+lets an old save that already sent level 1 stay harmless (the AP checked set absorbs it).
+
+### Why the quest-granted crystals lose their check but keep their item
+
+The #86 bootstrap forces the main quest chain to `EQuestState.Reward`, so the next login's
+`CheckCrystalStatus` grants crystals 24, 33 and 45 for free. The owner kept the vanilla grant:
+blocking it would mean rewriting quest/save state for a cosmetic unlock. Instead the three ids
+are a frozen exclusion set in `ApMindCatalog`; the watcher skips them silently (no
+`unknown location key` warning), adoption counts them as `questGranted=` and never queues
+them, and their **items** stay in the pool because the AP item still gates equipping. The
+scope stays at the three observed quests; the other four `GetFromNpc` crystals are a separate
+decision.
+
+### Why the mod rejects old seeds instead of tolerating them
+
+`slot_data` is validated against the catalog: 356 locations, 49 mind levels, 39 crystal
+locations, `world_version` 1.2.x. A 1.1.0 seed still carries the four retired locations and
+would silently drop them, so accepting it would hide a real mismatch. The minor-version rule
+still allows a future 1.2.x warning, but the location count is exact. The fixtures were
+regenerated from the 1.2.1 world so the tests exercise the real payload, not a hand-trimmed
+one.
+
+### Why the crystal item/location pairing became a subset rule
+
+The old validator required the 42 crystal items and 42 locations to be the same set. With
+three item-only crystals that equality is wrong by design; the meaningful contract is every
+location has an item, while the counts pin 42 items and 39 locations. That still catches a
+typo'd location id without re-encoding the exclusion list in the client contract layer.
+
+### Why F1 reports the skipped count
+
+The three quest-granted crystals are owned at login, so a player sees them in the crystal list
+but gets no check. `questGranted=3 skipped=N` in `mind=` makes that visible and distinguishes
+"correctly excluded" from "watcher did not see the crystal".
+
+### In-game evidence (room `68728891733871672675`, fresh save)
+
+The 1.2.0 contract was accepted (`world=1.2.0`, 356 locations) and the drift report showed
+exactly the 15 excluded Naoto rows (`unknownServer=0`, `unhandled=0`). The first login had
+`raw=1` and sent no level location (`sent=levels:0`); when the three quest-granted crystals
+appeared, F1 showed `owned=3 questGranted=3 skipped=3` and no crystal check for 24/33/45.
+Two legitimate crystals (17 and 18) fired once each. A second pass leveled the raw mind
+level 1→4→10→11: the watcher sent `2..4`, `5..10` and `11` once each (server locations
+`Mind Upgrade — Level 2..11`, no Level 1), then a manual disconnect/reconnect reported
+`checked=12 missing=329` and sent nothing again, so reload/reconnect is duplicate-free.
+The pass also caught a stale diagnostic: the 0-copy warning still claimed raw-level
+locations fire at raw 1; it now only warns from level 2 and prints the actual `2..N` prefix.
+
+---
+
 ## 2026-11-29 — Catalog 1.2.0: #117 crystal zone rules + the world-side halves of #115/#116
 
 ### Why the location set shrinks instead of firewalling the game
