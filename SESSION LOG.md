@@ -11,6 +11,145 @@ Rules:
 
 ---
 
+## 2026-11-29 — Issue #87 follow-up: Expert buffs and training progress are V1, heat forcing is not
+
+### Why the modes alone were not enough
+
+Unlocking Normal/Advanced/Extreme made the mode chooser usable, but Extreme's five
+`ExpertModeConf` buffs stayed behind the native Susanoo/heat purchase requirement and the
+training stages 16–52 stayed behind the native heat-training conditions. The owner
+clarified that unlocking this progress is part of V1. The fix writes the save-level
+`heatRecord.expertModeUnlock` list to every `ExpertModeConf` id, clears the active/DB
+`ExpertBuffList` `IsLock` flags, and raises `heatRecord.currentLevel` to the last
+`HeatLevelConf` row. That is the state the native purchase/training handlers would reach
+after paying each cost and beating each condition; the AP layer never calls the purchase
+API and never spends the native currency.
+
+### Why the training level is unlocked too
+
+The screenshot's stage tree (16, 20, …, 52) and the `??????` heat rows are gated by the
+training level and the heat cap, not by `expertModeUnlock`. Setting
+`heatRecord.currentLevel` to the last `HeatLevelConf` row makes the higher `HeatConf`
+`unlockLevel` rows and `HeatEffectConf` thresholds selectable. The first pass set only the
+save field; F1 showed `heat=10/10` but the HeatMenu stayed locked because
+`HeatUtil.CurLevel`/`HeatMenuBase.CurHeatLevel` read `DB.Heat.CurHeatLevel` (or the global
+team heat data). The fix syncs both mirrors. It does not write `conditionReachCount` or
+`modeMaxHeat`: those are progression counters, and the training level is the user-visible
+gate. It notifies `DB.Heat.OnHeatLevelChange` so the menu rebuilds the stage tree.
+
+### Why `currentExpertMode` and the heat selection stay untouched
+
+Unlocking is not the same as enabling or forcing a preset. `currentExpertMode` is the
+player's selected buff set, and `selectMap`/`effectMap` are the player's heat composition.
+Writing them would repeat the #87 preset-stuck defect and would decide the run's difficulty
+for the player. The module therefore only writes `expertModeUnlock`, `currentLevel` and
+`IsLock`; the player toggles the unlocked buffs and chooses the heat in the vanilla menu.
+This keeps the V1 contract "modes + all progress available" while leaving forced
+max/default/read-only to #108.
+
+### Why both the DB mirror and the live HeatUtil list are repaired
+
+`HeatUtil.ExpertModeHeatDatas` prefers the live team/solo heat data over
+`DB.Heat.ExpertModeHeatDatas.Value`, and the HeatMenu reads that object. Unlocking only the
+DB mirror left the five Expert rows locked in the screenshot even though F1 reported
+`expert=5/5 locked=0`. The repair now clears `IsLock` on both copies, and wraps
+`HeatMenuBase.InitExpertMode` so the live list is repaired before the tiles are built.
+
+### Why the `Gen/Xlsx` namespace bug mattered
+
+`Gen/Xlsx` exports the table namespace as `Xlsx`, not at the module root. The old
+`unwrap(tryRequire("Gen/Xlsx"))` returned the root, so `ExpertModeConf` and
+`HeatLevelConf` were invisible and the `maxPhase` diagnostic was always 0. Resolving
+`module.Xlsx` fixes the expert table, the training table and the mode diagnostics. This is
+the same #77 runtime finding that the zones module already handled.
+
+### Validation after the CurHeatLevel sync
+
+The 14:51 log loads the 38,111-byte v3 module and opens the HeatMenu four times with
+`difficulty=… expert=5/5 locked=0 heat=10/10 uiHeat=10 … errors=0` and
+`bootstrap heat=10`. The five `Entropy ≥ 15` rows are heat-value effects: they become
+selectable by raising the selected heat to 15 once the cap is unlocked; they are not the
+training-level gate. The stage tree is unlocked at the data level. A post-restart
+screenshot is the remaining visual confirmation.
+
+---
+
+## 2026-11-29 — Issue #83: a clear is a resolved final phase, and the goal is ledger state
+
+### Why the clear is not `OnBreedQuitNormal`
+
+`RestoreFromHalfWay` calls `OnBreedQuitNormal(true)` when it reloads an already-cleared
+run, so that seam would re-send a clear on every reload. `BattleBreedRun.Quit` is the
+earliest safe edge: it is before the result screen and before `BreedDungeonBalance`, and
+only a genuine run end reaches it. Its mode alone is not proof, so the run must also be
+resolved (`dungeon.finished`, or `currentPhase >= maxPhase && curPhaseInfo.finished`). The
+fallback is not cosmetic: the client's `dungeon.finished` was observed false at the `Quit`
+edge of a real Master clear (discovery 09 §7.4). Restore adoption is the 1 Hz poll, not a
+second wrapper on the restore path, so there is one rule for "this run is a clear".
+
+### Why the cleared set lives in the save ledger
+
+The game save only has per-actor `finishTimes`/`finishIds[]` aggregates; they are not bound
+to the AP seed and cannot distinguish this seed's clears. A process-global set would break
+`#71`-style save isolation and would make "new seed/slot starts empty" a convention rather
+than a data guarantee. The ledger already validates seed/team/slot and commits through the
+same `ManualSave` boundary as items, so `clearedActors` and `victorySent` are additive
+schema-1 fields there. Old ledgers parse with an empty set and `victorySent=false`; there
+is no schema bump because the fields are append-only, matching the #80 catalog decision.
+
+### Why the goal waits one poll after the third clear
+
+The clear event is handled on the game's `Quit`/result drain. Sending `ClientGoal` from
+there would put a socket action in the critical game path and could race the clear check.
+The event only records the actor; the 1 Hz poll queues every missing clear location first
+and then the goal. Both go through the same bounded sender, so the location packet is
+before the `StatusUpdate` packet, and the accepted #10 ordering is structural rather than
+timing-dependent.
+
+### Why the client reads `GetClientStatusAsync` and why it only stores the result
+
+The server's `DataStorage` status is the only authoritative "this slot already won"
+signal. It must be read asynchronously: the synchronous overload blocks and throws inside
+a packet handler. The continuation therefore runs on the socket thread and only writes an
+int; the watcher reads it on the Unity thread. A `ClientGoal` result is folded into the
+ledger as `victorySent`, so a reload does not depend on the query completing again. The
+goal is still never sent from the socket callback or while disconnected.
+
+### Why server checked clears are merged back into the ledger
+
+The clear location and the ledger save are two writes: the AP check can reach the server
+just before a crash that loses the ledger. Merging the server's checked clear locations
+into `clearedActors` on connect restores the goal count from the authoritative state, and
+it also makes a reconnect with a reset claim set harmless. It is not an adoption source for
+arbitrary progression: only the 17 catalog clear keys are considered. The merge can also
+pre-populate most actors after a reconnect; a fourth-clear **location** test must therefore
+use an actor whose clear is still unchecked (or a fresh room), otherwise the event logs
+`already recorded` and no new check is queued. The 2026-11-29 Es (`103401`) pass hit exactly
+that: the no-second-goal half passed, the own-location half was already checked. In that
+test setup the goal completion releases/checks the remaining locations, so a post-goal
+clear cannot be a new location at all; this is a test-environment limitation, not a watcher
+defect, and the distinct-fourth-clear rule remains covered by the policy/JS harness. Naoto
+`103101` is not entitled in that 3-DLC room, so the seed had no 17th clear.
+
+### Why the JS observer still needs a per-run marker
+
+The `Quit` edge and the adoption poll can both see the same run in the same arming window
+(the poll can notice the resolved final phase before `Quit`). The marker on the run object
+emits once per run; the C# ledger/catalog is the durable per-character dedupe. The two
+layers exist for different failures: the JS marker avoids a duplicate edge event, the
+ledger avoids a duplicate check after a reload or reconnect.
+
+### Why the log tabs are uncapped
+
+The 100-row limit on Received, Sent and Server events was a POC-era guard, not a panel
+requirement: the panel already renders only its 13 visible rows, so keeping the full session
+history costs list memory, not per-frame rendering. The dedupe keys still prevent a
+reconnect replay from duplicating a row. `UI/LogMaxEntries` was removed rather than
+defaulted higher, because a configurable cap silently truncates the evidence the log exists
+to provide; the #83 test 1 pass hit exactly that on all three tabs.
+
+---
+
 ## 2026-11-28 — Issue #85: DeathLink is an edge, not a run-end state
 
 ### Why the send hook is only `NotifyPlayerDie`

@@ -21,7 +21,7 @@ Rules:
 | `bbee_runtime.js` | Runtime integration (#70) + native UI bridge (#88) + item ledger save plumbing (#74): `bbee.ap.*` namespace, feature-module registry, `TsDataSaveManager` lifecycle wrappers, JSON host, Breed run snapshot, `ui.toast`/`ui.dialog`, `items.ledger.read`/`items.commit` (DB mirror required; missing mirror hard-fails) and the diagnostics-only `items.clobberProbe`. |
 | `bbee_characters.js` | Character ownership firewall and starting-character grant (#75): `ModelPlayer.AddResource` firewall, `Item 4001/4091/4092` cleanup, `HandleApiResourceConvert(.Status)` block, login-seam grant and the idempotent per-item character grant. It registers the `characters` module and asks C# (`ApJsBridgeResult.CharacterPolicy`) for the decision. |
 | `bbee_bootstrap.js` | Story-free bootstrap (#86): `GuideManager.prototype.GetStatusFromServer` postfix, tutorial skip, the owner-validated fully-open-lobby writes, `GuideUtils.GetTotalBreedTimes` pedestal patch, `IModeSelect`/`DecorationFloorPlat` force-enable, prep-room guard and the late `BattleTutorial.SkipTutorial` fallback. It registers the `bootstrap` module and asks C# (`ApJsBridgeResult.BootstrapPolicy`) for the decision. |
-| `bbee_difficulty.js` | Mode availability (#87): adds Normal/Advanced/Extreme to `baseInfo.availableMode` and mirrors the list into `DB.Heat.AvailableMode`; read-only diagnostics only. Heat forcing, the Extreme default and the read-only heat menu are V1.1 (#108). |
+| `bbee_difficulty.js` | Mode availability + Expert buff/heat-training unlock (#87): adds Normal/Advanced/Extreme to `baseInfo.availableMode` and mirrors the list into `DB.Heat.AvailableMode`; unlocks every `ExpertModeConf` buff in `heatRecord.expertModeUnlock` and clears the active/DB `ExpertBuffList` `IsLock` flags without changing `IsOpen`/`currentExpertMode`; raises `heatRecord.currentLevel` to the last `HeatLevelConf` row without forcing a heat preset. Heat-preset forcing, the Extreme default and the read-only heat menu are V1.1 (#108). |
 | `bbee_mind.js` | Mind levels/crystals (#77): raw-level checks vs `min(raw, 5 × copies, 50)` effective attrs; crystal slot/effects/score/equip-click gates; purchased crystals stay unlocked and show `AP item required to equip` until the item arrives; the slot list, overview and level-up strip are re-locked from the effective cap to avoid raw-level HTTP errors; login sanitize (slot map + `DB.ConsciousCrystal.equiped`); one-time localized crystal-name dump; diagnostics-only currency grant. The item ledger owns the copies/crystal set; C# pushes it through `mind.arm`/`mind.apply`. |
 | `bbee_potential.js` | Breed potential-line gating (#76): wraps `OrderPotentialRandomGenerator.RandomAllOrderPotential` with a temporary `ActorPotentialPool` swap, gates the order-99 damage filler, expands cross-line `preLabels` transitively and scopes the filter to `ModelBreedDungeon` so Dead Cell/Explore/PvP keep vanilla pools. The item ledger owns the `actorId → orderId` line set; C# pushes it through `potential.arm`. |
 | `bbee_zones.js` | Zone completion checks (#81) and the shared zone-access gate (#78): observe-only wrappers on `RequestFinishStageData`/`RequestSelectBlessReward`/`RequestEnterNextPhase`/`FinishPhase`, one `Zone` event per `(actor, phase)`, and the `FinishPhase`/`RequestEnterNextPhase`/`breedStageInit` gate that forces a loss instead of entering a zone without its `Zone N Access` item. The ledger owns the unlocked-zone set; C# pushes it through `zones.arm`. |
@@ -30,6 +30,7 @@ Rules:
 | `bbee_traps.js` | Trap effects (#79): wraps `ModelBreedDungeon.UpdateBuffInfo` to expire and inject one pool-1 debuff at the room-finish boundary, `BattleBreed.breedStageInit` to expire a zone trap before the native `applySanBuffs` and to toast the applied/expired trap, and the run-end seams. The ledger owns `pendingTraps`, `activeTraps` and the monotonic room counter; C# pushes them through `traps.arm` and the JS commits the post-mutation state through `TrapCommit`/`TrapState`. |
 | `bbee_filler.js` | Buffered filler items (#80): while a Breed run is active, applies EP and Repair Kit on the next safe main-thread tick (EP through the run's server model + client map/HUD; the kit refills a used flask, never `SetHP`), with a `breedSelfPlayerLoad` prefix for kits queued before the room. AP/Fragmented Mind apply on a safe lobby tick only. The ledger owns the receipts/amounts; C# pushes them through `filler.arm`, the tick returns its consumed list from `filler.apply` and the room hooks report it with `FillerState`. |
 | `bbee_deathlink.js` | DeathLink (#85): wraps `BattleBreed.prototype.NotifyPlayerDie` for one outgoing local-death event per run (filtered to `dead == Battle.PlayerSelf`), and `deathlink.apply` gates a received link on an individual Breed run with `run.dungeon.finished == false`. A live fight uses `MannulBattleLose`; rest/shop/event rooms, reward selection and the boss show use `BattleBreedRun.Quit(LoseQuit)` after recycling `PDAssistant`. `suppress` is set before the kill, kept through the run end and cleared only when the next run starts. C# pushes the session generation through `deathlink.arm` and acks sent entries. |
+| `bbee_clear.js` | Run clear checks and victory progress (#83): wraps `BattleBreedRun.Quit` for `WinQuit`/`Phase6FinalQuit` and emits one `Clear` event when the run is resolved (`dungeon.finished` or the final phase is finished); the 1 Hz `clear.state` poll adopts a restored finished final phase. `LoseQuit`, `MenuQuit`, timeouts, the results screen and Co-op/Team never emit. C# owns the `bbee_<actorId>_clear` check, the per-seed cleared set and the one-shot goal after three distinct clears. |
 
 `bbee_characters.js` is evaluated by `ApJsBridge` **after** `bbee_runtime.js`, in the same
 wrapper and environment, so it reuses the runtime's module registry and the existing
@@ -98,6 +99,12 @@ matrix (fight vs non-fight) and the suppress marker; C# owns the AP send and the
 `slot_data.death_link` gate. A deathlink-file failure leaves the rest of the mod healthy
 and `ApDeathLinkWatcher` reports the missing module in F1.
 
+`bbee_clear.js` is evaluated after `bbee_deathlink.js` in the same wrapper. It installs
+the `BattleBreedRun.Quit` observer and the 1 Hz adoption poll. C# owns the clear location,
+the save-ledger cleared set and the one-shot goal; the JS never sends an AP packet. A
+clear-file failure leaves the rest of the mod healthy and `ApClearWatcher` reports the
+missing observer in F1.
+
 The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
@@ -106,7 +113,8 @@ diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply
 `state`. The zones module API is `arm`, `apply` and `state`. The bosses module API is
 `arm`, `apply` and `state`. The tactics module API is `arm`, `apply` and `state`. The traps
 module API is `arm`, `apply` and `state`. The filler module API is `arm`, `apply` and
-`state`. The deathlink module API is `arm`, `apply`, `ack` and `state`.
+`state`. The deathlink module API is `arm`, `apply`, `ack` and `state`. The clear module
+API is `arm`, `apply` and `state`.
 
 `bbee_runtime.js` is wrapped by `ApJsBridge` as
 `(function (require) { try { … } catch (e) { … } })(require)` and returns its health

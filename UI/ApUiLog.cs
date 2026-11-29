@@ -98,18 +98,15 @@ public sealed class ApHintRow
 }
 
 /// <summary>
-/// Process-lifetime ring buffers behind the log panel (#101). It is fed by
-/// <see cref="ApUiEvents"/> on the Unity main thread and read by the panel; it never
-/// persists, so a relaunch starts empty. The dedupe keys are the item-stream index
-/// (Received) and the numeric location id (Sent): a reconnect replay or a re-sent
-/// pending check cannot duplicate a row.
+/// Process-lifetime row lists behind the log panel (#101). They are fed by
+/// <see cref="ApUiEvents"/> on the Unity main thread and read by the panel; they never
+/// persist, so a relaunch starts empty. There is no entry cap: the panel renders only the
+/// visible window, so keeping the full session history is cheap. The dedupe keys are the
+/// item-stream index (Received) and the numeric location id (Sent): a reconnect replay or
+/// a re-sent pending check cannot duplicate a row.
 /// </summary>
 public static class ApUiLog
 {
-    public const int DefaultMaxEntries = 100;
-    public const int MinMaxEntries = 20;
-    public const int MaxMaxEntries = 500;
-
     private static readonly List<ApLogEntry> ReceivedRows = new();
     private static readonly List<ApLogEntry> SentRows = new();
     private static readonly List<ApLogEntry> EventRows = new();
@@ -118,9 +115,6 @@ public static class ApUiLog
     private static readonly HashSet<long> SentLocations = new();
     private static readonly Dictionary<long, string> ItemByLocation = new();
 
-    private static int _maxEntries = DefaultMaxEntries;
-
-    public static int MaxEntries => _maxEntries;
     public static IReadOnlyList<ApLogEntry> Received => ReceivedRows;
     public static IReadOnlyList<ApLogEntry> Sent => SentRows;
     public static IReadOnlyList<ApLogEntry> Events => EventRows;
@@ -134,20 +128,6 @@ public static class ApUiLog
     public static int SentCount => SentRows.Count;
     public static int EventCount => EventRows.Count;
     public static int HintCount => HintRows.Count;
-
-    public static void Configure(int maxEntries)
-    {
-        var desired = Math.Clamp(maxEntries, MinMaxEntries, MaxMaxEntries);
-        if (desired == _maxEntries)
-            return;
-
-        _maxEntries = desired;
-        Trim(ReceivedRows);
-        Trim(SentRows);
-        Trim(EventRows);
-        Trim(HintRows);
-        Version++;
-    }
 
     public static void ClearAll()
     {
@@ -177,7 +157,7 @@ public static class ApUiLog
             itemType,
             replay: replay);
 
-        AddCapped(ReceivedRows, row);
+        AddNewest(ReceivedRows, row);
         Version++;
         return true;
     }
@@ -214,7 +194,7 @@ public static class ApUiLog
             location,
             detail);
 
-        AddCapped(SentRows, row);
+        AddNewest(SentRows, row);
         Version++;
         return true;
     }
@@ -230,7 +210,7 @@ public static class ApUiLog
             accent: SeverityAccent(severity),
             label: label);
 
-        AddCapped(EventRows, row);
+        AddNewest(EventRows, row);
         Version++;
     }
 
@@ -248,7 +228,6 @@ public static class ApUiLog
         if (rows != null)
             HintRows.AddRange(rows);
 
-        Trim(HintRows);
         HintsLoading = false;
         Version++;
     }
@@ -299,15 +278,8 @@ public static class ApUiLog
             _ => "#B9C4D4"
         };
 
-    private static void AddCapped<T>(List<T> list, T entry)
+    private static void AddNewest<T>(List<T> list, T entry)
     {
         list.Insert(0, entry);
-        Trim(list);
-    }
-
-    private static void Trim<T>(List<T> list)
-    {
-        if (list.Count > _maxEntries)
-            list.RemoveRange(_maxEntries, list.Count - _maxEntries);
     }
 }

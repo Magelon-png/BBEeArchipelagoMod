@@ -35,6 +35,7 @@ public static class ApJsBridge
     public const string TrapsRuntimeFile = "bbee_traps.js";
     public const string FillerRuntimeFile = "bbee_filler.js";
     public const string DeathLinkRuntimeFile = "bbee_deathlink.js";
+    public const string ClearRuntimeFile = "bbee_clear.js";
     private const int DefaultTimeoutMs = 250;
     private const int InstallRetryMs = 500;
     private const int FailedEnvRetryMs = 5000;
@@ -58,6 +59,7 @@ public static class ApJsBridge
     private static string? _trapsScript;
     private static string? _fillerScript;
     private static string? _deathLinkScript;
+    private static string? _clearScript;
     private static long _initializedAt;
     private static long _nextInstallAt;
     private static long _nextWrapperCheckAt;
@@ -90,6 +92,7 @@ public static class ApJsBridge
         _trapsScript = null;
         _fillerScript = null;
         _deathLinkScript = null;
+        _clearScript = null;
         InstalledEnvs.Clear();
         ModuleLessEnvs.Clear();
         WrappersPending.Clear();
@@ -347,6 +350,26 @@ public static class ApJsBridge
                 "js",
                 "The DeathLink script is missing; DeathLink is not AP-controlled.",
                 key: "js-deathlink-missing");
+        }
+
+        try
+        {
+            _clearScript = loader.Require(ClearRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"clear script ready ({ClearRuntimeFile}, {_clearScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{ClearRuntimeFile} is missing or unreadable; run clears and victory are " +
+                $"disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The clear script is missing; run clears and victory are not AP-controlled.",
+                key: "js-clear-missing");
         }
     }
 
@@ -1015,6 +1038,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] deathlink module install failed: ' + ")
                 .Append("String((__bbeeDeathLinkError && (__bbeeDeathLinkError.stack || ")
                 .Append("__bbeeDeathLinkError.message)) || __bbeeDeathLinkError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_clearScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_clearScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeClearError) {\n")
+                .Append("try { console.error('[AP-JS] clear module install failed: ' + ")
+                .Append("String((__bbeeClearError && (__bbeeClearError.stack || ")
+                .Append("__bbeeClearError.message)) || __bbeeClearError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

@@ -106,6 +106,13 @@ public static class ApItemApplier
     public static IReadOnlyList<ApLedgerFiller> PendingFillers
         => _ledger == null ? Array.Empty<ApLedgerFiller>() : _ledger.BufferedFillers;
 
+    /// <summary>Distinct characters that cleared a run in this seed+slot (#83).</summary>
+    public static IReadOnlyList<int> ClearedActors
+        => _ledger == null ? Array.Empty<int>() : _ledger.ClearedActors;
+
+    /// <summary>True once the Archipelago goal was queued for this seed+slot (#83).</summary>
+    public static bool VictorySent => _ledger?.VictorySent ?? false;
+
     /// <summary>Filler receipt counters for F1 (derived from <see cref="PendingFillers"/>).</summary>
     public static ApLedgerFillerBalances? FillerBalances => _ledger?.FillerBalances;
 
@@ -164,6 +171,32 @@ public static class ApItemApplier
             _dirty = true;
             return true;
         }
+    }
+
+    /// <summary>
+    /// Records one distinct character clear in the save ledger (#83). The caller must be
+    /// on the Unity thread; the next applier tick commits/saves the ledger.
+    /// </summary>
+    public static bool RecordClearActor(int actorId)
+    {
+        if (_ledger == null || actorId <= 0)
+            return false;
+
+        if (!_ledger.TryAddClearedActor(actorId))
+            return false;
+
+        _dirty = true;
+        return true;
+    }
+
+    /// <summary>Marks the Archipelago goal as sent in the save ledger (#83).</summary>
+    public static bool MarkVictorySent()
+    {
+        if (_ledger == null || !_ledger.TryMarkVictorySent())
+            return false;
+
+        _dirty = true;
+        return true;
     }
 
     /// <summary>

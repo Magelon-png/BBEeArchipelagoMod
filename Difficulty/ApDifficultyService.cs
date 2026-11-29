@@ -6,11 +6,11 @@ using BbEeArchipelagoMod.Runtime;
 namespace BbEeArchipelagoMod.Difficulty;
 
 /// <summary>
-/// Main-thread owner of the V1 mode-availability contract (#87). It pushes the AP plan
-/// into <c>js/bbee_difficulty.js</c> before the first login, polls the mode
+/// Main-thread owner of the V1 difficulty-availability contract (#87). It pushes the AP
+/// plan into <c>js/bbee_difficulty.js</c> before the first login, polls the mode/expert
 /// diagnostics, and runs the post-login ensure pass that covers a late JS install or a
-/// session that connected after the save was loaded. Heat and mode forcing are V1.1 and
-/// are not done here.
+/// session that connected after the save was loaded. Heat-level and mode forcing remain
+/// V1.1 and are not done here.
 /// </summary>
 public static class ApDifficultyService
 {
@@ -38,7 +38,7 @@ public static class ApDifficultyService
     {
         _initialized = true;
         Reset();
-        ApLog.Info("Difficulty", "mode availability service ready (Normal/Advanced/Extreme)");
+        ApLog.Info("Difficulty", "difficulty availability service ready (modes + Expert buffs)");
     }
 
     public static void Reset()
@@ -163,6 +163,8 @@ public static class ApDifficultyService
             $"{GameGate.SaveSlot}|{GameGate.IsNewSave}|{_plan.Signature}|{snapshot.SessionKey}|" +
             $"{snapshot.Applied}|{snapshot.LoginSeen}|{string.Join(",", snapshot.AvailableModes)}|" +
             $"{string.Join(",", snapshot.DbAvailableModes)}|{snapshot.MissingModel}|{snapshot.MissingDb}|" +
+            $"{snapshot.HeatLevel}|{snapshot.HeatLevelUi}|{snapshot.HeatLevelMax}|{snapshot.HeatLevelAdded}|" +
+            $"{snapshot.ExpertUnlocked}|{snapshot.ExpertTotal}|{snapshot.ExpertLocked}|{snapshot.ExpertAdded}|" +
             $"{snapshot.SavePending}|{snapshot.Errors}";
         if (string.Equals(key, _lastEnsureKey, StringComparison.Ordinal)
             && !snapshot.SavePending)
@@ -199,7 +201,7 @@ public static class ApDifficultyService
                 "difficulty-save-pending",
                 TimeSpan.FromSeconds(10),
                 "Difficulty",
-                "the mode batch is waiting for a save retry");
+                "the difficulty batch is waiting for a save retry");
             return;
         }
 
@@ -212,6 +214,9 @@ public static class ApDifficultyService
                 "Difficulty",
                 $"ensure applied decision={outcome.Decision} mode={outcome.Mode} " +
                 $"missingModel={outcome.MissingModel} missingDb={outcome.MissingDb} " +
+                $"expert={outcome.ExpertUnlocked}/{outcome.ExpertTotal} " +
+                $"expertAdded={outcome.ExpertAdded} " +
+                $"heat={outcome.HeatLevel}/{outcome.HeatLevelMax} heatAdded={outcome.HeatLevelAdded} " +
                 $"saved={outcome.Saved}");
         }
     }

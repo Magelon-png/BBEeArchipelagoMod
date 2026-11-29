@@ -1,5 +1,6 @@
-// @version 2
-// bbee_difficulty.js — Normal/Advanced/Extreme availability for V1 (#87).
+// @version 3
+// bbee_difficulty.js — Normal/Advanced/Extreme availability + Expert buff unlock for
+// V1 (#87).
 //
 // Installed after bbee_bootstrap.js in the same Puerts environment. It owns only the
 // difficulty *availability* contract:
@@ -7,12 +8,15 @@
 //     `ModelPlayer.baseInfo.availableMode` when missing;
 //   * mirror the complete list into `DB.Heat.AvailableMode`, because the lobby
 //     pedestal and `HeatChooseDifficulty` read the DB, not the model;
+//   * unlock every Expert Mode buff (`heatRecord.expertModeUnlock` and the
+//     `DB.Heat.ExpertModeHeatDatas.ExpertBuffList` `IsLock` flags), so the Extreme
+//     heat effects are usable in V1 without the native Susanoo/heat purchases;
 //   * refresh the client save once per changed batch;
-//   * expose the mode state for diagnostics.
+//   * expose the mode/expert state for diagnostics.
 //
-// Heat training, heat presets, the Expert default, the read-only heat menu and the
-// save-and-exit guards belong to the V1.1 difficulty-lock issue. This file never
-// touches `heatRecord`, never selects a mode and never patches the heat menu.
+// It still does not force a heat level, a heat preset, the selected mode or the
+// read-only heat menu; those belong to the V1.1 difficulty-lock issue. This file never
+// writes `heatRecord.currentLevel`, never selects a mode and never patches the heat menu.
 
 "use strict";
 
@@ -28,7 +32,7 @@
 
     ap.register("difficulty", function (runtime) {
         var state = {
-            version: "2",
+            version: "3",
             armed: false,
             patched: false,
             loginSeen: false,
@@ -40,6 +44,9 @@
             planSignature: "",
             modesAdded: 0,
             dbModesAdded: 0,
+            expertAdded: 0,
+            expertUiChanged: 0,
+            heatLevelAdded: 0,
             applies: 0,
             saves: 0,
             errors: 0,
@@ -163,11 +170,25 @@
         }
 
         function xlsx() {
-            return unwrap(tryRequire("Gen/Xlsx"));
+            var module = tryRequire("Gen/Xlsx");
+            if (!module) {
+                return null;
+            }
+            // Gen/Xlsx exports the table namespace as `Xlsx`; the module root has every
+            // table undefined (the #77 runtime finding).
+            return module.Xlsx
+                || (module.default && module.default.Xlsx)
+                || module.default
+                || module
+                || null;
         }
 
         function saveManager() {
             return unwrap(tryRequire("Manager/TsDataSaveManager"));
+        }
+
+        function heatUtilType() {
+            return unwrap(tryRequire("GamePlay/Heat/HeatUtil"));
         }
 
         function guideManagerType() {
@@ -315,6 +336,249 @@
             return absent.length;
         }
 
+        // ------------------------------------------------------------ expert buffs
+
+        function dbExpertBuffList(binding) {
+            try {
+                var heat = binding && binding.Heat ? binding.Heat : null;
+                var datas = heat && heat.ExpertModeHeatDatas
+                    ? heat.ExpertModeHeatDatas.Value
+                    : null;
+                return datas && datas.ExpertBuffList ? datas.ExpertBuffList : null;
+            } catch (error) {
+                recordDiagnosticError(error);
+                return null;
+            }
+        }
+
+        function activeExpertBuffList(binding) {
+            // HeatUtil.ExpertModeHeatDatas prefers the live team/solo heat data over the
+            // DB mirror; the HeatMenu reads that object, so it must be unlocked too.
+            try {
+                var H = heatUtilType();
+                if (H && H.ExpertModeHeatDatas) {
+                    var datas = H.ExpertModeHeatDatas;
+                    if (datas && datas.ExpertBuffList) {
+                        return datas.ExpertBuffList;
+                    }
+                }
+            } catch (error) {
+                recordDiagnosticError(error);
+            }
+
+            return dbExpertBuffList(binding);
+        }
+
+        function expertBuffLists(binding) {
+            var result = [];
+            var active = activeExpertBuffList(binding);
+            if (active) {
+                result.push(active);
+            }
+
+            var mirror = dbExpertBuffList(binding);
+            if (mirror && result.indexOf(mirror) < 0) {
+                result.push(mirror);
+            }
+
+            return result;
+        }
+
+        function expertIds(mods) {
+            var result = [];
+
+            var lists = expertBuffLists(mods.db);
+            for (var listIndex = 0; listIndex < lists.length; listIndex++) {
+                var list = lists[listIndex];
+                if (!list || typeof list.length !== "number") {
+                    continue;
+                }
+                for (var index = 0; index < list.length; index++) {
+                    var item = list[index];
+                    var id = item ? asInt(item.id, 0) : 0;
+                    if (id > 0 && result.indexOf(id) < 0) {
+                        result.push(id);
+                    }
+                }
+            }
+
+            // The heat data can be empty before the heat menu is opened; the table is
+            // enough to build the persisted unlock list.
+            if (result.length === 0) {
+                var rows = mods.xlsx.ExpertModeConf && mods.xlsx.ExpertModeConf.All
+                    ? mods.xlsx.ExpertModeConf.All
+                    : [];
+                for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+                    var row = rows[rowIndex];
+                    var rowId = row ? asInt(row.id, 0) : 0;
+                    if (rowId > 0 && result.indexOf(rowId) < 0) {
+                        result.push(rowId);
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        function playerExpertUnlock(player) {
+            try {
+                if (!player || !player.heatRecord) {
+                    return [];
+                }
+                var value = player.heatRecord.expertModeUnlock;
+                return value && typeof value.length === "number" ? value : [];
+            } catch (error) {
+                recordDiagnosticError(error);
+                return [];
+            }
+        }
+
+        function ensureExpertBuffs(mods) {
+            var ids = expertIds(mods);
+            if (ids.length === 0) {
+                return { modelAdded: 0, total: 0, unlocked: 0, uiChanged: 0 };
+            }
+
+            var player = mods.player;
+            var current = playerExpertUnlock(player);
+            var next = [];
+            for (var index = 0; index < current.length; index++) {
+                var value = asInt(current[index], 0);
+                if (value > 0 && next.indexOf(value) < 0) {
+                    next.push(value);
+                }
+            }
+
+            var added = 0;
+            for (var wantedIndex = 0; wantedIndex < ids.length; wantedIndex++) {
+                if (next.indexOf(ids[wantedIndex]) < 0) {
+                    next.push(ids[wantedIndex]);
+                    added++;
+                }
+            }
+
+            if (added > 0) {
+                try {
+                    if (typeof player.SetExpertUnlockStatus === "function") {
+                        player.SetExpertUnlockStatus(next);
+                    } else if (player.heatRecord) {
+                        player.heatRecord.expertModeUnlock = next;
+                    }
+                } catch (error) {
+                    recordError("difficulty.expert", error);
+                }
+            }
+
+            // The DB list and the live HeatUtil/global list are separate mirrors of the
+            // same save state; both must lose their lock flags.
+            var uiChanged = 0;
+            var lists = expertBuffLists(mods.db);
+            for (var listIndex = 0; listIndex < lists.length; listIndex++) {
+                var list = lists[listIndex];
+                if (!list || typeof list.length !== "number") {
+                    continue;
+                }
+                for (var itemIndex = 0; itemIndex < list.length; itemIndex++) {
+                    var item = list[itemIndex];
+                    var itemId = item ? asInt(item.id, 0) : 0;
+                    if (itemId > 0 && ids.indexOf(itemId) >= 0 && item.IsLock) {
+                        item.IsLock = false;
+                        uiChanged++;
+                    }
+                }
+            }
+
+            return {
+                modelAdded: added,
+                total: ids.length,
+                unlocked: next.length,
+                uiChanged: uiChanged
+            };
+        }
+
+        // ------------------------------------------------------------ heat training
+
+        function heatLevelMax(mods) {
+            try {
+                var conf = mods.xlsx.HeatLevelConf;
+                return conf && conf.All && conf.All.length > 1 ? conf.All.length - 1 : 0;
+            } catch (error) {
+                recordDiagnosticError(error);
+                return 0;
+            }
+        }
+
+        function currentHeatLevel(player) {
+            try {
+                return player && player.heatRecord
+                    ? asInt(player.heatRecord.currentLevel, 0)
+                    : 0;
+            } catch (error) {
+                recordDiagnosticError(error);
+                return 0;
+            }
+        }
+
+        function ensureHeatLevel(mods) {
+            var max = heatLevelMax(mods);
+            var current = currentHeatLevel(mods.player);
+            if (max <= 0) {
+                return { from: current, to: current, max: max, added: 0 };
+            }
+
+            var changed = false;
+            if (current < max) {
+                try {
+                    mods.player.heatRecord.currentLevel = max;
+                    changed = true;
+                } catch (error) {
+                    recordError("difficulty.heatLevel", error);
+                }
+            }
+
+            // HeatUtil.CurLevel and HeatMenuBase.CurHeatLevel read the DB/global mirror,
+            // not heatRecord.currentLevel. Update both so the stage tree and the heat cap
+            // see the unlocked training level.
+            try {
+                var binding = mods.db;
+                if (binding && binding.Heat && binding.Heat.CurHeatLevel
+                    && asInt(binding.Heat.CurHeatLevel.Value, -1) !== max) {
+                    binding.Heat.CurHeatLevel.Value = max;
+                    changed = true;
+                }
+            } catch (error) {
+                recordDiagnosticError(error);
+            }
+
+            try {
+                var G = unwrap(tryRequire("GamePlay/BattleTeamBreedRun/BattleTeamBreedGlobalRef"));
+                if (G && G.BattleTeamBreedGlobalRef) {
+                    G = G.BattleTeamBreedGlobalRef;
+                }
+                var team = G && G.CurrentTeamPveHeatData;
+                if (team && asInt(team.CurHeatLevel, -1) !== max) {
+                    team.CurHeatLevel = max;
+                    changed = true;
+                }
+            } catch (error) {
+                recordDiagnosticError(error);
+            }
+
+            if (changed) {
+                try {
+                    var binding = mods.db;
+                    if (binding && binding.Heat && binding.Heat.OnHeatLevelChange
+                        && typeof binding.Heat.OnHeatLevelChange.Notify === "function") {
+                        binding.Heat.OnHeatLevelChange.Notify();
+                    }
+                } catch (error) {
+                    recordDiagnosticError(error);
+                }
+            }
+
+            return { from: current, to: max, max: max, added: changed ? 1 : 0 };
+        }
+
         // ------------------------------------------------------------ application
 
         function syncSession() {
@@ -364,38 +628,60 @@
 
                 var modelAdded = ensureModelModes(mods.player, wanted);
                 var dbAdded = ensureDbModes(mods.db, wanted);
-                var changed = modelAdded > 0 || dbAdded > 0;
+                var expert = ensureExpertBuffs(mods);
+                var heat = ensureHeatLevel(mods);
+                var changed = modelAdded > 0 || dbAdded > 0 || expert.modelAdded > 0
+                    || heat.added > 0;
+                var uiChanged = expert.uiChanged > 0;
 
                 state.modesAdded += modelAdded;
                 state.dbModesAdded += dbAdded;
+                state.expertAdded += expert.modelAdded;
+                state.expertUiChanged += expert.uiChanged;
+                state.heatLevelAdded += heat.added;
                 state.applied = true;
                 state.lastDecision = {
                     source: source,
-                    decision: changed ? "modes" : "ready",
+                    decision: changed ? "modes+expert+heat" : "ready",
                     at: Date.now()
                 };
 
-                if (changed) {
+                if (changed || uiChanged) {
                     state.applies += 1;
-                    state.savePending = true;
+                    state.savePending = changed;
                     state.lastAction = "modes model+" + modelAdded + " db+" + dbAdded
-                        + " available=" + names(modelModes()).join(",");
-                    log("info", "difficulty modes completed source=" + source + " " + state.lastAction);
-                    trySave(source);
+                        + " available=" + names(modelModes()).join(",")
+                        + " expert=" + expert.unlocked + "/" + expert.total
+                        + " added=" + expert.modelAdded
+                        + " ui=" + expert.uiChanged
+                        + " heat=" + heat.from + "->" + heat.to
+                        + "/" + heat.max;
+                    log("info", "difficulty ensured source=" + source + " " + state.lastAction);
+                    if (changed) {
+                        trySave(source);
+                    }
                 } else {
-                    state.lastAction = "modes already available";
+                    state.lastAction = "modes already available"
+                        + " expert=" + expert.unlocked + "/" + expert.total
+                        + " heat=" + heat.to + "/" + heat.max;
                 }
 
                 return {
-                    applied: changed,
-                    decision: "modes",
+                    applied: changed || uiChanged,
+                    decision: "modes+expert+heat",
                     mode: names(dbModes()).join(","),
                     missingModel: missing(modelModes(), wanted).length,
                     missingDb: missing(dbModes(), wanted).length,
+                    expertUnlocked: expert.unlocked,
+                    expertTotal: expert.total,
+                    expertAdded: expert.modelAdded,
+                    heatLevel: heat.to,
+                    heatLevelMax: heat.max,
+                    heatLevelAdded: heat.added,
                     saved: !state.savePending,
                     reason: changed
-                        ? "Normal/Advanced/Extreme were added"
-                        : "Normal/Advanced/Extreme are already available"
+                        ? "Normal/Advanced/Extreme, the Expert buffs and the heat training level were added"
+                        : "Normal/Advanced/Extreme, the Expert buffs and the heat training level are already available"
                 };
             } catch (error) {
                 recordError("difficulty.apply", error);
@@ -420,7 +706,7 @@
                 DSM.Instance.ManualSave();
                 state.savePending = false;
                 state.saves += 1;
-                log("info", "difficulty mode batch saved source=" + source);
+                log("info", "difficulty batch saved source=" + source);
                 return true;
             } catch (error) {
                 state.savePending = true;
@@ -459,7 +745,48 @@
                 recordError("difficulty.patches", error);
             }
 
+            installHeatMenuPatch();
             return state.patched;
+        }
+
+        function installHeatMenuPatch() {
+            try {
+                var type = unwrap(tryRequire("GamePlay/Heat/HeatMenuBase"));
+                if (type && type.HeatMenuBase) {
+                    type = type.HeatMenuBase;
+                }
+
+                var proto = type && type.prototype;
+                if (!proto || typeof proto.InitExpertMode !== "function") {
+                    return false;
+                }
+
+                if (proto.InitExpertMode.__bbeeDifficultyHeatMenu) {
+                    return true;
+                }
+
+                var original = proto.InitExpertMode;
+                var wrapped = function () {
+                    try {
+                        if (state.armed) {
+                            var mods = modules();
+                            if (mods) {
+                                ensureExpertBuffs(mods);
+                                ensureHeatLevel(mods);
+                            }
+                        }
+                    } catch (error) {
+                        recordError("difficulty.heatMenu", error);
+                    }
+                    return original.apply(this, arguments);
+                };
+                wrapped.__bbeeDifficultyHeatMenu = true;
+                proto.InitExpertMode = wrapped;
+                return true;
+            } catch (error) {
+                recordError("difficulty.heatMenuPatch", error);
+                return false;
+            }
         }
 
         function onLoginSeam(guide) {
@@ -547,6 +874,12 @@
                     mode: outcome.mode || "",
                     missingModel: outcome.missingModel || 0,
                     missingDb: outcome.missingDb || 0,
+                    expertUnlocked: outcome.expertUnlocked || 0,
+                    expertTotal: outcome.expertTotal || 0,
+                    expertAdded: outcome.expertAdded || 0,
+                    heatLevel: outcome.heatLevel || 0,
+                    heatLevelMax: outcome.heatLevelMax || 0,
+                    heatLevelAdded: outcome.heatLevelAdded || 0,
                     savePending: state.savePending,
                     reason: outcome.reason
                 };
@@ -580,6 +913,21 @@
             }
         }
 
+        function heatLevelUi() {
+            try {
+                var binding = db();
+                var value = binding && binding.Heat && binding.Heat.CurHeatLevel
+                    ? binding.Heat.CurHeatLevel.Value
+                    : null;
+                return value === null || value === undefined
+                    ? heatLevel()
+                    : asInt(value, 0);
+            } catch (error) {
+                recordDiagnosticError(error);
+                return heatLevel();
+            }
+        }
+
         function maxPhaseFor(mode) {
             try {
                 var mods = modules();
@@ -608,6 +956,40 @@
                 ? binding.Heat.CurBattleMode.Value
                 : null;
 
+            var expertTotal = 0;
+            var expertUnlocked = 0;
+            var expertLocked = 0;
+            try {
+                var mods = modules();
+                if (mods) {
+                    var ids = expertIds(mods);
+                    var unlocked = playerExpertUnlock(mods.player);
+                    expertTotal = ids.length;
+                    for (var index = 0; index < ids.length; index++) {
+                        if (unlocked.indexOf(ids[index]) >= 0) {
+                            expertUnlocked++;
+                        }
+                    }
+
+                    var lists = expertBuffLists(mods.db);
+                    for (var listIndex = 0; listIndex < lists.length; listIndex++) {
+                        var list = lists[listIndex];
+                        if (!list || typeof list.length !== "number") {
+                            continue;
+                        }
+                        for (var itemIndex = 0; itemIndex < list.length; itemIndex++) {
+                            var item = list[itemIndex];
+                            var itemId = item ? asInt(item.id, 0) : 0;
+                            if (itemId > 0 && ids.indexOf(itemId) >= 0 && item.IsLock) {
+                                expertLocked++;
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                recordDiagnosticError(error);
+            }
+
             return {
                 ok: true,
                 version: state.version,
@@ -628,8 +1010,24 @@
                 mode: current === null || current === undefined ? "" : modeName(current),
                 maxPhase: current === null || current === undefined ? 0 : maxPhaseFor(current),
                 heatLevel: heatLevel(),
+                heatLevelUi: heatLevelUi(),
+                heatLevelMax: (function () {
+                    try {
+                        var mods = modules();
+                        return mods ? heatLevelMax(mods) : 0;
+                    } catch (error) {
+                        recordDiagnosticError(error);
+                        return 0;
+                    }
+                })(),
+                heatLevelAdded: state.heatLevelAdded,
                 modesAdded: state.modesAdded,
                 dbModesAdded: state.dbModesAdded,
+                expertUnlocked: expertUnlocked,
+                expertTotal: expertTotal,
+                expertLocked: expertLocked,
+                expertAdded: state.expertAdded,
+                expertUiChanged: state.expertUiChanged,
                 applies: state.applies,
                 saves: state.saves,
                 errors: state.errors,

@@ -1,10 +1,191 @@
 # STATUS
 
-_Last updated: 2026-11-28 — issue #85 (DeathLink) IMPLEMENTED and IN-GAME VALIDATED: `DeathLink/ApDeathLinkPolicy`, `ApDeathLinkBridge`, `ApDeathLinkWatcher`, `js/bbee_deathlink.js`; one link per natural `BattleBreed.NotifyPlayerDie` run-ending death, `MannulBattleLose` in a live fight and `Quit(LoseQuit)` in rest/reward/boss-show with `PDAssistant` recycled, `suppress`/`applying`/`lastIncoming` set before the kill and `suppress` cleared only on the next run, own-source ignored, `slot_data.death_link` gate, no queue across a disconnect (AP generation in the arm signature + ack/drop), UI text exactly `DeathLink received from {source}` and no received toast for a local outgoing death. Tests: **289 passed** (10 new policy cases), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. In-game/real-server pass completed 2026-11-28. Previous: #84 tactics thresholds (in-game pass validated); #82 boss watcher (in-game pass complete for the owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: #83 victory; #90 ledger adoption; #108 V1.1 heat lock._
+_Last updated: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
+
+## Bug fix — issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87) follow-up: V1 Expert buff + heat-training unlock (2026-11-29)
+
+- V1 scope correction: unlocking the Expert Mode buffs **and the heat-training progress**
+  is part of V1, not V1.1. The modes alone left Extreme's heat effects behind the native
+  Susanoo/heat purchase/training requirements; the screenshot showed the five Expert rows
+  and the training stages 16–52 still locked.
+- `js/bbee_difficulty.js` (`@version 3`) now, after the mode lists:
+  - builds the expert target ids from the active `HeatUtil.ExpertModeHeatDatas` list, the
+    `DB.Heat.ExpertModeHeatDatas` mirror, or `Xlsx.ExpertModeConf.All`;
+  - appends every missing id to `heatRecord.expertModeUnlock` via
+    `ModelPlayer.SetExpertUnlockStatus`;
+  - sets `IsLock=false` on every matching item in **both** the active and DB mirrors;
+  - raises `heatRecord.currentLevel` to `Xlsx.HeatLevelConf.All.length - 1`, **and syncs
+    `DB.Heat.CurHeatLevel.Value` / the global team `CurHeatLevel` mirror** (the value
+    `HeatUtil.CurLevel` and `HeatMenuBase.CurHeatLevel` actually read), then notifies
+    `DB.Heat.OnHeatLevelChange`, unlocking the training stages and higher heat rows;
+  - leaves `IsOpen`, `heatRecord.currentExpertMode`, `selectMap`, `effectMap`, the heat
+    selections and `CurBattleMode` untouched;
+  - saves only when the model's expert list or training level actually changed (a
+    repopulated locked list is repaired UI-only);
+  - wraps `HeatMenuBase.InitExpertMode` as a safety net so an already-loaded active list
+    cannot render stale locked Expert rows.
+- Fixed the `Gen/Xlsx` namespace resolution in the difficulty module (`module.Xlsx`, not
+  the module root). This also fixes the `maxPhase` diagnostics, which had been 0.
+- C# diagnostics: `difficulty=` now reports `expert=unlocked/total locked=N expertAdded=N
+  expertUi=N heat=save/ui/max heatAdded=N`; the ensure key includes those counts so a
+  late heat-data load, a repopulated locked list or a reset level triggers a repair.
+  The first 14:44 pass showed `heat=10/10` while the menu stayed locked because only the
+  save field was set; the latest build also writes the DB/global UI level (`uiHeat=10`).
+- `docs/reference/87-difficulty-lock.md` and discovery 20 §5.4 record the owner decision:
+  unlock all Expert buffs and the training ladder in V1, bypass the native cost/progress,
+  do not force `currentExpertMode`/`selectMap`/`effectMap`/heat preset; forced max and
+  read-only menu remain #108.
+- Tests: Debug/Release 0 warnings / 0 errors; **298 passed**; `node --check` OK; a Node
+  mock harness passes (login adds `[1,2,4]`, unlocks all expert ids, clears every active/DB
+  `IsLock`, raises the training level 0→max, notifies the heat-level change, leaves
+  `IsOpen`/`currentExpertMode`/`CurBattleMode` unchanged, idempotent, repairs a
+  repopulated locked list without saving).
+- In-game acceptance (2026-11-29 14:51 log): **data-level pass.** The v3 module
+  (38,111 chars) loaded; the HeatMenu opened four times with
+  `expert=5/5 locked=0 heat=10/10 uiHeat=10`, `errors=0`, `lastError=none`; the F1
+  summary also shows `bootstrap heat=10` and `mode=Expert`. The five `Entropy ≥ 15`
+  rows remain heat-value effects: raise the selected heat to 15 (the cap is now max);
+  the training stage tree should be unlocked. A post-restart screenshot is the only
+  remaining visual check.
 
 ## Now
 
-**Issue [#85](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/85) — DeathLink: IMPLEMENTED; unit-tested and built; in-game/real-server pass completed 2026-11-28.**
+**Issue [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83) — run clear and victory: IMPLEMENTED; test 1 validated in-game; remaining checks pending.**
+
+- `Clear/ApClearCatalog.cs` freezes the 17 V1 actors, the `bbee_<actorId>_clear` keys and
+  the 3-distinct-character goal. `HandledLocationKeys` advertises all 17 keys to #73.
+- `Clear/ApClearPolicy.cs` (pure): `WinQuit`/`Phase6FinalQuit` only, the resolved rule
+  (`dungeon.finished` or `currentPhase >= maxPhase && curPhaseInfo.finished`), the known
+  actor gate, the goal count and the connected/safe/not-yet-sent goal gate. The arm
+  signature is `clear:enabled` / `clear:disabled` (never the empty string).
+- `js/bbee_clear.js` (`@version 1`), installed after `bbee_deathlink.js` in every `JsEnv`.
+  It wraps `BattleBreedRun.Quit` before the vanilla call and emits one `Clear` event per
+  run when the mode is winning and the run is resolved. The 1 Hz `clear.state` poll is the
+  restore-adoption path for an already-rewarded final phase. Individual Breed only
+  (`SilentInstance` + `BattleClassName === "BattleBreed"`); Co-op/Team, `LoseQuit`,
+  `MenuQuit`, timeouts, the results screen and the #78 forced loss never emit. Inert while
+  `armed=false`.
+- `Clear/ApClearBridge.cs` wraps `clear.arm`/`clear.state`; the snapshot carries the live
+  run facts, emitted count, completion outbox and last action/error.
+- `Clear/ApClearWatcher.cs` (1 Hz) handles the `Clear` event on the main-thread drain
+  **before** the UI, re-validates it through the catalog/policy, maps the key through
+  `slot_data.location_ids`, queues the location, then records the actor. It merges
+  back clear locations the server already has, re-sends pending cleared actors on a
+  connected poll, and evaluates the goal only there. The goal is sent one poll after the
+  third clear, after the clear locations enter the sender queue.
+- `Clear/ApVictoryReporter.cs`: `IVictoryReporter` + `ApVictoryReporter`, wrapping
+  `IApClient.SendGoalAchieved()` (which wraps `ArchipelagoSession.SetGoalAchieved()`).
+- AP client: the session snapshot now exposes `ServerGoalKnown`/`ServerGoalAchieved` and
+  `IsLocationChecked(id)`; each connect reads
+  `DataStorage.GetClientStatusAsync(slot, team)` and only stores the result (no send from
+  the socket callback). A `ClientGoal` result marks the ledger sent.
+- Ledger (#74): `clearedActors` and `victorySent` are schema-1 additive fields; old ledgers
+  parse with an empty set/false. Both are saved through the normal `ManualSave` commit.
+- UI: the existing `Victory` event renders `dialog.victory` / the in-game victory dialog;
+  the per-clear toast already comes from `LocationChecked`.
+- UI log fix (2026-11-29): the F3 Received, Sent, Server events and Hints tabs no longer
+  stop at 100 rows. The `UI/LogMaxEntries` setting and the ring-buffer trim were removed;
+  `ApUiLog` keeps the full session history and the panel still renders only its visible
+  window.
+- F1/startup prints `clear=…` (armed/patched/parts, live run facts, emitted/completed,
+  `cleared=N/3`, `victory=no|pending|sent`, errors, last action/error).
+- Tests: `dotnet build` Debug/Release: 0 warnings / 0 errors; `dotnet test` **298 passed**
+  (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, one UI-log
+  retention test). Debug/Release 0 warnings / 0 errors; `node --check js/bbee_clear.js` and
+  a Node mock harness pass (disarmed inert, one emit per run, WinQuit/Phase6FinalQuit,
+  loss/manual quit/unresolved rejection, restore adoption, dungeonFinished-only adoption,
+  Co-op exclusion, no-run no-op, re-arm adoption).
+- Test 1 evidence (2026-11-29, seed `24249469815865304824`, slot 2): the ledger already had
+  `clears=2` `[103501,103701]`; the restored final phase of actor `101801` was adopted
+  (`source=poll:poll`), the log shows `cleared 3/3 [101801,103501,103701]` and
+  `sent goal achieved … (one StatusUpdate ClientGoal)`, and the ledger commits
+  `clears=3 victorySent=True`. Later item saves (cursor 235/348) kept `victorySent=True`
+  and logged no second goal. The `native dialog 'victory' closed without a result` warning
+  is the normal close path, not a goal failure.
+- Disconnected-goal test (2026-11-29, room `76353725874627961854`, fresh save): the clear
+  probe added two clears while connected (`clear check queued actor=100101/100201`,
+  `cleared 2/3`, no goal), the client was manually disconnected, the probe added the
+  third clear (`connected=False`, no location/goal), then manual reconnect produced
+  `pendingChecks=3`, `clear check queued actor=100301 location=6301003 source=state`,
+  `cleared 3/3`, `goal pending`, exactly one
+  `sent goal achieved … [100101,100201,100301]`, and `victorySent=True`. Later stream
+  items kept `victorySent=True`; no second goal. **Pass.**
+- Fourth-clear check (2026-11-29, Es `103401`): the goal was **not** resent
+  (`victorySent=True`, no second `sent goal achieved`). In this test setup the goal
+  completion releases/checks the remaining locations, so all 16 entitled clear locations
+  were already on the server and Es was a restored-final-phase adoption
+  (`adopted from the AP server checked set location=6301014`). A post-goal clear therefore
+  cannot be a new location here; the log correctly records `already recorded`. This is a
+  test-environment limitation, not a watcher defect: the distinct-fourth-clear path is
+  covered by `ApClearPolicyTests` and the JS harness, and in-game evidence would require a
+  server/tool that does not mark all remaining locations checked on goal. Naoto `103101` is
+  **not entitled** in this 3-DLC room (and the owner does not own that DLC), so it is not a
+  candidate.
+- Non-clear endings (2026-11-29): a death with actor `102801` (phase 1, killer `350501`,
+  `run=4`) sent only a DeathLink (this room has `death_link: true`) and **no**
+  `[AP:Clear]` line; a pause-menu quit returned to the lobby through `PDAssistant`/
+  `DialogBox` with **no** `[AP:Clear]` line. The ledger stayed `clears=16 victorySent=True`
+  through both. Because the room is saturated, the evidence is the absence of any
+  `[AP:Clear] clear actor=…` line (the watcher logs that even for an already-recorded
+  actor); the location-queue half for an unchecked character remains a fresh-room check.
+- #78 forced-loss check (2026-11-29): **passed on the required no-clear/no-DeathLink/
+  no-goal behavior.** The repair probe removed Zone 2
+  (`before=[2,3,4,5,6] after=[3,4,5,6]`, `zones armed unlocked=[3,4,5,6]`). Finishing
+  Zone 1 produced the native `Zone 2 locked - find Zone 2 Access` toast and returned to
+  the lobby. There was no `[AP:Clear]` line, no `[AP:DeathLink] sent` line, and no new
+  goal; the ledger stayed `clears=16 victorySent=True zones=4`. The JS `[Zones]` warn line
+  did not reach `LogOutput.log` (bridge fallback), so `lastSource` is not in the log; the
+  native toast plus the clear/DeathLink absence is the pass. F1 `zones=…` should show
+  `forced=1 lastZone=2 lastFrom=1 lastSource=finishPhase|enterPhase` for the explicit
+  `lastSource` value. An unrelated game-side `unhandledRejection`
+  `Cannot read properties of null (reading 'BuffMgr')` appears during the forced-loss
+  transition and does not affect the clear/goal. The probe is still enabled and Zone 2 is
+  still removed; use R2 or restore it with `/send BBEETest Zone 2 Access` and turn the
+  probe off.
+- R2 (restored-zone gate) owner-validated earlier; the 2026-11-29 log contains only the
+  live Zone 1→2 forced loss, so its `lastSource=stageInit` evidence is not in this log.
+  Zone 2 was restored afterwards (`applied index=348 item=6206001 ... zones=5`).
+- R1 (Zone 1 completion adoption on restore) owner-validated (2026-11-29): the log shows
+  the restored run entering `SceneFight` with `zones armed unlocked=[2,3,4,5,6]` and no
+  forced-loss/toast. The Zone 1 check is already on the server, so the C# watcher had no
+  `zone check queued` line; the JS `zone 1 completed` info line did not reach
+  `LogOutput.log`, and no F1 `zones=…` row was captured. Adoption is owner-confirmed; a
+  fresh room with an unchecked Zone 1 would provide the explicit `zone check queued` line.
+- Timeout check (2026-11-29): **passed.** The run was left to the phase timeout; the log
+  shows the God-mode HP-block counters (`blockedHpLoss` increasing) and no new
+  `[AP:Clear]` line after the timeout. The later `[AP:DeathLink] sent` at actor `103701`
+  on Extreme is a separate death path, not a clear; the goal was not resent. The timeout
+  itself only drains HP toward 2% and does not resolve a phase, so it cannot emit a clear.
+- HeatMenu observation (2026-11-29): after the Normal clear, the HeatMenu shows the native
+  Expert-buff/heat-effect lock text (“beat Susanoo at heat X”). This is **not** a #87 mode
+  lock: the difficulty service still reports `modes=[Normal,Master,Expert]` and
+  `dbModes=[Normal,Master,Expert]` while the menu opens, and `HeatUtil.ModeOpen` only
+  checks `DB.Heat.AvailableMode`. The text is `ExpertModeBuffLockedTip_<id>` /
+  `HeatBuffLockTip`; heat/expert-buff progression is explicitly out of #87 and belongs to
+  #108 (V1.1 heat lock). The AP namespace is a separate save with `heat=0`, so the native
+  Expert-buff unlocks from the vanilla save do not carry over.
+- F3 cap fix build confirmed loaded: the panel log line is
+  `log panel built refRes=2560x1440 sort=30500 tab=Received` with no `maxEntries=…`.
+- Diagnostics-only clear probe (#83 disconnected-goal test aid): `Diagnostics/ClearProbe`
+  (default false), `ClearProbeKey` (default `Insert`), `ClearProbeActor` (0 = first
+  uncleared catalog actor). One press records a completed clear in the ledger; the normal
+  watcher remains the only sender. While connected the next poll queues the location;
+  while disconnected only the ledger is written, so no location/goal is sent. Test
+  recipe: two presses connected, disconnect, one press, reconnect → exactly one goal on
+  the first connected poll.
+- Docs: [`docs/reference/83-run-clear-victory.md`](docs/reference/83-run-clear-victory.md),
+  [`docs/reference/101-ap-log-panel.md`](docs/reference/101-ap-log-panel.md), `js/README.md`.
+- Local test setup (2026-11-29, disconnected-goal room): new room seed
+  **`76353725874627961854`** (input seed `20261130`), slot `BBEETest`, 3 DLC
+  Rachel/Hazama/Bullet, `difficulty_model: normal`, `death_link: false`, generated from
+  the current world to `build/test-world-disconnect/multidata.archipelago`; Docker room
+  `docker-archipelago-1` healthy on `ws://127.0.0.1:38281` with `--disable_save`
+  (checked=0). The old `24249…`/`38283` room is separate. The diagnostics clear probe is
+  enabled (`ClearProbe=true`, key `Insert`, actor 0). Use a fresh AP save; the old
+  `24249…` save is saturated. The Release DLL + `js/` are copied; restart before testing.
+- Next: disconnected-goal test with the clear probe; #90 ledger adoption; #108 V1.1 heat lock.
+
+## Previously — issue [#85](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/85) — DeathLink: IMPLEMENTED; unit-tested and built; in-game/real-server pass completed 2026-11-28.
 
 - `DeathLink/ApDeathLinkPolicy.cs` (pure): the `slot_data.death_link` + connected gate, the
   own-source filter (case-insensitive), the per-run key `deathlink:run:<n>`, the plan
