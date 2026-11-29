@@ -11,6 +11,23 @@ Rules:
 
 ---
 
+## 2026-11-29 — Default accessibility switched from minimal to full
+
+### Why the conservative default was retired
+
+`minimal` was the safe default from the era when the difficulty/region logic was still a
+best-effort proxy: it promised only the three-clear goal, so a seed could not be blamed for
+an unreachable optional check. V1 now ships the `normal` difficulty model (all three modes
+available from the start), the production matrix measures the goal at p50=5 with every
+band met, and the logic is unit- and matrix-verified — so the completionist guarantee is
+the honest default. `minimal` stays available for short, goal-focused seeds.
+
+No catalog or `slot_data` shape change: old seeds keep the accessibility recorded in their
+`slot_data`. `world_version` is **1.2.1**, and the mod warns (does not block) on the minor
+mismatch.
+
+---
+
 ## 2026-11-29 — Catalog 1.2.0: #117 crystal zone rules + the world-side halves of #115/#116
 
 ### Why the location set shrinks instead of firewalling the game

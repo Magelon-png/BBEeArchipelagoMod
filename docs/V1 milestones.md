@@ -45,8 +45,10 @@ Those are the milestones for the first version of the plugin.
 - Region graph / logic: one region per `(character, zone)` plus shared boss/mind/crystal/tactics
   regions; the character item gates `Zone 1`, shared `Zone n Access` gates each step, and
   Normal/Advanced/Extreme are available from the start under the V1 `normal` difficulty model.
-  Goal: 3 distinct clears with `Zone 2/3/4 Access`. `accessibility` defaults to `minimal` until
-  #20, then `full`; see [`docs/discovery/38-archipelago-regions.md`](discovery/38-archipelago-regions.md)
+  Goal: 3 distinct clears with `Zone 2/3/4 Access`. `accessibility` defaults to `full`
+  (owner decision 2026-11-29; the earlier `minimal` default was tied to the retired
+  difficulty proxy), with `minimal` available for short seeds; see
+  [`docs/discovery/38-archipelago-regions.md`](discovery/38-archipelago-regions.md)
 - Difficulty: **Normal/Advanced/Extreme availability is V1**; the heat-based lock (max heat,
   Advanced 50 budget, Extreme default, read-only menu) is V1.1
   ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)) and uses the

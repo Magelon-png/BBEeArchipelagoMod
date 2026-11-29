@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) open with all required checks green; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116._
+_Last updated: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) merged as `559e9d3`; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116; default accessibility switched to `full` (1.2.1)._
 
 _Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
 
@@ -118,6 +118,11 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
   throwaway copies (readable failures, exit 1). The pre-existing `apworld.yml` packaging
   pipeline overlaps only on the ~5s pytest step; the owner chose to keep both workflows
   (packaging pipeline and test/acceptance pipeline).
+- Default accessibility is now **`full`** (owner decision 2026-11-29): new seeds that omit
+  the option guarantee every check in the seed; `minimal` stays available for short seeds.
+  `world_version` is **1.2.1** (no catalog or `slot_data` shape change; the mod warns on the
+  minor mismatch). The owner can still flip it back with a one-line default change plus the
+  test/doc updates.
 - Open items: post-merge GitHub steps — the three #57 drafts (new world-side V1.1
   `forced_max` issue, revised #57 body + retitle, scope-change comment), closing
   #55–#60/#62/#64/#65 and the epic #66 checkbox update + closure (with #117 now covered by

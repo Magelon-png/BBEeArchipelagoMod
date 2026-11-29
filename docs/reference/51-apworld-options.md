@@ -17,7 +17,7 @@
 
 | Option | Default | Notes |
 |---|---|---|
-| `accessibility` | `minimal` | V1 conservative default; `full` is recommended for a completionist seed |
+| `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the three-clear goal |
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
 | `difficulty_model` | `normal` | the only V1 model; `forced_max` is reserved for V1.1 (#108) |
@@ -25,7 +25,8 @@
 | `trap_percentage` | `50` | weights traps vs filler; never logic |
 | `death_link` | `false` | standard AP mixin; never logic |
 
-`accessibility` is AP's common option with a V1 default of `minimal`.
+`accessibility` is AP's common option with a default of `full` (owner decision, 2026-11-29);
+`minimal` remains available for short, goal-focused seeds.
 `difficulty_model` has one value, `normal`, because V1 only needs the three modes
 available; `full` is the recommended accessibility with it.
 
@@ -99,7 +100,7 @@ drift rules are in [`63-slot-data.md`](63-slot-data.md).
 The committed template is
 [`tools/apworld/templates/bbee.yaml`](../../tools/apworld/templates/bbee.yaml). A test
 asserts it covers every option in `BBeeOptions.type_hints` and the intended defaults
-(`minimal` accessibility, `normal`, `random` starting character, 50% traps, both
+(`full` accessibility, `normal`, `random` starting character, 50% traps, both
 collab characters). The `dlc_owned` comment lists the four valid pack names.
 
 ## Verification

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1 — 2026-11-29
+
+`accessibility` now defaults to **`full`** instead of `minimal` (owner decision).
+
+* New seeds that omit the option guarantee every check in the seed is reachable; `minimal`
+  remains available for short, goal-focused seeds.
+* No catalog, item, location or `slot_data` shape change: old seeds keep the accessibility
+  recorded in their `slot_data`. `world_version` is `1.2.1`.
+
 ## 1.2.0 — 2026-11-29
 
 Mind crystal zone rules and the owner-corrected location set (#117, with the world-side

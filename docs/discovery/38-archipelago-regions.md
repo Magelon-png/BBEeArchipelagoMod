@@ -920,6 +920,10 @@ original 4–6 targets fail at the stated rates, which is why §5.7 replaces the
   locations, one per-slot starting character).
 - Starting character: one per-slot draw (`random | <actorId>`).
 - Accessibility: `minimal` default until #20; `full` after.
+
+> **2026-11-29 annotation.** The default is now **`full`** (owner decision; V1 ships the
+> `normal` difficulty model, so the conservative `minimal` default tied to the difficulty
+> proxy is retired). `minimal` remains available for short, goal-focused seeds.
 - Optional checks: crystal item, post-clear tactics; mind checks follow raw progression.
 - Actor set: dynamic N (exclude unowned DLC and unusable collab characters).
 

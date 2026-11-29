@@ -178,13 +178,12 @@ class NoDifficultyItemsTest(unittest.TestCase):
 
 
 class V1DifficultyDefaultsTest(unittest.TestCase):
-    def test_accessibility_defaults_to_minimal(self) -> None:
-        # V1 normal-model default: the conservative `minimal` accessibility is kept
-        # even though Advanced and Extreme are available from the start. `full` is
-        # the recommended value for a completionist seed; it is not required for the
-        # 3-clear goal, which is reachable on a Normal clear.
-        self.assertEqual(BBeeAccessibility.default, Accessibility.option_minimal)
-        self.assertEqual(BBeeAccessibility(BBeeAccessibility.default).current_key, "minimal")
+    def test_accessibility_defaults_to_full(self) -> None:
+        # Owner decision (2026-11-29): the default accessibility is `full`, so every
+        # check in a seed is guaranteed reachable. `minimal` stays available for
+        # short, goal-focused seeds.
+        self.assertEqual(BBeeAccessibility.default, Accessibility.option_full)
+        self.assertEqual(BBeeAccessibility(BBeeAccessibility.default).current_key, "full")
 
 
 class NormalModelReachabilityTest(BBeeTestBase):
