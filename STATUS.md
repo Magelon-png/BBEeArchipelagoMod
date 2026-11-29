@@ -2,7 +2,7 @@
 
 _Last updated: 2026-11-29 — issue [#91](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/91) (V1 acceptance, player docs and release packaging) IMPLEMENTED: [`docs/architecture.md`](docs/architecture.md); player guides [`docs/guides/installation.md`](docs/guides/installation.md) and [`playing.md`](docs/guides/playing.md); root [`README.md`](README.md); [`docs/reference/91-v1-acceptance.md`](docs/reference/91-v1-acceptance.md) with the current 356-location / 49-Mind-level / 39-crystal matrix and the V1 milestone→issue map; [`tools/release/build_mod_release.py`](tools/release/build_mod_release.py) (+ README) and `.github/workflows/mod-release.yml`; plugin version bumped to **1.2.1** (mirrors the world, enforced by `VersionContractTests`); mod [`CHANGELOG.md`](CHANGELOG.md). 344 tests pass; Debug/Release 0 warnings / 0 errors; release artifact built, verified and reproducible. In-game evidence consolidated from #69–#90/#122/#128/#131; no game launch this pass. PR [#134](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/134) (open)._
 
-_Previous update: 2026-11-29 — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) (per-character progress screen) IMPLEMENTED and merged as PR [#133](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/133) (`1635c38`): the F2 character/shared progress modal, `ApProgressPolicy`/`Cache`/`Service`, `potential.history` v2 and `IApClient.IsLocationPending`; 343 tests; the Debug pass ended PASS after the disconnect source-label fix._
+_Previous update: 2026-11-29 — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) (per-character progress screen) IMPLEMENTED and merged as PR [#133](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/133) (`56bb5b3`): the F2 character/shared progress modal, `ApProgressPolicy`/`Cache`/`Service`, `potential.history` v2 and `IApClient.IsLocationPending`; 343 tests; the Debug pass ended PASS after the disconnect source-label fix._
 
 _Previous update: 2026-11-29 — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) (end-to-end versioning) IMPLEMENTED: the published policy and release checklist are in `docs/reference/versioning.md`; `worlds/bbee/version.py` is the single source and generates `ApClient/Generated/ApClientVersions.g.cs`; client connect behavior is direction-aware; CI and tests gate world/client/manifest/CHANGELOG/fixture drift. 330 mod tests and 226 world tests pass; 0 build warnings/errors. Merged as PR [#132](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/132)._
 
@@ -10,7 +10,7 @@ _Previous update: 2026-11-29 — issue [#122](https://github.com/Magelon-png/BBE
 
 _Previous update: 2026-11-29 — mod-side halves of [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115)/[#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116) IMPLEMENTED and IN-GAME VALIDATED on a fresh 1.2.0 room: 356-location contract accepted, level 1 fires no check, the 3 quest-granted crystals report `questGranted=3 skipped=3`, leveling sends `2..N` once and reconnect is duplicate-free; world 1.2.1 (default accessibility `full`) is merged as `#127`; no PR yet._
 
-_Previous update: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) merged as `559e9d3`; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116; default accessibility switched to `full` (1.2.1)._
+_Previous update: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) merged as `c565f55`; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116; default accessibility switched to `full` (1.2.1)._
 
 _Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
 
@@ -90,7 +90,7 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
   glyph/clipping verification on the owner's resolution.
 - No world change, so the plugin version stays `0.1.0`. CI (both workflows) passed;
   **merged as PR [#133](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/133)**
-  (`1635c38`, branch deleted).
+  (`56bb5b3`, branch deleted).
 
 ## Previously — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) — end-to-end versioning: IMPLEMENTED; unit-tested and world-tested.
 

@@ -11,6 +11,30 @@ Rules:
 
 ---
 
+## 2026-11-29 — PII purge: absolute user paths are gone from the history
+
+### Why the history was rewritten instead of fixed forward
+
+`docs/reference/65-ci.md` carried three `/home/<user>/...` snippets since #66 (`bf45b5a`).
+A normal fix commit would leave the OS username in every published branch, so the file was
+replayed through `git filter-branch --tree-filter` over all branches and remote refs, with the
+snippets rewritten repo-root-relative (`# run from the repository root`, `cp -a worlds/bbee`,
+`cp -a tools`). The filter aborts if the string survives in any rewritten commit. Only the
+30 branches that descend from `bf45b5a` changed, and per tip the tree diff is that one file.
+
+### Why the quoted merge hashes in the memory files changed
+
+A rewrite gives every commit after `bf45b5a` a new hash, so the `1635c38`/`559e9d3` references
+quoted in `STATUS.md`/`SESSION LOG.md` were refreshed to `56bb5b3` (PR #133) and `c565f55`
+(PR #125). The pre-rewrite history is kept outside the repo in
+`/tmp/opencode/BBEe-pre-pii-rewrite.bundle`. GitHub still serves orphaned objects by SHA from
+PR pages/API after a force-push; purging those is a GitHub Support request, not a repo change.
+
+`CONFIG.md`, `tools/apworld/docker/.env` and `*.DotSettings.user` were already ignored and were
+never committed; they remain the only place machine paths may live.
+
+---
+
 ## 2026-11-29 — V1 acceptance, player docs and release packaging (#91) IMPLEMENTED
 
 ### Why the acceptance record is a consolidation, not a new test run
@@ -166,7 +190,7 @@ so the log read `progress=progress=open=…`. `Describe()` now returns only the 
 (`open=… chars=…/… …`), matching the other watcher rows.
 
 Merged as PR [#133](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/133)
-(`1635c38`, branch deleted) after both CI workflows passed.
+(`56bb5b3`, branch deleted) after both CI workflows passed.
 
 ### Why pending needed a new client accessor
 
