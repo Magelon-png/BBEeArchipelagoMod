@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
 using NOAH.UI;
@@ -614,7 +615,7 @@ public sealed class ApUiOverlay : IDisposable
         if (state.SaveState == ApSaveState.Blocked || state.Connection == ApUiConnectionState.Blocked)
             return _strings.Get("status.blocked");
 
-        if (state.SaveState == ApSaveState.Foreign)
+        if (state.SaveState == ApSaveState.Foreign || ApItemApplier.RequiresAdoption)
             return _strings.Get("status.adoption_required");
 
         switch (state.Connection)

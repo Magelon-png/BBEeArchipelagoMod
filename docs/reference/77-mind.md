@@ -57,6 +57,7 @@ The 50 mind-level locations are `bbee_mind_level_1..50`. They are sent in order 
 sends the raw prefix `1..raw` once per save load; the AP client/server checked set absorbs
 a reconnect, and values above 50 are never sent. The watcher logs the raw and effective
 values together so a 0-copy save is not mistaken for a broken sender.
+[#90](90-ledger-adoption.md) follows the same raw-prefix rule for existing saves.
 
 ## Mind crystals
 

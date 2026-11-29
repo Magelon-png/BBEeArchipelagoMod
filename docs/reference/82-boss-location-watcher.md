@@ -94,7 +94,10 @@ Dedupe has two layers:
 Adoption is live-only: on a save load the watcher re-arms the module, which re-scans the
 current phase. A currently finished boss room is sent once if the AP state lacks it; old
 phase objects and the save's global `bossRecordMap` / `dungeonBossRecordMap` are never used
-to derive a per-character check.
+to derive a per-character check. The explicit existing-save adoption
+([#90](90-ledger-adoption.md)) reads those maps only for the three **shared** bosses, which
+are actor-independent; zone bosses remain live-edge only because the save cannot bind them
+to a character.
 
 ## Diagnostics
 

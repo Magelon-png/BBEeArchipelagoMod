@@ -131,14 +131,78 @@ public static class ApUiBridge
 
         ApLog.Js($"ui.dialog id={requestId} yesNo={yesNo} '{ApUiTheme.Truncate(text, 100)}'");
 
-        if (!ApJsBridge.TryRequest("ui.dialog", args, out _))
+        if (!ApJsBridge.TryRequest("ui.dialog", args, out var raw)
+            || string.IsNullOrEmpty(raw))
         {
+            ApLog.Warn("UI", $"native dialog unavailable for id={requestId}: no-answer");
+            LogFailure("ui.dialog");
+            return false;
+        }
+
+        if (!IsOkResult(raw, out var reason))
+        {
+            ApLog.Warn($"UI", $"native dialog unavailable for id={requestId}: {reason}");
             LogFailure("ui.dialog");
             return false;
         }
 
         ApLog.Info("UI", $"native dialog shown id={requestId} yesNo={yesNo}");
         return true;
+    }
+
+    /// <summary>
+    /// Polls the native dialog result. The game's JS callback and Puerts timers have
+    /// proven unreliable for the Yes/No result, so the UI host reads
+    /// <c>DialogBox.windowResult</c> through this request instead (#88/#90).
+    /// </summary>
+    public static bool TryPollDialog(
+        string requestId,
+        out bool settled,
+        out bool accepted,
+        out string reason)
+    {
+        settled = false;
+        accepted = false;
+        reason = string.Empty;
+
+        if (string.IsNullOrEmpty(requestId) || !ApJsBridge.IsReady)
+            return false;
+
+        var args = JsonSerializer.Serialize(new { requestId });
+        if (!ApJsBridge.TryRequest("ui.dialogPoll", args, out var raw)
+            || string.IsNullOrEmpty(raw))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("ok", out var ok)
+                || ok.ValueKind != JsonValueKind.True)
+            {
+                return false;
+            }
+
+            settled = root.TryGetProperty("settled", out var settledElement)
+                      && settledElement.ValueKind == JsonValueKind.True;
+            accepted = root.TryGetProperty("accepted", out var acceptedElement)
+                       && acceptedElement.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("reason", out var reasonElement)
+                && reasonElement.ValueKind == JsonValueKind.String)
+            {
+                reason = reasonElement.GetString() ?? string.Empty;
+            }
+
+            return true;
+        }
+        catch (Exception exception)
+        {
+            reason = $"invalid dialog-poll JSON: {exception.GetType().Name}: {exception.Message}";
+            return false;
+        }
     }
 
     /// <summary>Drains the JS dialog callbacks on the Unity main thread.</summary>

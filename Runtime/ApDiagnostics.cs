@@ -1,5 +1,6 @@
 using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Bosses;
+using BbEeArchipelagoMod.Adoption;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
@@ -50,6 +51,7 @@ public static class ApDiagnostics
             $"lateInstall={ApJsBridge.LateInstall} events={ApEventBus.PendingCount} " +
             $"client={ApClient.Describe()} " +
             $"ledger={ApItemApplier.Describe()} " +
+            $"adoption={ApAdoptionService.Describe()} " +
             $"characters={ApCharacterService.Describe()} " +
             $"bootstrap={ApBootstrapService.Describe()} " +
             $"difficulty={ApDifficultyService.Describe()} " +
