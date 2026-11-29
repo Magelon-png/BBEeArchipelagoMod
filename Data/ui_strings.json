@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "default": "en",
   "strings": {
     "en": {
@@ -92,6 +92,9 @@
       "status.seed_pending": "pending login",
       "panel.title": "Archipelago - details",
       "panel.connection": "Connection",
+      "panel.build": "Build",
+      "panel.build.debug": "Debug",
+      "panel.build.release": "Release",
       "panel.seed": "Seed",
       "panel.seed_source": "Seed source",
       "panel.seed_source_server": "AP server after login",

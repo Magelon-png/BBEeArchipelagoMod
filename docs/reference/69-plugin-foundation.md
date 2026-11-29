@@ -10,7 +10,7 @@ issues (#70–#90).
 | Path | Responsibility |
 |---|---|
 | `Plugin.cs` | `BasePlugin` entry point: config + `ApMode` snapshot before account paths, `AddComponent<ApRuntimeHost>()`, unload. |
-| `Config/ApConfig.cs` | BepInEx config (`General`, `Client`, `UI`, `Diagnostics`). Passwords are never logged. |
+| `Config/ApConfig.cs` | BepInEx config (`General`, `Client`, `UI`; the `Diagnostics` section is Debug-only, #122). Passwords are never logged. |
 | `Config/ApMode.cs` | Boot-time snapshot (`Enabled`, `Seed`, `IsArmed`, `InvalidReason`) and seed path-segment validation. |
 | `Runtime/ApRuntimeHost.cs` | Persistent `MonoBehaviour`: main-thread queue, hotkey poll, JS loader lifecycle. |
 | `Runtime/ApHotkeys.cs` | Named, guarded `KeyCode` bindings and scene/mode guard probes for #70/#88. |
@@ -98,11 +98,17 @@ Scale = 1
 Anchor = top-right
 NativeToasts = true
 
-[Diagnostics]
+[Diagnostics]                    ; Debug builds only (#122)
 VerbosePacketLog = false
 VerboseJsLog = false
 LogItemStream = false
 ```
+
+The `[Diagnostics]` section is bound only in **Debug** builds since #122. The plugin
+project sets `BBEE_DIAGNOSTICS` and removes `Diagnostics/**/*.cs`, `**/*Probe.cs` and
+`**/*SelfTest.cs` from the Release compilation, so the entries, probe hotkeys and hooks
+do not exist in a Release assembly. A Release build also removes a stale `[Diagnostics]`
+section left in the config file by an earlier Debug build. See `AGENTS.md` for the rule.
 
 `Seed` must be a single safe path segment (`A-Z a-z 0-9 - _ .`, no separators, no
 `.`/`..`, no Windows-reserved names, at most 64 characters). The value is snapshotted

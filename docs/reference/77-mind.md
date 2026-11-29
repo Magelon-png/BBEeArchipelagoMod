@@ -30,7 +30,7 @@ unlocks is still only a game unlock; it does nothing until the AP item arrives.
 | `Mind/ApMindItemHandlers.cs` | `MindUpgrade` and `MindCrystal` handlers. They only validate and let #74 advance the ledger; the game mutation is JS. |
 | `Mind/ApMindBridge.cs` | C# wrapper for `mind.arm`, `mind.apply`, `mind.state` and the diagnostics currency grant. |
 | `Mind/ApMindWatcher.cs` | 1 Hz scheduler/location sender: pushes copies/crystals, reads raw level and owned crystals, sends the 49 level and 39 crystal checks. |
-| `Mind/ApMindCurrencyProbe.cs` | Diagnostics-only F2 currency grant for the runtime test. |
+| `Mind/ApMindCurrencyProbe.cs` | Debug-only F2 currency grant for the runtime test (#122). |
 | `js/bbee_mind.js` | The game override: effective attributes, crystal slot/effects/score and equip gates, `AP item required to equip` detail text, login sanitize, and diagnostics. |
 
 ## Effective level
@@ -124,6 +124,7 @@ Fragmented Mind fillers so the same economies can be topped up by the item pool.
 test save, enable:
 
 ```ini
+; Debug builds only (#122); a Release build does not bind [Diagnostics].
 [Diagnostics]
 MindCurrencyProbe = true
 MindCurrencyProbeKey = F2
@@ -144,7 +145,7 @@ It filters `Item 4001/4091/4092`, refreshes the change pack, and logs
 `currency probe granted amount=… resources=… levelCosts=… unlockCosts=… upgradeCosts=…`.
 `ConsciousCrystalFrag` is granted only when it appears in one of those live costs (it is a
 crystal **upgrade** currency, not a universal unlock or mind-level currency). This is
-diagnostics-only and disabled by default.
+Debug-only and disabled by default (#122).
 
 ## Diagnostics
 

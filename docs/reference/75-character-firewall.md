@@ -21,7 +21,7 @@ active while a slot is configured).
 | `Characters/ApCharacterPolicy.cs` | Synchronous evaluator reached from JS (`ApJsBridgeResult.CharacterPolicy`); resolves the target, runs `ApDlcEntitlement.IsActorEntitled`, returns JSON. |
 | `Characters/ApCharacterBridge.cs` | C# wrapper around `characters.*` (`arm`, `state`, `ensureStarting`, `grantActor`, `isOwned`) and JSON parsing. |
 | `Characters/ApCharacterService.cs` | Main-thread pump: pushes the session plan before login, logs decisions, runs the post-login ensure/repair path. |
-| `Characters/ApCharacterRepairProbe.cs` | Diagnostics-only F6 probe (`Diagnostics/CharacterRepairProbe`, default off): removes the ledger's starting actor through `CostResource` so the repair grant can be exercised. |
+| `Characters/ApCharacterRepairProbe.cs` | Debug-only F6 probe (`Diagnostics/CharacterRepairProbe`, default off; #122): removes the ledger's starting actor through `CostResource` so the repair grant can be exercised. |
 | `Items/ApCharacterItemHandler.cs` | `IItemHandler` for the `Character` family: duplicate-safe, DLC re-check, no cursor/save work. |
 | `Runtime/ApJsBridge.cs` | Loads `js/bbee_characters.js` and installs it after `bbee_runtime.js` in the same `JsEnv`; exposes `CharacterPolicy`. |
 | `js/bbee_characters.js` | The only game-override JS: `AddResource` firewall, currency cleanup, conversion block, login-seam and item grants. |
@@ -122,10 +122,10 @@ pack (#90 owns recording the adopted state).
   Archipelago...") shown by the service when a loaded save has no starting character yet.
   Identity/actor refusals are logged and an identity mismatch is surfaced by the existing
   #74 `ShowFatalError` path.
-* Diagnostics-only repair probe: `Diagnostics/CharacterRepairProbe=true` (default false)
+* Debug-only repair probe: `Diagnostics/CharacterRepairProbe=true` (default false)
   registers `CharacterRepairProbeKey` (default F6). It removes the save ledger's starting
   actor from the live pack and lets the ensure pass re-grant it; never enable it in
-  normal play.
+  normal play. The entry and the probe do not exist in a Release build (#122).
 
 ## Acceptance checklist
 
@@ -207,13 +207,14 @@ made the ledger block with `the save ledger was created for starting character 1
 this seed uses 100201`; the service logged `refuse-different-character` and the fatal
 dialog appeared. No actor was granted.
 
-**Repair:** the diagnostics-only `Diagnostics/CharacterRepairProbe` (F6, default off)
+**Repair:** the Debug-only `Diagnostics/CharacterRepairProbe` (F6, default off; #122)
 removed actor `102901` through `CostResource`; the ensure pass re-granted it with
 `post-login grant actor=102901 repaired=True decision=repair` and F1
 `owned=2[100201,102901] grants=1 repairs=1`.
 
-**Hero-select conversion click:** with the diagnostics token probe
-(`Diagnostics/CharacterTokenProbe`, F5, default off) granting one `Item 4001`, three
+**Hero-select conversion click:** with the Debug-only token probe
+(`Diagnostics/CharacterTokenProbe`, F5, default off; absent from Release, #122) granting
+one `Item 4001`, three
 unlock clicks were blocked (`blockedConvert=3`, `owned=2`, `grants=0`). The block returns
 an empty success and patches `playUnlockAnimation` (suppressed for the blocked click, UI
 lock released); no `TypeError`, unhandled rejection or softlock. The AP toast explains

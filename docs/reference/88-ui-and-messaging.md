@@ -17,7 +17,7 @@ adoption flow (#90) consume this layer; they do not build their own UI.
 | `UI/ApUiStrings.cs` | Loads the single `en` table from `Data/ui_strings.json` (embedded default, config override). |
 | `UI/ApUiBlocking.cs` | Known blocking-window/transition/input-lock probe. |
 | `UI/ApUiBridge.cs` | UI side of the native bridge (`ui.toast`, `ui.dialog`) and the injected `ApUiBridgeResult`. |
-| `UI/ApUiSelfTest.cs` | Diagnostics-only synthetic event injector, disabled by default. |
+| `UI/ApUiSelfTest.cs` | Debug-only synthetic event injector (#122), disabled by default. |
 | `js/bbee_runtime.js` | External JS runtime (version 4) now exposes the `ui.toast` and `ui.dialog` host methods plus the #74 item ledger plumbing. |
 | `Data/ui_strings.json` | English-only message catalog and panel labels. |
 
@@ -68,10 +68,11 @@ Visibility:
 | `UI/Enabled = false` | hidden | hidden | hidden |
 
 The chip shows the connection line, `Seed | Slot | Team`, `items | checks` and a
-coloured dot. The F1 panel is read-only and shows connection, seed/slot/team,
-server, game, AP path, save state, item/check counts, traps, filler buffer, last
-error, replay marker, recent items/checks and the Universal Tracker hint. `F1` (or
-`UI/Hotkey`) also writes the usual `[AP:Diag] summary reason=ui.details` line.
+coloured dot. The F1 panel is read-only and shows the build configuration
+(`Debug`/`Release`), connection, seed/slot/team, server, game, AP path, save state,
+item/check counts, traps, filler buffer, last error, replay marker, recent
+items/checks and the Universal Tracker hint. `F1` (or `UI/Hotkey`) also writes the
+usual `[AP:Diag] summary reason=ui.details` line.
 
 ## 4. Blocking-window rules
 
@@ -197,10 +198,11 @@ Existing `UI/Enabled`, `UI/ShowStatusChip`, `UI/ShowInRunChip`, `UI/Hotkey`,
 | `UI/ToastDurationItem` | `2` | Item toast duration in seconds (1–10). |
 | `UI/ToastDurationEvent` | `3` | Connection/trap/DeathLink/error duration (1–10). |
 | `UI/MaxQueuedEvents` | `64` | UI notice queue cap (8–512); routine toasts drop first. |
-| `Diagnostics/UiSelfTest` | `false` | Enable the synthetic UI event hotkey. |
-| `Diagnostics/UiSelfTestKey` | `F10` | KeyCode for the self-test. |
+| `Diagnostics/UiSelfTest` | `false` | Enable the synthetic UI event hotkey (**Debug only**, #122). |
+| `Diagnostics/UiSelfTestKey` | `F10` | KeyCode for the self-test (**Debug only**, #122). |
 
-The self-test is diagnostics-only. Pressing the key cycles through a synthetic
+The self-test is diagnostics-only and is not compiled into a Release build. Pressing the
+key cycles through a synthetic
 connect, a live item, a replay item (must not toast), a location, a queued/applied
 trap, a DeathLink, a fatal error dialog, a victory dialog, a disconnect and an
 adoption summary. It never touches the AP session, save or game.

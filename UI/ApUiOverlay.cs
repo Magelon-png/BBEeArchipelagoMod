@@ -441,6 +441,9 @@ public sealed class ApUiOverlay : IDisposable
         _panelText.Clear();
         AppendField("panel.connection", StatusText(state));
         AppendField(
+            "panel.build",
+            _strings.Get(ApVersion.IsDebugBuild ? "panel.build.debug" : "panel.build.release"));
+        AppendField(
             "panel.seed",
             SeedText(string.IsNullOrEmpty(ApMode.Seed) ? state.Seed : ApMode.Seed));
         if (ApMode.IsPendingSeed)

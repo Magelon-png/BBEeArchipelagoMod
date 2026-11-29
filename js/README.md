@@ -12,6 +12,10 @@ Rules:
 - Editing a file is picked up on the next game launch. V1 has no hot reload.
 - A missing file requested through `ApJsLoader.Require("name.js")` is logged as an
   error and throws; consumers must fail loudly instead of silently disabling a feature.
+- The JS files ship in both build configurations. The C# probes that call the
+  diagnostics-only entry points below (clobber, currency grant, repair/token removal,
+  room finish) are compiled out of Release (#122), so those entry points stay unreachable
+  in a release build.
 
 ## Shipped files
 

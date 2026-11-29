@@ -849,8 +849,10 @@ public sealed class ApUiHost : MonoBehaviour
         var chatKey = ParseHotkey(config.ChatHotkey.Value, KeyCode.F4, "UI/ChatHotkey");
         ApHotkeys.Register("ui.chat", chatKey, ToggleChat, CanOpenChat);
 
+#if BBEE_DIAGNOSTICS
         if (config.UiEnabled.Value)
             ApUiSelfTest.Register(config);
+#endif
     }
 
     private static KeyCode ParseHotkey(string? value, KeyCode fallback, string label)
@@ -1484,7 +1486,9 @@ public sealed class ApUiHost : MonoBehaviour
             ApHotkeys.Unregister("ui.log");
             ApHotkeys.Unregister("ui.logtab");
             ApHotkeys.Unregister("ui.chat");
+#if BBEE_DIAGNOSTICS
             ApUiSelfTest.Unregister();
+#endif
             DisposeLogAndChat();
             _settingsScreen?.Dispose();
             _settingsScreen = null;

@@ -41,7 +41,7 @@ changed hash, corrupt ledger, unknown item) remain covered by the pure suite.
 | `Items/ApLedgerReadResult.cs` | Pure parser for the `items.ledger.read` payloads (missing/found/corrupt/retry, multi-env, mirror state). |
 | `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77); `Potential` is `Potential/ApPotentialItemHandler.cs` (#76). |
 | `Items/ApItemApplier.cs` | Main-thread scheduler: ledger read/policy, engine call, commit/save, adoption/block notices. |
-| `Items/ApClobberProbe.cs` | Diagnostics-only F7 probe: `U.SetClientData` + `ManualSave` for the POC A mirror/clobber check. |
+| `Items/ApClobberProbe.cs` | Debug-only F7 probe (#122): `U.SetClientData` + `ManualSave` for the POC A mirror/clobber check. |
 | `ApClient/ApClient.cs` | Packet-level `ApItemStream` feed, gap → `SyncPacket` with the next replay flagged, `ItemStreamReady` for reconnect safety. |
 | `js/bbee_runtime.js` | `items.ledger.read` / `items.commit` (save model + DB mirror + one `ManualSave`) and the refresh-hook registry. |
 | `Saves/ApSessionSidecar.cs` | Optional per-slot diagnostic mirror of the ledger cursor/hash; never read as authority. |
@@ -281,8 +281,9 @@ decisions; the steps below validate the real save/JS round-trip.
 4. **`U.SetClientData` clobber check:** after a ledger save, trigger a game write that
    uses the client custom-data mirror. The natural **Settings → Miscellaneous → plot
    drop after final** (`Settings_PlotDrop`) toggle is only shown after `finalBossPass`,
-   so on a normal profile use the diagnostics-only F7 clobber probe instead
-   (`Diagnostics/ClobberProbe=true`, `ClobberProbeKey=F7`): it calls the real
+   so on a normal profile use the Debug-only F7 clobber probe instead
+   (`Diagnostics/ClobberProbe=true`, `ClobberProbeKey=F7`; Release builds do not ship
+   it, #122): it calls the real
    `U.SetClientData` path with `isPlotDropAfterFinal` and `ManualSave`. Quit and
    relaunch; the `bbee_ap` key and cursor/hash must survive, and the game's own keys
    must remain intact. A missing mirror blocks before items are applied instead of
