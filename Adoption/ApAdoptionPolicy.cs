@@ -17,6 +17,7 @@ public sealed record ApAdoptionSummary(
     int Characters,
     int MindLevels,
     int Crystals,
+    int QuestGrantedCrystals,
     int Tactics,
     int Bosses,
     int ClearCorroborations,
@@ -24,15 +25,17 @@ public sealed record ApAdoptionSummary(
 {
     public string Describe()
         => $"locations={Locations} effects={Effects} characters={Characters} " +
-           $"mind={MindLevels} crystals={Crystals} tactics={Tactics} bosses={Bosses} " +
+           $"mind={MindLevels} crystals={Crystals} questGranted={QuestGrantedCrystals} " +
+           $"tactics={Tactics} bosses={Bosses} " +
            $"clearCorroborations={ClearCorroborations} unknown={UnknownItems}";
 }
 
 /// <summary>
 /// The location set adoption detected in the save. Only families that the save can prove
-/// are included: the raw mind prefix (#77), owned pool crystals, the crossed tactics
-/// thresholds, and the three shared bosses. Zone checks and clears are never adopted
-/// (live-edge only; #81/#82/#83).
+/// are included: the raw mind prefix (#77/#116), owned pool crystals that have a location
+/// (the three NPC quest-granted ones do not, #115), the crossed tactics thresholds, and the
+/// three shared bosses. Zone checks and clears are never adopted (live-edge only;
+/// #81/#82/#83).
 /// </summary>
 public sealed record ApAdoptionPlan(
     ApAdoptionSummary Summary,
@@ -80,8 +83,11 @@ public static class ApAdoptionPolicy
         var mindLevels = ApMindPolicy.RawLevelMilestones(snapshot.RawMindLevel);
         var ownedCrystals = Distinct(snapshot.OwnedCrystals);
         var crystalIds = ownedCrystals
-            .Where(ApMindCatalog.IsKnownCrystal)
+            .Where(ApMindCatalog.HasLocation)
             .OrderBy(id => id)
+            .ToArray();
+        var questGrantedCrystals = ownedCrystals
+            .Where(ApMindCatalog.IsQuestGrantedCrystal)
             .ToArray();
         var ignoredCrystals = ownedCrystals
             .Where(id => !ApMindCatalog.IsKnownCrystal(id))
@@ -115,6 +121,7 @@ public static class ApAdoptionPolicy
             Characters: ownedActors.Count,
             MindLevels: mindLevels.Count,
             Crystals: crystalIds.Length,
+            QuestGrantedCrystals: questGrantedCrystals.Length,
             Tactics: tactics.Count,
             Bosses: sharedBosses.Length,
             ClearCorroborations: clears.Length,

@@ -13,6 +13,12 @@ public static class ApMindPolicy
     public const int LevelCap = 50;
     public const int MaxCopies = 10;
 
+    /// <summary>
+    /// Level 1 is the save's start value (<c>ModelPlayer.Login</c> sets it), so the first
+    /// milestone is level 2 (#116).
+    /// </summary>
+    public const int FirstMilestoneLevel = 2;
+
     public static int EffectiveLevel(int rawLevel, int copies)
     {
         var boundedRaw = Math.Max(0, rawLevel);
@@ -21,22 +27,24 @@ public static class ApMindPolicy
     }
 
     /// <summary>
-    /// Raw-level milestones 1..rawLevel (capped at 50), in order. These are the
-    /// location triggers; the effective cap only affects what the game applies.
+    /// Raw-level milestones <c>2..rawLevel</c> (capped at 50), in order. These are the
+    /// location triggers; the effective cap only affects what the game applies. Level 1
+    /// is the save's start value and never fires a location (#116).
     /// </summary>
     public static IReadOnlyList<int> RawLevelMilestones(int rawLevel)
     {
         var levelsReached = Math.Clamp(rawLevel, 0, LevelCap);
-        if (levelsReached == 0)
+        if (levelsReached < FirstMilestoneLevel)
             return Array.Empty<int>();
 
-        var levels = new int[levelsReached];
-        for (var index = 0; index < levelsReached; index++)
-            levels[index] = index + 1;
+        var count = levelsReached - FirstMilestoneLevel + 1;
+        var levels = new int[count];
+        for (var index = 0; index < count; index++)
+            levels[index] = index + FirstMilestoneLevel;
         return levels;
     }
 
-    public static bool IsLevelKey(int level) => level is >= 1 and <= LevelCap;
+    public static bool IsLevelKey(int level) => level >= FirstMilestoneLevel && level <= LevelCap;
 
     public static string LevelKey(int level) => $"bbee_mind_level_{level}";
 

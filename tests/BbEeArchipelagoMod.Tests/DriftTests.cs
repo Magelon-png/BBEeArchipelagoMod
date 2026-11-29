@@ -20,7 +20,7 @@ public sealed class DriftTests
         Assert.IsTrue(report.HasUnknownServerLocations);
         CollectionAssert.AreEqual(new[] { 9999999L }, report.UnknownServerLocations.ToArray());
         Assert.AreEqual(2, report.ServerLocationCount);
-        Assert.AreEqual(360, report.DeclaredLocationCount);
+        Assert.AreEqual(356, report.DeclaredLocationCount);
     }
 
     [TestMethod]
@@ -33,7 +33,7 @@ public sealed class DriftTests
 
         Assert.AreEqual(0, report.UnknownServerLocations.Count);
         Assert.IsTrue(report.DeclaredLocationsAbsentFromServer.Contains(absent));
-        Assert.AreEqual(359, report.DeclaredLocationsAbsentFromServer.Count);
+        Assert.AreEqual(355, report.DeclaredLocationsAbsentFromServer.Count);
     }
 
     [TestMethod]
@@ -42,7 +42,7 @@ public sealed class DriftTests
         var slot = TestFixtures.ParseFixture();
         var report = ApDrift.Compare(slot, Array.Empty<long>(), Array.Empty<long>());
 
-        Assert.AreEqual(360, report.UnhandledCount);
+        Assert.AreEqual(356, report.UnhandledCount);
     }
 
     [TestMethod]

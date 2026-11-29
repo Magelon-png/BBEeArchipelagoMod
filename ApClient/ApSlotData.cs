@@ -18,7 +18,7 @@ public static class ApSlotDataContract
 {
     public const int SchemaVersion = 1;
     public const int CatalogVersion = 1;
-    public const string WorldVersion = "1.1.0";
+    public const string WorldVersion = "1.2.0";
 
     public const int ActorCount = 17;
     public const int ItemCount = 243;
@@ -29,7 +29,7 @@ public static class ApSlotDataContract
     /// </summary>
     public const int LegacyItemCount = 241;
 
-    public const int LocationCount = 360;
+    public const int LocationCount = 356;
 
     public const long ItemIdMin = 6200001;
     public const long ItemIdMax = 6206999;
@@ -40,6 +40,30 @@ public static class ApSlotDataContract
     public const long RetiredLocationId = 6307001;
     public const string RetiredItemKey = "bbee_item_bootstrap_character";
     public const string RetiredLocationKey = "bbee_start";
+
+    /// <summary>
+    /// Location ids/keys removed by a catalog bump. Catalog 1.2.0 retired the bootstrap
+    /// location, Mind Upgrade level 1 (#116) and the three quest-granted crystal
+    /// locations (#115). They are never reused.
+    /// </summary>
+    public static readonly IReadOnlySet<long> RetiredLocationIds = new HashSet<long>
+    {
+        6307001L, // bbee_start (pre-V1 bootstrap)
+        6304001L, // bbee_mind_level_1 (#116)
+        6306019L, // bbee_mind_crystal_24 (#115)
+        6306022L, // bbee_mind_crystal_33 (#115)
+        6306033L  // bbee_mind_crystal_45 (#115)
+    };
+
+    public static readonly IReadOnlySet<string> RetiredLocationKeys =
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            "bbee_start",
+            "bbee_mind_level_1",
+            "bbee_mind_crystal_24",
+            "bbee_mind_crystal_33",
+            "bbee_mind_crystal_45"
+        };
 
     public const int CollabActorIcey = 103701;
     public const int CollabActorPrisoner = 103801;
@@ -346,8 +370,8 @@ public sealed class ApSlotData
             return Fail(out error, "retired", "slot_data contains a retired item id or key.");
         }
 
-        if (locationIds.ContainsKey(ApSlotDataContract.RetiredLocationId)
-            || locationIds.Values.Contains(ApSlotDataContract.RetiredLocationKey, StringComparer.Ordinal))
+        if (locationIds.Keys.Any(ApSlotDataContract.RetiredLocationIds.Contains)
+            || locationIds.Values.Any(ApSlotDataContract.RetiredLocationKeys.Contains))
         {
             return Fail(out error, "retired", "slot_data contains a retired location id or key.");
         }
@@ -693,7 +717,8 @@ public sealed class ApSlotData
 
                 case LocationFamily.MindLevel:
                 {
-                    if (!TryParseSuffix(key, "bbee_mind_level_", out var level) || level is < 1 or > 50)
+                    // Level 1 is the save's start value; the world publishes 2..50 (#116).
+                    if (!TryParseSuffix(key, "bbee_mind_level_", out var level) || level is < 2 or > 50)
                         return Fail(out error, "location_ids", $"location id {pair.Key} has an invalid mind-level key '{key}'.");
                     if (!mindLevels.Add(level))
                         return Fail(out error, "location_ids", $"duplicate mind level {level}.");
@@ -729,9 +754,9 @@ public sealed class ApSlotData
             || !RequireCount(counts, LocationFamily.Clear, 17, "clear", out error)
             || !RequireCount(counts, LocationFamily.ZoneBoss, 136, "zone-boss", out error)
             || !RequireCount(counts, LocationFamily.SharedBoss, 3, "shared-boss", out error)
-            || !RequireCount(counts, LocationFamily.MindLevel, 50, "mind-level", out error)
+            || !RequireCount(counts, LocationFamily.MindLevel, 49, "mind-level", out error)
             || !RequireCount(counts, LocationFamily.Tactics, 10, "tactics", out error)
-            || !RequireCount(counts, LocationFamily.MindCrystal, 42, "mind-crystal", out error))
+            || !RequireCount(counts, LocationFamily.MindCrystal, 39, "mind-crystal", out error))
         {
             return false;
         }
@@ -772,14 +797,17 @@ public sealed class ApSlotData
             }
         }
 
-        if (!itemCrystalIds.SetEquals(crystalLocationIds))
+        if (!crystalLocationIds.IsSubsetOf(itemCrystalIds))
         {
             return Fail(
                 out error,
                 "location_ids",
-                "the mind-crystal item ids and location ids do not describe the same crystal set.");
+                "a mind-crystal location has no matching crystal item.");
         }
 
+        // Crystals without a location are the NPC quest-granted ones (#115): they stay
+        // items that gate equipping but are free at login. The 42 items and 39 locations
+        // counts above pin the exact set.
         return true;
     }
 

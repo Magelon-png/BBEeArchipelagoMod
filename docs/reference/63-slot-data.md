@@ -112,6 +112,8 @@ Version rules:
   bumps the version.
 * Retired ids/keys (`6200018`, `6307001`, `bbee_item_bootstrap_character`,
   `bbee_start`) are never reused. `data.validate_catalog()` asserts this at import.
+  Catalog 1.2.0 also retired `6304001` / `bbee_mind_level_1` (#116) and `6306019`,
+  `6306022`, `6306033` / `bbee_mind_crystal_24`, `_33`, `_45` (#115).
 
 ## Universal Tracker
 

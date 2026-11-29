@@ -946,7 +946,12 @@ The client UI is `window/conscious/*` (`ConsciousLevelUp`, `ConsciousEquip`,
 
 ### 14.2 V1 mind-level locations and the progressive item
 
-**Locations (50, shared):**
+> **2026-11-29 annotation (#116).** The shipped catalog is **49 locations**, `2..50`: level 1
+> is the save's start value (`ModelPlayer.Login` sets it) and never fires. The mod watcher and
+> adoption send the raw prefix `2..min(rawLevel, 50)`. The table below keeps the historical
+> `1..50` enumeration.
+
+**Locations (50, historical; 49 shipped):**
 
 ```
 bbee_mind_level_1
@@ -1004,7 +1009,13 @@ is what fires the checks.
   would let a high mind level adopt checks into another slot; save isolation is the guard, not
   the AP state.
 
-### 14.3 Mind crystals (V1: 42 items + 42 locations)
+### 14.3 Mind crystals (V1: 42 items + 39 locations)
+
+> **2026-11-29 annotation (#115).** Crystals 24 (Straightforward), 33 (Plenty of Chances) and
+> 45 (Mixture Replenishment) are granted by `CheckCrystalStatus` when the #86-forced NPC quests
+> reach `Reward`, i.e. on the login after the bootstrap write. The grant is kept, but those
+> three have **no location** (frozen exclusion set in the mod); the 42 items and the equip gate
+> are unchanged. The shipped catalog therefore has 39 crystal locations.
 
 The 2026-11-25 review brought the crystal system into V1. There is one item and one unlock
 location per PC-pool crystal.
