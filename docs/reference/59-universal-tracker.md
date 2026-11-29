@@ -76,7 +76,7 @@ from the payload alone, independent of the seed UT happens to use.
 | Mod | Grants the character from `slot_data.starting_character` at the login seam. No item exists for it, so the grant is independent of the item stream and of the save. |
 
 The pool therefore holds the other N−1 characters and always equals the location count
-(`15N + 105`). `tools/apworld/run_ut_tests.py` asserts both halves at runtime: the normal
+(`15N + 101`). `tools/apworld/run_ut_tests.py` asserts both halves at runtime: the normal
 generation has exactly one precollect with `code is None`, and UT's regenerated world
 still has that same event after its trim.
 
@@ -201,7 +201,7 @@ the dependency-free equivalence tests.
 Measured on 2026-11-29: 12/12 config/seed pairs matched in ~3 s after the venv existed.
 Under `accessibility: minimal` the goal can be reached before the tail of the seed, so the
 replay stops at the first empty sphere (UT's fuzzer semantics); the location-set check
-still compares all 300/330/360 locations.
+still compares all 296/326/356 locations.
 
 ### UT host settings (why a fresh clone needs no setup)
 

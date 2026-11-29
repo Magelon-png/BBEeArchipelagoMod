@@ -41,10 +41,12 @@ Version policy (semantic versioning):
 
 * `schema_version` and `catalog_version` must match the mod exactly. A shape or id
   change is blocking.
-* `world_version` must be a semantic version and the **major** must match. A newer
-  minor or patch is accepted with a visible warning that shows both the installed and
-  the server version; a major mismatch is blocking. A world minor may add an optional
-  field without breaking the mod (`death_link` is handled this way).
+* `world_version` must be a semantic version and the **major** must match. The policy is
+  direction-aware (#128): an older server minor and any patch difference connect
+  normally (debug log only); a **newer server minor** warns with both versions because
+  the seed may use features the installed mod does not know; a major difference blocks.
+  A world minor may add an optional field without breaking the mod (`death_link` is
+  handled this way). See [`versioning.md`](versioning.md) §4.
 
 Shape:
 
@@ -188,7 +190,8 @@ The game is never launched by the agent. To validate on the current machine:
    world option to validate both directions.
 4. **Version:** change the installed `ApVersion.WorldVersion` (or generate with a
    different world release) to see the blocking major-mismatch dialog with both
-   versions; a minor/patch difference must only toast.
+   versions; a newer server minor warns, while an older minor or any patch difference
+   connects silently (#128).
 5. **Unknown item/location:** use a diagnostic room or a deliberately altered
    `slot_data` fixture (`6307001`, `6299999`) and confirm the log/banner and that the
    check is never sent.

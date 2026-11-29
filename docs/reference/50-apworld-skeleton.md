@@ -48,7 +48,7 @@ actors.
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "1.0.0",
+  "world_version": "1.2.1",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -70,7 +70,7 @@ from the code.
 | `docs/data/23-item_catalog.csv` | 243 | `item_name_to_id`, definitions, classifications |
 | `docs/data/23-potential_items.csv` | 171 | per-actor potential item lines |
 | `docs/data/23-mind_crystals.csv` | 42 | crystal item/location pairs |
-| `docs/data/24-location_catalog.csv` | 360 | `location_name_to_id`, families, actor |
+| `docs/data/24-location_catalog.csv` | 356 | `location_name_to_id`, families, actor |
 | `docs/data/24-zone_bosses.csv` | 8 | zone 1–4 boss pairs |
 
 The generated blocks are Python tuples rather than runtime CSV reads: an `.apworld` is
@@ -91,8 +91,8 @@ compares every item/location/potential/crystal/zone-boss row; the generator
 ## Verification
 
 - AP 0.6.8 registers `BlazBlue Entropy Effect` (`AutoWorldRegister.world_types`).
-- The static maps are exactly **243 items / 360 locations**, all names and numeric ids
-  unique and inside the documented ranges.
+- The static maps are exactly **243 items / 356 locations** (catalog 1.2.0 retired four
+  1.0.0 location rows), all names and numeric ids unique and inside the documented ranges.
 - The tests assert retired ids are not reused and the generated blocks are not stale.
 - The full world suite is **148 tests** on AP 0.6.8.
 

@@ -19,14 +19,14 @@
 | zone bosses | 8N (2 per zone 1–4) | the matching zone region |
 | clears | N | zone 4 region |
 | shared bosses | 3 | `Susanoo` (503301) or `Extreme Bosses` (503601, 503401) |
-| mind levels | 50 | `Mind Band 1..10`, five levels each |
+| mind levels | 49 | `Mind Band 1..10`, the raw levels 2..50 (last band four) |
 | tactics | 10 | `Tactics` |
-| crystals | 42 | one `Mind Crystal <id>` region each |
+| crystals | 39 | one `Mind Crystal <id>` region each (three quest-granted crystals have no location) |
 | milestone events | 2 | address `None`, not in the item pool |
 
-At N=17 this is **360** locations: 102 zones, 136 zone-boss checks, 17 clears, 3 shared
-bosses, 50 mind levels, 10 tactics thresholds and 42 crystal unlocks. The counts are
-`15N + 105`.
+At N=17 this is **356** locations: 102 zones, 136 zone-boss checks, 17 clears, 3 shared
+bosses, 49 mind levels, 10 tactics thresholds and 39 crystal unlocks. The counts are
+`15N + 101`.
 
 ## Region assignment
 
@@ -59,7 +59,7 @@ The location tests build N=17/15/13 worlds and assert:
 - event locations have address `None`, are absent from the pool and are not counted as
   real locations;
 - N=15/13 omit the excluded actors' locations and regions, with no orphan region;
-- the region count is `58 + 6N`.
+- the region count is `55 + 6N`.
 
 The catalog test independently re-reads `24-location_catalog.csv` and compares every
 `(locationId, key, name, family, character)` row.

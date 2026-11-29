@@ -11,6 +11,104 @@ Rules:
 
 ---
 
+## 2026-11-29 — V1 acceptance, player docs and release packaging (#91) IMPLEMENTED
+
+### Why the acceptance record is a consolidation, not a new test run
+
+#91 was written against the 1.0.0 catalog (360 locations, 50 Mind levels, 42 crystal
+checks) and the acceptance lines were already exercised issue by issue. Re-running the
+in-game matrix would have repeated evidence and required a game launch, which the
+project rules reserve for the owner. The deliverable is therefore a **current** record:
+the 1.2.1 contract, a table of every change since the issue text, and a per-line matrix
+that cites the individual issue/STATUS evidence. Lines that are policy/harness coverage
+or were explicitly deferred by the owner stay labelled PARTIAL rather than being
+silently promoted to PASS; section 4 of the acceptance doc is the honest remainder.
+
+### Why the architecture document is separate from the issue references
+
+The reference docs explain one feature's acceptance contract; they do not explain how
+the plugin fits together. `docs/architecture.md` is the single map: runtime shape,
+dependency direction, the exact `Update` drain order, the four-thread model, the
+`slot_data`/ledger/JS/save-isolation contracts, the item/check/adoption flows, the
+module catalogue and the extension checklists. It is now session-start reading in
+`AGENTS.md` so a future change starts from the real boundaries (main thread only,
+fail closed, no guessed ids, no inline JS) instead of rediscovering them.
+
+### Why the plugin version now mirrors the world version
+
+The policy deliberately kept the plugin number informational, but a V1 release pairs a
+DLL with a world and the owner chose to make the pairing obvious: both are `1.2.1`. The
+version still does not participate in the connect decision (major/schema/catalog do);
+`VersionContractTests.PluginVersionMirrorsTheWorldVersion` prevents a silent drift
+between `BbEeArchipelagoMod.csproj` and `worlds/bbee/version.py`.
+
+### Why the release artifact is a script, not a hand-zip
+
+A release has to prove more than "the DLL exists": the three dependencies, all 15 JS
+scripts, no leaked game assembly, no diagnostics type, a matching CHANGELOG entry and a
+stable hash. `tools/release/build_mod_release.py` encodes those checks and produces a
+deterministic zip (commit timestamp, sorted entries) plus a per-file manifest and
+`SHA256SUMS`; `--verify` re-checks both the staged tree and the zip. The full build uses
+`ContinuousIntegrationBuild`; `--skip-build` is for iterating on the package layout.
+
+### Why the mod packaging CI job is self-hosted
+
+The plugin references the game's interop assemblies. They are copyrighted, never
+committed and cannot be uploaded to a hosted runner. The workflow therefore splits into
+a hosted `world-contract` job (no game files) and a self-hosted `bbe-game` job that
+runs the Release tests and the packager. A hosted `publish` job only attaches the
+already-verified files; it never rebuilds. The world artifact (`bbee.apworld`) is built
+and validated in the hosted job and attached to the same release so the mod/world pair
+ships together. A separate hosted `mod-ci` workflow runs the pure contract tests,
+`node --check` and the release-script syntax on dev PRs, because those need no game
+files.
+
+### Documentation corrections found by the #91 review
+
+The issue's stale counts were not the only drift. The review corrected:
+
+- `53-apworld-items.md`: `locations = 15N + 101` and the 1.2.1 budget
+  (**356/326/296**, traps+filler **112/106/98**, default **56/56**, **53/53**,
+  **49/49**) instead of the 1.0.0 360/330/300 and 58/58 numbers;
+- the world player page's `trap_percentage` example (58/58 → 56/56);
+- `50` (243/356), `57` (356), `59` (296/326/356), `61` (UT 12/12 pairs, MultiClient
+  runtime-validated), `69` (`plugin=1.2.1 world=1.2.1` + the release packager) and
+  `73` (direction-aware version policy from #128);
+- `versioning.md` (plugin 1.2.1, mirror rule, release artifact step);
+- the `STATUS.md` fast-context catalog counts (243/356).
+
+The V1 milestone page now maps every milestone to its implementing issue, so epic #68
+can be closed against a verifiable list instead of prose.
+
+### Why the bridge has its own document
+
+`architecture.md` §5.3 and `js/README.md` both described the seam from the outside: one
+paragraph of protocol and one line per file. Neither answered the questions a change
+actually asks — what exactly is evaluated in which order, what the install chunk swallows,
+which environment answers a request, why `TryRequestAny` exists next to `TryRequest`,
+which fallback survives when the injected type is invisible, or which of the five
+checklists a new module/bridge has to satisfy (`ApJsBridge`, the csproj packaging target,
+`REQUIRED_JS`, `js/README.md`, the feature reference). Those answers were spread across
+`Runtime/ApJsBridge.cs`, `ApJsLoader.cs` and the `bbee_runtime.js` header. `docs/js-bridge.md`
+consolidates them and records the constraints that must not be "simplified" (the nested
+IIFEs that keep one broken module from killing the runtime, the payload-vs-envelope
+acceptance, the 1 Hz outbox drain that exists because `ClassInjector` can fail, the local
+policy mirrors that must move together with their C# twins).
+
+It is linked from `architecture.md` and `js/README.md` rather than added to the
+session-start list: it is required reading when touching the seam, not for every session.
+
+### Validation
+
+`dotnet test` **344 passed**; Debug/Release rebuilds 0 warnings / 0 errors; the release
+script built and verified the artifact (a second run reproduced the zip byte-for-byte)
+and correctly rejected a Debug build (`BreedGodMode` present). No game launch in this
+pass.
+
+Issue: [#91](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/91).
+
+---
+
 ## 2026-11-29 — Per-character progress screen (#131) IMPLEMENTED
 
 ### Why the screen reads two different sources for potentials
@@ -66,6 +164,9 @@ The second pass also caught a cosmetic F1 defect: `ApProgressService.Describe()`
 a string that already started with `progress=`, and `ApDiagnostics` prefixes the row name,
 so the log read `progress=progress=open=…`. `Describe()` now returns only the row value
 (`open=… chars=…/… …`), matching the other watcher rows.
+
+Merged as PR [#133](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/133)
+(`1635c38`, branch deleted) after both CI workflows passed.
 
 ### Why pending needed a new client accessor
 

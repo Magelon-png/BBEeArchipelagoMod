@@ -26,6 +26,10 @@ repository (see [Getting started](#getting-started)).
   <https://github.com/Magelon-png/BBEeArchipelagoMod>. It is a BepInEx plugin for the PC
   version of the game and contains the Archipelago client together with the project
   documentation. The base game alone cannot talk to an Archipelago server.
+  Installation and play guides:
+  <https://github.com/Magelon-png/BBEeArchipelagoMod/blob/dev/docs/guides/installation.md>
+  and
+  <https://github.com/Magelon-png/BBEeArchipelagoMod/blob/dev/docs/guides/playing.md>.
 - **A generated seed**, from [archipelago.gg](https://archipelago.gg) or any compatible
   Archipelago server. The mod reads the seed's `slot_data` when it connects and uses it for
   every item, location and option, so the same mod build works for every seed.
@@ -122,7 +126,7 @@ the number of checks in it.
 | `<character> — Clear` | 1 per character | Finishing a winning run with that character. |
 | `Susanoo` | 1 | Defeating Susanoo in a zone 5 boss room, with any character. |
 | `Take-Mikazuchi`, `Izanami` | 2 | Defeating them in a zone 6 boss room, with any character. |
-| `Mind Upgrade — Level 1` … `Level 50` | 50 | Reaching each raw Mind level. Levels 2–50 are checks; level 1 is not. |
+| `Mind Upgrade — Level 2` … `Level 50` | 49 | Reaching each raw Mind level from 2; level 1 is the save's start value and is not a check. |
 | `Mind Crystal — <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
 | `Tactics Collected — <n>` | 10 | Reaching each tactic threshold. |
 
@@ -196,7 +200,7 @@ instead of silently substituting someone else.
 
 After characters, zone access, potentials, Mind upgrades and crystals are placed, the
 remaining slots are traps and filler. `trap_percentage` sets the trap share; the default 50
-gives 58 traps and 58 filler with 17 characters. `0` makes them all filler and `100` makes
+gives 56 traps and 56 filler with 17 characters. `0` makes them all filler and `100` makes
 them all traps. Logic is identical either way.
 
 ## What happens if I die? (DeathLink)

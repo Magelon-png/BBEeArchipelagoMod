@@ -1,0 +1,320 @@
+# V1 acceptance, player docs and release packaging (#91)
+
+> Issue: [#91](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/91), the
+> close-out issue of epic [#68](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/68).
+> This document is the **current** acceptance record. The issue text was written before
+> catalog 1.2.0/1.2.1, the release-diagnostics strip, the versioning policy and the
+> progress screen; section 2 lists every difference that matters.
+>
+> Status: **implemented**. The in-game evidence below was recorded in the individual
+> issues and in [`STATUS.md`](../../STATUS.md) / [`SESSION LOG.md`](../../SESSION%20LOG.md).
+> This pass did not launch the game; it consolidated the evidence, added the missing
+> player/release deliverables and marked the remaining owner-run checks explicitly.
+
+## 1. Current contract
+
+| Item | Value |
+|---|---|
+| Plugin version | **1.2.1** (mirrors the world from V1) |
+| World version | **1.2.1** |
+| `schema_version` | 1 |
+| `catalog_version` | 1 |
+| Minimum Archipelago | **0.6.8** |
+| `Archipelago.MultiClient.Net` | **6.7.1** |
+| Universal Tracker pin | `Tracker_v0.3.8` (AP 0.6.9), commit `d923c759…` |
+| Item definitions | **243** |
+| Locations at N=17 | **356** (`N=15` 326, `N=13` 296) |
+| Shared locations | **101** (3 bosses + 49 Mind levels + 39 crystals + 10 Tactics) |
+| Per-actor locations | **15** (6 zones + 8 zone bosses + 1 clear) |
+| Goal | 3 distinct character clears |
+| Default accessibility | `full` |
+| Save namespace | `Ap/<server seed>/` |
+
+Family breakdown at N=17:
+
+| Family | Locations |
+|---|---:|
+| Zones (6 per character) | 102 |
+| Zone bosses (8 per character) | 136 |
+| Clear (1 per character) | 17 |
+| Shared zone-5/6 bosses | 3 |
+| Mind levels (2..50) | 49 |
+| Mind crystal unlocks | 39 |
+| Tactics thresholds | 10 |
+| **Total** | **356** |
+
+## 2. What changed since the issue was written
+
+| Issue text (obsolete) | Current | Source |
+|---|---|---|
+| 360 locations | **356** | #115, #116, #117 |
+| 50 Mind levels | **49** (levels 2..50; level 1 is the save start) | #116 |
+| 42 crystal locations | **39** (24/33/45 are quest-granted at login) | #115 |
+| 42 crystals | 42 **items**, 39 checks | #115 |
+| 241 item definitions | **243** (AP and Fragmented Mind fillers) | #80 |
+| `/Master/` | **Advanced** in player text | `LEXICON.md` |
+| `/Expert/` | **Extreme** in player text | `LEXICON.md` |
+| Difficulty lock in V1 | V1 only makes all three modes available; the heat lock is V1.1 | #87, #108 |
+| `native_heat`/`forced_max` in V1 | `difficulty_model` is `normal`; `forced_max` is V1.1 | #57, #126 |
+| 58 traps / 58 filler at N=17 | **56 / 56** (112 remaining slots) | 356-location budget |
+| Any newer minor warns | Only a **newer server minor** warns; older minor/patch connect silently | #128 |
+| Diagnostics in Release | **Compiled out**; no probes, cheat keys or `[Diagnostics]` section | #122 |
+| No per-character progress view | **F2** character/shared progress screen | #131 |
+| Hints/chat/log | F3 log (four tabs), F4 chat/commands, F11 tabs, F2 progress | #101–#103, #131 |
+
+## 3. Acceptance matrix
+
+Status legend:
+
+- **PASS** — exercised in a real room/save and recorded in the issue or `STATUS.md`.
+- **AUTOMATED** — covered by the unit/world/CI suite; no manual line is required.
+- **PARTIAL** — the core path is recorded; the listed sub-lines are policy/harness
+  coverage or an owner-deferred check (not a known failure).
+- **LIMITATION** — intentional V1 boundary.
+
+### 3.1 Install, login and save
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| Fresh `Ap/<seed>/` save created by the server seed | PASS | #71 (`Ap/test71`, namespace ready, left-known-good); #89 (server seed switch) |
+| Tutorial skipped on a fresh save | PASS | #86 (`tutorial=done lobby=open`, no tutorial battle) |
+| Lobby fully open (quests, dialogue, mode select, pedestal) | PASS | #86 (quest 8/2000, dialogue 30000, `lock=[]`, `IModeSelect`) |
+| Starting character granted at the login seam | PASS | #75 (fresh slot 2 `grant actor=102901`, `owned=1`; no natural unlock leak) |
+| Vanilla save untouched when AP is disabled | PASS | #75 (disable in-process, `armed=False`); #71 |
+| `slot_data` accepted, maps complete and reversible | PASS | #73 (happy room 241/360; 1.2.1 fixtures 243/356) |
+| DLC declared but missing blocks before save creation | PASS | #73 (Naoto room blocked with `missing character DLC`, no seed switch) |
+| Server restart / same-seed reconnect | PASS | #72, #75 (reconnect without a `Blocked` state) |
+| Credential/login screen (server, password, slot) | PASS | #89 tests 1–9 |
+
+### 3.2 Item stream
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| Full replay (`index: 0`) applied exactly once | PASS | #74 (`index=0..2`, `cursor=3`, `replay skipped`) |
+| Live tail applied once per item | PASS | #74 (`index=4/5/6`, one `ledger saved` per item) |
+| Reconnect/replay is duplicate-free | PASS | #74, #90 (replay skipped at the cursor) |
+| Server restart with a shorter stream blocks (`BLOCK_AHEAD`) | PASS | #81 test room (`BLOCK_AHEAD` after `--disable_save`), #74 |
+| Changed prefix blocks (`BLOCK_HASH`) | PASS | #90 (stale ledger), #74 pure tests |
+| Unknown item id is recorded, not guessed | PASS | #73/#74; #90 synthetic `6200999` repair |
+| Crash before/after the save commit | PARTIAL | Ledger commit window is covered by `ApItemApplyEngine` tests; not forced in a real room (very short window) |
+| Item families: characters | PASS | #75 (grant, dedupe, DLC refusal, repair) |
+| Item families: 171 potential lines | PARTIAL | #76 zero-line and one-line offers recorded; remaining 170 rely on the same catalog/policy tests |
+| Item families: 10 Mind copies | PASS | #77 (0, 1, 2 copies recorded; 10-copy cap automated) |
+| Item families: 42 crystals | PARTIAL | #77 item handler/catalog + #115 quest-granted set; full equip flow listed as remaining |
+| Item families: 5 zone access | PASS | #78 (Zone 2 and Zone 5 recorded) |
+| Traps (3 tiers) | PASS | #79 (buffer, multiple in one room, duplicate reroll, short/zone/run expiry, reload) |
+| Fillers (EP, Repair Kit, AP, Fragmented Mind) | PASS | #80 (all four, run/lobby boundaries, reload) |
+
+### 3.3 Locations
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| Zone checks (6 per character) | PARTIAL | #81 zone 1→2 recorded; zones 3–6 remain the same observer |
+| Zone bosses (8 per character) | PARTIAL | #82 Watcher/Sweeper + per-character dedupe + restore recorded; other six bosses share the policy |
+| Shared bosses (Susanoo, Take-Mikazuchi, Izanami) | PARTIAL | #82 catalog/policy/harness; owner deferred the in-game zone-5/6 rooms |
+| Clear (1 per character) | PASS | #83 (3 distinct clears, one goal) |
+| Mind levels (49) | PASS | #116/#115 (level 1 absent, `2..N` sent once); #77 raw/effective split |
+| Mind crystals (39) | PARTIAL | #115 (quest-granted skipped), #117 (zone rules), #77 (equip gate); full in-game crystal pass listed as remaining |
+| Tactics thresholds (10) | PARTIAL | #84 (15/30/45/60 recorded, reload dedupe); higher thresholds share the same policy |
+| Check queued while disconnected is sent on reconnect | PASS | #72 (3 queued checks sent), #83 (disconnected goal test) |
+| Pending vs checked distinction | PASS | #131 (progress screen, `IsLocationPending`) |
+
+### 3.4 Runs, difficulty and DeathLink
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| Normal/Advanced/Extreme available from the start | PASS | #87 (`modes=[Normal,Master,Expert]`, DB mirror); follow-up invalidated the Expert-buff/training lock |
+| Zone-access forced loss at the transition | PASS | #78 (Zone 2 lock toast, `forced=1`, no zone 2) |
+| Restored run in a locked zone ends at stage init | PASS | #78 R2 owner-validated |
+| Zone-1 completion adoption on restore | PASS | #78 R1 owner-validated |
+| Heat menu remains editable / no V1 lock | PASS | #87 (V1 scope); V1.1 #108 |
+| DeathLink send on a real death | PASS | #85/#98 (one send per run, own bounce ignored) |
+| DeathLink receive in a fight / non-fight | PASS | #85 (`kind='fight'`, `kind='non-fight'`) |
+| DeathLink no echo, boss/final-reward boundary, disabled room | PASS | #85/#98 (owner-validated) |
+| Co-op/Team excluded | PASS | #16 runtime; #48 remains the V1.1 Team row |
+
+### 3.5 Goal and adoption
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| 3 distinct clears → clear locations then one goal | PASS | #83 (one `sent goal achieved`, `victorySent=True`, no duplicate) |
+| Disconnected third clear sends one goal after reconnect | PASS | #83 (room `7635…`) |
+| Existing-save adoption with consent | PASS | #90 (43 locations, cursor, one save, second load duplicate-free) |
+| Decline adoption applies no AP state | PASS | #90 (decline retest) |
+| Seed/team/slot/starting-character mismatch blocks | PASS | #90 (BLOCK_HASH/mismatch dialog) |
+| Foreign namespace prompt | PASS | #90 (sidecar provenance) |
+| Unknown item repair | PASS | #90 (synthetic `6200999` resolved) |
+
+### 3.6 UI
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| Status chip / F1 details | PASS | #88 (`overlay built`, chip on title/lobby, F1) |
+| Native item/location toasts | PASS | #74/#88 (native toast confirmed) |
+| F3 log panel (Received/Sent/Server/Hints) | PASS | #101 (all four tabs, uncapped history) |
+| F4 chat and commands | PARTIAL | #103 (panel validated; hint/command round trips listed as remaining) |
+| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain |
+| Login screen | PASS | #89 (tests 1–9) |
+| Dialogs do not softlock the game | PASS | #73/#88/#89 (DLC, fatal, login, adoption) |
+
+### 3.7 World, UT and isolation
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| World generation matrix (6 configs × 100 seeds) | AUTOMATED | #55/#65 (610 rows, 0 unreachable under `full`, goal reachable) |
+| Universal Tracker YAML-less regeneration | AUTOMATED | #59 (12/12 sphere-pairs, `Tracker_v0.3.8`); not run live with the mod |
+| Vanilla `Save/`, `Backup/`, `PlayerData` byte-identical | PASS | #71 (vanilla tree untouched); `Settings/` shared by design |
+| No game asset/DLL/JS/game data committed | PASS | CI packaging guards; `dlls/`, `dist/`, `build/` git-ignored |
+| Release contains no diagnostics | PASS | #122 (Release DLL has no probe types, no `[Diagnostics]` keys) |
+
+## 4. Remaining manual checks (not V1 blockers)
+
+These are the only lines not captured in a real room. They are covered by the pure
+policy/harness suites or were explicitly deferred by the owner; none blocks the release
+artifact.
+
+| Area | Remaining check | Why it is not a blocker |
+|---|---|---|
+| Zones | Zones 3–6 in-game | Same observer as zones 1–2 (recorded) |
+| Zone bosses | The other six zone bosses, shared zone-5/6 bosses, Co-op exclusion | Same catalog/policy; shared rooms need Advanced/Extreme |
+| Crystals | Full unlock→item→equip loop and crystal-zone gates | Handler/catalog/#117 rules tested; #77 listed the loop |
+| Tactics | `UpdateBlessRecord`, bulk `UnlockBless`, 150+ | Policy/harness covers them |
+| Potentials | The remaining 170 lines / refresh/shop offers | Same catalog/filter; zero and one line recorded |
+| #77 | Raw 52/10-copy cap; pool mismatch logs | Pure tests |
+| #87 | Post-restart visual verification of Expert buffs/training | Data-level pass recorded (`expert=5/5 heat=10/10`) |
+| #101–#103 | Live hint round trip, a second slot chat, command replies | Panel/parser tests recorded; not V1-critical |
+| #131 | Release open/close, long offline timestamp, glyph clipping at the owner resolution | Debug pass recorded; cosmetic/Release checks |
+| #74 | Crash exactly between mutation and `ManualSave` | Design is atomic per batch; pure tests cover the cursor/hash gate |
+
+Known V1 limitations (intentional, documented in
+[`docs/guides/playing.md`](../guides/playing.md#7-known-limitations)):
+
+- individual Breed only; Co-op/Team not tracked (#48 is V1.1);
+- no heat-based difficulty lock / forced max (#108 is V1.1);
+- no in-game Universal Tracker;
+- English-only mod UI (game-provided names follow the game language);
+- PC only;
+- no hot reload;
+- adoption requires a connected session.
+
+## 5. V1 milestone → issue map
+
+This maps every line of [`docs/V1 milestones.md`](../V1%20milestones.md) to the issue
+that implemented it.
+
+| V1 milestone | Issue(s) | State |
+|---|---|---|
+| Breed individual runs only | #16, #70, #48 (V1.1 Team) | Implemented; Team is V1.1 |
+| One starting character per slot via `slot_data` | #51, #75 | Implemented |
+| DLC-only characters when the pack is owned; missing packs block | #21, #58, #73 | Implemented |
+| Special actors ICEY / The Prisoner | #23, #75 | Implemented |
+| Zone access (Zone 2–6) and forced loss | #52, #78, #81 | Implemented |
+| Potential lines as items | #76 | Implemented |
+| Mind levels (2..50) and Progressive Mind Upgrade | #77, #116 | Implemented |
+| Mind crystals (42 items / 39 checks) | #77, #115, #117 | Implemented |
+| Tactics thresholds (10) | #84 | Implemented |
+| Crystal/Mind economy reached in practice | #80 | Implemented (AP/Fragmented Mind fillers) |
+| Zone bosses (136) and shared bosses (3) | #82 | Implemented |
+| 356 locations / 243 item definitions | #54, #115, #116, #117 | Implemented |
+| Region graph and logic | #52, #38, #44 | Implemented |
+| Normal/Advanced/Extreme available from the start | #87 (heat lock V1.1 #108) | Implemented |
+| Tactic-type checks | Discovery 24 §17 | Documented, not V1 |
+| 3-distinct-clear goal | #83 | Implemented |
+| Randomized item pool | #53, #80 | Implemented |
+| Stable item ids / location ids | #50, #53, #54 | Implemented |
+| DeathLink | #85, #98 | Implemented |
+| Traps | #79 | Implemented |
+| In-game UI | #88, #89, #101, #102, #103, #131 | Implemented |
+| Universal Tracker YAML-less | #37, #59 | Implemented |
+| Save isolation, ledger and adoption | #70, #71, #74, #90 | Implemented |
+| Versioning policy | #128 | Implemented |
+| Release diagnostics strip | #122 | Implemented |
+| V1 acceptance, player docs and release packaging | #91 | This change |
+
+## 6. Player documentation checklist
+
+The issue asks for the following topics. All are covered:
+
+| Topic | Where |
+|---|---|
+| Project overview / quick start | [`README.md`](../../README.md) |
+| Install (BepInEx, plugin folder, dependencies, JS files) | [`docs/guides/installation.md`](../guides/installation.md) |
+| Archipelago setup (host/port/slot/password/seed, YAML options, world version) | [`docs/guides/playing.md`](../guides/playing.md) §1–2; world page |
+| `Ap/<seed>/` save model, backup/restore, local-only data | [`docs/guides/playing.md`](../guides/playing.md) §4; [`reference/71`](71-save-isolation.md) |
+| DLC ownership and `dlc_owned` | [`docs/guides/playing.md`](../guides/playing.md) §1, §5; [`reference/58`](58-dlc-entitlement.md) |
+| Difficulty model (Normal/Advanced/Extreme, no V1 difficulty items) | [`docs/guides/playing.md`](../guides/playing.md) §5, §7; [`reference/87`](87-difficulty-lock.md) |
+| Traps, filler, DeathLink | [`docs/guides/playing.md`](../guides/playing.md) §5; `reference/79`, `80`, `85` |
+| Universal Tracker pairing / YAML-less | [`docs/guides/playing.md`](../guides/playing.md) §6; [`reference/59`](59-universal-tracker.md) |
+| Known limitations | [`docs/guides/playing.md`](../guides/playing.md) §7 |
+| Troubleshooting / reporting | [`docs/guides/playing.md`](../guides/playing.md) §8 |
+| Architecture (developer) | [`docs/architecture.md`](../architecture.md) |
+
+The world's own player page
+([`worlds/bbee/docs/en_BlazBlue Entropy Effect.md`](../../worlds/bbee/docs/en_BlazBlue%20Entropy%20Effect.md))
+remains the gameplay/options reference shipped inside `bbee.apworld`.
+
+## 7. Release artifact checklist
+
+| Requirement | Implementation |
+|---|---|
+| `BbEeArchipelagoMod.dll` | Built by `dotnet build -c Release` |
+| `Archipelago.MultiClient.Net.dll` | Package 6.7.1, copied by the build |
+| Matching `Newtonsoft.Json.dll` | Bundled by the MultiClient package |
+| `js/` | All 15 external scripts, copied by the build |
+| Embedded data | `traps.json`, `ui_strings.json`, `dlc.json` inside the DLL |
+| Version pins | manifest: plugin/world/schema/catalog/min AP/MultiClient |
+| Reproducible build instructions | [`tools/release/README.md`](../../tools/release/README.md) |
+| SHA-256 | `SHA256SUMS` (per file and the zip) |
+| Changelog | [`CHANGELOG.md`](../../CHANGELOG.md) |
+| No game asset/DLL/game data | Packaging guard + `.gitignore` |
+| Release has no diagnostics | Packaging scan + `DiagnosticsReleaseGuardTests` |
+| CI | `.github/workflows/mod-ci.yml` (contract/JS/release-script gates) and `.github/workflows/mod-release.yml` (tag release) |
+
+Artifact layout (copy the `BbEeArchipelagoMod-<version>/BepInEx` folder over the game root):
+
+```text
+BbEeArchipelagoMod-1.2.1/
+  BepInEx/plugins/BbEeArchipelagoMod/
+    BbEeArchipelagoMod.dll
+    Archipelago.MultiClient.Net.dll
+    Newtonsoft.Json.dll
+    js/*.js
+  README.md
+  CHANGELOG.md
+  release-manifest.json
+  SHA256SUMS
+```
+
+The plugin build needs the game's interop assemblies, which are never committed. The
+CI packaging job therefore runs on a self-hosted runner with the game installed; the
+world/version validation runs on a hosted runner.
+
+## 8. Reproduce the gates
+
+```bash
+# version contract (world / generated client / fixtures / CHANGELOG)
+python tools/apworld/check_versions.py --check
+
+# C# contract + release guard tests
+dotnet test tests/BbEeArchipelagoMod.Tests
+
+# plugin builds
+dotnet build -c Debug
+dotnet build -c Release
+
+# world tests and generation matrix (inside an AP 0.6.8 checkout)
+AP_TEST_WORLDS=bbee python -m pytest worlds/bbee/test -q
+python tools/apworld/run_generation_tests.py --ap-path <Archipelago> --seeds 100
+
+# release artifact + verification
+python tools/release/build_mod_release.py --output dist
+python tools/release/build_mod_release.py --verify dist
+```
+
+## 9. Close-out
+
+#91 is done when this document, the player guides and the release artifact are reviewed
+and the artifact is published. Epic #68 can then be closed: every V1 milestone maps to
+an implemented issue (section 5), every acceptance line is PASS/AUTOMATED or explicitly
+listed as a remaining check/limitation (sections 3–4), and the release checklist is
+covered (section 7).

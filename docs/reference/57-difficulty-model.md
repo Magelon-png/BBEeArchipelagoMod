@@ -108,7 +108,7 @@ gate.
 
 ## 4. No difficulty items in V1, and V1.1 ownership
 
-V1 ships **no** difficulty, heat or regulator item. The catalog stays at 243 definitions / 360
+V1 ships **no** difficulty, heat or regulator item. The catalog stays at 243 definitions / 356
 placed copies (N=17), the `6206000+` zone-access range is untouched, and the ids reserved for the
 optional V1.1 Heat Regulator ladder (`6207001+`) stay unused. `difficulty_model` is a switch in
 `slot_data`, never an item stream, so it cannot be a sphere-shaping input.

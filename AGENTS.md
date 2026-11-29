@@ -31,7 +31,9 @@ When:
 2. Read `SESSION LOG.md` - *Project memory*: milestones, decision, rule changes, ...
 3. Read `LEXICON.md` - *Terminology*: internal names vs user-facing English names
 4. Read `docs/reference/versioning.md` - *Version policy*: semver rules, single source of truth, compatibility matrix and release checklist
-5. Act accordingly
+5. Read `docs/architecture.md` - *How the plugin fits together*: layers, threads, contracts, flows and the extension guide
+6. Read `docs/reference/91-v1-acceptance.md` - *V1 evidence*: the acceptance matrix, known limitations and release checklist
+7. Act accordingly
 
 Maintenance:
 - **SESSION LOG.md**: 1 entry per milestone / github issue. Contains architecture decisions, design choices, discoveries, ... Explain the **why**, not the **what**. Do not add a log for each prompt in a conversation.
@@ -83,6 +85,7 @@ summaries).
 
 - When you need the user to test the plugin, provide the user with instructions. Ask the user if they want the mod copied in the plugin folder before testing. Never launch the game by yourself.
 - Always make sure the current working branch is up-to-date with the remote state before starting to work.
+- Publishable mod artifacts are produced only by `tools/release/build_mod_release.py` and verified with `--verify`. Never hand-zip `bin/`, never commit `dist/`, `build/`, `bin/`, `obj/` or a game DLL, and keep the release manifest/checksums with the artifact.
 
 ## Diagnostics-only code and Release builds
 

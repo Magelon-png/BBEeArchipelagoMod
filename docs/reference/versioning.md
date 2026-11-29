@@ -68,7 +68,7 @@ field, no changed `slot_data` semantics.
 | `WORLD_VERSION` | `worlds/bbee/version.py` (mirrored in `archipelago.json` and the generated client file) | release of the apworld | semver; see the matrix below |
 | `SCHEMA_VERSION` | `version.py` → generated client contract | shape of `slot_data` | **exact match**; a mismatch is a blocking dialog |
 | `CATALOG_VERSION` | `version.py` → generated client contract | ids/keys/catalog generation (append-only today) | **exact match**; a mismatch is a blocking dialog |
-| Plugin version | `BbEeArchipelagoMod.csproj` `<Version>` → `MyPluginInfo.PLUGIN_VERSION` | client release, shown in logs and F1 | informational; bumped when the client changes |
+| Plugin version | `BbEeArchipelagoMod.csproj` `<Version>` → `MyPluginInfo.PLUGIN_VERSION` | client release, shown in logs and F1 | informational; from V1 it mirrors `WORLD_VERSION` (enforced by `VersionContractTests`) |
 
 Relationships:
 
@@ -76,6 +76,10 @@ Relationships:
 - a catalog/id change implies **at least** a `WORLD_VERSION` minor bump;
 - a new client-only feature bumps the plugin version and, when it changes the observable
   contract, the `WORLD_VERSION` minor;
+- from the V1 release (1.2.1) the plugin version **mirrors** `WORLD_VERSION` so a release
+  artifact and its matching world are easy to pair. The number remains informational for
+  connect compatibility; `schema_version`/`catalog_version` are the blocking contract.
+  `VersionContractTests.PluginVersionMirrorsTheWorldVersion` fails on drift;
 - `archipelago.json` must always repeat the current `WORLD_VERSION` and
   `MINIMUM_AP_VERSION`;
 - `MINIMUM_AP_VERSION` is the Archipelago platform floor (currently `0.6.8`), not the
@@ -161,15 +165,24 @@ No release without the following bookkeeping:
    in [`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md):
    `tools/apworld/export_slot_data_fixture.py` for `slot_data.json`,
    `slot_data-n16.json` and `slot_data-n13.json`.
-7. Bump `BbEeArchipelagoMod.csproj` `<Version>` when the client itself changes.
+7. Bump `BbEeArchipelagoMod.csproj` `<Version>` when the client itself changes. Since
+   1.2.1 it must equal `WORLD_VERSION`; `VersionContractTests` enforces it.
 8. Update the version/current-count tables in `63-slot-data.md` and this document.
-9. Run the gates:
+9. Build the release artifact and verify it:
    ```bash
-   python3 tools/apworld/check_versions.py --check
-   python3 -m pytest worlds/bbee/test -q          # from the Archipelago checkout
-   dotnet test tests/BbEeArchipelagoMod.Tests
-   dotnet build -c Debug && dotnet build -c Release
+   python tools/release/build_mod_release.py --output dist
+   python tools/release/build_mod_release.py --verify dist
    ```
+   The script checks the version contract, the dependency/JS layout, the Release
+   diagnostics exclusion and the hashes; see
+   [`tools/release/README.md`](../../tools/release/README.md).
+10. Run the gates:
+    ```bash
+    python3 tools/apworld/check_versions.py --check
+    python3 -m pytest worlds/bbee/test -q          # from the Archipelago checkout
+    dotnet test tests/BbEeArchipelagoMod.Tests
+    dotnet build -c Debug && dotnet build -c Release
+    ```
 
 ## 7. CI enforcement
 
@@ -189,5 +202,5 @@ No release without the following bookkeeping:
 | `SCHEMA_VERSION` | `1` |
 | `CATALOG_VERSION` | `1` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `0.1.0` |
+| Plugin version | `1.2.1` |
 | Items / locations | `243` / `356` |

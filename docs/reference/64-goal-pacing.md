@@ -120,6 +120,11 @@ distinct crystals and 3 mind copies spread over 360 locations, which is exactly 
 median lands near sphere 10–11 and why a mechanism that only moves character/zone items
 one step earlier has a small ceiling.
 
+> These figures are the **1.0.0** analysis. Catalog 1.2.0 retired four locations (356 at
+> N=17) and #55 re-measured the production goal at median 6, p95 8, max 10; the mechanism
+> analysis below is unchanged. The implemented logic, not this historical table, is the
+> acceptance source.
+
 Note for the record: discovery 38 §4.2 states the goal "never needs … a mind level, a
 crystal". That equivalence predates the 1.0.0 five-crystals/five-levels zone gates; the
 implemented rules do require them. This note follows the code (§5.7.5 already records the

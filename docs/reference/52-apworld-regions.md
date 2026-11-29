@@ -14,7 +14,7 @@
 ## Regions
 
 `Menu` plus six regions per entitled actor, `Susanoo`, `Extreme Bosses`, ten mind bands,
-42 crystal regions, `Tactics`, and the two milestone event regions.
+39 crystal regions, `Tactics`, and the two milestone event regions.
 
 | Region | Count at N=17 | Contents |
 |---|---:|---|
@@ -22,16 +22,16 @@
 | `<Actor> Zone 1..6` | 6N = 102 | zone check; zones 1–4 also two zone-boss checks; zone 4 also the clear |
 | `Susanoo` | 1 | `bbee_boss_503301` |
 | `Extreme Bosses` | 1 | `bbee_boss_503601`, `bbee_boss_503401` |
-| `Mind Band 1..10` | 10 | five mind levels each |
-| `Mind Crystal <id>` | 42 (9 bands of 5) | one crystal unlock each; the entrance uses the crystal's 5-crystal band |
+| `Mind Band 1..10` | 10 | the raw levels 2..50 (bands of five; the last band has four) |
+| `Mind Crystal <id>` | 39 (nine priority bands) | one crystal unlock each; the entrance uses the crystal's band |
 | `Tactics` | 1 | ten tactics thresholds |
 | `Post First Run` | 1 | event only |
 | `Post Clear` | 1 | event only |
 
-Total: `58 + 6N` = **160 / 148 / 136** for N=17/15/13. Discovery 38 §3.2 counts 161 at
-N=17 because it also lists a `victory` region. Here victory is the completion rule,
-not a region: it owns no locations and no items, so the empty region would be noise.
-The topology is otherwise the §3.3 graph.
+Total: `55 + 6N` = **157 / 145 / 133** for N=17/15/13. Discovery 38 §3.2 predates the
+catalog 1.2.0 removals (it counted 42 crystal regions and a `victory` region); this graph
+has 39 crystal regions and no empty victory region. The topology is otherwise the §3.3
+graph.
 
 ## Access rules
 
@@ -88,8 +88,8 @@ effective mind levels for every preceding zone:
 | 5 | 20 | 20 | 4 |
 | 6 | — | — | — (Extreme gate only) |
 
-Crystal locations are independent of the crystal items: the 42 crystals are grouped
-into nine priority-ordered bands of five, and the band's entrance rule follows the
+Crystal locations are independent of the crystal items: the 39 crystal locations are grouped
+into nine priority-ordered bands, and the band's entrance rule follows the
 zone pacing. Band 1 needs the first-run milestone, bands 2–5 reuse the matching zone
 entry rule, and bands 6–9 are post-clear completion content. This prevents a single
 high-priority crystal such as `Mind Crystal 42` from becoming a zone-2 bottleneck.

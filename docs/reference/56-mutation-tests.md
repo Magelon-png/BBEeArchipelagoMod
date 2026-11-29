@@ -53,7 +53,7 @@ build the world in-process (`WorldTestBase`) and only read
 ## 1. Mutation table
 
 `worlds/bbee/test/test_mutations.py::LogicMutationTest`, one test per mutation.
-At N=17 the unmutated baseline is **360** numbered locations, asserted by
+At N=17 the unmutated baseline is **356** numbered locations, asserted by
 `test_baseline_reaches_every_numbered_location` so a broken baseline cannot make
 the deltas pass vacuously.
 
@@ -123,7 +123,7 @@ unreachable*. That was the original band model
 (`Menu -> mind_band_k` = `has(Progressive Mind Upgrade, k)`).
 
 The adopted rule (#77) tracks the **raw in-game level**: `rules.mind_band_rule`
-only needs `Post First Run`, so all 50 mind-level locations open after the first
+only needs `Post First Run`, so all 49 mind-level locations open after the first
 run. Copies cap the *effective* level (`min(copies × 5, 50)`) and are the pacing
 input of the zone entry rules. The all-state holds
 `data.MIND_UPGRADE_ITEM.max_copies == 10` copies; zone 5 needs 20 levels and
