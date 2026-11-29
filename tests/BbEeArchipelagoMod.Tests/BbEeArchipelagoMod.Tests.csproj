@@ -21,6 +21,7 @@
         game interop assembly, so the tests run on a machine that only has the repo.
     -->
     <ItemGroup>
+        <Compile Include="../../ApClient/Generated/ApClientVersions.g.cs" Link="Source/ApClientVersions.g.cs"/>
         <Compile Include="../../ApClient/ApSlotData.cs" Link="Source/ApSlotData.cs"/>
         <Compile Include="../../ApClient/ApDrift.cs" Link="Source/ApDrift.cs"/>
         <Compile Include="../../Dlc/ApDlcCatalog.cs" Link="Source/ApDlcCatalog.cs"/>

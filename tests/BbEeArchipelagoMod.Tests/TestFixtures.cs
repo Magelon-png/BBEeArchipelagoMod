@@ -21,12 +21,12 @@ internal static class TestFixtures
     public static JObject Slot() => JObject.Parse(SlotJson());
 
     public static ApSlotData ParseFixture()
-        => Parse(Slot(), new ApWorldVersion(1, 2, 1));
+        => Parse(Slot(), ApSlotDataContract.InstalledWorldVersion);
 
     public static ApSlotData ParseFixture(string fileName)
         => Parse(
             JObject.Parse(File.ReadAllText(Path.Combine(Directory, fileName))),
-            new ApWorldVersion(1, 2, 1));
+            ApSlotDataContract.InstalledWorldVersion);
 
     public static ApSlotData Parse(JObject root, ApWorldVersion installed)
     {
@@ -49,7 +49,7 @@ internal static class TestFixtures
         out ApSlotData data,
         out ApSlotDataError error,
         out string? warning)
-        => TryParse(Slot(), new ApWorldVersion(1, 2, 1), out data, out error, out warning);
+        => TryParse(Slot(), ApSlotDataContract.InstalledWorldVersion, out data, out error, out warning);
 
     public static Dictionary<string, object> ToRaw(JObject root)
         => root.Properties().ToDictionary(property => property.Name, property => (object)property.Value);

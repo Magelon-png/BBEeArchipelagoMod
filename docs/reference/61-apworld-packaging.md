@@ -4,7 +4,9 @@
 > Build: [`tools/apworld/build_apworld.py`](../../tools/apworld/build_apworld.py).
 > Validate: [`tools/apworld/validate_apworld.py`](../../tools/apworld/validate_apworld.py).
 > Load-only check: [`tools/apworld/verify_apworld.py`](../../tools/apworld/verify_apworld.py).
+> Version gate: [`tools/apworld/check_versions.py`](../../tools/apworld/check_versions.py).
 > Changelog: [`worlds/bbee/CHANGELOG.md`](../../worlds/bbee/CHANGELOG.md).
+> Version policy: [`versioning.md`](versioning.md).
 
 ## Artifact
 
@@ -43,7 +45,7 @@ The manifest is `bbee/archipelago.json`:
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "1.1.0",
+  "world_version": "1.2.1",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -74,12 +76,12 @@ python tools/apworld/verify_apworld.py \
 and a generated seed archive (the seed output is an `AP_*.zip`; the world artifact is
 the `.apworld`), starts `MultiServer.py` on the generated multidata, and performs a
 real `Connect` handshake. It asserts the `Connected.slot_data` fields and maps, that
-`checked ∪ missing` equals `location_ids` (360 on a fresh seed), sends one valid
+`checked ∪ missing` equals `location_ids` (356 on a fresh N=17 seed), sends one valid
 location check, reconnects, and verifies the server recorded it. It removes the
 installed artifact afterwards.
 
 `verify_apworld.py` is the lighter load-only check: it asserts the game registers and
-the static maps are 243/360.
+the static maps are 243/356.
 
 For a persistent room that the mod can connect to, use the Docker test server:
 [`docs/guides/local-test-server.md`](../guides/local-test-server.md). The guide covers
@@ -99,10 +101,15 @@ The current release is:
 |---|---|---|
 | 1.0.0 | 2026-11-26 | First production world: skeleton, catalog, options, starting character, regions/rules, dynamic-N pool, 360 locations, `slot_data` v1, packaging. |
 | 1.1.0 | 2026-11-27 | `difficulty_model` is `normal` only (#87); `native_heat` retired; `forced_max` reserved for V1.1; `slot_data` rejects both; zone 5/6 difficulty rules simplified. |
+| 1.2.0 | 2026-11-29 | Location set drops to 356 at N=17: level 1 and three quest-granted crystal checks retired; crystal zone rules (#117) and the DLC-aware location counts. |
+| 1.2.1 | 2026-11-29 | Default `accessibility` is `full`; no catalog or `slot_data` shape change. |
 
-`world_version` is bumped on every release. `catalog_version` is bumped whenever ids
-or keys are appended, or a game-table rebalance changes the catalog. Retired ids
-(`6200018`, `6307001`) and keys are never reused; append-only, never renumber.
+The bump rules, the single-source generation and the release checklist are in
+[`versioning.md`](versioning.md). `world_version` is bumped on every release;
+`schema_version` only for a wire-shape change; `catalog_version` whenever ids or keys
+are appended, or a game-table rebalance changes the catalog. Retired ids (`6200018`,
+`6307001`, the four 1.2.0 location ids) and keys are never reused; append-only, never
+renumber.
 
 ## Compatibility matrix
 
@@ -112,7 +119,7 @@ or keys are appended, or a game-table rebalance changes the catalog. Retired ids
 | `Archipelago.MultiClient.Net` (mod) | 6.7.1 | compiled/loaded; runtime client acceptance is #72 |
 | Universal Tracker | `tracker` branch, UT v0.3.8 (AP 0.6.9) | source-verified design; not run against this world yet |
 | Python | 3.11–3.13 | 3.13.5 used for the acceptance matrix |
-| AP 0.6.8 end-to-end | **0.6.8** | validated 2026-11-26: `.apworld` → `Generate.py` → `MultiServer.py` → AP client; seed 777, 360 missing locations, location `6300001` accepted and persisted on reconnect |
+| AP 0.6.8 end-to-end | **0.6.8** | validated 2026-11-26: `.apworld` → `Generate.py` → `MultiServer.py` → AP client; seed 777, 360 missing locations at the 1.0.0 catalog, location `6300001` accepted and persisted on reconnect; current N=17 is 356 |
 
 Known gaps:
 

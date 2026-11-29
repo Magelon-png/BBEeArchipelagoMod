@@ -6,7 +6,7 @@
 > Sibling documents: [skeleton/catalog](50-apworld-skeleton.md),
 > [regions/rules](52-apworld-regions.md), [item pool](53-apworld-items.md),
 > [locations](54-apworld-locations.md), [`slot_data`](63-slot-data.md),
-> [packaging](61-apworld-packaging.md).
+> [versioning](versioning.md), [packaging](61-apworld-packaging.md).
 >
 > Design references: [discovery 21](../discovery/21-dlc-entitlement.md),
 > [discovery 23 §3.2](../discovery/23-archipelago-items.md),
@@ -44,10 +44,10 @@ and is rejected by the V1 world/mod.
 
 | Owned DLC | Collab | N | Locations |
 |---|---|---:|---:|
-| all four | yes | 17 | 360 |
-| Hazama + Bullet | yes | 15 | 330 |
-| none | yes | 13 | 300 |
-| none | no | 11 | 270 |
+| all four | yes | 17 | 356 |
+| Hazama + Bullet | yes | 15 | 326 |
+| none | yes | 13 | 296 |
+| none | no | 11 | 266 |
 
 `data.entitled_actors(dlc_owned, include_collab_characters)` is the single source of
 truth for the character regions, character items, potential lines and locations
