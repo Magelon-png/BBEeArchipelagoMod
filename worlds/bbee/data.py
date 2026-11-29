@@ -32,9 +32,19 @@ POST_CLEAR_EVENT = "Post Clear"
 # Retired ids and keys are never reused (append-only contract, discovery 23 §10.1
 # and discovery 24 §9).  They are kept here so the catalog tests can assert it.
 RETIRED_ITEM_IDS: frozenset[int] = frozenset({6200018})
-RETIRED_LOCATION_IDS: frozenset[int] = frozenset({6307001})
+RETIRED_LOCATION_IDS: frozenset[int] = frozenset(
+    {6304001, 6306019, 6306022, 6306033, 6307001}
+)
 RETIRED_ITEM_KEYS: frozenset[str] = frozenset({"bbee_item_bootstrap_character"})
-RETIRED_LOCATION_KEYS: frozenset[str] = frozenset({"bbee_start"})
+RETIRED_LOCATION_KEYS: frozenset[str] = frozenset(
+    {
+        "bbee_start",
+        "bbee_mind_level_1",
+        "bbee_mind_crystal_24",
+        "bbee_mind_crystal_33",
+        "bbee_mind_crystal_45",
+    }
+)
 
 
 class CatalogError(ValueError):
@@ -542,6 +552,38 @@ CRYSTAL_ROWS: tuple[tuple[int, str], ...] = (
     # END GENERATED CRYSTAL_ROWS
 )
 
+# Per-crystal zone requirement (issue #117): (crystalId, zone).  A located
+# crystal that is not listed only follows the band rule; zone 1 is free.
+CRYSTAL_RULE_ROWS: tuple[tuple[int, int], ...] = (
+    # BEGIN GENERATED CRYSTAL_RULE_ROWS
+    (2, 3),
+    (3, 1),
+    (5, 1),
+    (6, 2),
+    (8, 3),
+    (10, 2),
+    (13, 3),
+    (16, 3),
+    (17, 3),
+    (18, 4),
+    (20, 3),
+    (21, 4),
+    (22, 4),
+    (25, 5),
+    (28, 1),
+    (35, 3),
+    (36, 3),
+    (37, 3),
+    (38, 3),
+    (39, 3),
+    (40, 3),
+    (41, 3),
+    (42, 3),
+    (47, 5),
+    (51, 5),
+    # END GENERATED CRYSTAL_RULE_ROWS
+)
+
 ACTORS: tuple[int, ...] = tuple(
     int(item.key.rsplit("_", 1)[1])
     for item in ITEM_DEFS
@@ -607,6 +649,10 @@ CRYSTAL_BAND_BY_ID: dict[int, int] = {
     for index, crystal_id in enumerate(CRYSTAL_PRIORITY)
 }
 CRYSTAL_BAND_COUNT = (len(CRYSTAL_PRIORITY) + CRYSTAL_BAND_SIZE - 1) // CRYSTAL_BAND_SIZE
+
+# Per-crystal zone gate from 23-mind_crystals.csv (issue #117).  Zone 1 is free,
+# so its entries have no effective requirement; the mode column is V1.1 data.
+CRYSTAL_RULE_ZONE: dict[int, int] = dict(CRYSTAL_RULE_ROWS)
 
 TRAP_ITEM_KEYS: tuple[str, ...] = (
     "bbee_item_trap_short",
@@ -887,7 +933,6 @@ LOCATION_ROWS: tuple[tuple[int, str, str, str, int | None], ...] = (
     (6303001, 'bbee_boss_503301', 'Susanoo', 'shared_boss', None),
     (6303002, 'bbee_boss_503601', 'Take-Mikazuchi', 'shared_boss', None),
     (6303003, 'bbee_boss_503401', 'Izanami', 'shared_boss', None),
-    (6304001, 'bbee_mind_level_1', 'Mind Upgrade — Level 1', 'mind_level', None),
     (6304002, 'bbee_mind_level_2', 'Mind Upgrade — Level 2', 'mind_level', None),
     (6304003, 'bbee_mind_level_3', 'Mind Upgrade — Level 3', 'mind_level', None),
     (6304004, 'bbee_mind_level_4', 'Mind Upgrade — Level 4', 'mind_level', None),
@@ -965,10 +1010,8 @@ LOCATION_ROWS: tuple[tuple[int, str, str, str, int | None], ...] = (
     (6306016, 'bbee_mind_crystal_21', 'Mind Crystal — Respite', 'mind_crystal', None),
     (6306017, 'bbee_mind_crystal_22', 'Mind Crystal — Discount', 'mind_crystal', None),
     (6306018, 'bbee_mind_crystal_23', 'Mind Crystal — Domination', 'mind_crystal', None),
-    (6306019, 'bbee_mind_crystal_24', 'Mind Crystal — Straightforward', 'mind_crystal', None),
     (6306020, 'bbee_mind_crystal_25', 'Mind Crystal — Take Initiative', 'mind_crystal', None),
     (6306021, 'bbee_mind_crystal_28', 'Mind Crystal — Compliment of Death', 'mind_crystal', None),
-    (6306022, 'bbee_mind_crystal_33', 'Mind Crystal — Plenty of Chances', 'mind_crystal', None),
     (6306023, 'bbee_mind_crystal_34', 'Mind Crystal — Blooming Vigor', 'mind_crystal', None),
     (6306024, 'bbee_mind_crystal_35', 'Mind Crystal — Expanded Foundation', 'mind_crystal', None),
     (6306025, 'bbee_mind_crystal_36', 'Mind Crystal — Chance Boost: Light', 'mind_crystal', None),
@@ -979,7 +1022,6 @@ LOCATION_ROWS: tuple[tuple[int, str, str, str, int | None], ...] = (
     (6306030, 'bbee_mind_crystal_41', 'Mind Crystal — Chance Boost: Poison', 'mind_crystal', None),
     (6306031, 'bbee_mind_crystal_42', 'Mind Crystal — Chance Boost: Blade', 'mind_crystal', None),
     (6306032, 'bbee_mind_crystal_43', 'Mind Crystal — Curse to Boon', 'mind_crystal', None),
-    (6306033, 'bbee_mind_crystal_45', 'Mind Crystal — Mixture Replenishment', 'mind_crystal', None),
     (6306034, 'bbee_mind_crystal_46', 'Mind Crystal — Mixture Enhancement', 'mind_crystal', None),
     (6306035, 'bbee_mind_crystal_47', 'Mind Crystal — Vengeful Wrath', 'mind_crystal', None),
     (6306036, 'bbee_mind_crystal_48', 'Mind Crystal — Starting Well-off', 'mind_crystal', None),
@@ -1092,8 +1134,8 @@ def validate_catalog() -> None:
     if len(ITEM_BY_KEY) != len(ITEM_DEFS):
         raise CatalogError("duplicate item keys in the catalog")
 
-    if len(LOCATION_DEFS) != 360:
-        raise CatalogError(f"expected 360 locations, got {len(LOCATION_DEFS)}")
+    if len(LOCATION_DEFS) != 356:
+        raise CatalogError(f"expected 356 locations, got {len(LOCATION_DEFS)}")
     if len(LOCATION_NAME_TO_ID) != len(LOCATION_DEFS):
         raise CatalogError("duplicate location names in the catalog")
     if len(LOCATION_BY_KEY) != len(LOCATION_DEFS):
@@ -1107,16 +1149,18 @@ def validate_catalog() -> None:
         raise CatalogError("expected 171 normal potential lines")
     if len(CRYSTAL_ITEM_BY_ID) != 42:
         raise CatalogError(f"expected 42 crystals, got {len(CRYSTAL_ITEM_BY_ID)}")
-    if len(CRYSTAL_LOCATION) != 42:
-        raise CatalogError(f"expected 42 crystal locations, got {len(CRYSTAL_LOCATION)}")
-    if set(CRYSTAL_BAND_BY_ID) != set(CRYSTAL_LOCATION):
-        raise CatalogError("crystal bands and crystal locations do not cover the same ids")
+    if len(CRYSTAL_LOCATION) != 39:
+        raise CatalogError(f"expected 39 crystal locations, got {len(CRYSTAL_LOCATION)}")
+    if not set(CRYSTAL_LOCATION) <= set(CRYSTAL_BAND_BY_ID):
+        raise CatalogError("a crystal location has no band")
+    if not set(CRYSTAL_RULE_ZONE) <= set(CRYSTAL_LOCATION):
+        raise CatalogError("a crystal zone rule has no crystal location")
     if CRYSTAL_BAND_COUNT != 9:
         raise CatalogError(f"expected 9 crystal bands, got {CRYSTAL_BAND_COUNT}")
-    if len(MIND_LEVEL_LOCATION) != 50:
-        raise CatalogError(f"expected 50 mind levels, got {len(MIND_LEVEL_LOCATION)}")
-    if set(MIND_LEVEL_LOCATION) != set(range(1, MIND_LEVEL_CAP + 1)):
-        raise CatalogError("mind levels are not 1..50")
+    if len(MIND_LEVEL_LOCATION) != 49:
+        raise CatalogError(f"expected 49 mind levels, got {len(MIND_LEVEL_LOCATION)}")
+    if set(MIND_LEVEL_LOCATION) != set(range(2, MIND_LEVEL_CAP + 1)):
+        raise CatalogError("mind levels are not 2..50")
     if set(TACTICS_LOCATION) != set(TACTICS_THRESHOLDS):
         raise CatalogError("tactics thresholds do not match the V1 policy")
     if set(SHARED_BOSS_LOCATIONS) != set(SHARED_BOSS_IDS):

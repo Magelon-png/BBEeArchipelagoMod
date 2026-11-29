@@ -11,6 +11,38 @@ Rules:
 
 ---
 
+## 2026-11-29 — Catalog 1.2.0: #117 crystal zone rules + the world-side halves of #115/#116
+
+### Why the location set shrinks instead of firewalling the game
+
+The login grants are real game behaviour: the #86 bootstrap puts the main quest chain in
+`EQuestState.Reward`, so `CheckCrystalStatus` hands out crystals 24, 33 and 45 on the second
+login, and `ModelPlayer.Login` sets the mind level to 1 on a new save. The owner keeps the
+vanilla state (the crystals stay visibly unlocked, level 1 stays the start value) and
+removes the four **checks** instead: 360 → 356 locations at N=17, with the items unchanged
+because the AP item still gates crystal equipping and the copies still cap the effective
+level. The removed ids/keys are retired so they can never be reused.
+
+### Why the crystal rules are item-only gates
+
+#117's acceptance is "unreachable with only the band crystals and no Zone N Access,
+reachable when the zone item is present", so the rule is `band AND has(Zone N Access)` —
+not the full zone entry, which would layer the 5-crystal pacing twice. Zone 1 is free, so
+its three recorded entries add nothing. The mode column is V1.1 data: all modes are
+available from the start in V1. Concussive Strikes stays band-only because its
+`GetFromNpc` task has no derivable zone.
+
+### Why the tests are the cycle guard
+
+The gates close locations, not items, so the fill still places crystal items everywhere. The
+risk is a zone-5-gated crystal whose band arrives earlier. The 610-row matrix (0 unreachable
+under `full`, goal reachable in every seed, p50=5 / p90=7 / p95=8 / max=10) and the updated
+exact-delta mutation suite are the guard. The world version is **1.2.0**: the mod-side
+halves of #115/#116 must ship before a 1.2.0 seed is playable, enforced by the connect-time
+drift check.
+
+---
+
 ## 2026-11-29 — Issue #65: CI is two jobs because a 610-row matrix is not a pull-request gate
 
 ### Why the workflow is split by event

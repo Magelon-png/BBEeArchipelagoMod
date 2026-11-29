@@ -34,14 +34,16 @@ def _rows(path: Path) -> list[dict[str, str]]:
 class CatalogStaticTest(unittest.TestCase):
     def test_counts_and_names(self) -> None:
         self.assertEqual(len(data.ITEM_DEFS), 243)
-        self.assertEqual(len(data.LOCATION_DEFS), 360)
+        self.assertEqual(len(data.LOCATION_DEFS), 356)
         self.assertEqual(len(data.ITEM_NAME_TO_ID), 243)
-        self.assertEqual(len(data.LOCATION_NAME_TO_ID), 360)
+        self.assertEqual(len(data.LOCATION_NAME_TO_ID), 356)
         self.assertEqual(len(data.ITEM_BY_KEY), 243)
-        self.assertEqual(len(data.LOCATION_BY_KEY), 360)
+        self.assertEqual(len(data.LOCATION_BY_KEY), 356)
         self.assertEqual(len(data.ACTORS), 17)
         self.assertEqual(sum(len(v) for v in data.POTENTIAL_ITEMS_BY_ACTOR.values()), 171)
         self.assertEqual(len(data.CRYSTAL_ITEM_BY_ID), 42)
+        self.assertEqual(len(data.CRYSTAL_LOCATION), 39)
+        self.assertEqual(len(data.MIND_LEVEL_LOCATION), 49)
         self.assertEqual(len(data.ZONE_BOSS_LOCATIONS), 68)
 
     def test_ids_are_unique_and_in_range(self) -> None:
@@ -106,7 +108,7 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
 
     def test_location_catalog_matches(self) -> None:
         rows = _rows(self.data_dir / "24-location_catalog.csv")
-        self.assertEqual(len(rows), 360)
+        self.assertEqual(len(rows), 356)
         expected = {
             (
                 int(row["locationId"]),
@@ -206,7 +208,7 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
                     sum(locations_by_actor[actor] for actor in entitled)
                     + shared_locations
                 )
-                self.assertEqual(location_count, 15 * expected_n + 105)
+                self.assertEqual(location_count, 15 * expected_n + 101)
 
                 logic_items = (
                     (expected_n - 1)
@@ -215,7 +217,7 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
                     + mind_copies
                     + len(crystals)
                 )
-                traps_and_filler = 14 * expected_n - 122 + excluded_lines
+                traps_and_filler = 14 * expected_n - 126 + excluded_lines
                 self.assertEqual(logic_items + traps_and_filler, location_count)
 
 

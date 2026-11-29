@@ -8,10 +8,17 @@
 
 The game calls the system **Conscious** (the UI says mind). It is save-level, not
 per-character. V1 makes the mind progression AP-owned: a Progressive Mind Upgrade counter
-raises the effective level cap. The **raw** level fires the 50 mind-level locations;
-the **effective** level is what the game applies (attrs, slots, effects). Each of the
+raises the effective level cap. The **raw** level fires the 49 mind-level checks (levels
+2..50); the **effective** level is what the game applies (attrs, slots, effects). Each of the
 42 PC mind crystals is a desired-state item that gates usability. A crystal the game
 unlocks is still only a game unlock; it does nothing until the AP item arrives.
+
+> **World-side 1.2.0 (2026-11-29).** The world now owns 49 mind-level checks (levels 2..50;
+> level 1 is the save's start value, #116) and 39 crystal checks (crystals 24, 33 and 45 are
+> granted at login by NPC quests, #115). The 42 crystal **items** and the 10 mind copies are
+> unchanged. Crystal locations also obey the per-crystal zone gates from #117; see
+> [`117-crystal-zone-rules.md`](117-crystal-zone-rules.md). The mod-side halves of #115/#116
+> remain in epic #68.
 
 ## Files
 
@@ -52,18 +59,23 @@ effectiveMindLevel = min(consciousInfo.level, 5 × mindUpgradeCopies, 50)
   `Crystal slot <n> needs effective mind level <unlock> (AP cap <effective>)`, so it never posts the
   request that would log an HTTP error or mutate the local slot map.
 
-The 50 mind-level locations are `bbee_mind_level_1..50`. They are sent in order when the
-**raw** level reaches `n`; the 1 Hz watcher is the catch-up path after a level-up. Adoption
-sends the raw prefix `1..raw` once per save load; the AP client/server checked set absorbs
-a reconnect, and values above 50 are never sent. The watcher logs the raw and effective
-values together so a 0-copy save is not mistaken for a broken sender.
+The 49 mind-level locations are `bbee_mind_level_2..50` (level 1 is the save's start value
+and is not a check, #116). They are sent in order when the **raw** level reaches `n`; the
+1 Hz watcher is the catch-up path after a level-up. Adoption sends the raw prefix
+`2..raw` once per save load; the AP client/server checked set absorbs a reconnect, and
+values above 50 are never sent. The watcher logs the raw and effective values together so a
+0-copy save is not mistaken for a broken sender.
 [#90](90-ledger-adoption.md) follows the same raw-prefix rule for existing saves.
 
 ## Mind crystals
 
 * 42 items `bbee_item_mind_crystal_<crystalId>` are a desired-state set in the ledger.
-* 42 locations `bbee_mind_crystal_<crystalId>` fire on **first acquisition** of the game
+* 39 locations `bbee_mind_crystal_<crystalId>` fire on **first acquisition** of the game
   crystal (`HasConsciousCrystal` false → true). A level-up 1→3 is not a new location.
+  Crystals 24 (Straightforward), 33 (Plenty of Chances) and 45 (Mixture Replenishment) are
+  granted by NPC quests when a save starts and have no check (#115); their items stay in
+  the pool. A located crystal whose in-game unlock needs a zone also requires that
+  `Zone N Access` item in logic (#117).
 * The game may unlock/purchase a crystal (fragments, task, quest reward); the purchase
   remains **visibly unlocked** in the crystal list. The AP item only gates **equipping**:
   * `ModifyCrystalSlot` rejects a crystal whose item is missing (toast

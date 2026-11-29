@@ -142,7 +142,9 @@ class BBeeWorld(World):
             self.mind_band_regions.append(region)
             first_level = (band - 1) * MIND_LEVELS_PER_BAND + 1
             for level in range(first_level, first_level + MIND_LEVELS_PER_BAND):
-                self._add_location(region, data.MIND_LEVEL_LOCATION[level])
+                location = data.MIND_LEVEL_LOCATION.get(level)
+                if location is not None:
+                    self._add_location(region, location)
 
         self.crystal_regions: dict[int, Region] = {}
         for crystal_id in sorted(data.CRYSTAL_LOCATION):

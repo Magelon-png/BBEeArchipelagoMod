@@ -25,6 +25,7 @@ The catalog and ids are append-only. In the project repository, see:
 * `docs/reference/64-goal-pacing.md` — goal pacing analysis and the early-items options
 * `docs/reference/65-ci.md` — the AP world CI workflows and their local equivalents
 * `docs/reference/61-apworld-packaging.md` — packaging and compatibility
+* `docs/reference/117-crystal-zone-rules.md` — 1.2.0 location set and per-crystal zone rules (#115/#116/#117)
 
 Player documentation ships with the world: [`docs/en_BlazBlue Entropy Effect.md`](docs/en_BlazBlue%20Entropy%20Effect.md)
 is the game-info page the web host renders, and it is packaged into `bbee.apworld`

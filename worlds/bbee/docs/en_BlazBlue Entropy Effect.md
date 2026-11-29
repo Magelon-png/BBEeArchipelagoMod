@@ -63,20 +63,23 @@ requirement to finish.
   for zone 2, 10 for zone 3, 15 for zone 4, 20 for zone 5). Zone 6 needs only its own
   access item.
 - **Zone 5 only exists in Advanced and Extreme runs** and ends with Susanoo;
-  **zone 6 only exists in Extreme runs** and ends with Take-Mikazuchi or Izanami. Both are
+  **zone 6 only exists in Extreme runs** and ends with Take-Mikazuchi and Izanami. Both are
   optional: `Zone 5 Access` and `Zone 6 Access` exist for completionists and for the three
   shared boss checks.
 
 ### Mind, crystals and tactics
 
-- **Mind levels.** The 50 levels of the game's Mind are 50 separate checks. They follow your
-  raw in-game level and open up once any character has finished a first run.
+- **Mind levels.** The 49 Mind-level checks start at level 2: a new save already begins at
+  level 1, so level 1 is not a check. They follow your raw in-game level and open up once
+  any character has finished a first run.
 - **Progressive Mind Upgrade.** Ten copies of this item raise the *effective* Mind level
   used by the game's attributes, slots and effects: each copy is worth five levels, up to
   the cap of 50. Copies are useful everywhere but never gate the Mind level checks.
-- **Mind crystals.** 42 crystals are 42 item unlocks and 42 checks. Their checks are grouped
-  in bands of five: the first band opens with a first run, the next four bands follow the
-  zone 2–5 pacing above, and the remaining bands open after a first clear.
+- **Mind crystals.** 42 crystals are 42 item unlocks and 39 checks: three are granted by NPC
+  quests when a save starts and have no check. The checks are grouped in bands of five: the
+  first band opens with a first run, the next four bands follow the zone 2–5 pacing above,
+  and the remaining bands open after a first clear. A crystal whose in-game unlock needs a
+  zone also requires that zone's Access item.
 - **Tactics.** Collecting tactics in runs is tracked by ten thresholds: 15, 30, 45, 60, 75,
   90, 105, 120, 135 and 150 collected tactics. They open after a first clear.
 
@@ -119,15 +122,15 @@ the number of checks in it.
 | `<character> — Clear` | 1 per character | Finishing a winning run with that character. |
 | `Susanoo` | 1 | Defeating Susanoo in a zone 5 boss room, with any character. |
 | `Take-Mikazuchi`, `Izanami` | 2 | Defeating them in a zone 6 boss room, with any character. |
-| `Mind Upgrade — Level 1` … `Level 50` | 50 | Reaching each raw Mind level. |
-| `Mind Crystal — <crystal>` | 42 | Unlocking each Mind crystal. |
+| `Mind Upgrade — Level 1` … `Level 50` | 50 | Reaching each raw Mind level. Levels 2–50 are checks; level 1 is not. |
+| `Mind Crystal — <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
 | `Tactics Collected — <n>` | 10 | Reaching each tactic threshold. |
 
 The three shared bosses only count **once per seed**, whichever character defeats them
 first; the zone bosses count per character.
 
-With 17 entitled characters a slot has **360 checks**; 15 characters give 330 and 13 give
-300. Checks are earned in **individual** Breed runs: Co-op and Team runs are not tracked.
+With 17 entitled characters a slot has **356 checks**; 15 characters give 326 and 13 give
+296. Checks are earned in **individual** Breed runs: Co-op and Team runs are not tracked.
 
 ## Options
 
@@ -255,22 +258,22 @@ without a YAML.
 
 ## How long is a seed? (measured bands)
 
-These are the measured numbers of the current production world (2026-11-29 run: six option
-configurations × 100 seeds, plus ten spot checks with `trap_percentage: 0`, 610 seeds in
-total):
+These are the measured numbers of the current production world (2026-11-29 run on the
+1.2.0 catalog: six option configurations × 100 seeds, plus ten spot checks with
+`trap_percentage: 0`, 610 seeds in total):
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
-| 17 characters, `full` | 3 | 5 | 10 |
-| 17 characters, `minimal` | 3 | 5 | 9 |
-| 15 characters, `full` | 3 | 5 | 9 |
-| 15 characters, `minimal` | 3 | 5 | 9 |
+| 17 characters, `full` | 3 | 6 | 9 |
+| 17 characters, `minimal` | 3 | 6 | 9 |
+| 15 characters, `full` | 3 | 5 | 10 |
+| 15 characters, `minimal` | 3 | 5 | 10 |
 | 13 characters, `full` | 3 | 5 | 8 |
 | 13 characters, `minimal` | 3 | 5 | 8 |
 
 Pooled over all 610 seeds the goal is reachable at sphere 5 (median), sphere 7 (90th
-percentile) and sphere 7 (95th percentile), with a worst case of 10. Sphere 1 is always
-exactly **three checks**, and every seed reaches its goal.
+percentile) and sphere 8 (95th percentile; 7 in `minimal`), with a worst case of 10.
+Sphere 1 is always exactly **three checks**, and every seed reaches its goal.
 
 Older published bands came from a retired reference simulator rather than the production
 world, so they are higher than the numbers above; the table is the current measurement.

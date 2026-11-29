@@ -170,7 +170,7 @@ class TemplateAcceptanceTest(unittest.TestCase):
         # 11 always-entitled characters plus the two collab characters.
         self.assertEqual(len(world.entitled_actors), 13)
         locations = [location for location in multiworld.get_locations(1) if location.address is not None]
-        self.assertEqual(len(locations), 15 * 13 + 105)
+        self.assertEqual(len(locations), 15 * 13 + 101)
         self.assertEqual(len(multiworld.itempool), len(locations))
         self.assertTrue(all(location.item is not None for location in locations))
 
