@@ -318,9 +318,9 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
         )
     if len(slot_data["item_ids"]) != 243:
         raise ValidationError(f"item_ids has {len(slot_data['item_ids'])} entries, expected 243")
-    if len(slot_data["location_ids"]) != 360:
+    if len(slot_data["location_ids"]) != 356:
         raise ValidationError(
-            f"location_ids has {len(slot_data['location_ids'])} entries, expected 360"
+            f"location_ids has {len(slot_data['location_ids'])} entries, expected 356"
         )
     options = slot_data["options"]
     dlc_owned = options.get("dlc_owned")
