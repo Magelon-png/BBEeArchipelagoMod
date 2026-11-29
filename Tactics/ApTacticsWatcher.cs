@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Runtime;
 
 namespace BbEeArchipelagoMod.Tactics;
@@ -12,10 +13,11 @@ namespace BbEeArchipelagoMod.Tactics;
 /// sends every fixed threshold the count crosses. The game read lives in JavaScript; this
 /// class is the scheduler and location sender.
 ///
-/// Unlike the mind/zone watchers, the collection is pure game-save progression and does not
-/// depend on the item ledger. The gate is therefore AP mode + a loaded save (plus the normal
-/// client/slot_data/save-isolation checks in <see cref="GameGate.IsSafeForApState"/>), so an
-/// adopted or copied save can report its tactics without replaying the item stream.
+/// The collection is pure game-save progression and does not depend on the item ledger
+/// for its value, but since #90 the watcher waits for the save ledger to be loaded before
+/// sending: a pending or declined adoption must not apply any AP item or check state. A
+/// new save creates its ledger on the first applier tick, and an adopted save loads it
+/// during the adoption batch.
 ///
 /// Dedupe is the per-save claim set plus the AP client's checked/pending sets, so a reload,
 /// a reconnect or the 1 Hz poll cannot duplicate a check. While disconnected nothing is
@@ -87,7 +89,10 @@ public sealed class ApTacticsWatcher : WatcherBase
             return;
         }
 
-        if (!GameGate.IsSaveLoaded)
+        // Since #90 a missing/declined adoption ledger must not send tactic checks.
+        // The adopted or existing ledger is loaded before any check is queued (a new
+        // save creates its ledger on the first applier tick).
+        if (!GameGate.IsSaveLoaded || !ApItemApplier.LedgerLoaded)
             return;
 
         if (!SyncPlan(enabled: true))

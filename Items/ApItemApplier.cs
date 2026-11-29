@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using BbEeArchipelagoMod.Adoption;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Runtime;
@@ -66,6 +67,9 @@ public static class ApItemApplier
     private static int _appliedThisSession;
     private static int _unmappedThisSession;
     private static bool _tickQueued;
+    private static ApAdoptionPlan? _pendingAdoptionPlan;
+    private static ApAdoptionSummary? _pendingAdoptionSummary;
+    private static bool _unmappedWarningShown;
 
     public static ApItemApplierState State => _state;
     public static bool RequiresAdoption => _adoptionRequired;
@@ -324,6 +328,10 @@ public static class ApItemApplier
             _appliedThisSession = 0;
             _unmappedThisSession = 0;
             _tickQueued = false;
+            _pendingAdoptionPlan = null;
+            _pendingAdoptionSummary = null;
+            _unmappedWarningShown = false;
+            ApAdoptionService.Reset();
         }
     }
 
@@ -399,12 +407,63 @@ public static class ApItemApplier
 
         if (_ledger == null)
         {
-            TryLoadLedgerOnce();
-            if (_ledger == null)
-                return;
+            if (!_adoptionRequired)
+            {
+                TryLoadLedgerOnce();
+                if (_ledger == null)
+                    return;
+            }
         }
 
-        if (_blocked || _adoptionRequired)
+        if (_ledger == null)
+        {
+            // Existing save without a ledger: the adoption flow owns the consent, the
+            // save read and the ledger rebuild. It needs the connected session because
+            // the cursor is set to the end of the server replay (#90).
+            var adoptionClient = ApClient.Current;
+            if (adoptionClient == null)
+            {
+                _state = ApItemApplierState.WaitingForClient;
+                return;
+            }
+
+            var adoptionSession = adoptionClient.Session;
+            if (!adoptionSession.IsConnected || adoptionSession.SlotDataModel == null)
+            {
+                _state = ApItemApplierState.WaitingForClient;
+                return;
+            }
+
+            ApAdoptionService.Tick(
+                adoptionClient,
+                adoptionSession,
+                adoptionClient.ItemStream,
+                adoptionSession.SlotDataModel);
+
+            if (ApAdoptionService.IsBlocked)
+            {
+                Block(ApAdoptionService.BlockedReason, adoptionMismatch: true);
+                return;
+            }
+
+            if (!ApAdoptionService.TryTakeLedger(out var adoptedLedger, out var adoptedPlan, out var adoptedSummary))
+            {
+                _state = ApItemApplierState.AdoptionRequired;
+                return;
+            }
+
+            _ledger = adoptedLedger;
+            _adoptionRequired = false;
+            _identityValidated = true;
+            _identityGeneration = adoptionSession.Generation;
+            _dirty = true;
+            _pendingAdoptionPlan = adoptedPlan;
+            _pendingAdoptionSummary = adoptedSummary;
+            _state = ApItemApplierState.Ready;
+            ApLog.Info("Items", $"adoption created ledger {_ledger.Describe()}");
+        }
+
+        if (_blocked)
             return;
 
         var client = ApClient.Current;
@@ -438,6 +497,10 @@ public static class ApItemApplier
             return;
         }
 
+        // Adoption corroborated locations are queued once and retried across a
+        // disconnect; the outbox is independent from the item cursor (#90).
+        ApAdoptionService.DrainPendingLocations(client, session.SlotDataModel!);
+
         // A reconnecting client resets the in-memory stream before the index-0 replay
         // arrives. Do not mistake that empty view for a shorter server stream. A slow
         // replay is a warning, never a permanent block: only a ready stream that is
@@ -460,8 +523,99 @@ public static class ApItemApplier
         }
 
         _state = ApItemApplierState.Ready;
+        RepairUnmapped(client.ItemStream, session.SlotDataModel!);
         ApplyToStream(client.ItemStream, session.SlotDataModel!);
         CommitIfDirty();
+    }
+
+    // ---------------------------------------------------------------- unmapped repair
+
+    /// <summary>
+    /// Applies/prunes the recorded <see cref="ApItemLedger.UnmappedItems"/> queue once the
+    /// slot data learns an id (#74/#90). Adoption recorded the ids that were unknown at
+    /// that time; a later mod version can apply them from their recorded stream position.
+    /// One-shot effects are pruned without replaying a historical trap/filler.
+    /// </summary>
+    private static void RepairUnmapped(ApItemStream stream, ApSlotData slotData)
+    {
+        var ledger = _ledger;
+        if (ledger == null || ledger.UnmappedItems.Count == 0)
+            return;
+
+        var plan = ApUnmappedRepairPolicy.Plan(ledger, stream, slotData);
+        if (!plan.Changed)
+            return;
+
+        var resolved = new HashSet<(int Index, long ItemId)>();
+        var repaired = 0;
+
+        foreach (var repair in plan.Prune)
+            resolved.Add((repair.StreamIndex, repair.Item.ItemId));
+
+        foreach (var repair in plan.Apply)
+        {
+            var handler = ApItemHandlers.Resolve(repair.Key.Family);
+            if (handler == null)
+                continue;
+
+            ApItemHandlerResult result;
+            try
+            {
+                result = handler.Apply(new ApItemContext(
+                    repair.Item,
+                    repair.Key,
+                    repair.StreamIndex,
+                    ledger,
+                    ResolveItemName(repair.Item.ItemId)));
+            }
+            catch (Exception exception)
+            {
+                result = ApItemHandlerResult.Retry(
+                    $"handler {handler.Name} threw {exception.GetType().Name}: {exception.Message}");
+            }
+
+            if (result.Status == ApItemApplyStatus.Reject)
+            {
+                // Deterministic refusal (for example an uninstalled DLC actor): the
+                // receipt is known but cannot ever apply, so drop it instead of
+                // retrying it every tick.
+                resolved.Add((repair.StreamIndex, repair.Item.ItemId));
+                ApLog.Warn(
+                    "Items",
+                    $"unmapped repair for item {repair.Item.ItemId} at index " +
+                    $"{repair.StreamIndex} rejected: {result.Reason}");
+                continue;
+            }
+
+            if (result.Status != ApItemApplyStatus.Applied)
+            {
+                ApLog.Warn(
+                    "Items",
+                    $"unmapped repair for item {repair.Item.ItemId} at index " +
+                    $"{repair.StreamIndex} deferred: {result.Reason}");
+                continue;
+            }
+
+            ledger.ApplyDesiredState(repair.Key, repair.StreamIndex);
+            _refreshNeeded |= result.Refresh;
+            resolved.Add((repair.StreamIndex, repair.Item.ItemId));
+            repaired++;
+        }
+
+        if (resolved.Count == 0)
+            return;
+
+        var removed = ledger.UnmappedItems.RemoveAll(
+            entry => entry != null && resolved.Contains((entry.FirstStreamIndex, entry.ItemId)));
+        if (removed <= 0)
+            return;
+
+        ledger.Touch();
+        _dirty = true;
+        ApLog.Info(
+            "Items",
+            $"unmapped repair resolved={removed} applied={repaired} " +
+            $"remaining={ledger.UnmappedItems.Count}");
     }
 
     private static void ResetForLoad(string token)
@@ -489,6 +643,10 @@ public static class ApItemApplier
         _appliedThisSession = 0;
         _unmappedThisSession = 0;
         _state = ApItemApplierState.WaitingForLedger;
+        _pendingAdoptionPlan = null;
+        _pendingAdoptionSummary = null;
+        _unmappedWarningShown = false;
+        ApAdoptionService.Reset();
         ApUiEvents.SetReplay(false);
     }
 
@@ -513,6 +671,10 @@ public static class ApItemApplier
         _lastReplaySkipCursor = -1;
         _lastStreamCount = 0;
         _state = ApItemApplierState.Idle;
+        _pendingAdoptionPlan = null;
+        _pendingAdoptionSummary = null;
+        _unmappedWarningShown = false;
+        ApAdoptionService.Reset();
         ApUiEvents.SetReplay(false);
         ApUiEvents.SetFillerBuffer(string.Empty);
     }
@@ -533,7 +695,7 @@ public static class ApItemApplier
         switch (read.Status)
         {
             case ApLedgerReadStatus.Corrupt:
-                Block($"the saved item ledger is corrupted: {read.Error}");
+                Block($"the saved item ledger is corrupted: {read.Error}", adoptionMismatch: true);
                 return;
 
             case ApLedgerReadStatus.Retry:
@@ -622,7 +784,7 @@ public static class ApItemApplier
                     "Items",
                     "existing save without an item ledger; adoption (#90) is required, " +
                     "the stream is not replayed");
-                NotifyAdoptionRequired();
+                ApAdoptionService.Begin("existing save without an item ledger");
                 return;
 
             case ApLedgerStartAction.Block:
@@ -687,7 +849,7 @@ public static class ApItemApplier
 
         if (!ledger.TryValidateIdentity(current, out var reason))
         {
-            Block(reason);
+            Block(reason, adoptionMismatch: true);
             return false;
         }
 
@@ -747,12 +909,12 @@ public static class ApItemApplier
         {
             case ApItemApplyOutcomeKind.BlockedAhead:
                 ApLog.Error("Items", $"BLOCK_AHEAD {outcome.Error}");
-                Block(outcome.Error);
+                Block(outcome.Error, adoptionMismatch: true);
                 break;
 
             case ApItemApplyOutcomeKind.BlockedHash:
                 ApLog.Error("Items", $"BLOCK_HASH {outcome.Error}");
-                Block(outcome.Error);
+                Block(outcome.Error, adoptionMismatch: true);
                 break;
 
             case ApItemApplyOutcomeKind.StoppedReject:
@@ -766,6 +928,11 @@ public static class ApItemApplier
                 {
                     _unmappedThisSession++;
                     ApLog.Error("Items", outcome.Error);
+                    if (!_unmappedWarningShown)
+                    {
+                        _unmappedWarningShown = true;
+                        ApUiEvents.ShowUnmappedItems(_unmappedThisSession);
+                    }
                 }
 
                 break;
@@ -840,6 +1007,24 @@ public static class ApItemApplier
             "Items",
             $"ledger saved cursor={ledger.LastAppliedIndex} hash={ledger.AppliedHash} " +
             $"mirror={_mirrorState} env={env} refresh={refresh} {ledger.Describe()}");
+
+        if (_pendingAdoptionPlan != null)
+        {
+            var plan = _pendingAdoptionPlan;
+            _pendingAdoptionPlan = null;
+            ApAdoptionService.QueuePlan(plan);
+
+            var client = ApClient.Current;
+            if (client != null && client.Session.SlotDataModel != null)
+                ApAdoptionService.DrainPendingLocations(client, client.Session.SlotDataModel);
+        }
+
+        if (_pendingAdoptionSummary != null)
+        {
+            var summary = _pendingAdoptionSummary;
+            _pendingAdoptionSummary = null;
+            ApAdoptionService.NotifyAdopted(summary);
+        }
     }
 
     private static void UpdateFillerSummary()
@@ -953,7 +1138,7 @@ public static class ApItemApplier
 
     // ---------------------------------------------------------------- errors/notices
 
-    private static void Block(string reason)
+    private static void Block(string reason, bool adoptionMismatch = false)
     {
         if (_blocked)
             return;
@@ -967,7 +1152,10 @@ public static class ApItemApplier
         if (!_noticeShown)
         {
             _noticeShown = true;
-            ApUiEvents.ShowFatalError(_lastError);
+            if (adoptionMismatch)
+                ApUiEvents.ShowAdoptionMismatch(_lastError);
+            else
+                ApUiEvents.ShowFatalError(_lastError);
         }
 
         ApEventBus.Publish(
@@ -976,19 +1164,6 @@ public static class ApItemApplier
             _lastError,
             key: "item-ledger-block",
             json: JsonSerializer.Serialize(new { fatal = true, reason = _lastError }));
-    }
-
-    private static void NotifyAdoptionRequired()
-    {
-        if (_noticeShown)
-            return;
-
-        _noticeShown = true;
-        ApEventBus.Publish(
-            ApEventType.Adopted,
-            "items",
-            "The save has no Archipelago item ledger; adoption is required.",
-            key: "item-ledger-adoption");
     }
 
     private static string? ResolveItemName(long itemId)

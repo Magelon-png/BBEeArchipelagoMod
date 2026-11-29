@@ -129,7 +129,9 @@ does not block a valid save on a slow replay.
 3. `ApLedgerStartPolicy` decides a missing ledger: new save (full replay), adoption
    (existing save / late install / foreign namespace), block (blocked namespace) or wait
    (namespace not ready). A new save creates a cursor-0 ledger and fills the identity
-   from the login.
+   from the login. Adoption is the flow in [`90-ledger-adoption.md`](90-ledger-adoption.md):
+   it asks for consent, rebuilds the desired state from the stream prefix, sets the cursor
+   to the stream end and skips one-shot effects.
 4. Existing save: validate the ledger identity (`seed`, `team`, `slot`, `slotName`,
    `startingCharacter`) before touching an item. A mismatch blocks.
 5. `ApItemApplyEngine` validates `cursor <= stream.Count` and
@@ -328,7 +330,9 @@ native/fallback decision.
 
 ## Known limitations
 
-* Adoption is deliberately a hand-off; #90 rebuilds the sets and decides the summary.
+* Adoption is implemented in [#90](90-ledger-adoption.md): a missing ledger rebuilds the
+  desired state from the stream prefix, skips one-shot effects and performs one save. A
+  present ledger with a mismatched identity/hash still blocks.
 * The family handlers are no-ops in this pass; #75–#80 supply the game effects and
   the refresh hooks.
 * `unmappedItems` stops the stream (issue #74 acceptance). A later mod version that
