@@ -25,7 +25,33 @@
         -->
         <BbeeInteropDir Condition="'$(BbeeInteropDir)' == ''">$(MSBuildThisFileDirectory)dlls</BbeeInteropDir>
         <BbeeInteropDir Condition="!HasTrailingSlash('$(BbeeInteropDir)')">$(BbeeInteropDir)/</BbeeInteropDir>
+
+        <!--
+            Diagnostics-only probes, cheats and self-tests are Development aids (#122). They
+            are compiled only when BbeeEnableDiagnostics is true, which defaults to the
+            Debug configuration. A Release build removes the Diagnostics/ folder and every
+            *Probe.cs/*SelfTest.cs file from the compilation and defines no BBEE_DIAGNOSTICS
+            symbol, so the config entries, hotkey registrations and game hooks do not exist
+            in the assembly at all.
+
+            Diagnostics-only classes MUST live under Diagnostics/ or be named *Probe.cs or
+            *SelfTest.cs so this exclusion keeps applying to future probes. Override only for
+            a throwaway local test build:
+                dotnet build -c Release -p:BbeeEnableDiagnostics=true
+        -->
+        <BbeeEnableDiagnostics Condition="'$(BbeeEnableDiagnostics)' == '' and '$(Configuration)' == 'Debug'">true</BbeeEnableDiagnostics>
+        <BbeeEnableDiagnostics Condition="'$(BbeeEnableDiagnostics)' == ''">false</BbeeEnableDiagnostics>
     </PropertyGroup>
+
+    <PropertyGroup Condition="'$(BbeeEnableDiagnostics)' == 'true'">
+        <DefineConstants>$(DefineConstants);BBEE_DIAGNOSTICS</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(BbeeEnableDiagnostics)' != 'true'">
+        <Compile Remove="Diagnostics/**/*.cs"/>
+        <Compile Remove="**/*Probe.cs"/>
+        <Compile Remove="**/*SelfTest.cs"/>
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.793" IncludeAssets="compile"/>

@@ -13,6 +13,14 @@ public static class ApVersion
     public const string WorldVersion = ApSlotDataContract.WorldVersion;
     public const int CatalogVersion = ApSlotDataContract.CatalogVersion;
 
+#if BBEE_DIAGNOSTICS
+    public const bool IsDebugBuild = true;
+    public const string BuildConfiguration = "Debug";
+#else
+    public const bool IsDebugBuild = false;
+    public const string BuildConfiguration = "Release";
+#endif
+
     public static string PluginVersion => MyPluginInfo.PLUGIN_VERSION;
 
     public static string Describe()

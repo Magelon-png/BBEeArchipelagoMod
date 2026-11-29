@@ -170,10 +170,11 @@ F1 row `traps=…` reports:
 Game log lines are `[AP:Traps]` (catalog, arm, decision errors) and the standard
 `[AP:Items]` ledger commit lines.
 
-Diagnostics-only recovery: `Diagnostics/RoomFinishProbe` (default off, key `F6`) calls the
+Debug-only recovery (#122): `Diagnostics/RoomFinishProbe` (default off, key `F6`) calls the
 vanilla `BattleBreedRun.FinishStage()` for the current individual Breed room through
 `zones.finishRoom`. Use it only to recover a room left stuck by an unsafe effect or a game
-bug; it follows the normal rewards/phase path and is not part of the trap feature.
+bug; it follows the normal rewards/phase path and is not part of the trap feature. Neither
+the entry nor the hotkey exists in a Release build.
 
 ## 8. Tests
 

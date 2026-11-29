@@ -635,7 +635,7 @@ Suggested file layout:
 | `PocConfig` | `ApConfig`; the in-game editor is #89 |
 | demo strings | `Data/ui_strings.json` + `UI/ApUiStrings.cs` |
 | hint candidates | not V1; reachability is Universal Tracker (#37) |
-| demo seed | `UI/ApUiSelfTest.cs` (diagnostics-only, default off) |
+| demo seed | `UI/ApUiSelfTest.cs` (Debug-only, default off; #122) |
 
 The #88 implementation reference is
 [`docs/reference/88-ui-and-messaging.md`](88-ui-and-messaging.md).

@@ -22,7 +22,7 @@ never entered and no clear is granted.
 | `Zones/ApZonesWatcher.cs` | Pushes the ledger set (`zones.arm`), reads the gate diagnostics and sends #81 checks. |
 | `js/bbee_zones.js` | The gate itself: three patches (`FinishPhase`, `RequestEnterNextPhase`, `breedStageInit`). |
 | `Items/ApItemApplier.cs` | `ZoneAccess` accessor and the diagnostics-only ledger removal used by the restore probe. |
-| `Zones/ApZoneRepairProbe.cs` | Diagnostics-only probe to remove a zone from the live ledger for the restore test. Default off. |
+| `Zones/ApZoneRepairProbe.cs` | Debug-only probe (#122) to remove a zone from the live ledger for the restore test. Default off. |
 | `UI/ApUiEvents.cs` | `Zone` event → native zone-locked toast from `ui_strings.json`. |
 
 The #74 ledger owns the unlocked set; duplicates are a ledger no-op and still advance the
@@ -87,11 +87,11 @@ F1 `zones=…` shows `zones=[…]`, the live run facts, `forced`, `lastZone`, `l
 `lastSource`, `pending` and the observer counters. A forced loss logs
 `forced loss: zone N locked (from M, source …)`.
 
-The diagnostics-only `Diagnostics/ZoneRepairProbe` (default off, key `F7`; do not enable
-together with `ClobberProbe`, which also defaults to F7) removes one zone from the live
-ledger and lets the next applier tick commit it. Set `Diagnostics/ZoneRepairZone` to choose
-the zone; `0` removes the highest unlocked zone. It exists so a run can be restored in a
-zone whose item is gone.
+The Debug-only `Diagnostics/ZoneRepairProbe` (default off, key `F7`; do not enable
+together with `ClobberProbe`, which also defaults to F7; absent from Release, #122)
+removes one zone from the live ledger and lets the next applier tick commit it. Set
+`Diagnostics/ZoneRepairZone` to choose the zone; `0` removes the highest unlocked zone. It
+exists so a run can be restored in a zone whose item is gone.
 
 ## Acceptance checklist
 

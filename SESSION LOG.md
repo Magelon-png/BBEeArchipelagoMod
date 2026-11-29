@@ -11,6 +11,47 @@ Rules:
 
 ---
 
+## 2026-11-29 — Release builds no longer contain diagnostics probes (#122)
+
+### Why the config default was not enough
+
+Every probe, cheat and self-test used to ship in the same assembly and was gated only by a
+default-off `[Diagnostics]` entry. A Release user could edit `BbEeArchipelagoMod.cfg` and
+enable save writes, God mode or a room-finish call. The requirement is therefore a
+compile-time boundary: a Release assembly must not contain the class, the config entry or
+the hotkey at all.
+
+The chosen mechanism is an MSBuild switch, `BbeeEnableDiagnostics`, which defines
+`BBEE_DIAGNOSTICS` and is true only for `Debug`. Release additionally removes
+`Diagnostics/**/*.cs`, `**/*Probe.cs` and `**/*SelfTest.cs` from the compilation, so the
+probe implementation is absent even if a call site guard is forgotten; the call-site and
+`ApConfig` `#if` blocks keep the remaining production code compiling. Overriding the switch
+is still possible for a throwaway test build, which keeps the Debug workflow intact.
+
+### Why the file naming and the guard tests matter
+
+The folder glob protects future files under `Diagnostics/`, but feature-local probes live
+next to their feature. The project rule is now “diagnostics-only classes live under
+`Diagnostics/` or are named `*Probe.cs` / `*SelfTest.cs`”, so the Release exclusion applies
+without a per-file list. The new source-scanning tests fail when a diagnostics source is not
+matched, when a `[Diagnostics]` binding escapes the guard, or when a non-production file
+registers a hotkey. They are deliberately cheap: the real gate is the assembly-level
+removal, and the tests protect that gate from a future refactor.
+
+A Release launch also strips a stale `[Diagnostics]` section from the config file, because
+keeping entries that no longer bind would invite a user to “re-enable” a probe that is not
+in the binary.
+
+### Why the running configuration is visible in F1
+
+The Debug and Release DLLs have different behaviour, and a mixed copy (Debug DLL with a
+stale Release config, or the reverse) is easy to produce during a test pass. The F1 details
+panel now has a `Build` line fed by `ApVersion.BuildConfiguration`, and the startup
+summary logs `build=debug|release` in both configurations. The value comes from the
+`BBEE_DIAGNOSTICS` symbol, so it describes the actual assembly rather than a config file.
+
+---
+
 ## 2026-11-29 — Default accessibility switched from minimal to full
 
 ### Why the conservative default was retired

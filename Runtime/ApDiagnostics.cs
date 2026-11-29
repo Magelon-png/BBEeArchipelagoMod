@@ -7,7 +7,9 @@ using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.DeathLink;
 using BbEeArchipelagoMod.Difficulty;
+#if BBEE_DIAGNOSTICS
 using BbEeArchipelagoMod.Diagnostics;
+#endif
 using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
@@ -64,8 +66,10 @@ public static class ApDiagnostics
             $"fillers={ApFillerWatcher.Describe()} " +
             $"deathlink={ApDeathLinkWatcher.Describe()} " +
             $"clear={ApClearWatcher.Describe()} " +
+#if BBEE_DIAGNOSTICS
             $"godmode={BreedGodMode.Describe()} " +
             $"reborn={BreedRebornProbe.Describe()} " +
+#endif
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +
             $"title={ApGuards.Describe(ApGuards.TitleScreenProbe, nameof(ApGuards.TitleScreenProbe))} " +
