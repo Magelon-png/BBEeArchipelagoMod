@@ -1,5 +1,8 @@
 # Changelog
 
+> Versioning policy and release checklist:
+> [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
+
 ## 1.2.1 — 2026-11-29
 
 `accessibility` now defaults to **`full`** instead of `minimal` (owner decision).

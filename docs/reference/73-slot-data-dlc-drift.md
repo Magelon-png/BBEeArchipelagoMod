@@ -157,10 +157,12 @@ python tools/apworld/export_slot_data_fixture.py \
 python tools/apworld/export_slot_data_fixture.py \
     --ap-path /path/to/Archipelago --dlc \
     --out tests/BbEeArchipelagoMod.Tests/Fixtures/slot_data-n13.json
+python tools/apworld/check_versions.py --check
 dotnet test tests/BbEeArchipelagoMod.Tests/BbEeArchipelagoMod.Tests.csproj
 ```
 
-The tests cover the happy fixture (JToken and plain-CLR shapes), every malformed
+The checker compares every regenerated fixture with `worlds/bbee/version.py` and the
+client's catalog counts; see [`versioning.md`](versioning.md). The tests cover the happy fixture (JToken and plain-CLR shapes), every malformed
 family, the semver rules, `death_link` optionality/mirroring, the DLC catalog and
 platform selection, drift classes, and the unmapped-item record. **51 tests** pass
 with `0` failures.

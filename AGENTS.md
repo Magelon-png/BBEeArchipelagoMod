@@ -30,7 +30,8 @@ When:
 1. Read `STATUS.md` - *Where are we*: Now / next / Later + fast context retrieval
 2. Read `SESSION LOG.md` - *Project memory*: milestones, decision, rule changes, ...
 3. Read `LEXICON.md` - *Terminology*: internal names vs user-facing English names
-4. Act accordingly
+4. Read `docs/reference/versioning.md` - *Version policy*: semver rules, single source of truth, compatibility matrix and release checklist
+5. Act accordingly
 
 Maintenance:
 - **SESSION LOG.md**: 1 entry per milestone / github issue. Contains architecture decisions, design choices, discoveries, ... Explain the **why**, not the **what**. Do not add a log for each prompt in a conversation.
@@ -76,6 +77,7 @@ summaries).
 - When performing discovery tasks. Discoveries that can be useful in the future should be documented.
 - Do not commit or push any game asset (dlls, extracted javascript, game data files). Such content is copyrighted.
 - The plugin's C# code shouldn't contain any inline javascript. If you need to write javascript to override game code, write it in a separate file that will be published with the mod dlls. The content of the JS file can be loaded by C# at runtime.
+- Any version bump must follow `docs/reference/versioning.md`. Update the world source (`worlds/bbee/version.py`, `archipelago.json`, `CHANGELOG.md`), regenerate the client contract with `tools/apworld/check_versions.py --write`, regenerate the `slot_data` fixtures when the catalog/options changed, bump the plugin version when the client changed, and update the reference tables in the same change. Do not hand-edit `ApClient/Generated/ApClientVersions.g.cs`.
 
 ## Development directives
 

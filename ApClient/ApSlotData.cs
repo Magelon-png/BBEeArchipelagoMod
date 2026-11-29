@@ -10,16 +10,15 @@ namespace BbEeArchipelagoMod.Client;
 
 /// <summary>
 /// Compiled-in expectations for the mod side of the <c>slot_data</c> contract
-/// (docs/reference/63-slot-data.md). A world release that changes any of these must
-/// bump <c>schema_version</c> or <c>catalog_version</c> so this validator can block
-/// instead of misreading a seed.
+/// (docs/reference/63-slot-data.md). The three version constants come from the
+/// generated <c>ApClient/Generated/ApClientVersions.g.cs</c> file, which is produced
+/// from <c>worlds/bbee/version.py</c>; the world is the single source of truth for
+/// the version numbers. A world release that changes any id/catalog shape must bump
+/// <c>schema_version</c> or <c>catalog_version</c> so this validator can block instead
+/// of misreading a seed.
 /// </summary>
-public static class ApSlotDataContract
+public static partial class ApSlotDataContract
 {
-    public const int SchemaVersion = 1;
-    public const int CatalogVersion = 1;
-    public const string WorldVersion = "1.2.1";
-
     public const int ActorCount = 17;
     public const int ItemCount = 243;
 
@@ -73,9 +72,10 @@ public static class ApSlotDataContract
 }
 
 /// <summary>
-/// A semantic <c>world_version</c>. Major must match; a different minor or patch is
-/// allowed with a warning because the contract promises backward compatibility inside
-/// a major version.
+/// A semantic <c>world_version</c>. Major must match. Within a major version the
+/// policy is direction-aware: an older or newer patch is silent, an older server
+/// minor is silent (this client understands older data), and only a newer server
+/// minor warns because the seed may use features this client does not know.
 /// </summary>
 public readonly record struct ApWorldVersion(int Major, int Minor, int Patch)
     : IComparable<ApWorldVersion>
@@ -314,11 +314,14 @@ public sealed class ApSlotData
                 "update the mod or use a matching apworld seed.");
         }
 
-        if (worldVersion.CompareTo(installedWorld) != 0)
+        // Same major. Only a newer server minor may carry features this client does
+        // not know; an older minor or any patch difference is compatible silently.
+        if (worldVersion.Minor > installedWorld.Minor)
         {
             warning =
-                $"The seed uses apworld {worldVersion}; this mod was built for {installedWorld}. " +
-                "Continuing because the major version matches.";
+                $"The seed uses apworld {worldVersion}, which is newer than this mod's " +
+                $"apworld {installedWorld}. The mod should be updated to use the new " +
+                "features; continuing without blocking item flow.";
         }
 
         if (catalogVersion != ApSlotDataContract.CatalogVersion)

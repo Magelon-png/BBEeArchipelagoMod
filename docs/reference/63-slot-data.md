@@ -5,7 +5,8 @@
 > [`worlds/bbee/version.py`](../../worlds/bbee/version.py).
 > Related: discovery [23 §10](../discovery/23-archipelago-items.md),
 > [24 §9](../discovery/24-archipelago-locations.md),
-> [37 §4](../discovery/37-universal-tracker.md).
+> [37 §4](../discovery/37-universal-tracker.md),
+> and the [versioning policy](versioning.md).
 
 `slot_data` is the **only** wire contract between a generated seed and the mod. The
 world builds and validates it in one place so a missing or mistyped field fails a test
@@ -147,8 +148,10 @@ The mod is the write side; the server is the check authority. On `Connected`:
    mod version can apply the recorded ids.
 4. **DLC** — validate the actual install with `SdkManager.IsDlcInstalled`; an actor in
    `dlc_characters` whose pack is missing is blocking. Never substitute.
-5. **Versions** — a different `schema_version`/`world_version`/`catalog_version` is a
-   blocking message, not a reconnect loop.
+5. **Versions** — a `schema_version` or `catalog_version` mismatch is blocking. A
+   `world_version` major mismatch is blocking; a newer server minor warns without
+   blocking item flow, and an older server minor or any patch difference connects
+   silently. See the [versioning policy](versioning.md) §4.
 
 Unknown **locations** are the dangerous case: the server does not iterate a client's
 location set, and Universal Tracker is silent about ids it did not create. The mod's
@@ -159,7 +162,8 @@ The mod side is implemented by issue #73: `ApClient/ApSlotData.cs` (typed parser
 strict validator), `Dlc/ApDlcCatalog.cs` + `Dlc/ApDlcEntitlement.cs` (DLC table and
 store check) and `ApClient/ApDrift.cs` (the comparison above). The contract
 constants in `ApSlotDataContract` mirror this document and block on a schema,
-catalog or major world-version mismatch. See
+catalog or major world-version mismatch. The three constants are generated from
+`worlds/bbee/version.py`; see the [versioning policy](versioning.md). See
 [`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md).
 
 ## What may change safely

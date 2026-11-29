@@ -11,6 +11,74 @@ Rules:
 
 ---
 
+## 2026-11-29 — Per-character progress screen issue filed (#131)
+
+### Why the screen reads two different sources for potentials
+
+"Potential lines obtained" has two plausible meanings that do not agree in Archipelago.
+The **AP item stream** (ledger) is ownership: a line whose item was received makes the
+line eligible for offers. The save's `potentialSelectList` is only an *ever obtained*
+history and was already ruled out as an adoption source (#90, discovery 23 §10). The owner
+chose to show both and flag only the dangerous direction: a history entry with no received
+item is a mismatch worth surfacing, while received-but-not-yet-taken is the normal state
+and must stay unmarked.
+
+### Why progress comes from `slot_data`, not hardcoded counts
+
+Catalog 1.2.0/1.2.1 removed Mind level 1 and the three quest-granted crystals, and a seed
+can omit actors, so every total (15 per actor, shared families, potential lines) is derived
+from `location_ids` / `item_ids`. Frozen counts would go stale with the next catalog bump;
+the existing catalogs are used only to map zone-boss ids to zones.
+
+### Why F2 and why the section is shared
+
+F2 is the free production key next to F1; the Debug-only Mind-currency probe that currently
+owns F2 will move, keeping one key = one action in both configurations. Mind, crystals,
+Tactics and shared bosses have no character owner, so they get a separate Shared section
+instead of being duplicated or dropped.
+
+Issue: [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131), sub-issue of
+epic #68. Not implemented yet.
+
+---
+
+## 2026-11-29 — One version source for the world and the client (#128)
+
+### Why the version numbers became generated instead of hand-copied
+
+The world and the mod ship separately: the world is Python and can read
+`worlds/bbee/version.py`, but the mod is a DLL and must carry its expectations at
+compile time. Copying the three constants into `ApSlotData.cs` had already produced the
+drift the issue observed (the client was on 1.1.0 while the world was 1.2.1). The fix
+keeps the Python file authoritative and generates
+`ApClient/Generated/ApClientVersions.g.cs` with `tools/apworld/check_versions.py`; the
+generated file is checked in so the DLL builds without Python. The checker, a pytest
+test, and a C# test all fail when the generated file, `archipelago.json`, the current
+CHANGELOG entry, the shipped `slot_data` fixtures or the client catalog counts disagree.
+
+### Why compatibility is direction-aware
+
+A blanket same-major warning was wrong in both directions: a newer client reading an
+older seed already understands the data, and a patch-only difference has no observable
+contract impact. Only a **newer server minor** can introduce features the installed
+client does not know, so only that case warns. Major and malformed versions still block,
+and `schema_version`/`catalog_version` stay exact-match because guessing a field shape or
+a numeric id is unsafe. The warning names both versions and never blocks item flow.
+
+### Why the gates live in both workflows
+
+`apworld.yml` is path-filtered and is the packaging/release job; its path list now covers
+`ApClient/**` and the fixtures, and it runs the checker before building. `ap-world-tests.yml`
+runs on every `dev` PR, so a client or fixture drift is caught even when the packaging
+workflow is skipped. `build_apworld.py` also refuses a release without a CHANGELOG entry.
+This duplicates a cheap, dependency-free check on purpose: the cost is milliseconds and
+the failure mode is a release with mismatched version metadata.
+
+The plugin version remains `0.1.0` for now (owner decision); the policy documents it as a
+separate client release number rather than a fourth wire-format field.
+
+---
+
 ## 2026-11-29 — Release builds no longer contain diagnostics probes (#122)
 
 ### Why the config default was not enough

@@ -31,7 +31,7 @@
       "toast.reconnected": "AP reconnected",
       "toast.error": "AP error: {message}",
       "toast.dlc_missing": "Declared DLC is not installed: {packs}. This seed does not use it.",
-      "toast.world_version": "The seed uses apworld {server}; this mod was built for {installed}. Continuing because the major version matches.",
+      "toast.world_version": "The seed uses apworld {server}, which is newer than this mod's apworld {installed}. Update the mod to use the new features; continuing without blocking item flow.",
       "toast.drift_locations": "Archipelago drift: {count} server location(s) are not in this seed's catalog; their checks are disabled.",
       "toast.zone_locked": "Zone {zone} locked - find Zone {zone} Access",
       "toast.character_wait": "Waiting for Archipelago: no starting character has been granted yet.",

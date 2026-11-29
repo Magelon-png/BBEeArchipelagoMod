@@ -6,12 +6,16 @@ on:
       - "worlds/bbee/**"
       - "tools/apworld/**"
       - "docs/data/**"
+      - "ApClient/**"
+      - "tests/BbEeArchipelagoMod.Tests/Fixtures/**"
       - ".github/workflows/apworld.yml"
   pull_request:
     paths:
       - "worlds/bbee/**"
       - "tools/apworld/**"
       - "docs/data/**"
+      - "ApClient/**"
+      - "tests/BbEeArchipelagoMod.Tests/Fixtures/**"
       - ".github/workflows/apworld.yml"
 
 jobs:
@@ -44,6 +48,9 @@ jobs:
 
       - name: Link the world into Archipelago
         run: ln -s "$GITHUB_WORKSPACE/worlds/bbee" "$RUNNER_TEMP/Archipelago/worlds/bbee"
+
+      - name: Check the world/client/fixture version contract
+        run: python tools/apworld/check_versions.py --check
 
       - name: Check catalog data is not stale
         run: python tools/apworld/generate_world_data.py --check
