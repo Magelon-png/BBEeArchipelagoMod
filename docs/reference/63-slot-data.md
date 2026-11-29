@@ -17,7 +17,7 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape version of `slot_data` (currently `1`) |
-| `world_version` | str | apworld release (`1.2.0`); UT must match it |
+| `world_version` | str | apworld release (`1.2.1`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `1`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
@@ -47,7 +47,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 1,
-  "world_version": "1.2.0",
+  "world_version": "1.2.1",
   "catalog_version": 1,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],

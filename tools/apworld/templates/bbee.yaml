@@ -62,9 +62,10 @@ BlazBlue Entropy Effect:
     extreme: 0 # equivalent to 99
 
   accessibility:
-    # The standard accessibility option, defaulting to ``minimal`` for V1.
-    full: 0
-    minimal: 50
+    # The standard accessibility option, defaulting to ``full`` so every check in
+    # the seed is reachable; ``minimal`` promises only the three-clear goal.
+    full: 50
+    minimal: 0
 
   dlc_owned:
     # The PC DLC character packs the player owns.

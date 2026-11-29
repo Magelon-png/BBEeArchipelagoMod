@@ -368,7 +368,7 @@ class TemplateYamlTest(unittest.TestCase):
         document = yaml.safe_load(raw)
         section = document[data.GAME]
         self.assertEqual(set(section), set(BBeeOptions.type_hints))
-        self.assertEqual(section["accessibility"]["minimal"], 50)
+        self.assertEqual(section["accessibility"]["full"], 50)
         self.assertEqual(section["difficulty_model"]["normal"], 50)
         self.assertNotIn("forced_max", section["difficulty_model"])
         self.assertEqual(section["starting_character"]["random"], 50)
