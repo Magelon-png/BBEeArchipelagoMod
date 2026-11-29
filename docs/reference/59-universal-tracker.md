@@ -203,6 +203,27 @@ Under `accessibility: minimal` the goal can be reached before the tail of the se
 replay stops at the first empty sphere (UT's fuzzer semantics); the location-set check
 still compares all 300/330/360 locations.
 
+### UT host settings (why a fresh clone needs no setup)
+
+Phase 2 configures UT's own host settings before any generation (`_ensure_tracker_settings`),
+because two of UT's settings behaviours are hostile to a pristine checkout and are otherwise
+reported as a meaningless `KeyError: 'ut_status'`:
+
+* `TrackerSettings.player_files_path` is a `UserFolderPath`: a relative value resolves against
+  `Utils.user_path()` (the UT checkout when writable), **not** the process cwd, and the folder
+  must exist. A fresh checkout has no `host.yaml`, so the value is the relative default
+  `"Players"` and `TrackerCore._set_host_settings` dies with
+  `FileNotFoundError: Players does not exist`. The script points the setting at an absolute
+  `Players` directory inside its own temp workspace (the YAML-less path never reads a YAML
+  from it) and disables UT's settings autosave so a CI-cached checkout cannot keep that path.
+* the world→settings-group name cache is one-shot, so it is rebuilt after `import worlds`
+  (a cache built before `worlds.tracker` registers makes `TrackerWorld.settings` `None`).
+
+`TrackerCore.run_generator` catches its own exceptions and only stores the traceback in
+`core.gen_error`; its caller then trips over an unrelated `KeyError('ut_status')` in UT's
+logger. Result rows therefore lead with the last line of `gen_error` (the real cause), and
+the full UT traceback is printed to stderr once per failure.
+
 ### Bumping the pin
 
 Change `UT_REF`, `UT_COMMIT` and `UT_BASE_VERSION` in the script together, re-run it, and
