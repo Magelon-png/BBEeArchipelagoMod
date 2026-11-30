@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
       tag:
-        description: Release tag (default: the pushed tag, or v<plugin version>)
+        description: "Release tag (default: the pushed tag, or v<plugin version>)"
         required: false
         type: string
 
