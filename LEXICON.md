@@ -22,9 +22,12 @@ game's code and data use internal names that are not the names shown in the Engl
 | `Master` (`EBreedDungeonMode.Master`, `modeId=2`) | **Advanced** | The game's English UI name. |
 | `Expert` (`EBreedDungeonMode.Expert`, `modeId=4`) | **Extreme** | The game's English UI name. Extreme is unlocked by clearing an Advanced run with at least 50 heat. |
 | `Normal` (`EBreedDungeonMode.Normal`, `modeId=1`) | **Normal** | Same name in the UI. |
+| individual Breed mode (`BattleBreed`, `BattleBreedRun`) | **Mind Training session** | The game's English UI name (owner-confirmed 2026-11-30). Use for the run/session concept; `Breed` stays an internal name. |
 
 Do **not** use `Master` or `Expert` in the player template or user-facing docs. The
-generated-template test rejects them.
+generated-template test rejects them. Do not use `Breed` / `Breed run` on a player-facing
+surface either: write **Mind Training session**. The same test rejects `Breed` in the
+template.
 
 ## Project terms without a verified English UI mapping
 
@@ -38,7 +41,6 @@ using them in a player-facing surface, and update this table with the verified n
 | `ConsciousCrystalPool` / mind crystal | Mind Crystal | project term; game UI name not verified |
 | `blessSelect` / `BlessConf` | Tactics, tactics thresholds | project term; game UI name not verified |
 | `BaseActorPotentialConf` / potential line | Potential | project term; game UI name not verified |
-| individual Breed mode / `BattleBreed` | Breed run | project/game-mode term; confirm capitalization in UI |
 | `EBreedDungeonResType.Coin` | Exchange Points (EP) | confirmed in discovery 23 |
 | `EAttrType.HealthFlaskCount` / health flask | Repair Kit | run healing charge; the filler item is `Filler: Repair Kit`; game UI name not re-verified |
 | `EResourceType.Currency` id `1` | AP (Mind Upgrade currency) | game UI name not re-verified for V1; use "AP" in item names and effect text |

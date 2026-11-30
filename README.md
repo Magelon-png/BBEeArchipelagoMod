@@ -1,7 +1,7 @@
 # BlazBlue Entropy Effect — Archipelago mod
 
 Archipelago implementation for *BlazBlue Entropy Effect*: a BepInEx 6 IL2CPP client
-mod and a Python Archipelago world for individual **Breed** runs.
+mod and a Python Archipelago world for individual **Mind Training** sessions.
 
 V1 (mod and world **1.2.1**) supports:
 

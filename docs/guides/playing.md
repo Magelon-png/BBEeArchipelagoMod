@@ -66,8 +66,8 @@ The login screen stays open with the error. Common refusals:
 | **F11** | Log tabs | Cycle the log tabs while the panel is open. |
 | **F9** | Login | Title screen only. |
 
-The status chip in the corner shows the connection state. In an individual Breed run
-the chip is reduced to a dot by default; the run is still tracked.
+The status chip in the corner shows the connection state. In an individual Mind Training
+session the chip is reduced to a dot by default; the run is still tracked.
 
 The **progress screen** distinguishes:
 
@@ -136,11 +136,11 @@ adoption.
 - **Tactics:** ten thresholds (15, 30 … 150) are checked from the live valid count.
 - **Bosses:** zone bosses count per character; the three zone-5/6 bosses count once per
   seed.
-- **Clears:** a winning individual Breed run that finishes its final phase checks the
-  character and counts toward the goal. Three distinct characters complete the goal,
-  which is sent once.
-- **Co-op and Team runs are not tracked.** Only individual Breed runs emit checks and
-  count for the goal.
+- **Clears:** a winning individual Mind Training session that finishes its final phase
+  checks the character and counts toward the goal. Three distinct characters complete the
+  goal, which is sent once.
+- **Co-op and Team runs are not tracked.** Only individual Mind Training sessions emit
+  checks and count for the goal.
 - **Difficulty:** Normal, Advanced and Extreme are available from the start in V1. There
   are no difficulty items and no check requires a specific mode. The heat menu stays
   editable.
@@ -172,7 +172,7 @@ These are intentional V1 boundaries, not defects:
 
 | Limitation | Detail |
 |---|---|
-| Individual Breed only | Co-op and Team do not emit checks or count for the goal (Team runtime validation is V1.1, #48). |
+| Individual Mind Training only | Co-op and Team do not emit checks or count for the goal (Team runtime validation is V1.1, #48). |
 | No heat-based difficulty lock | Normal/Advanced/Extreme are available; max-heat forcing, the Extreme default and a read-only heat menu are V1.1 (#108). V1 has no difficulty items. |
 | No in-game tracker | Use Universal Tracker separately. |
 | English-only mod UI | Game-provided names still follow the game's language (they can appear in Chinese on a `chs` client). |
@@ -223,7 +223,7 @@ A mismatch dialog applies nothing.
 
 ### A check does not register
 
-- Only **individual** Breed runs count.
+- Only **individual** Mind Training sessions count.
 - A clear needs a winning run that finishes its final phase, not a loss/quit/timeout.
 - A zone check fires when the zone finishes; a boss check needs the matching boss room
   and the character that fought it.

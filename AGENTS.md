@@ -47,7 +47,8 @@ descriptions, UI strings, dialogs/toasts, user guides, player-visible errors, PR
 summaries).
 
 - Use the **user-facing English name** on player-facing surfaces. Internal `Master` is
-  **Advanced**; internal `Expert` is **Extreme**.
+  **Advanced**; internal `Expert` is **Extreme**; internal `Breed run` is
+  **Mind Training session**.
 - Internal names are allowed in code identifiers, AP ids/keys, data-table names, debug
   logs and historical discovery documents.
 - When both names are useful, write **Advanced** (internal `Master`), never the reverse.

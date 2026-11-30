@@ -46,7 +46,7 @@ class DlcOwned(OptionSet):
 class IncludeCollabCharacters(DefaultOnToggle):
     """Include the collab characters ICEY (103701) and The Prisoner (103801).
 
-    Both were verified to start a normal Breed run on 2026-11-25.  They are
+    Both were verified to start a normal Mind Training session on 2026-11-25.  They are
     unlockType=6 collab characters, not DLC packs.
     """
 
