@@ -11,6 +11,58 @@ Rules:
 
 ---
 
+## 2026-11-30 — Discovery: configurable Potential handling (#139, for #138)
+
+### Why the grant seam is the offer boundary, not `FesActorUtils.Generate`
+
+`Generate` is also the Dead Cell and ICEY actor factory, so a postfix there would grant
+Potential lines in modes V1 deliberately leaves vanilla. The run-specific boundary is
+`ModelBreedDungeon.CanPotentialRandom`: `BreedDungeonEnter` creates the run actor first, then
+`generatePhase` asks whether a Skill room/Potential device may exist. Reconciling before that
+call both grants at session start and makes the room decision see the final state. Restored
+runs never re-enter, so the 1 Hz `potential.state` path tops them up; mid-session receipts
+arrive through `potential.arm`.
+
+### Why `auto_grant` keeps the #76 filter armed with an empty allow-list
+
+After a grant, every row of a received line is in the generator's `_currentPotential`, so it
+cannot be sampled again — but the cross-line `preLabels` closure still marks prerequisite
+lines "allowed" although they were never received. Closing the allow-list is the only way to
+stop those rows from being offered; it also makes `CanPotentialRandom` false. That is a native
+state: `checkReward` already converts a pending Skill reward to coins/refresh and shows
+`TipPotentialFull` when no Potential is left.
+
+### Why hidden effects are not written directly
+
+A `PotentialComboConf` combo has no unlock flag: the combo window derives "active" from
+`FesActor.potentials`, and `potentialCombo`/`allHiddenActor` are collection records written
+only by `UpdatePotentialRecord`. The game already calls it on every run quit with the full
+owned set, so granting the rows is enough; writing the records from the mod would duplicate a
+native path and invent save state.
+
+### Why the mode is (recommended to be) persisted in the ledger
+
+The watcher deliberately keeps arming while offline from the ledger. An in-memory mode would
+silently fall back to `add_to_pool` after a restart without a server, leaking offers on an
+`auto_grant` seed. A missing field means `add_to_pool` for 1.3.x, so the fallback never
+upgrades an old seed.
+
+### Finding: an option addition is not forward-compatible today
+
+`ApSlotData.RequireExactFields` rejects unexpected `options.*` keys, so a 1.4.0 seed opened by
+a 1.3.0 mod blocks on `potential_handling` even though the versioning policy promises a
+warning for a newer server minor. The discovery lists it as an owner decision: accept a
+matching-mod requirement (and correct the table) or relax unknown option keys to a warning.
+
+### Why no probe this pass
+
+The whole grant/offer/combo path is readable from the dump and the native fallback is explicit
+in `checkReward`; the remaining risks are timing (grant before room generation) and the HUD
+refresh, which need a live run. They are in the #138 acceptance matrix instead of a throwaway
+probe.
+
+---
+
 ## 2026-11-30 — Mind tier pacing, player option text and shipped sample YAML (#135/#136/#137) IMPLEMENTED
 
 ### Why the three issues ship as one 1.3.0 release

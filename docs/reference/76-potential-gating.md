@@ -3,6 +3,8 @@
 > Issue: [#76](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/76).
 > Discoveries: [`../discovery/11-potential-selection.md`](../discovery/11-potential-selection.md)
 > §3–§7, §12; [`../discovery/23-archipelago-items.md`](../discovery/23-archipelago-items.md) §4.
+> Follow-up mode: [`../discovery/39-potential-handling.md`](../discovery/39-potential-handling.md)
+> (the planned `potential_handling: auto_grant`).
 > Dependencies: #74 (ledger/handlers), #70 (JS runtime), #73 (`slot_data` maps), #77 (the
 > same C#-ledger/JS-mutation split for mind crystals).
 
