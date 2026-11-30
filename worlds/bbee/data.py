@@ -15,19 +15,48 @@ The test suite regenerates the blocks and fails when this file is stale.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import ceil
 
 GAME = "BlazBlue Entropy Effect"
 WORLD_ID = "bbee"
 
 ZONES: tuple[int, ...] = (1, 2, 3, 4, 5, 6)
-MIND_BAND_COUNT = 10
 MIND_LEVELS_PER_BAND = 5
 MIND_LEVEL_CAP = 50
+MIND_TIER_COUNT = len(ZONES)
 TACTICS_THRESHOLDS: tuple[int, ...] = (15, 30, 45, 60, 75, 90, 105, 120, 135, 150)
 SHARED_BOSS_IDS: tuple[int, ...] = (503301, 503601, 503401)
 
 POST_FIRST_RUN_EVENT = "Post First Run"
 POST_CLEAR_EVENT = "Post Clear"
+
+
+def mind_level_tier(level: int) -> int:
+    """Return the zone tier (1..``MIND_TIER_COUNT``) that paces a raw Mind level.
+
+    The 49 level checks (2..50) are split into six tiers aligned with the six
+    zones, spread as evenly as possible: 8/8/8/8/8/9.  Deriving the tier from
+    ``MIND_LEVEL_CAP`` and ``ZONES`` keeps the split correct if either changes.
+    """
+
+    if level < 2 or level > MIND_LEVEL_CAP:
+        raise ValueError(f"Mind level {level} has no tier (valid: 2..{MIND_LEVEL_CAP})")
+    return min(
+        MIND_TIER_COUNT,
+        ceil((level - 1) * MIND_TIER_COUNT / (MIND_LEVEL_CAP - 1)),
+    )
+
+
+MIND_LEVEL_TIER: dict[int, int] = {
+    level: mind_level_tier(level) for level in range(2, MIND_LEVEL_CAP + 1)
+}
+MIND_TIER_LEVELS: dict[int, tuple[int, ...]] = {
+    tier: tuple(level for level, level_tier in MIND_LEVEL_TIER.items() if level_tier == tier)
+    for tier in ZONES
+}
+MIND_TIER_SIZES: tuple[int, ...] = tuple(
+    len(MIND_TIER_LEVELS[tier]) for tier in ZONES
+)
 
 # Retired ids and keys are never reused (append-only contract, discovery 23 §10.1
 # and discovery 24 §9).  They are kept here so the catalog tests can assert it.
@@ -1116,6 +1145,10 @@ def region_crystal_name(crystal_id: int) -> str:
     return f"Mind Crystal {crystal_id}"
 
 
+def region_mind_tier_name(tier: int) -> str:
+    return f"Mind Zone {tier}"
+
+
 def entitled_actors(dlc_owned: set[str], include_collab_characters: bool) -> list[int]:
     """Return the dynamic entitled actor set from the player-declared DLC list."""
     excluded = {DLC_ACTOR_BY_TAG[tag] for tag in DLC_TAGS if tag not in dlc_owned}
@@ -1161,6 +1194,10 @@ def validate_catalog() -> None:
         raise CatalogError(f"expected 49 mind levels, got {len(MIND_LEVEL_LOCATION)}")
     if set(MIND_LEVEL_LOCATION) != set(range(2, MIND_LEVEL_CAP + 1)):
         raise CatalogError("mind levels are not 2..50")
+    if set(MIND_LEVEL_TIER) != set(range(2, MIND_LEVEL_CAP + 1)):
+        raise CatalogError("every mind level 2..50 must map to a zone tier")
+    if MIND_TIER_SIZES != (8, 8, 8, 8, 8, 9):
+        raise CatalogError(f"unexpected mind tier sizes: {MIND_TIER_SIZES}")
     if set(TACTICS_LOCATION) != set(TACTICS_THRESHOLDS):
         raise CatalogError("tactics thresholds do not match the V1 policy")
     if set(SHARED_BOSS_LOCATIONS) != set(SHARED_BOSS_IDS):

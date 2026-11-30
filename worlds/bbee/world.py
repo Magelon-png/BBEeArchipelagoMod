@@ -42,7 +42,7 @@ class BbEeWorld(World):
     starting_actor: int
 
     zone_regions: dict[tuple[int, int], Region]
-    mind_band_regions: list[Region]
+    mind_tier_regions: list[Region]
     crystal_regions: dict[int, Region]
     tactics_region: Region
     susanoo_region: Region

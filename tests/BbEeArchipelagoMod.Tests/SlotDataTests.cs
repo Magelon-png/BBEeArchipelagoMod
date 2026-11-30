@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Client;
@@ -203,57 +204,68 @@ public sealed class SlotDataTests
         AssertRejected(root, "catalog_version");
     }
 
+    /// <summary>The server payload with a different world_version, parsed by the contract client.</summary>
+    private static bool TryParseServerVersion(
+        ApWorldVersion server,
+        out ApSlotData slot,
+        out ApSlotDataError error,
+        out string? warning)
+    {
+        var root = TestFixtures.Slot();
+        root["world_version"] = server.ToString();
+        return TestFixtures.TryParse(root, ContractWorld, out slot, out error, out warning);
+    }
+
     [TestMethod]
     public void WorldMajorMismatchIsRejectedWithBothVersions()
     {
-        Assert.IsFalse(
-            TestFixtures.TryParse(TestFixtures.Slot(), new ApWorldVersion(2, 0, 0), out _, out var error, out _));
+        var server = new ApWorldVersion(
+            ContractWorld.Major + 1, ContractWorld.Minor, ContractWorld.Patch);
+        Assert.IsFalse(TryParseServerVersion(server, out _, out var error, out _));
         Assert.AreEqual("world_version", error.Code);
-        StringAssert.Contains(error.Message, "2.0.0");
-        StringAssert.Contains(error.Message, "1.2.1");
+        StringAssert.Contains(error.Message, server.ToString());
+        StringAssert.Contains(error.Message, ContractWorld.ToString());
         StringAssert.Contains(error.Message, "Major versions must match");
     }
 
     [TestMethod]
     public void WorldMinorOlderThanClientConnectsWithoutWarning()
     {
+        var server = new ApWorldVersion(
+            ContractWorld.Major, Math.Max(0, ContractWorld.Minor - 1), ContractWorld.Patch);
         Assert.IsTrue(
-            TestFixtures.TryParse(
-                TestFixtures.Slot(),
-                new ApWorldVersion(1, 4, 2),
-                out var slot,
-                out var error,
-                out var warning),
+            TryParseServerVersion(server, out var slot, out var error, out var warning),
             error.ToString());
         Assert.IsNull(warning);
-        Assert.AreEqual(ContractWorld, slot.WorldVersion);
+        Assert.AreEqual(server, slot.WorldVersion);
     }
 
     [TestMethod]
     public void WorldMinorNewerThanClientWarnsAndPasses()
     {
+        var server = new ApWorldVersion(
+            ContractWorld.Major, ContractWorld.Minor + 1, ContractWorld.Patch);
         Assert.IsTrue(
-            TestFixtures.TryParse(
-                TestFixtures.Slot(),
-                new ApWorldVersion(1, 0, 0),
-                out var slot,
-                out var error,
-                out var warning),
+            TryParseServerVersion(server, out var slot, out var error, out var warning),
             error.ToString());
         Assert.IsNotNull(warning);
-        StringAssert.Contains(warning, "1.2.1");
-        StringAssert.Contains(warning, "1.0.0");
+        StringAssert.Contains(warning, server.ToString());
+        StringAssert.Contains(warning, ContractWorld.ToString());
         StringAssert.Contains(warning.ToLowerInvariant(), "newer");
-        Assert.AreEqual(ContractWorld, slot.WorldVersion);
+        Assert.AreEqual(server, slot.WorldVersion);
     }
 
     [TestMethod]
     public void WorldPatchOlderThanClientConnectsWithoutWarning()
     {
+        // The payload stays on the contract version; only the installed client patch differs.
         Assert.IsTrue(
             TestFixtures.TryParse(
                 TestFixtures.Slot(),
-                new ApWorldVersion(1, 2, 2),
+                new ApWorldVersion(
+                    ContractWorld.Major,
+                    ContractWorld.Minor,
+                    ContractWorld.Patch + 1),
                 out _,
                 out var error,
                 out var warning),
@@ -264,13 +276,10 @@ public sealed class SlotDataTests
     [TestMethod]
     public void WorldPatchNewerThanClientConnectsWithoutWarning()
     {
+        var server = new ApWorldVersion(
+            ContractWorld.Major, ContractWorld.Minor, ContractWorld.Patch + 1);
         Assert.IsTrue(
-            TestFixtures.TryParse(
-                TestFixtures.Slot(),
-                new ApWorldVersion(1, 2, 0),
-                out _,
-                out var error,
-                out var warning),
+            TryParseServerVersion(server, out _, out var error, out var warning),
             error.ToString());
         Assert.IsNull(warning);
     }

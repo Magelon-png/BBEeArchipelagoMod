@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import unittest
 
 from BaseClasses import CollectionState
@@ -191,12 +192,13 @@ class ForcedMaxRulesTest(BBeeTestBase):
         _collect(self.world, state, data.CHARACTER_ITEM_BY_ACTOR[actors[2]].name)
         self.assertTrue(self.world.multiworld.has_beaten_game(state))
 
-    def test_mind_bands_follow_raw_level_and_post_first_run_not_copies(self) -> None:
-        # Mind-level locations track the raw in-game level. Progressive Mind
-        # Upgrade copies only cap effective attrs/slots/effects, so they must not
-        # gate the bands.
+    def test_mind_tiers_follow_the_zone_chain_not_copies(self) -> None:
+        # Mind-level locations track the raw in-game level but are paced by the
+        # zone chain: tier 1 opens with the first run, tier N needs Zone N
+        # Access. Progressive Mind Upgrade copies only cap effective
+        # attrs/slots/effects, so they must not gate any tier.
         state = _state(self.world)
-        rule = rules.mind_band_rule(self.world, 1)
+        rule = rules.mind_tier_rule(self.world, 1)
         self.assertFalse(rule(state))
         state.collect(
             self.world.event_locations[data.POST_FIRST_RUN_EVENT].item,
@@ -209,8 +211,47 @@ class ForcedMaxRulesTest(BBeeTestBase):
 
         state = _state(self.world)
         _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
-        self.assertTrue(_region_reachable(self.world, state, "Mind Band 1"))
-        self.assertTrue(_region_reachable(self.world, state, "Mind Band 10"))
+        self.assertTrue(_region_reachable(self.world, state, "Mind Zone 1"))
+        for tier in range(2, len(data.ZONES) + 1):
+            self.assertFalse(
+                _region_reachable(
+                    self.world, state, data.region_mind_tier_name(tier)
+                ),
+                f"tier {tier} must wait for Zone {tier} Access",
+            )
+
+        # The chain opens one tier at a time.
+        for tier in range(2, len(data.ZONES) + 1):
+            _collect_zone_access(self.world, state, tier)
+            self.assertTrue(
+                _region_reachable(
+                    self.world, state, data.region_mind_tier_name(tier)
+                )
+            )
+
+    def test_missing_intermediate_zone_blocks_later_mind_tiers(self) -> None:
+        state = _state(self.world)
+        _collect_event(self.world, state, data.POST_FIRST_RUN_EVENT)
+        # A stray Zone 5 Access must not open tier 5 (or 6) without zones 2-4.
+        _collect_zone_access(self.world, state, 5)
+        for tier in (2, 3, 4, 5, 6):
+            self.assertFalse(
+                _region_reachable(
+                    self.world, state, data.region_mind_tier_name(tier)
+                ),
+                f"Zone 5 Access alone must not open tier {tier}",
+            )
+
+        _collect_zone_access(self.world, state, 2)
+        self.assertTrue(_region_reachable(self.world, state, "Mind Zone 2"))
+        self.assertFalse(_region_reachable(self.world, state, "Mind Zone 5"))
+        _collect_zone_access(self.world, state, 3)
+        _collect_zone_access(self.world, state, 4)
+        self.assertTrue(_region_reachable(self.world, state, "Mind Zone 5"))
+        self.assertFalse(_region_reachable(self.world, state, "Mind Zone 6"))
+
+    def test_mind_tier_rule_has_no_can_reach(self) -> None:
+        self.assertNotIn("can_reach", inspect.getsource(rules.mind_tier_rule))
 
     def test_crystal_bands_follow_zone_pacing_not_individual_items(self) -> None:
         # Pick crystals without a zone gate (zone 1 counts as free) so this test

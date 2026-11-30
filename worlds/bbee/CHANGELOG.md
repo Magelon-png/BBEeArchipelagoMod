@@ -3,6 +3,29 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 1.3.0 — 2026-11-30
+
+Mind-level zone pacing, player-facing option text and a shipped sample YAML (#135, #136,
+#137).
+
+* The 49 Mind-level checks keep their ids, names and count, but are split into six tiers
+  aligned with the six zones: levels 2-9 open with the first run, 10-17 need `Zone 2
+  Access`, 18-25 need `Zone 3 Access`, 26-33 zone 4, 34-41 zone 5 and 42-50 zone 6
+  (#136). The chain is contiguous, so a stray higher zone item never opens a later tier;
+  tier 1 still needs the first-run milestone. The rule uses no `can_reach`, crystal or
+  effective-level requirement.
+* Option docstrings and the player template no longer contain discovery or verification
+  notes, data-internal fields or unreleased roadmap values; they describe the option, its
+  values, its default and the in-game consequence in player terms (#135).
+* New `bbee/docs/bbee-sample.yaml`: a complete, valid copy-paste option file shipped
+  inside the apworld next to the game-info page. The template and the sample now declare
+  the current `requires.version: 0.6.8` / `requires.game: 1.3.0`; a guard test fails if
+  either drifts from `version.py` (#137).
+* No catalog, id, item or `slot_data` shape change. Newly generated seeds use the tiered
+  Mind-level rules; old seeds stay playable.
+* Tests: the world suite includes tier mapping, contiguous-chain, no-`can_reach`, sample
+  coverage/version and packaging assertions.
+
 ## 1.2.1 — 2026-11-29
 
 `accessibility` now defaults to **`full`** instead of `minimal` (owner decision).

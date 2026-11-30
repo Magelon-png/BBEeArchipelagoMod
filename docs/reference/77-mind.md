@@ -20,6 +20,13 @@ unlocks is still only a game unlock; it does nothing until the AP item arrives.
 > [`117-crystal-zone-rules.md`](117-crystal-zone-rules.md). The mod-side halves ship in this
 > mod release: the watcher, adoption and `slot_data` contract use `2..50` and skip the three
 > quest-granted crystal locations.
+>
+> **World-side 1.3.0 (2026-11-30, #136).** The 49 checks keep their ids and names but the AP
+> world now paces them in six zone tiers: levels 2-9 open with the first run, 10-17 need
+> `Zone 2 Access`, and so on through 42-50 with `Zone 6 Access`. The tiers are a contiguous
+> chain, and the rule has no crystal or effective-level requirement. The mod-side watcher,
+> adoption and raw-prefix sender are unchanged; only the generator placement behind these
+> checks changed. See [`52-apworld-regions.md`](52-apworld-regions.md).
 
 ## Files
 
@@ -61,7 +68,9 @@ effectiveMindLevel = min(consciousInfo.level, 5 × mindUpgradeCopies, 50)
   request that would log an HTTP error or mutate the local slot map.
 
 The 49 mind-level locations are `bbee_mind_level_2..50` (level 1 is the save's start value
-and is not a check, #116). They are sent in order when the **raw** level reaches `n`; the
+and is not a check, #116). The AP world paces them in six zone tiers (#136); the mod-side
+sender still reads the raw level and uses the same keys. They are sent in order when the
+**raw** level reaches `n`; the
 1 Hz watcher is the catch-up path after a level-up. Adoption sends the raw prefix
 `2..raw` once per save load; the AP client/server checked set absorbs a reconnect, and
 values above 50 are never sent. The watcher logs the raw and effective values together so a

@@ -16,8 +16,9 @@ playing Mind Training sessions and to open three different characters' goal runs
 ## Where is the options page?
 
 The [player options page for this game](../player-options) contains all the options you need
-to configure and export a config file. A ready-to-edit template is committed in the mod
-repository (see [Getting started](#getting-started)).
+to configure and export a config file. A complete, copy-paste sample is
+[`bbee-sample.yaml`](bbee-sample.yaml) and is also shown in
+[Getting started](#getting-started).
 
 ## What do I need to play?
 
@@ -75,8 +76,9 @@ requirement to finish.
 ### Mind, crystals and tactics
 
 - **Mind levels.** The 49 Mind-level checks start at level 2: a new save already begins at
-  level 1, so level 1 is not a check. They follow your raw in-game level and open up once
-  any character has finished a first run.
+  level 1, so level 1 is not a check. They follow your raw in-game level and are paced with
+  the zones: levels 2–9 open once any character has finished a first run, 10–17 need
+  `Zone 2 Access`, 18–25 zone 3, 26–33 zone 4, 34–41 zone 5 and 42–50 zone 6.
 - **Progressive Mind Upgrade.** Ten copies of this item raise the *effective* Mind level
   used by the game's attributes, slots and effects: each copy is worth five levels, up to
   the cap of 50. Copies are useful everywhere but never gate the Mind level checks.
@@ -265,38 +267,163 @@ without a YAML.
 
 ## How long is a seed? (measured bands)
 
-These are the measured numbers of the current production world (2026-11-29 run on the
-1.2.0 catalog: six option configurations × 100 seeds, plus ten spot checks with
+These are the measured numbers of the current production world (2026-11-30 run on the
+1.3.0 world: six option configurations × 100 seeds, plus ten spot checks with
 `trap_percentage: 0`, 610 seeds in total):
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
-| 17 characters, `full` | 3 | 6 | 9 |
-| 17 characters, `minimal` | 3 | 6 | 9 |
-| 15 characters, `full` | 3 | 5 | 10 |
-| 15 characters, `minimal` | 3 | 5 | 10 |
-| 13 characters, `full` | 3 | 5 | 8 |
-| 13 characters, `minimal` | 3 | 5 | 8 |
+| 17 characters, `full` | 4 | 6 | 11 |
+| 17 characters, `minimal` | 4 | 6 | 11 |
+| 15 characters, `full` | 4 | 6 | 9 |
+| 15 characters, `minimal` | 4 | 6 | 9 |
+| 13 characters, `full` | 4 | 6 | 9 |
+| 13 characters, `minimal` | 4 | 6 | 9 |
 
-Pooled over all 610 seeds the goal is reachable at sphere 5 (median), sphere 7 (90th
-percentile) and sphere 8 (95th percentile; 7 in `minimal`), with a worst case of 10.
-Sphere 1 is always exactly **three checks**, and every seed reaches its goal.
+Pooled over all 610 seeds the goal is reachable at sphere 6 (median), sphere 8 (90th and
+95th percentile), with a worst case of 11. Sphere 1 is always exactly **three checks**,
+and every seed reaches its goal.
 
 Older published bands came from a retired reference simulator rather than the production
 world, so they are higher than the numbers above; the table is the current measurement.
 
 ## Getting started
 
-1. Copy the committed template `tools/apworld/templates/bbee.yaml` from the mod repository
-   (<https://github.com/Magelon-png/BBEeArchipelagoMod>) and edit it:
+1. Copy the sample option file [`bbee-sample.yaml`](bbee-sample.yaml) (shown below) and
+   edit it:
    - set `name` to your player name;
-   - list your packs in `dlc_owned` (for example `[Rachel, Hazama]`);
-   - set `accessibility: full` if you want a completionist seed;
+   - list your packs in `dlc_owned` (the sample lists `[Rachel, Hazama]`);
+   - keep `accessibility: full` for a completionist seed, or choose `minimal`;
    - pick a `starting_character` or keep `random`.
 2. Export or generate the seed on [archipelago.gg](https://archipelago.gg) or a compatible
    server, as you would for any other game.
 3. Install the BBEe Archipelago mod into the game's BepInEx plugins folder, start the game,
    and connect from the mod's overlay with your server address, slot name and password.
+
+The sample is the complete option file; every option, its valid values and its default are
+documented in [Options](#options). The repository also keeps the same file as the player
+template at `tools/apworld/templates/bbee.yaml`.
+
+```yaml
+# Sample BlazBlue Entropy Effect option file.
+#
+# This is a complete, playable example. Copy it, change "name" to your player
+# name, then adjust the game options below to match what you own and how you
+# want to play. The same file is the committed player template.
+#
+# See the world page ("en_BlazBlue Entropy Effect.md") for the full rules.
+
+name: Player{number}
+
+description: Sample BlazBlue Entropy Effect option file
+
+game: BlazBlue Entropy Effect
+requires:
+  version: 0.6.8 # Archipelago version required to generate and play this seed.
+  game:
+    BlazBlue Entropy Effect: 1.3.0 # World version required to generate and play this seed.
+
+BlazBlue Entropy Effect:
+  ################
+  # Game Options #
+  ################
+
+  accessibility:
+    # How many checks the generator guarantees to be reachable.
+    #
+    # full: every check in the seed (default).
+    # minimal: only the three-clear goal; some optional checks may be out of reach.
+    full
+
+  dlc_owned:
+    # The PC DLC character packs you own: Rachel, Hazama, Bullet, Naoto.
+    #
+    # List only the packs you own. A pack you leave out is not part of the seed,
+    # and the mod checks the real installation when it connects.
+    [Rachel, Hazama]
+
+  include_collab_characters:
+    # Include the collab characters ICEY and The Prisoner.
+    #
+    # Turning this off removes both characters and their checks from the seed.
+    true
+
+  difficulty_model:
+    # Difficulty availability.
+    #
+    # normal: Normal, Advanced and Extreme are available from the start, and no
+    # item or check requires a specific difficulty. This is the only value.
+    normal
+
+  starting_character:
+    # The character your slot starts with, or random.
+    #
+    # random draws from the characters your options entitle you to: a DLC
+    # character only when its pack is listed in dlc_owned, and ICEY or The
+    # Prisoner only when include_collab_characters is on.
+    #
+    # Naming an ineligible character stops generation with an error instead of
+    # substituting another.
+    random
+
+  trap_percentage:
+    # Share of the remaining item slots that become traps, from 0 to 100.
+    #
+    # After characters, zone access, potentials, Mind upgrades and crystals are
+    # placed, the rest of the pool is traps and filler. 50 (default) splits the
+    # leftover slots evenly; 0 makes them all filler and 100 makes them all
+    # traps. The logic is identical either way.
+    50
+
+  death_link:
+    # When you die, everyone who enabled death link dies too, and the reverse.
+    false
+
+  ###########################
+  # Item & Location Options #
+  ###########################
+
+  progression_balancing:
+    # How strongly the generator pulls progression items early, from 0 to 99.
+    # It never changes what the logic allows. 50 is the standard default.
+    50
+
+  local_items:
+    # Items that must stay in this world. Empty means no restriction.
+    []
+
+  non_local_items:
+    # Items that must go to another world. Empty means no restriction.
+    []
+
+  start_inventory:
+    # Items you start with. Empty means nothing extra.
+    {}
+
+  start_hints:
+    # Items hinted at the start of the game. Empty means no extra hints.
+    []
+
+  start_location_hints:
+    # Locations hinted at the start of the game. Empty means no extra hints.
+    []
+
+  exclude_locations:
+    # Locations that must not hold an important item. Empty means none.
+    []
+
+  priority_locations:
+    # Locations that should hold an important item. Empty means none.
+    []
+
+  item_links:
+    # Share part of your item pool with other players. Empty means no links.
+    []
+
+  plando_items:
+    # Manual item placement. Empty means the generator places everything.
+    []
+```
 
 If something looks wrong (a character you do not own, a missing zone, a check that does not
 register), the mod's log panel and the repository's issue tracker are the first places to

@@ -29,8 +29,8 @@ def create_all_locations(world: Any) -> None:
 
     Per entitled actor: six zone checks, two zone-boss checks in each of zones
     1..4, and one clear check in zone 4.  Shared: three boss checks, 49 mind
-    level checks in ten bands, ten tactics thresholds and 39 crystal checks.
-    The two milestone events are address-``None`` event locations.
+    level checks in six zone tiers, ten tactics thresholds and 39 crystal
+    checks.  The two milestone events are address-``None`` event locations.
     """
 
     world.created_location_keys = set()
@@ -58,13 +58,11 @@ def create_all_locations(world: Any) -> None:
         world, world.extreme_boss_region, data.SHARED_BOSS_LOCATIONS[503401]
     )
 
-    for band, region in enumerate(world.mind_band_regions, start=1):
-        first_level = (band - 1) * data.MIND_LEVELS_PER_BAND + 1
-        for level in range(first_level, first_level + data.MIND_LEVELS_PER_BAND):
-            # Level 1 is the save's initial value and is not a check (#116).
-            location = data.MIND_LEVEL_LOCATION.get(level)
-            if location is not None:
-                _add_location(world, region, location)
+    for level, tier in data.MIND_LEVEL_TIER.items():
+        # Level 1 is the save's initial value and is not a check (#116).
+        _add_location(
+            world, world.mind_tier_regions[tier - 1], data.MIND_LEVEL_LOCATION[level]
+        )
 
     for crystal_id, region in world.crystal_regions.items():
         _add_location(world, region, data.CRYSTAL_LOCATION[crystal_id])

@@ -81,13 +81,17 @@ class LocationCatalogTest(BBeeTestBase):
             )
             self.assertEqual(location.parent_region.name, "Extreme Bosses")
 
-    def test_mind_levels_are_banded(self) -> None:
-        for level in sorted(data.MIND_LEVEL_LOCATION):
-            band = (level - 1) // data.MIND_LEVELS_PER_BAND + 1
+    def test_mind_levels_are_tiered_by_zone(self) -> None:
+        for level, tier in data.MIND_LEVEL_TIER.items():
             location = self.world.multiworld.get_location(
                 data.MIND_LEVEL_LOCATION[level].name, self.player
             )
-            self.assertEqual(location.parent_region.name, f"Mind Band {band}")
+            self.assertEqual(
+                location.parent_region.name, data.region_mind_tier_name(tier)
+            )
+        self.assertEqual(data.MIND_TIER_SIZES, (8, 8, 8, 8, 8, 9))
+        self.assertEqual(data.MIND_TIER_LEVELS[1], tuple(range(2, 10)))
+        self.assertEqual(data.MIND_TIER_LEVELS[6], tuple(range(42, 51)))
 
     def test_crystals_and_tactics_have_their_own_regions(self) -> None:
         for crystal_id in data.CRYSTAL_LOCATION:
@@ -112,7 +116,7 @@ class LocationCatalogTest(BBeeTestBase):
             self.assertNotIn(location, _real_locations(self.multiworld))
 
     def test_region_count(self) -> None:
-        self.assertEqual(len(self.multiworld.regions), 55 + 6 * len(self.world.entitled_actors))
+        self.assertEqual(len(self.multiworld.regions), 51 + 6 * len(self.world.entitled_actors))
 
 
 class N15LocationTest(BBeeN15TestBase):

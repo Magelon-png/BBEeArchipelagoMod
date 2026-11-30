@@ -11,6 +11,52 @@ Rules:
 
 ---
 
+## 2026-11-30 — Mind tier pacing, player option text and shipped sample YAML (#135/#136/#137) IMPLEMENTED
+
+### Why the three issues ship as one 1.3.0 release
+
+#136 changes newly generated logic, which is a world **minor** bump. #135 and #137 are
+comment/doc changes that would be patches on their own, but the plugin version mirrors
+`WORLD_VERSION` and the release checklist regenerates the client contract and fixtures once
+per release. Splitting them would force two fixture/contract cycles for the same catalog, so
+the three land together as 1.3.0.
+
+### Why the Mind tiers use the region chain instead of a combined rule
+
+The zone requirement must be contiguous, and the region graph already encodes that: each
+`Mind Zone k-1 -> Mind Zone k` edge requires only `has(Zone k Access)`, so a stray `Zone 5
+Access` cannot open tier 5 without tiers 2-4. Putting the whole `Zone 2..N` list inside every
+tier's rule would duplicate `zone_entry_rule`'s pacing and make the rule harder to keep in
+sync. Tier 1 keeps `Post First Run` because the Mind system opens after the first run, and
+`MIND_LEVELS_PER_BAND = 5` stays only for the Progressive Mind Upgrade/zone budget; it no
+longer groups level checks. `MIND_LEVEL_TIER` is derived from `MIND_LEVEL_CAP` and `ZONES`
+with a catalog guard for the 8/8/8/8/8/9 split.
+
+The trade-off is intentional: dropping a Progressive Mind Upgrade still leaves the Mind
+tiers reachable because the tier rule reads only the Zone Access items. That matches the
+issue's "no crystal or effective-level requirement" rule; the zone items are the pacer.
+
+### Why the measurement moved and why that is not a regression
+
+The 610-row matrix is still PASS (0 unreachable under `full`, goal reachable everywhere,
+sphere 1 = 3). The goal minimum moved 3→4 and the median 5→6 because tier-1 Mind checks no
+longer arrive with the first-run milestone; the old matrix was hiding 49 checks in one
+sphere. The published table in the player page/55/91 was replaced with the fresh numbers
+rather than annotated, because it is a current measurement.
+
+### Why the text guard lives in one vocabulary list
+
+#135 and #137 need the same rejection set (`discovery`, `verified on`, ISO dates,
+`unlockType`, `slot_data`, six-digit actor ids, `V1.1`, `reserved for`, plus Lexicon's
+Master/Expert/Breed). One list in `test_player_text.py` scans the six option docstrings, the
+template, and the sample, and the YAML scanner names the nearest option block so a failure
+points at the offending text. The sample itself is a complete option file with concrete
+values (Rachel + Hazama) and is shipped in the apworld; both YAML files pin
+`requires.version`/`requires.game` to `MINIMUM_AP_VERSION`/`WORLD_VERSION`, which is the
+guard that would have caught the stale `1.0.0` requires value.
+
+---
+
 ## 2026-11-29 — PII purge: absolute user paths are gone from the history
 
 ### Why the history was rewritten instead of fixed forward

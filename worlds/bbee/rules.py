@@ -79,17 +79,23 @@ def zone_entry_rule(world: Any, zone: int) -> Rule:
     )
 
 
-def mind_band_rule(world: Any, band: int) -> Rule:
-    """The 49 mind-level locations (2..50) follow the raw in-game level.
+def mind_tier_rule(world: Any, tier: int) -> Rule:
+    """Entrance rule for the 49 mind-level locations (2..50), split by zone tier.
 
-    ``Progressive Mind Upgrade`` copies cap the *effective* level used by the game
-    (attrs, slots, effects); they do not gate the raw-level checks. All bands are
-    therefore reachable once the Conscious system opens after the first run. The
-    ``band`` argument keeps the region-chain signature; the rule intentionally
-    does not depend on it.
+    Tier 1 opens with the first-run milestone, because the Mind system opens
+    after the first run. Each later tier requires the matching ``Zone N Access``
+    item, and the region chain makes that requirement contiguous: holding only
+    ``Zone 5 Access`` cannot open tier 5 without zones 2-4. The rule deliberately
+    adds no crystal or effective-level requirement; ``zone_entry_rule`` already
+    owns that pacing, and the zone access items are the tier pacer.
+
+    ``Progressive Mind Upgrade`` copies cap the *effective* level used by the
+    game (attrs, slots, effects); they never gate the raw-level checks.
     """
 
-    return has_item(world, data.POST_FIRST_RUN_EVENT)
+    if tier == 1:
+        return has_item(world, data.POST_FIRST_RUN_EVENT)
+    return has_item(world, data.ZONE_ACCESS_ITEM_BY_ZONE[tier].name)
 
 
 def crystal_band_rule(world: Any, band: int) -> Rule:
@@ -168,14 +174,19 @@ def connect_all_regions(world: Any) -> None:
             f"{data.region_zone_name(actor, 6)} -> Extreme Bosses",
         )
 
-    for band, region in enumerate(world.mind_band_regions, start=1):
-        if band == 1:
-            menu.connect(region, "Menu -> Mind Band 1", rule=mind_band_rule(world, 1))
-        else:
-            world.mind_band_regions[band - 2].connect(
+    for tier, region in enumerate(world.mind_tier_regions, start=1):
+        if tier == 1:
+            menu.connect(
                 region,
-                f"Mind Band {band - 1} -> Mind Band {band}",
-                rule=mind_band_rule(world, band),
+                f"Menu -> {data.region_mind_tier_name(tier)}",
+                rule=mind_tier_rule(world, tier),
+            )
+        else:
+            world.mind_tier_regions[tier - 2].connect(
+                region,
+                f"{data.region_mind_tier_name(tier - 1)} -> "
+                f"{data.region_mind_tier_name(tier)}",
+                rule=mind_tier_rule(world, tier),
             )
 
     for crystal_id, region in world.crystal_regions.items():

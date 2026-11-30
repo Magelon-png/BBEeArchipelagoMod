@@ -6,13 +6,18 @@ the mod, Universal Tracker and troubleshooting.
 
 ## 1. Prepare a seed
 
-1. Copy the YAML template `tools/apworld/templates/bbee.yaml` from this repository.
+1. Copy the sample option file `worlds/bbee/docs/bbee-sample.yaml` (it also ships in the
+   apworld as `bbee/docs/bbee-sample.yaml` and is shown on the world page).
 2. Set `name` to your player name.
-3. List only the DLC packs you own in `dlc_owned` (for example `[Rachel, Hazama]`).
+3. List only the DLC packs you own in `dlc_owned` (the sample uses `[Rachel, Hazama]`).
 4. Choose `accessibility` (`full` is the default; `minimal` is for short goal-focused
    seeds) and a `starting_character` (or keep `random`).
 5. Generate the seed on <https://archipelago.gg> or a compatible server using the
-   `bbee.apworld` **1.2.1** world.
+   `bbee.apworld` **1.3.0** world.
+
+The sample and the committed template `tools/apworld/templates/bbee.yaml` list the same
+options and declare the same required Archipelago and world versions. The sample is a
+concrete example (Rachel + Hazama DLC); the template is the empty default.
 
 The seed fixes the characters, items and checks. The mod reads all of it from the
 server's `slot_data`; you do not edit files for a particular seed.

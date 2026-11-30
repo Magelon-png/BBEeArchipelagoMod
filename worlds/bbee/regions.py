@@ -1,6 +1,6 @@
 """Region creation for the discovery 38 §3 graph.
 
-Region count at N=17 is 157 with per-crystal gates (161 in the discovery table,
+Region count at N=17 is 153 with per-crystal gates (161 in the discovery table,
 which also counts a ``victory`` region).  Here victory is the completion rule,
 not a region: it adds no locations and no items, so the extra region would be
 empty.
@@ -28,10 +28,12 @@ def create_all_regions(world: Any) -> None:
     world.susanoo_region = Region("Susanoo", world.player, world.multiworld)
     world.extreme_boss_region = Region("Extreme Bosses", world.player, world.multiworld)
 
-    world.mind_band_regions: list[Region] = []
-    for band in range(1, data.MIND_BAND_COUNT + 1):
-        world.mind_band_regions.append(
-            Region(f"Mind Band {band}", world.player, world.multiworld)
+    world.mind_tier_regions: list[Region] = []
+    for tier in data.ZONES:
+        world.mind_tier_regions.append(
+            Region(
+                data.region_mind_tier_name(tier), world.player, world.multiworld
+            )
         )
 
     world.crystal_regions: dict[int, Region] = {}
@@ -52,7 +54,7 @@ def create_all_regions(world: Any) -> None:
         *world.zone_regions.values(),
         world.susanoo_region,
         world.extreme_boss_region,
-        *world.mind_band_regions,
+        *world.mind_tier_regions,
         *world.crystal_regions.values(),
         world.tactics_region,
         world.post_first_run_region,

@@ -33,7 +33,7 @@ python tools/release/build_mod_release.py --skip-build \
 
 # Verify a folder, a dist directory or a zip
 python tools/release/build_mod_release.py --verify dist
-python tools/release/build_mod_release.py --verify dist/BbEeArchipelagoMod-1.2.1.zip
+python tools/release/build_mod_release.py --verify dist/BbEeArchipelagoMod-1.3.0.zip
 
 # Local test of an uncommitted tree (never publish this)
 python tools/release/build_mod_release.py --allow-dirty --output /tmp/bbee-release
@@ -73,7 +73,7 @@ replaces `{{VERSION}}` and `{{WORLD_VERSION}}`.
 
 ```text
 dist/
-  BbEeArchipelagoMod-1.2.1/
+  BbEeArchipelagoMod-1.3.0/
     BepInEx/plugins/BbEeArchipelagoMod/
       BbEeArchipelagoMod.dll
       Archipelago.MultiClient.Net.dll
@@ -83,12 +83,12 @@ dist/
     CHANGELOG.md
     release-manifest.json
     SHA256SUMS
-  BbEeArchipelagoMod-1.2.1.zip
-  BbEeArchipelagoMod-1.2.1.zip.sha256
-  BbEeArchipelagoMod-1.2.1.release-notes.md
+  BbEeArchipelagoMod-1.3.0.zip
+  BbEeArchipelagoMod-1.3.0.zip.sha256
+  BbEeArchipelagoMod-1.3.0.release-notes.md
 ```
 
-Extract the zip, open the `BbEeArchipelagoMod-1.2.1` folder and copy its `BepInEx` folder
+Extract the zip, open the `BbEeArchipelagoMod-1.3.0` folder and copy its `BepInEx` folder
 over the game root; `BepInEx/plugins/BbEeArchipelagoMod/` is then created. The wrapper
 also holds the README, changelog, manifest and checksums. The embedded data
 (`traps.json`, `ui_strings.json`, `dlc.json`) is inside the DLL.

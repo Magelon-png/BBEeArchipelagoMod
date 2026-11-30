@@ -10,5 +10,5 @@ public static partial class ApSlotDataContract
 {
     public const int SchemaVersion = 1;
     public const int CatalogVersion = 1;
-    public const string WorldVersion = "1.2.1";
+    public const string WorldVersion = "1.3.0";
 }

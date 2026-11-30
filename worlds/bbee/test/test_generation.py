@@ -9,6 +9,7 @@ from Fill import distribute_items_restrictive
 from test.general import setup_multiworld
 from worlds.AutoWorld import call_all
 
+from worlds.bbee import data
 from worlds.bbee.world import BbEeWorld
 
 from .bases import options_for
@@ -69,6 +70,34 @@ class GenerationSmokeTest(unittest.TestCase):
                             location.can_reach(state), f"{location.name} unreachable"
                         )
                 self.assertTrue(multiworld.has_beaten_game(state))
+
+    def test_mind_levels_are_paced_by_zone_tiers(self) -> None:
+        # Issue #136: the first post-milestone sphere must not offer all 49
+        # Mind-level checks at once. Only tier 1 (levels 2-9) opens with the
+        # first-run milestone; the later tiers wait for their Zone Access items.
+        multiworld = _generate(1, "full")
+        all_mind = {
+            location.name for location in data.MIND_LEVEL_LOCATION.values()
+        }
+        tier_one = {
+            data.MIND_LEVEL_LOCATION[level].name
+            for level in data.MIND_TIER_LEVELS[1]
+        }
+        first_mind_sphere = None
+        for sphere in multiworld.get_spheres():
+            seen = {
+                location.name
+                for location in sphere
+                if location.address is not None and location.name in all_mind
+            }
+            if seen:
+                first_mind_sphere = seen
+                break
+
+        self.assertIsNotNone(first_mind_sphere, "no Mind-level check was reachable")
+        self.assertEqual(first_mind_sphere, tier_one)
+        self.assertEqual(len(all_mind), 49)
+        self.assertLess(len(first_mind_sphere), len(all_mind))
 
     def test_generation_is_deterministic(self) -> None:
         # Same seed + config twice: the sphere shape and the full placement

@@ -237,10 +237,10 @@ class DlcEntitlementMatrixTest(unittest.TestCase):
         region_names = {region.name for region in multiworld.get_regions(1)}
 
         # Zero contribution, arithmetically: 15 locations per actor (6 zone, 8 zone
-        # boss, 1 clear) plus 101 shared ones, and 6 regions per actor plus the 55
+        # boss, 1 clear) plus 101 shared ones, and 6 regions per actor plus the 51
         # shared ones (see regions.py).
         self.assertEqual(len(location_ids), 15 * expected_n + 101)
-        self.assertEqual(len(region_names), 6 * expected_n + 55)
+        self.assertEqual(len(region_names), 6 * expected_n + 51)
         # The two milestone events keep address=None and are not placed locations.
         self.assertEqual(len(locations) - len(location_ids), 2)
 

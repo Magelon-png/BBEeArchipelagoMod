@@ -59,9 +59,9 @@ the deltas pass vacuously.
 
 | discovery 38 §8.3 mutation | Test | Live V1 expected unreachable set | Count at N=17 |
 |---|---|---|---:|
-| Remove any one of Zone 2/3/4 Access | `test_remove_zone_2_access`, `test_remove_zone_3_access`, `test_remove_zone_4_access` | zones `<n>`–6 (zone checks + zone-boss checks + clear), both shared-boss regions, crystal band `<n>`, the post-clear crystal bands, Tactics; goal unreachable | 239 / 188 / 137 |
-| Remove Zone 3 Access only | `test_remove_zone_3_access` | zones 3–6, shared bosses, crystal band 3, post-clear bands, Tactics | 188 |
-| Remove Zone 5 Access | `test_remove_zone_5_access` | zones 5–6, `Susanoo`, `Extreme Bosses`, crystal band 5 | 42 |
+| Remove any one of Zone 2/3/4 Access | `test_remove_zone_2_access`, `test_remove_zone_3_access`, `test_remove_zone_4_access` | zones `<n>`–6 (zone checks + zone-boss checks + clear), Mind tiers `<n>`–6 (#136), both shared-boss regions, crystal band `<n>`, the post-clear crystal bands, Tactics; goal unreachable | 280 / 221 / 162 |
+| Remove Zone 3 Access only | `test_remove_zone_3_access` | zones 3–6, Mind tiers 3–6, shared bosses, crystal band 3, post-clear bands, Tactics | 221 |
+| Remove Zone 5 Access | `test_remove_zone_5_access` | zones 5–6, Mind tiers 5–6, `Susanoo`, `Extreme Bosses`, crystal band 5 | 59 |
 | Remove a character item | `test_remove_a_character_item` | that actor's 6 zone checks + 8 zone-boss checks + clear; another actor asserted still fully reachable | 15 |
 | Remove one Progressive Mind Upgrade | `test_remove_one_mind_upgrade_copy` | **empty** delta (the 8.3 expectation predates #77); the same test asserts the real zone-5 boundary: drop to 3 remaining copies (15 < 20 levels) → zones 5–6, shared bosses, crystal band 5 | 0 / 42 |
 | Remove one crystal item | `test_remove_one_crystal_item` | **empty** delta (conservative crystal logic, pitfall 7); the crystal's own location is asserted still reachable | 0 |
@@ -122,20 +122,23 @@ Archipelago accepts that (pitfall 7). The same rule is unit-tested by
 unreachable*. That was the original band model
 (`Menu -> mind_band_k` = `has(Progressive Mind Upgrade, k)`).
 
-The adopted rule (#77) tracks the **raw in-game level**: `rules.mind_band_rule`
-only needs `Post First Run`, so all 49 mind-level locations open after the first
-run. Copies cap the *effective* level (`min(copies × 5, 50)`) and are the pacing
-input of the zone entry rules. The all-state holds
-`data.MIND_UPGRADE_ITEM.max_copies == 10` copies; zone 5 needs 20 levels and
-zone 6 needs none, so one copy fewer (45) flips no location.
+The adopted rule tracks the **raw in-game level** and is paced by the zone
+chain (#136): `rules.mind_tier_rule` gives tier 1 (`Post First Run`) levels 2-9
+and requires `Zone N Access` for tier *N* (10-17 ... 42-50). Copies still only
+cap the *effective* level (`min(copies × 5, 50)`) and are the pacing input of the
+zone entry rules. The all-state holds `data.MIND_UPGRADE_ITEM.max_copies == 10`
+copies; zone 5 needs 20 levels and zone 6 needs none, so one copy fewer (45)
+flips no location. The Mind tiers depend on the Zone Access items, not on copies,
+so they also stay reachable in this mutation.
 
 The real threshold is the zone 5 boundary, and the test asserts it: with 4
 copies (20 levels) zone 5 opens, with 3 copies (15 levels) zones 5–6, both shared
 boss regions and crystal band 5 become unreachable (42 locations). The test
 reports the per-copy delta as empty and the boundary delta as the mutation,
 instead of asserting a `5 × remaining` band that no longer exists. The raw-level
-rule is unit-tested by
-`test_rules.py::ForcedMaxRulesTest::test_mind_bands_follow_raw_level_and_post_first_run_not_copies`.
+tier rule is unit-tested by
+`test_rules.py::ForcedMaxRulesTest::test_mind_tiers_follow_the_zone_chain_not_copies`
+and `test_missing_intermediate_zone_blocks_later_mind_tiers`.
 
 ### 3.3 `post_clear`: Tactics, not Extreme bosses
 
@@ -173,7 +176,7 @@ No literal location list appears in the test file except through the data maps:
 | zone checks, zone-boss checks, clear | `world.zone_regions[(actor, zone)]` (built from `data.ZONE_LOCATION` / `data.ZONE_BOSS_LOCATIONS` / `data.CLEAR_LOCATION` in `locations.py`) |
 | `Susanoo` / `Extreme Bosses` | `world.susanoo_region`, `world.extreme_boss_region` |
 | crystal bands | `data.CRYSTAL_BAND_BY_ID` + `world.crystal_regions` |
-| mind bands | `world.mind_band_regions` (level window from `data.MIND_LEVELS_PER_BAND`) |
+| Mind tiers | `data.MIND_LEVEL_TIER` + `data.MIND_LEVEL_LOCATION` (tier from `MIND_LEVEL_CAP`/`ZONES`) |
 | Tactics | `world.tactics_region` |
 | event items | `world.event_locations[data.POST_FIRST_RUN_EVENT / POST_CLEAR_EVENT]` |
 
