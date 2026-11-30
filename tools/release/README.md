@@ -56,6 +56,8 @@ The script refuses:
 - a plugin version that disagrees with `WORLD_VERSION` (owner decision from 1.2.1);
 - a missing `CHANGELOG.md` entry for the version;
 - a dirty tree without `--allow-dirty`;
+- an `--interop-dir` (or the default `dlls/`) that is missing one of the game
+  interop assemblies the csproj references;
 - a missing `BbEeArchipelagoMod.dll`, `Archipelago.MultiClient.Net.dll`,
   `Newtonsoft.Json.dll`, a shipped `js/*.js` module, `js/README.md` or one of the
   embedded data files (`traps.json`, `ui_strings.json`, `dlc.json`);

@@ -24,7 +24,14 @@
                 dotnet build -p:BbeeInteropDir=/path/to/game/BepInEx/interop
         -->
         <BbeeInteropDir Condition="'$(BbeeInteropDir)' == ''">$(MSBuildThisFileDirectory)dlls</BbeeInteropDir>
-        <BbeeInteropDir Condition="!HasTrailingSlash('$(BbeeInteropDir)')">$(BbeeInteropDir)/</BbeeInteropDir>
+        <!--
+            A value passed with "dotnet build -p:BbeeInteropDir=..." is a global
+            property: MSBuild ignores every assignment to it, so a trailing slash cannot
+            be appended to BbeeInteropDir itself and the HintPaths below would resolve
+            to "interopAssembly-CSharp.dll". The normalized path is derived into its own
+            property instead; every interop HintPath uses it.
+        -->
+        <BbeeInteropDirPath>$([MSBuild]::EnsureTrailingSlash('$(BbeeInteropDir)'))</BbeeInteropDirPath>
 
         <!--
             Diagnostics-only probes, cheats and self-tests are Development aids (#122). They
@@ -67,85 +74,85 @@
 
     <ItemGroup>
         <Reference Include="Assembly-CSharp">
-            <HintPath>$(BbeeInteropDir)Assembly-CSharp.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)Assembly-CSharp.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="Il2Cppmscorlib">
-            <HintPath>$(BbeeInteropDir)Il2Cppmscorlib.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)Il2Cppmscorlib.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="Il2CppSystem">
-            <HintPath>$(BbeeInteropDir)Il2CppSystem.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)Il2CppSystem.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="Il2CppSystem.Core">
-            <HintPath>$(BbeeInteropDir)Il2CppSystem.Core.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)Il2CppSystem.Core.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="com.tencent.puerts.core">
-            <HintPath>$(BbeeInteropDir)com.tencent.puerts.core.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)com.tencent.puerts.core.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine">
-            <HintPath>$(BbeeInteropDir)UnityEngine.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.CoreModule">
-            <HintPath>$(BbeeInteropDir)UnityEngine.CoreModule.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.CoreModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.UI">
-            <HintPath>$(BbeeInteropDir)UnityEngine.UI.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.UI.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.UIModule">
-            <HintPath>$(BbeeInteropDir)UnityEngine.UIModule.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.UIModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.InputLegacyModule">
-            <HintPath>$(BbeeInteropDir)UnityEngine.InputLegacyModule.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.InputLegacyModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.IMGUIModule">
-            <HintPath>$(BbeeInteropDir)UnityEngine.IMGUIModule.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.IMGUIModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.TextRenderingModule">
-            <HintPath>$(BbeeInteropDir)UnityEngine.TextRenderingModule.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.TextRenderingModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.TextCoreFontEngineModule">
-            <HintPath>$(BbeeInteropDir)UnityEngine.TextCoreFontEngineModule.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.TextCoreFontEngineModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.TextCoreTextEngineModule">
-            <HintPath>$(BbeeInteropDir)UnityEngine.TextCoreTextEngineModule.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)UnityEngine.TextCoreTextEngineModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <!-- Diagnostics-only God mode probe: ActorAttrMgr.ChangeHPBy(Fp) / ChangeShieldBy(Fp, out Fp). -->
         <Reference Include="Unity.Mathematics.FixedPoint">
-            <HintPath>$(BbeeInteropDir)Unity.Mathematics.FixedPoint.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)Unity.Mathematics.FixedPoint.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="Unity.TextMeshPro">
-            <HintPath>$(BbeeInteropDir)Unity.TextMeshPro.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)Unity.TextMeshPro.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="Localization">
-            <HintPath>$(BbeeInteropDir)Localization.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)Localization.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <!-- Save-path hook targets: NOAH.Asset.AssetManagerBase and its SingletonBehaviour base. -->
         <Reference Include="NOAH.Asset.Runtime">
-            <HintPath>$(BbeeInteropDir)NOAH.Asset.Runtime.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)NOAH.Asset.Runtime.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="NOAH.Core.Runtime">
-            <HintPath>$(BbeeInteropDir)NOAH.Core.Runtime.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)NOAH.Core.Runtime.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="NOAH.Input">
-            <HintPath>$(BbeeInteropDir)NOAH.Input.dll</HintPath>
+            <HintPath>$(BbeeInteropDirPath)NOAH.Input.dll</HintPath>
             <Private>false</Private>
         </Reference>
     </ItemGroup>

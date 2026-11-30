@@ -53,6 +53,33 @@ ALLOWED_DLLS = frozenset(
     }
 )
 
+# The game interop assemblies the plugin compiles against (the <Reference> HintPaths in
+# BbEeArchipelagoMod.csproj). They are copyrighted and never committed, so a build
+# without them only fails with ~250 CS0246 errors; the missing files are named here
+# instead. A new interop reference must be added to this list.
+REQUIRED_INTEROP = (
+    "Assembly-CSharp.dll",
+    "Il2Cppmscorlib.dll",
+    "Il2CppSystem.dll",
+    "Il2CppSystem.Core.dll",
+    "com.tencent.puerts.core.dll",
+    "UnityEngine.dll",
+    "UnityEngine.CoreModule.dll",
+    "UnityEngine.UI.dll",
+    "UnityEngine.UIModule.dll",
+    "UnityEngine.InputLegacyModule.dll",
+    "UnityEngine.IMGUIModule.dll",
+    "UnityEngine.TextRenderingModule.dll",
+    "UnityEngine.TextCoreFontEngineModule.dll",
+    "UnityEngine.TextCoreTextEngineModule.dll",
+    "Unity.Mathematics.FixedPoint.dll",
+    "Unity.TextMeshPro.dll",
+    "Localization.dll",
+    "NOAH.Asset.Runtime.dll",
+    "NOAH.Core.Runtime.dll",
+    "NOAH.Input.dll",
+)
+
 # The files the plugin needs at runtime. A new shipped JS module must be added here;
 # the build output is still scanned so an unexpected module cannot be silently dropped.
 REQUIRED_JS = (
@@ -245,6 +272,27 @@ def dotnet_version() -> str:
         return result.stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
+
+
+def validate_interop(interop_dir: Path) -> None:
+    """Fail before the build when a referenced game interop assembly is missing.
+
+    MSBuild silently drops an unresolvable ``<Reference>`` HintPath, so a wrong
+    ``--interop-dir`` or an empty ``dlls/`` folder produces a wall of CS0246 errors
+    instead of one actionable message.
+    """
+
+    if not interop_dir.is_dir():
+        raise ReleaseError(
+            f"the game interop directory does not exist: {interop_dir}; "
+            "pass --interop-dir or place the assemblies in dlls/"
+        )
+    missing = [name for name in REQUIRED_INTEROP if not (interop_dir / name).is_file()]
+    if missing:
+        raise ReleaseError(
+            f"{interop_dir} is missing {len(missing)} game interop assemblies: "
+            + ", ".join(missing)
+        )
 
 
 def build(build_dir: Path | None, interop_dir: Path | None) -> None:
@@ -599,6 +647,10 @@ def build_release(args: argparse.Namespace) -> int:
         interop = Path(args.interop_dir).expanduser().resolve()
         if not interop.is_dir():
             raise ReleaseError(f"--interop-dir does not exist: {interop}")
+    if not args.skip_build:
+        # The csproj falls back to the repository-local dlls/ folder when no
+        # --interop-dir is given, so both paths are validated before dotnet runs.
+        validate_interop(interop or (REPO_ROOT / "dlls"))
 
     build_dir = None
     if args.skip_build:
