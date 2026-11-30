@@ -2,7 +2,7 @@
 
 > Scope: how the plugin loads, installs, calls and observes the external Puerts
 > JavaScript under `js/`, and how a new feature bridge/module is added (V1, plugin
-> `1.2.1`, runtime script `@version 4`).
+> `1.3.0`, runtime script `@version 4`).
 >
 > Read with: [`architecture.md`](architecture.md) (§2 layering, §3 boot order, §5.3
 > bridge summary), [`reference/70-runtime-integration.md`](reference/70-runtime-integration.md)

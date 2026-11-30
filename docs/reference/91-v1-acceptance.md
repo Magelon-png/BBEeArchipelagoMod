@@ -15,8 +15,8 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **1.2.1** (mirrors the world from V1) |
-| World version | **1.2.1** |
+| Plugin version | **1.3.0** (mirrors the world from V1) |
+| World version | **1.3.0** |
 | `schema_version` | 1 |
 | `catalog_version` | 1 |
 | Minimum Archipelago | **0.6.8** |
@@ -61,6 +61,8 @@ Family breakdown at N=17:
 | Diagnostics in Release | **Compiled out**; no probes, cheat keys or `[Diagnostics]` section | #122 |
 | No per-character progress view | **F2** character/shared progress screen | #131 |
 | Hints/chat/log | F3 log (four tabs), F4 chat/commands, F11 tabs, F2 progress | #101–#103, #131 |
+| All 49 Mind levels open at the first-run milestone | Six zone tiers: 2-9 with `Post First Run`, then each `Zone N Access` through 42-50 | #136 |
+| Discovery/verification notes in option text | Only player-facing option text; sample YAML shipped in the apworld | #135, #137 |
 
 ## 3. Acceptance matrix
 
@@ -113,7 +115,7 @@ Status legend:
 | Zone bosses (8 per character) | PARTIAL | #82 Watcher/Sweeper + per-character dedupe + restore recorded; other six bosses share the policy |
 | Shared bosses (Susanoo, Take-Mikazuchi, Izanami) | PARTIAL | #82 catalog/policy/harness; owner deferred the in-game zone-5/6 rooms |
 | Clear (1 per character) | PASS | #83 (3 distinct clears, one goal) |
-| Mind levels (49) | PASS | #116/#115 (level 1 absent, `2..N` sent once); #77 raw/effective split |
+| Mind levels (49) | PASS | #116/#115 (level 1 absent, `2..N` sent once); #77 raw/effective split; #136 world-side six-zone tier pacing (pytest + 100-seed matrix), mod sender unchanged |
 | Mind crystals (39) | PARTIAL | #115 (quest-granted skipped), #117 (zone rules), #77 (equip gate); full in-game crystal pass listed as remaining |
 | Tactics thresholds (10) | PARTIAL | #84 (15/30/45/60 recorded, reload dedupe); higher thresholds share the same policy |
 | Check queued while disconnected is sent on reconnect | PASS | #72 (3 queued checks sent), #83 (disconnected goal test) |
@@ -273,7 +275,7 @@ remains the gameplay/options reference shipped inside `bbee.apworld`.
 Artifact layout (copy the `BbEeArchipelagoMod-<version>/BepInEx` folder over the game root):
 
 ```text
-BbEeArchipelagoMod-1.2.1/
+BbEeArchipelagoMod-1.3.0/
   BepInEx/plugins/BbEeArchipelagoMod/
     BbEeArchipelagoMod.dll
     Archipelago.MultiClient.Net.dll

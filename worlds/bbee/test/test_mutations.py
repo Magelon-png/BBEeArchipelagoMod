@@ -152,6 +152,17 @@ def _crystal_locations(world, bands: Iterable[int]) -> set[str]:
     return names
 
 
+def _mind_tier_locations(world, tiers: Iterable[int]) -> set[str]:
+    """Mind-level locations in the given zone tiers (issue #136)."""
+
+    tiers = set(tiers)
+    return {
+        data.MIND_LEVEL_LOCATION[level].name
+        for level, tier in data.MIND_LEVEL_TIER.items()
+        if tier in tiers
+    }
+
+
 def _zone_gated_crystal_locations(world, zone: int) -> set[str]:
     """Crystal locations whose per-crystal rule needs ``zone`` (issue #117)."""
 
@@ -226,9 +237,10 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
 
         §8.3 row: *Remove any one of Zone 2/3/4 Access -> no clear/zone 4; goal
         unreachable*.  The zones are a per-actor chain, so Zone 2 Access takes
-        zones 2-6, the zone 4 clear, both shared-boss regions, crystal band 2
-        (which reuses ``zone_entry_rule(2)``) and the post-clear bands plus
-        Tactics, because Post Clear itself sits behind zone 4.
+        zones 2-6, the zone 4 clear, both shared-boss regions, mind tiers 2-6
+        (levels 10..50, #136), crystal band 2 (which reuses
+        ``zone_entry_rule(2)``) and the post-clear bands plus Tactics, because
+        Post Clear itself sits behind zone 4.
         """
 
         zone = 2
@@ -237,6 +249,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         state = _mutated_state(self.world, excluded_items=[name])
         expected = (
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
+            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
             | _zone_gated_crystal_locations(self.world, zone)
@@ -254,8 +267,9 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         """Mutates ``data.ZONE_ACCESS_ITEM_BY_ZONE[3]`` (``rules.zone_entry_rule(3)``).
 
         §8.3 row: *Remove Zone 3 Access only -> Zone 4/5/6 and the goal
-        unreachable*.  Zone 2 stays open; the crystal band 2 rule only reads the
-        Zone 2 Access item directly and therefore stays reachable.
+        unreachable*.  Zone 2 stays open; mind tiers 3-6 (levels 18..50) and the
+        crystal band 3 rule depend on this item, while band 2 and mind tier 2
+        (levels 10..17) stay reachable through Zone 2 Access.
         """
 
         zone = 3
@@ -264,6 +278,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         state = _mutated_state(self.world, excluded_items=[name])
         expected = (
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
+            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
             | _zone_gated_crystal_locations(self.world, zone)
@@ -281,8 +296,8 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         """Mutates ``data.ZONE_ACCESS_ITEM_BY_ZONE[4]`` (``rules.zone_entry_rule(4)``).
 
         §8.3 row: *Remove any one of Zone 2/3/4 Access -> no clear/zone 4; goal
-        unreachable*.  Zone 5/6 and Susanoo/Extreme Bosses go with zone 4 because
-        the chain is serial.
+        unreachable*.  Zone 5/6, Susanoo/Extreme Bosses and mind tiers 4-6
+        (levels 26..50) go with zone 4 because the chain is serial.
         """
 
         zone = 4
@@ -291,6 +306,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         state = _mutated_state(self.world, excluded_items=[name])
         expected = (
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
+            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
             | _zone_gated_crystal_locations(self.world, zone)
@@ -308,9 +324,10 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         """Mutates ``data.ZONE_ACCESS_ITEM_BY_ZONE[5]`` (``rules.zone_entry_rule(5)``).
 
         §8.3 row: *Remove Zone 5 Access -> Zone 5/6, Susanoo, Extreme bosses
-        unreachable*.  The live graph also loses crystal band 5, whose rule is
-        ``zone_entry_rule(5)``; Tactics and the post-clear crystal bands stay
-        reachable because zone 4 and Post Clear are below the missing zone.
+        unreachable*.  The live graph also loses mind tiers 5-6 (levels 34..50)
+        and crystal band 5, whose rule is ``zone_entry_rule(5)``; Tactics and the
+        post-clear crystal bands stay reachable because zone 4 and Post Clear are
+        below the missing zone.
         """
 
         zone = 5
@@ -319,6 +336,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         state = _mutated_state(self.world, excluded_items=[name])
         expected = (
             _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
+            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
             | _shared_boss_locations(self.world)
             | _crystal_locations(self.world, {zone})
             | _zone_gated_crystal_locations(self.world, zone)
@@ -379,11 +397,12 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         """Mutates ``data.MIND_UPGRADE_ITEM`` (``rules.mind_level_count``).
 
         §8.3 row: *Remove one Progressive Mind Upgrade -> levels above
-        5 x remaining unreachable*.  The V1 rule does not gate the 50 mind-level
-        locations on copies (``rules.mind_band_rule`` only needs Post First Run,
-        #77) and the highest zone requirement is 20 effective levels (zone 5), so
-        one copy fewer out of ten (45 effective) flips no location.  The real
-        threshold is the zone 5 boundary, asserted below.
+        5 x remaining unreachable*.  The V1 rule does not gate the mind-level
+        locations on copies (``rules.mind_tier_rule`` only needs Post First Run
+        for tier 1 and the Zone N Access chain for the later tiers, #77/#136) and
+        the highest zone requirement is 20 effective levels (zone 5), so one copy
+        fewer out of ten (45 effective) flips no location.  The real threshold is
+        the zone 5 boundary, asserted below.
         """
 
         copies = sum(

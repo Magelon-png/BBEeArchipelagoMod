@@ -13,8 +13,8 @@
 
 ## Regions
 
-`Menu` plus six regions per entitled actor, `Susanoo`, `Extreme Bosses`, ten mind bands,
-39 crystal regions, `Tactics`, and the two milestone event regions.
+`Menu` plus six regions per entitled actor, `Susanoo`, `Extreme Bosses`, six Mind zone
+tiers, 39 crystal regions, `Tactics`, and the two milestone event regions.
 
 | Region | Count at N=17 | Contents |
 |---|---:|---|
@@ -22,16 +22,16 @@
 | `<Actor> Zone 1..6` | 6N = 102 | zone check; zones 1–4 also two zone-boss checks; zone 4 also the clear |
 | `Susanoo` | 1 | `bbee_boss_503301` |
 | `Extreme Bosses` | 1 | `bbee_boss_503601`, `bbee_boss_503401` |
-| `Mind Band 1..10` | 10 | the raw levels 2..50 (bands of five; the last band has four) |
+| `Mind Zone 1..6` | 6 | the raw levels 2..50, split 8/8/8/8/8/9 across the zones |
 | `Mind Crystal <id>` | 39 (nine priority bands) | one crystal unlock each; the entrance uses the crystal's band |
 | `Tactics` | 1 | ten tactics thresholds |
 | `Post First Run` | 1 | event only |
 | `Post Clear` | 1 | event only |
 
-Total: `55 + 6N` = **157 / 145 / 133** for N=17/15/13. Discovery 38 §3.2 predates the
-catalog 1.2.0 removals (it counted 42 crystal regions and a `victory` region); this graph
-has 39 crystal regions and no empty victory region. The topology is otherwise the §3.3
-graph.
+Total: `51 + 6N` = **153 / 141 / 129** for N=17/15/13. Discovery 38 §3.2 predates the
+catalog 1.2.0 removals and the #136 Mind tiers (it counted 42 crystal regions, ten Mind
+bands and a `victory` region); this graph has 39 crystal regions, six Mind tier regions
+and no empty victory region. The topology is otherwise the §3.3 graph.
 
 ## Access rules
 
@@ -43,16 +43,16 @@ graph.
 | any `zone_4 -> Post Clear` | no rule; event item |
 | any `zone_5 -> Susanoo` | no additional rule |
 | any `zone_6 -> Extreme Bosses` | no additional rule |
-| `Menu -> mind_band_1` | 1 Progressive Mind Upgrade + `Post First Run` |
-| `mind_band_k-1 -> mind_band_k` | `has(Progressive Mind Upgrade, k)` |
+| `Menu -> Mind Zone 1` | `Post First Run` |
+| `Mind Zone k-1 -> Mind Zone k` | `has(Zone <k> Access)`; the chain keeps tiers contiguous, so a stray higher access item cannot skip a tier |
 | `Menu -> crystal_<id>` | band 1: `Post First Run`; bands 2–5: the matching zone entry rule; bands 6–9: `Post Clear` (no individual crystal item gate) |
 | `Menu -> Tactics` | `Post Clear` |
 
-> **2026-11-29 annotation.** The two mind-band rows above are the pre-#77 rule (band *k* needs *k*
-> copies). The implemented rule in [`rules.py`](../../worlds/bbee/rules.py) follows the raw in-game
-> level: every band is gated only by `Post First Run`, `Progressive Mind Upgrade` copies cap the
-> *effective* level (attrs, slots, effects) instead of gating the bands, and the zone gates require
-> 1/2/3 copies for zones 2/3/4. See [`docs/reference/56-mutation-tests.md`](56-mutation-tests.md).
+> **2026-11-30 annotation (#136).** The Mind-level checks follow the raw in-game level and
+> are paced by six zone tiers: 2-9 open with `Post First Run`, 10-17 need `Zone 2 Access`,
+> 18-25 zone 3, 26-33 zone 4, 34-41 zone 5 and 42-50 zone 6. `Progressive Mind Upgrade`
+> copies cap the *effective* level (attrs, slots, effects) and never gate a tier. See
+> [`docs/reference/56-mutation-tests.md`](56-mutation-tests.md).
 
 `can_use_advanced` and `can_use_extreme` are always true in V1: the only
 supported difficulty model is `normal`, so Normal, Advanced and Extreme are available
@@ -88,6 +88,12 @@ effective mind levels for every preceding zone:
 | 5 | 20 | 20 | 4 |
 | 6 | — | — | — (Extreme gate only) |
 
+The 49 Mind-level checks are paced separately by the same zone chain (#136): tier 1
+(levels 2-9) opens with `Post First Run`, tier *N* needs `Zone N Access`, and the tiers are
+chained, so `Zone 5 Access` alone does not open levels 34-41. The tier rule adds no crystal
+or effective-level requirement; it only stops all 49 checks from being offered at the
+first-run milestone.
+
 Crystal locations are independent of the crystal items: the 39 crystal locations are grouped
 into nine priority-ordered bands, and the band's entrance rule follows the
 zone pacing. Band 1 needs the first-run milestone, bands 2–5 reuse the matching zone
@@ -122,7 +128,7 @@ completion rule, where it is evaluated after a sweep and cannot gate an entrance
 ## Verification
 
 Rule unit tests cover the character gate, every zone edge, the forced-max difficulty
-rules, mind bands, crystals, tactics, shared bosses and victory. The independence test
+rules, Mind tiers, crystals, tactics, shared bosses and victory. The independence test
 removes every trap/filler item from `get_all_state()` and asserts the reachable set is
 unchanged, so no rule references trap/filler items.
 

@@ -5,6 +5,16 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 1.3.0 — 2026-11-30
+
+Ships with AP world **1.3.0**.
+
+- No client behavior change. Mind-level checks keep their ids, names and count; the world
+  now paces them by the six zones instead of opening all 49 after the first run, and the
+  mod reads the same `bbee_mind_level_<n>` keys unchanged.
+- Player-facing option text and the shipped sample option file were cleaned up in the
+  world; see [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md).
+
 ## 1.2.1 — 2026-11-29
 
 First public V1 release of the BlazBlue Entropy Effect Archipelago mod.

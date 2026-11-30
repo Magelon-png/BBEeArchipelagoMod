@@ -17,6 +17,8 @@ from worlds.bbee import data, version
 # (``{language}_{game}.md`` inside the world's ``docs`` folder).
 DOCS_PAGE_NAME = f"en_{data.GAME}.md"
 DOCS_PAGE_ARCHIVE_PATH = f"bbee/docs/{DOCS_PAGE_NAME}"
+SAMPLE_YAML_NAME = "bbee-sample.yaml"
+SAMPLE_YAML_ARCHIVE_PATH = f"bbee/docs/{SAMPLE_YAML_NAME}"
 
 
 def _repo_root() -> Path | None:
@@ -148,6 +150,24 @@ class ApworldBuildTest(unittest.TestCase):
         self.assertNotIn("forced_max", page)
         self.assertIn(version.MINIMUM_AP_VERSION, page)
         self.assertIn("github.com/Magelon-png/BBEeArchipelagoMod", page)
+
+    def test_build_includes_the_sample_yaml(self) -> None:
+        """Issue #137: the copy-paste sample ships next to the game-info page."""
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            out = Path(temp_dir) / "bbee.apworld"
+            result = self._build(out)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with zipfile.ZipFile(out) as archive:
+                names = archive.namelist()
+                self.assertIn(SAMPLE_YAML_ARCHIVE_PATH, names)
+                self.assertIn(DOCS_PAGE_ARCHIVE_PATH, names)
+                sample = archive.read(SAMPLE_YAML_ARCHIVE_PATH)
+
+        source = (
+            Path(__file__).resolve().parents[1] / "docs" / SAMPLE_YAML_NAME
+        )
+        self.assertEqual(sample, source.read_bytes())
 
     def test_build_is_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

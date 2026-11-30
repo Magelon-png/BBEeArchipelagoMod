@@ -29,4 +29,5 @@ The catalog and ids are append-only. In the project repository, see:
 
 Player documentation ships with the world: [`docs/en_BlazBlue Entropy Effect.md`](docs/en_BlazBlue%20Entropy%20Effect.md)
 is the game-info page the web host renders, and it is packaged into `bbee.apworld`
-as `bbee/docs/en_BlazBlue Entropy Effect.md`.
+as `bbee/docs/en_BlazBlue Entropy Effect.md`. The complete copy-paste option file is
+[`docs/bbee-sample.yaml`](docs/bbee-sample.yaml), packaged next to that page.

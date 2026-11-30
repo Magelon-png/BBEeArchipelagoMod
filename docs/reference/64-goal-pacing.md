@@ -464,6 +464,11 @@ Why:
 4. Goal depth is set by the zone gates (15 crystals + 3 mind copies to reach zone 4), not by
    character placement; changing that is a rule change outside #64.
 
+> **2026-11-30 annotation (#136).** Pacing the Mind-level checks by six zone tiers moved the
+> fresh 610-row measurement to goal p50=6 / p90=8 / p95=8 / max=11 (see
+> [`55-generation-tests.md`](55-generation-tests.md)). That is still well inside every
+> asserted band, so decision A stands; no pacing option is revived.
+
 Discovery 38 §10.2's goal-pacing item is resolved by this decision. The open questions in
 §5 are closed with no implementation, and the A/B evidence requirements in §4 are obsolete.
 

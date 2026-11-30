@@ -98,10 +98,16 @@ drift rules are in [`63-slot-data.md`](63-slot-data.md).
 ## Player template
 
 The committed template is
-[`tools/apworld/templates/bbee.yaml`](../../tools/apworld/templates/bbee.yaml). A test
-asserts it covers every option in `BBeeOptions.type_hints` and the intended defaults
-(`full` accessibility, `normal`, `random` starting character, 50% traps, both
-collab characters). The `dlc_owned` comment lists the four valid pack names.
+[`tools/apworld/templates/bbee.yaml`](../../tools/apworld/templates/bbee.yaml). The
+player-facing sample is
+[`worlds/bbee/docs/bbee-sample.yaml`](../../worlds/bbee/docs/bbee-sample.yaml), shipped
+inside the apworld as `bbee/docs/bbee-sample.yaml` and shown in the world page. A test
+asserts both cover every option in `BBeeOptions.type_hints` and the intended defaults
+(`full` accessibility, `normal`, `random` starting character, 50% traps, both collab
+characters). The `dlc_owned` comment lists the four valid pack names. A second guard
+rejects discovery/verification language and data-internal fields in the option docstrings
+and both YAML files, and pins `requires.version`/`requires.game` to
+`MINIMUM_AP_VERSION`/`WORLD_VERSION` (#135/#137).
 
 ## Verification
 

@@ -24,19 +24,24 @@ from .data import DLC_TAGS
 
 
 class BBeeAccessibility(Accessibility):
-    """The standard accessibility option, defaulting to ``full`` (owner decision)."""
+    """How many checks the generator guarantees to be reachable.
+
+    ``full`` (default) guarantees every check in the seed. ``minimal`` guarantees
+    only the three-clear goal, so optional checks may be out of reach.
+    """
 
     default = Accessibility.option_full
 
 
 class DlcOwned(OptionSet):
-    """The PC DLC character packs the player owns.
+    """The PC DLC character packs you own.
 
     Valid values: Rachel, Hazama, Bullet, Naoto.
 
-    An empty list means no DLC, so the four DLC actors and their 15 locations
-    each are excluded.  This is the player-declared half of discovery 21; the
-    mod still validates the actual install at connect.
+    List only the packs you actually own. An unlisted pack is left out of the
+    seed entirely: no character, no zones, no bosses and no clear check for it.
+    An empty list means no DLC. The mod checks the real installation when it
+    connects.
     """
 
     display_name = "DLC Owned"
@@ -44,22 +49,20 @@ class DlcOwned(OptionSet):
 
 
 class IncludeCollabCharacters(DefaultOnToggle):
-    """Include the collab characters ICEY (103701) and The Prisoner (103801).
+    """Include the collab characters ICEY and The Prisoner.
 
-    Both were verified to start a normal Mind Training session on 2026-11-25.  They are
-    unlockType=6 collab characters, not DLC packs.
+    Both play the same Mind Training sessions as the other characters. Turning
+    this off removes both characters and their checks from the seed.
     """
 
     display_name = "Include Collab Characters"
 
 
 class DifficultyModel(Choice):
-    """How Advanced and Extreme difficulty are made available in logic.
+    """How Advanced and Extreme difficulty are made available.
 
-    V1 supports only ``normal``: Normal, Advanced and Extreme are available from
-    the start, so zones 5 and 6 only need their Zone Access items. ``forced_max``
-    is reserved for the V1.1 heat-based difficulty lock and is not generated in
-    V1.
+    Only ``normal`` is generated: Normal, Advanced and Extreme are available from
+    the start, and no item or check requires you to play a specific difficulty.
     """
 
     display_name = "Difficulty Model"
@@ -68,14 +71,14 @@ class DifficultyModel(Choice):
 
 
 class StartingCharacter(Choice):
-    """The per-slot starting character granted from ``slot_data``.
+    """The character your slot starts with.
 
-    ``random`` draws from the entitled actor set: a DLC actor is only eligible
-    when its name is also listed in ``dlc_owned``, and the two collab actors are
-    only eligible when ``include_collab_characters`` is on.
+    ``random`` draws one from the characters your options entitle you to: a DLC
+    character is only eligible when its pack is listed in ``dlc_owned``, and
+    ICEY or The Prisoner only when ``include_collab_characters`` is on.
 
-    Choosing a DLC actor explicitly without its ``dlc_owned`` entry stops
-    generation with an error; the world never substitutes another actor.
+    Naming an ineligible character stops generation with an error instead of
+    substituting another character.
     """
 
     display_name = "Starting Character"
@@ -116,13 +119,12 @@ StartingCharacter.name_lookup[0] = "random"
 class TrapPercentage(Range):
     """Share of the remaining item slots that become traps.
 
-    After characters, zone access, potential lines, mind upgrades and crystals
-    are placed, the rest of the pool is traps and filler. This option sets the
-    trap share; the rest becomes filler.
+    After characters, zone access, potentials, Mind upgrades and crystals are
+    placed, the rest of the pool is traps and filler. This option sets the trap
+    share; the rest becomes filler.
 
-    The default is 50%, i.e. 58 traps and 58 filler at N=17. 0 turns every trap
-    into filler; 100 turns every filler slot into a trap. Logic is identical
-    either way.
+    The default is 50%. ``0`` turns every trap into filler and ``100`` turns
+    every filler slot into a trap; the logic is identical either way.
     """
 
     display_name = "Trap Percentage"
