@@ -4,6 +4,10 @@ This folder is copied next to `BbEeArchipelagoMod.dll`. `ApJsLoader` reads every
 `**/*.js` file here at startup and logs its path, byte size, SHA-256 and the optional
 `@version` marker from the first lines.
 
+> How the files are installed, called and observed (transport envelopes, install chunk,
+> per-module method contract, fallback matrix, and the checklists for adding a module or
+> a bridge) is documented in [`../docs/js-bridge.md`](../docs/js-bridge.md).
+
 Rules:
 
 - Game-override JS lives here, never inline in C#.

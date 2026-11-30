@@ -1,6 +1,8 @@
 # STATUS
 
-_Last updated: 2026-11-29 — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) (per-character progress screen) IMPLEMENTED: `UI/ApProgressPolicy.cs` builds the model from `slot_data` (no frozen counts), `UI/ApProgressCache.cs`/`UI/ApProgressService.cs` own the offline snapshot, `UI/ApProgressScreen.cs` is the F2 modal (character list + detail pane, Shared tab), `js/bbee_potential.js` v2 adds the read-only `potential.history`, and `IApClient.IsLocationPending` exposes the pending set. 343 mod tests pass; Debug rebuild 0 warnings / 0 errors. In-game pass in progress: the first pass found a disconnected source-label defect (fixed, see below)._
+_Last updated: 2026-11-29 — issue [#91](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/91) (V1 acceptance, player docs and release packaging) IMPLEMENTED: [`docs/architecture.md`](docs/architecture.md); player guides [`docs/guides/installation.md`](docs/guides/installation.md) and [`playing.md`](docs/guides/playing.md); root [`README.md`](README.md); [`docs/reference/91-v1-acceptance.md`](docs/reference/91-v1-acceptance.md) with the current 356-location / 49-Mind-level / 39-crystal matrix and the V1 milestone→issue map; [`tools/release/build_mod_release.py`](tools/release/build_mod_release.py) (+ README) and `.github/workflows/mod-release.yml`; plugin version bumped to **1.2.1** (mirrors the world, enforced by `VersionContractTests`); mod [`CHANGELOG.md`](CHANGELOG.md). 344 tests pass; Debug/Release 0 warnings / 0 errors; release artifact built, verified and reproducible. In-game evidence consolidated from #69–#90/#122/#128/#131; no game launch this pass. PR [#134](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/134) (open)._
+
+_Previous update: 2026-11-29 — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) (per-character progress screen) IMPLEMENTED and merged as PR [#133](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/133) (`56bb5b3`): the F2 character/shared progress modal, `ApProgressPolicy`/`Cache`/`Service`, `potential.history` v2 and `IApClient.IsLocationPending`; 343 tests; the Debug pass ended PASS after the disconnect source-label fix._
 
 _Previous update: 2026-11-29 — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) (end-to-end versioning) IMPLEMENTED: the published policy and release checklist are in `docs/reference/versioning.md`; `worlds/bbee/version.py` is the single source and generates `ApClient/Generated/ApClientVersions.g.cs`; client connect behavior is direction-aware; CI and tests gate world/client/manifest/CHANGELOG/fixture drift. 330 mod tests and 226 world tests pass; 0 build warnings/errors. Merged as PR [#132](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/132)._
 
@@ -8,13 +10,25 @@ _Previous update: 2026-11-29 — issue [#122](https://github.com/Magelon-png/BBE
 
 _Previous update: 2026-11-29 — mod-side halves of [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115)/[#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116) IMPLEMENTED and IN-GAME VALIDATED on a fresh 1.2.0 room: 356-location contract accepted, level 1 fires no check, the 3 quest-granted crystals report `questGranted=3 skipped=3`, leveling sends `2..N` once and reconnect is duplicate-free; world 1.2.1 (default accessibility `full`) is merged as `#127`; no PR yet._
 
-_Previous update: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) merged as `559e9d3`; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116; default accessibility switched to `full` (1.2.1)._
+_Previous update: 2026-11-29 — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch IMPLEMENTED; PR [#125](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/125) merged as `c565f55`; #64 resolved by the owner (rejected); catalog 1.2.0 adds #117 and the world-side halves of #115/#116; default accessibility switched to `full` (1.2.1)._
 
 _Previous update: 2026-11-29 — issue #90 (existing-save adoption) IMPLEMENTED; all in-game checks validated (adoption, second load, decline, mismatch, unknown-id repair); remaining work is cleanup/PR._
 
 _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED and TEST 1 VALIDATED IN-GAME (three distinct clears → exactly one goal, `victorySent=True`, no duplicate after further item saves); `Clear/ApClearCatalog`, `ApClearPolicy`, `ApClearBridge`, `ApClearWatcher`, `ApVictoryReporter`, `js/bbee_clear.js`; one `bbee_<actorId>_clear` check per distinct character clear at `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)` (resolved final phase required) plus restore adoption on the 1 Hz poll, ledger-owned `clearedActors`/`victorySent`, server checked-set merge, and exactly one `SendGoalAchieved()` after three distinct clears on the next safe connected poll; `DataStorage.GetClientStatusAsync` suppresses a resend when the server already reports `ClientGoal`. UI fix: the F3 Received/Sent/Server events (and Hints) tabs no longer stop at 100 rows; `UI/LogMaxEntries` was removed and the full session history is kept (the panel renders only the visible window). Tests: **298 passed** (8 `ApClearPolicyTests` including the probe actor selection, 2 ledger cases, the UI retention test), Debug/Release 0 warnings / 0 errors, `node --check` + a Node mock harness pass. Test 1 evidence (2026-11-29, seed `24249469815865304824` slot 2): `clears=3` `[101801,103501,103701]`, one `sent goal achieved`, `victorySent=True` and no duplicate goal after later saves; the third clear was a restored-final-phase adoption (`source=poll:poll`). Remaining in-game checks: duplicate clear, Co-op/Team and the explicit boss-independence check; disconnected goal validated (room `76353725874627961854`: 2 connected probe clears, disconnect, third clear, reconnect → one goal); R1 restore adoption and R2 restored-zone gate are owner-validated; fourth-clear own-location is blocked in the current room by the goal-release state and remains covered by policy/harness. The HeatMenu's Expert-buff lock is fixed in the #87 follow-up (`bbee_difficulty.js` v3: all `ExpertModeConf` ids added to `heatRecord.expertModeUnlock`, `ExpertBuffList.IsLock=false`, no heat/currentExpertMode forcing); heat-level/preset forcing remains #108. Previous: #85 DeathLink (in-game/real-server validated); #84 tactics thresholds; #82 boss watcher (owner-validated scope); #80 fillers; #79 traps; #81/#78 zone checks/gate; #76 potential gating; #77 mind levels/crystals; #87 mode availability (merged, #109); #86 tutorial/lobby/pedestal; #75 character firewall; #101–#103 log/hints/chat; #74 ledger; #73 slot_data/DLC/drift; #89 login; #72 client; #88 UI; #70 runtime; #71 save isolation; #69 foundation. Next: finish the #83 in-game checklist; #90 ledger adoption; #108 V1.1 heat lock._
 
-## Now — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) — per-character progress screen: IMPLEMENTED; unit-tested and built.
+## Now — issue [#91](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/91) — V1 acceptance, player docs and release packaging: IMPLEMENTED; unit-tested, built and artifact-verified.
+
+- **Architecture:** new [`docs/architecture.md`](docs/architecture.md) (runtime shape, layering/dependency direction, boot and frame order, threading table, contracts for `slot_data`/ledger/JS/save isolation, the six main flows, the full module catalogue, safety invariants, extension guides for locations/items/UI/probes, testing map and build/release boundary). Added to the `AGENTS.md` session-start reading.
+- **Player docs:** [`docs/guides/installation.md`](docs/guides/installation.md) (BepInEx 6 IL2CPP, release layout, first-launch log, in-game login, update/uninstall) and [`docs/guides/playing.md`](docs/guides/playing.md) (seed/YAML, connect/refusals, F1/F2/F3/F4/F9/F11, `Ap/<seed>/` save model/backup, DLC, difficulty, traps/filler/DeathLink, Universal Tracker, known limitations, troubleshooting). New [`docs/guides/README.md`](docs/guides/README.md) index and root [`README.md`](README.md).
+- **V1 acceptance:** [`docs/reference/91-v1-acceptance.md`](docs/reference/91-v1-acceptance.md) records the current contract (356 locations, 49 Mind levels, 39 crystal checks, 243 item definitions, 56/56 traps/filler), the changes since the issue text (#115/#116/#117/#122/#128/#131), the full acceptance matrix with the in-game evidence from the individual issues, the owner-run remaining checks, the V1 limitations, the milestone→issue map and the release checklist. [`docs/V1 milestones.md`](docs/V1%20milestones.md) gained the same implementation map.
+- **Version:** `BbEeArchipelagoMod.csproj` `<Version>` is **1.2.1** (mirrors `WORLD_VERSION`, owner decision). `VersionContractTests.PluginVersionMirrorsTheWorldVersion` fails on drift. The mod [`CHANGELOG.md`](CHANGELOG.md) has the 1.2.1 V1 entry; `docs/reference/versioning.md`, `69-plugin-foundation.md`, `73-slot-data-dlc-drift.md`, `50`, `53`, `57`, `59`, `61`, the world player page and the `STATUS.md` fast-context counts were corrected to the 1.2.1 values.
+- **Release packaging:** [`tools/release/build_mod_release.py`](tools/release/build_mod_release.py) builds Release with `ContinuousIntegrationBuild`, validates plugin/world version equality, the CHANGELOG entry, the three DLLs + all 15 JS scripts, rejects leaked game DLLs/forbidden files and any diagnostics type in the assembly, lays the plugin out under a versioned release folder (`BepInEx/plugins/...`), writes `release-manifest.json` + `SHA256SUMS`, and produces a deterministic zip (commit timestamp, sorted entries) with a `.zip.sha256` and release notes. `--verify` re-checks the folder, the zip contents and the hashes. [`tools/release/README.md`](tools/release/README.md) documents the runner requirements and checklist.
+- **CI:** new `.github/workflows/mod-ci.yml` (hosted: version contract, pure contract tests, `node --check` on all 15 JS scripts and the release-script syntax) and `.github/workflows/mod-release.yml` — hosted `world-contract` (version contract, catalog check, world pytest, apworld build + `validate_apworld.py`), self-hosted `package-mod` (Release contract tests, package, verify, artifact) and hosted `publish` (GitHub release with the mod zip, checksum, manifest, `SHA256SUMS`, release notes and `bbee.apworld`). The mod packaging job is self-hosted because the interop assemblies are copyrighted and never committed.
+- **Bridge docs:** new [`docs/js-bridge.md`](docs/js-bridge.md) documents the C#↔JS seam end to end — file loading, the per-`JsEnv` install chunk and its order, the request/response transport and the three call helpers, the host method catalogue, the module contract and per-module table, the outbox and injected statics, the save-lifecycle wrapper, the fallback matrix, and the checklists for adding a module or a bridge. Linked from `architecture.md` §5.3 and `js/README.md`.
+- **Validation:** `dotnet test` **344 passed** (+1 version-mirror test); `dotnet build -c Debug -t:Rebuild` and `-c Release -t:Rebuild` 0 warnings / 0 errors; full release script run + `--verify` OK; a second packaging run produced the **same** zip SHA-256 (the full build uses `ContinuousIntegrationBuild`); a Debug build is correctly rejected (`BbEeArchipelagoMod.dll contains the diagnostics type 'BreedGodMode'`).
+- **Remaining:** owner review/PR. The in-game matrix was not re-run; section 4 of the acceptance doc lists the only owner-run/deferred checks (zones 3–6, the other zone bosses/shared bosses/Co-op, the full crystal loop, higher tactics, the #87 visual check, #101–#103 round trips, #131 Release/glyph checks, the crash window).
+
+## Previously — issue [#131](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/131) — per-character progress screen: IMPLEMENTED; unit-tested and built.
 
 - Model (`UI/ApProgressPolicy.cs`, pure + 11 tests): groups `bbee_<actor>_zone_<n>`,
   `bbee_<actor>_zoneboss_<boss>`, `bbee_<actor>_clear`, `bbee_boss_<id>`,
@@ -74,7 +88,9 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
   log. It now returns only `open=… chars=…/… …`.
 - Remaining checks: Release open/close, offline timestamp after a longer disconnect, and
   glyph/clipping verification on the owner's resolution.
-- No world change, so the plugin version stays `0.1.0`; no PR yet.
+- No world change, so the plugin version stays `0.1.0`. CI (both workflows) passed;
+  **merged as PR [#133](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/133)**
+  (`56bb5b3`, branch deleted).
 
 ## Previously — issue [#128](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/128) — end-to-end versioning: IMPLEMENTED; unit-tested and world-tested.
 
@@ -247,7 +263,7 @@ _Previous update: 2026-11-29 — issue #83 (run clear and victory) IMPLEMENTED a
   the training stage tree should be unlocked. A post-restart screenshot is the only
   remaining visual check.
 
-## Now — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch — IMPLEMENTED; unit-tested; awaiting review/PR.
+## Previously — epic [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) AP world completion batch — IMPLEMENTED; unit-tested; awaiting review/PR.
 
 - Batch: [#55](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/55),
   [#56](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/56),
@@ -3236,14 +3252,18 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Machine-specific paths | `CONFIG.md` (**never commit**) |
 | Project memory / decisions | `SESSION LOG.md` |
 | V1 scope | `docs/V1 milestones.md` |
+| V1 acceptance / release evidence | `docs/reference/91-v1-acceptance.md` |
+| Plugin architecture / extension guide | `docs/architecture.md` |
+| Player install / play guides | `docs/guides/installation.md`, `docs/guides/playing.md` |
+| Mod release packaging | `tools/release/README.md` |
 | Mod implementation plan (V1) | [#68](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/68) + issues #69–#91 |
 | AP world implementation plan (V1) | [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) + issues #50–#65 |
 | V1 item list / pool budget / traps / starting character | `docs/discovery/23-archipelago-items.md` |
-| Item definitions (241) | `docs/data/23-item_catalog.csv` |
+| Item definitions (243) | `docs/data/23-item_catalog.csv` |
 | Potential line items (171) | `docs/data/23-potential_items.csv` |
 | Mind crystals (42) | `docs/data/23-mind_crystals.csv` |
 | Zone 1–4 boss table (8) | `docs/data/24-zone_bosses.csv` |
-| Location catalog (360, with ids) | `docs/data/24-location_catalog.csv` |
+| Location catalog (356, with ids) | `docs/data/24-location_catalog.csv` |
 | In-game UI / overlay / toasts / dialogs | `docs/discovery/14-in-game-ui.md` |
 | Save isolation / `Ap/<seed>` / sidecar | `docs/reference/71-save-isolation.md` |
 | AP client / session / threading / reconnect | `docs/discovery/22-archipelago-client.md` |

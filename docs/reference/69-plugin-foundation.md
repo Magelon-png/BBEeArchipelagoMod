@@ -67,6 +67,20 @@ BepInEx/plugins/BbEeArchipelagoMod/
 The `js/` folder must sit next to the DLL. The C# assembly has no game-override
 JavaScript.
 
+For a publishable artifact use the release packager instead of copying `bin/` by hand:
+
+```bash
+python tools/release/build_mod_release.py --output dist
+python tools/release/build_mod_release.py --verify dist
+```
+
+It builds `Release`, rejects leaked game DLLs and diagnostics types, lays the files out
+for the plugin layout under a versioned release folder, writes `release-manifest.json` and
+`SHA256SUMS`, and
+produces a deterministic zip. The plugin version mirrors the world version from V1
+(`1.2.1`); see [`tools/release/README.md`](../../tools/release/README.md) and
+[`versioning.md`](versioning.md).
+
 ## 3. Config shape
 
 The file is `BepInEx/config/BbEeArchipelagoMod.cfg` (the plugin GUID).
@@ -159,7 +173,7 @@ fail safe.
 Normal lines (abridged):
 
 ```text
-[AP:Core] [T1] loading plugin=0.1.0 schema=1 world=0.1.0 catalog=1
+[AP:Core] [T1] loading plugin=1.2.1 schema=1 world=1.2.1 catalog=1
 [AP:Core] [T1] plugin directory=.../BepInEx/plugins/BbEeArchipelagoMod
 [AP:Core] [T1] enabled=False seed=<unset> ... password=<unset> ...
 [AP:Data] [T1] loaded embedded traps.json sha256=...
@@ -167,7 +181,7 @@ Normal lines (abridged):
 [AP:Data] [T1] embedded data files verified
 [AP:Mode] [T1] Archipelago mode disabled; vanilla save paths are unchanged.
 [AP:JS] [T1] loaded foundation.js path=... sha256=... version=1
-[AP:JS] [T1] loaded 1 external script(s) from .../js
+[AP:JS] [T1] loaded 15 external script(s) from .../js
 [AP:Runtime] [T1] host ready at ...
 [AP:Diag] [T1] summary reason=first frame ...
 ```

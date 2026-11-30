@@ -1,0 +1,253 @@
+# Playing with Archipelago
+
+This guide assumes the mod is installed ([Installation](installation.md)). It covers
+the seed, the connection, the in-game surfaces, saves, the gameplay rules that affect
+the mod, Universal Tracker and troubleshooting.
+
+## 1. Prepare a seed
+
+1. Copy the YAML template `tools/apworld/templates/bbee.yaml` from this repository.
+2. Set `name` to your player name.
+3. List only the DLC packs you own in `dlc_owned` (for example `[Rachel, Hazama]`).
+4. Choose `accessibility` (`full` is the default; `minimal` is for short goal-focused
+   seeds) and a `starting_character` (or keep `random`).
+5. Generate the seed on <https://archipelago.gg> or a compatible server using the
+   `bbee.apworld` **1.2.1** world.
+
+The seed fixes the characters, items and checks. The mod reads all of it from the
+server's `slot_data`; you do not edit files for a particular seed.
+
+The full option and gameplay reference is the world page
+([`en_BlazBlue Entropy Effect.md`](../../worlds/bbee/docs/en_BlazBlue%20Entropy%20Effect.md)).
+
+## 2. Connect
+
+1. Start the game and reach the **title screen**.
+2. Press **F9** (the login screen also opens automatically on a first run or after a
+   failed startup connection).
+3. Enter the server (`host:port`, optionally with `ws://` or `wss://`), the password
+   if the room has one, and your slot name.
+4. Press **Save**.
+
+What happens next:
+
+- the client connects and logs in;
+- the world version, schema/catalog and DLC packs are validated;
+- a seed whose DLC is not installed is **blocked before any AP save is created**;
+- the mod creates `Ap/<seed>/` for the room's server seed and reloads the account
+  caches;
+- the game returns to the title; start or continue the AP save.
+
+The server is the seed authority. `General/Seed` in the config is only a cache written
+after login; do not type a seed into it. If the account already has a save loaded, a
+different seed is refused until you return to the title and restart the game.
+
+### When the connection is refused
+
+The login screen stays open with the error. Common refusals:
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `InvalidSlot` / unknown slot | Slot name typo | Correct it |
+| `InvalidPassword` | Room password | Enter the room password |
+| `InvalidGame` | `Client/Game` was changed | Set it back to `BlazBlue Entropy Effect` |
+| missing DLC | The seed uses a pack you do not have | Install it or regenerate without it |
+| major world version | The seed and the mod cannot be matched | Update the mod or use a matching seed |
+| save namespace blocked | The save tree is unsafe/foreign | Read the dialog and the log |
+
+## 3. In-game surfaces
+
+| Key | Default | What it does |
+|---|---|---|
+| **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
+| **F2** | Progress | Per-character checks, bosses, clears and potentials, plus a Shared tab for Mind, crystals, Tactics, shared bosses and the goal. Works offline with the last snapshot. |
+| **F3** | Event log | Received items, sent checks, server events and hints. |
+| **F4** | Chat | Archipelago chat and commands. |
+| **F11** | Log tabs | Cycle the log tabs while the panel is open. |
+| **F9** | Login | Title screen only. |
+
+The status chip in the corner shows the connection state. In an individual Mind Training
+session the chip is reduced to a dot by default; the run is still tracked.
+
+The **progress screen** distinguishes:
+
+- **checked** — confirmed by the server;
+- **pending** — queued by the mod, not confirmed yet;
+- **missing** — not checked.
+
+When disconnected it shows the last live snapshot with an `(offline)` timestamp; it
+never presents a cached snapshot as live.
+
+## 4. Saves, backups and what is local
+
+AP play uses a **separate save namespace**:
+
+```text
+<account root>/Ap/<seed>/Save/<slot>
+<account root>/Ap/<seed>/Backup/<slot>
+<account root>/Ap/<seed>/ColdBackup/<slot>/<timestamp>
+<account root>/Ap/<seed>/PlayerData
+<account root>/Ap/<seed>/ap-session.json
+<account root>/Ap/<seed>/LastKnownGood/<timestamp>/
+```
+
+The account root is resolved by the game. On a typical Windows install it is under
+`%USERPROFILE%\AppData\LocalLow\91Act\<Game>\`; the exact path is logged as `apDir=` in
+F1 and `LogOutput.log`. On Linux/Proton it is inside the compat prefix. Do not compose
+the path by hand.
+
+Rules:
+
+- The vanilla `Save/`, `Backup/`, `ColdBackup/`, `PlayerData` and `Settings/` are not
+  modified by AP play.
+- A save file without the `ap-session.json` sidecar is treated as a **foreign** save:
+  the mod asks for adoption and applies nothing until you decide.
+- Steam Auto-Cloud tracks the vanilla save folder, not `Ap/`. Copy AP saves yourself.
+- The item ledger lives **inside** the AP save (`bbee_ap` custom data), so restoring a
+  save restores its item progress and cursor together. Do not edit it.
+
+### Back up
+
+1. Close the game (so the save is flushed).
+2. Copy the whole `Ap/<seed>/` folder to a safe place.
+3. To restore, close the game and copy the folder back.
+
+You can also copy a save between machines; the account root differs, but the
+`Ap/<seed>/` contents are portable.
+
+### Start a new save for the same seed
+
+Use a free save slot inside `Ap/<seed>/`. A new slot creates a new ledger; it does not
+replay the old one. A save slot copied from vanilla is treated as foreign and requires
+adoption.
+
+## 5. What the mod changes in a run
+
+- **Characters:** only characters received as items (plus the one starting character)
+  can start a run. Natural unlocks and the character-token conversion are blocked.
+- **Zones:** Zone 1 is free; `Zone 2 Access` … `Zone 6 Access` are shared items. Missing
+  the next zone's item forces the run to end at the transition with a message. The goal
+  path is zones 1–4 on Normal.
+- **Potential:** only potential lines received as items are offered. A fresh save with
+  no line offers no potential room instead of an empty/broken one.
+- **Mind and crystals:** the raw Mind level drives the level checks; the effective level
+  is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. A purchased crystal is not
+  usable until its item arrives; the location still fires on first acquisition.
+- **Tactics:** ten thresholds (15, 30 … 150) are checked from the live valid count.
+- **Bosses:** zone bosses count per character; the three zone-5/6 bosses count once per
+  seed.
+- **Clears:** a winning individual Mind Training session that finishes its final phase
+  checks the character and counts toward the goal. Three distinct characters complete the
+  goal, which is sent once.
+- **Co-op and Team runs are not tracked.** Only individual Mind Training sessions emit
+  checks and count for the goal.
+- **Difficulty:** Normal, Advanced and Extreme are available from the start in V1. There
+  are no difficulty items and no check requires a specific mode. The heat menu stays
+  editable.
+- **Traps:** the game's own negative effects for a short, zone or run duration. They
+  never remove a check.
+- **Filler:** Exchange Points, Repair Kit, AP and Fragmented Mind. EP and Repair Kit are
+  applied inside a run (a kit waits for a used flask); AP and Fragmented Mind are
+  applied in the lobby.
+- **DeathLink:** if the world option is on, your death is sent to the other linked
+  players and an incoming link kills you in your current run. Your own link never
+  echoes back to you.
+
+## 6. Universal Tracker
+
+Universal Tracker is a **separate** read-only app; the mod does not embed a tracker.
+
+- It regenerates the seed from the server's `slot_data`; you do not need a YAML
+  (`ut_can_gen_without_yaml`).
+- Use the **same** `bbee.apworld` version as the server. A mismatch produces UT's
+  checksum warning and is not a supported state.
+- The V1 pin is UT **v0.3.8** (`tracker` branch, based on Archipelago 0.6.9) while the
+  supported server is **0.6.8**. UT can pair with the slot, but keep the UT build and
+  the room compatible; a strict `compatibility: 0` room can reject the 0.6.8/0.6.9
+  mix.
+
+## 7. Known limitations
+
+These are intentional V1 boundaries, not defects:
+
+| Limitation | Detail |
+|---|---|
+| Individual Mind Training only | Co-op and Team do not emit checks or count for the goal (Team runtime validation is V1.1, #48). |
+| No heat-based difficulty lock | Normal/Advanced/Extreme are available; max-heat forcing, the Extreme default and a read-only heat menu are V1.1 (#108). V1 has no difficulty items. |
+| No in-game tracker | Use Universal Tracker separately. |
+| English-only mod UI | Game-provided names still follow the game's language (they can appear in Chinese on a `chs` client). |
+| PC only | Non-PC releases are out of scope. |
+| No hot reload | A `js/` or DLL change needs a game restart. |
+| Adoption requires a connection | An existing save is adopted against the server's item stream; it cannot be rebuilt offline. |
+| Conservative logic | The game can allow a check earlier than the logic assumed; the mod still sends it. The logic only protects the other direction. |
+
+## 8. Troubleshooting
+
+### The mod does not load
+
+- Confirm BepInEx **6 IL2CPP** and the `BepInEx/plugins/BbEeArchipelagoMod/` layout.
+- Search `LogOutput.log` for `[AP:Core] loading`. No line means BepInEx did not load the
+  DLL.
+- A missing `js/` file is logged by name; reinstall the whole plugin folder.
+
+### F9 does nothing
+
+The login screen is title-only. It also refuses to open over a native dialog or a
+loading transition. Return to the title and try again.
+
+### No starting character / the pedestal says waiting
+
+The starting character is granted at the login seam and needs a connected session and
+a valid `Ap/<seed>/` ledger. Connect first, then load the save. On a fresh save this is
+automatic.
+
+### Items arrive but do not apply
+
+Open F1 and check `ledger=` (state, cursor, applied/mirror) and F3 → Received.
+`mirror=` must be `ok` for a save commit. A `BLOCKED` ledger means the save and the
+server stream disagree; see the next item.
+
+### `BLOCK_AHEAD` or `BLOCK_HASH`
+
+The save's ledger is ahead of the server stream or the stream prefix changed. This
+usually means the save was used with a different room/seed, the server was regenerated
+under the same name, or the room was started with `--disable_save`. Use the matching
+room, or start a fresh AP save. Do not hand-edit the ledger.
+
+### "Adoption required"
+
+The save has no item ledger (a pre-AP or copied save). Accept to rebuild the ledger
+from the server's item stream and queue the checks the save corroborates, or decline
+and use a fresh slot. Declining is sticky for the loaded save and applies no AP state.
+A mismatch dialog applies nothing.
+
+### A check does not register
+
+- Only **individual** Mind Training sessions count.
+- A clear needs a winning run that finishes its final phase, not a loss/quit/timeout.
+- A zone check fires when the zone finishes; a boss check needs the matching boss room
+  and the character that fought it.
+- A check queued while disconnected shows as pending and is sent after reconnect.
+
+### Progress screen is empty after a disconnect
+
+It shows the last live snapshot with an `(offline)` timestamp. Reconnect to refresh; a
+check queued while offline stays pending until then.
+
+### The game updated
+
+The mod is validated on game build `1.1.2.147452.0`. A game update can change IL2CPP
+signatures or JavaScript. Check the repository issues before assuming the mod is broken,
+and keep the log.
+
+### Reporting an issue
+
+Open an issue at <https://github.com/Magelon-png/BBEeArchipelagoMod/issues> and include:
+
+- the mod version (`F1` / `[AP:Core] loading plugin=…`);
+- the world version (`world=…`);
+- the game build;
+- what you did and what happened;
+- the relevant `LogOutput.log` lines (F1's `Last error` is a good start).
+
+The log never contains the room password. Remove any personal paths before posting.

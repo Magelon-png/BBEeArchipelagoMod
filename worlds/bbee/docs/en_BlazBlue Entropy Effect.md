@@ -3,15 +3,15 @@
 ## What is BlazBlue Entropy Effect?
 
 *BlazBlue Entropy Effect* is a side-scrolling action roguelite. The mode this world
-randomizes is the **Breed run**: you pick one character, play through a chain of zones
-made of short rooms, buy upgrades between rooms, and finish with a boss. Between runs you
-keep a permanent progression layer called the **Mind**, where you spend currency to unlock
-more characters, more upgrade options and more power.
+randomizes is the **Mind Training session**: you pick one character, play through a chain
+of zones made of short rooms, buy upgrades between rooms, and finish with a boss. Between
+runs you keep a permanent progression layer called the **Mind**, where you spend currency
+to unlock more characters, more upgrade options and more power.
 
 In Archipelago, the things that normally come from playing many runs are shuffled into the
 multiworld: character unlocks, the items that let a run go deeper into the zone chain, Mind
 upgrades, Mind crystals and potential (move/upgrade) unlocks. The world aims to keep you
-playing Breed runs and to open three different characters' goal runs.
+playing Mind Training sessions and to open three different characters' goal runs.
 
 ## Where is the options page?
 
@@ -26,6 +26,10 @@ repository (see [Getting started](#getting-started)).
   <https://github.com/Magelon-png/BBEeArchipelagoMod>. It is a BepInEx plugin for the PC
   version of the game and contains the Archipelago client together with the project
   documentation. The base game alone cannot talk to an Archipelago server.
+  Installation and play guides:
+  <https://github.com/Magelon-png/BBEeArchipelagoMod/blob/dev/docs/guides/installation.md>
+  and
+  <https://github.com/Magelon-png/BBEeArchipelagoMod/blob/dev/docs/guides/playing.md>.
 - **A generated seed**, from [archipelago.gg](https://archipelago.gg) or any compatible
   Archipelago server. The mod reads the seed's `slot_data` when it connects and uses it for
   every item, location and option, so the same mod build works for every seed.
@@ -37,9 +41,10 @@ actually installed, and that the save belongs to the seed and slot you are conne
 
 **Three distinct characters cleared.**
 
-A clear is a **winning individual Breed run that finishes its final phase**. On Normal a run
-ends at zone 4, which is the shortest route to a clear; clearing at Advanced or Extreme also
-counts for that character, because the run's own final phase is resolved.
+A clear is a **winning individual Mind Training session that finishes its final phase**.
+On Normal a run ends at zone 4, which is the shortest route to a clear; clearing at
+Advanced or Extreme also counts for that character, because the run's own final phase is
+resolved.
 
 The goal does **not** require zones 5 or 6, the shared bosses, Mind levels, Mind crystals,
 tactics or potentials. Those are optional checks that make the seed richer, not a
@@ -98,7 +103,7 @@ before the game allows it.
 
 | Item family | Classification | What it does |
 |---|---|---|
-| `Character: <name>` | progression | Unlocks a character for Breed runs. The starting character is granted at login instead. |
+| `Character: <name>` | progression | Unlocks a character for Mind Training sessions. The starting character is granted at login instead. |
 | `Zone 2 Access` … `Zone 6 Access` | progression | Unlocks that zone for every character. |
 | `Progressive Mind Upgrade` (10 copies) | progression + useful | +5 effective Mind levels per copy, up to 50. |
 | Mind crystals (42) | progression + useful | The crystal unlock itself; also the budget for deep zones. |
@@ -122,7 +127,7 @@ the number of checks in it.
 | `<character> — Clear` | 1 per character | Finishing a winning run with that character. |
 | `Susanoo` | 1 | Defeating Susanoo in a zone 5 boss room, with any character. |
 | `Take-Mikazuchi`, `Izanami` | 2 | Defeating them in a zone 6 boss room, with any character. |
-| `Mind Upgrade — Level 1` … `Level 50` | 50 | Reaching each raw Mind level. Levels 2–50 are checks; level 1 is not. |
+| `Mind Upgrade — Level 2` … `Level 50` | 49 | Reaching each raw Mind level from 2; level 1 is the save's start value and is not a check. |
 | `Mind Crystal — <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
 | `Tactics Collected — <n>` | 10 | Reaching each tactic threshold. |
 
@@ -130,7 +135,8 @@ The three shared bosses only count **once per seed**, whichever character defeat
 first; the zone bosses count per character.
 
 With 17 entitled characters a slot has **356 checks**; 15 characters give 326 and 13 give
-296. Checks are earned in **individual** Breed runs: Co-op and Team runs are not tracked.
+296. Checks are earned in **individual** Mind Training sessions: Co-op and Team runs are
+not tracked.
 
 ## Options
 
@@ -196,13 +202,13 @@ instead of silently substituting someone else.
 
 After characters, zone access, potentials, Mind upgrades and crystals are placed, the
 remaining slots are traps and filler. `trap_percentage` sets the trap share; the default 50
-gives 58 traps and 58 filler with 17 characters. `0` makes them all filler and `100` makes
+gives 56 traps and 56 filler with 17 characters. `0` makes them all filler and `100` makes
 them all traps. Logic is identical either way.
 
 ## What happens if I die? (DeathLink)
 
-With `death_link: true`, dying in a Breed run sends a DeathLink to everyone else who enabled
-it. An incoming DeathLink kills you too:
+With `death_link: true`, dying in a Mind Training session sends a DeathLink to everyone
+else who enabled it. An incoming DeathLink kills you too:
 
 - during a fight, the battle is lost;
 - in a rest, shop, event, reward or boss-intro state, the current run is ended as a loss;
@@ -243,7 +249,7 @@ and the shortest route to a clear is Normal through zone 4.
 want a shorter, goal-focused seed where some optional checks may be out of reach.
 
 **Are Co-op and Team runs supported?**
-No. Only individual Breed runs send checks and count toward the goal.
+No. Only individual Mind Training sessions send checks and count toward the goal.
 
 **What does DeathLink do here?**
 It kills you in your current run when another player dies, and your deaths kill them. See

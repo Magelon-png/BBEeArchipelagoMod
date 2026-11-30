@@ -116,8 +116,8 @@ renumber.
 | Component | Version | Status |
 |---|---|---|
 | Archipelago generator | **0.6.8** | validated: 1,200/1,200 generations |
-| `Archipelago.MultiClient.Net` (mod) | 6.7.1 | compiled/loaded; runtime client acceptance is #72 |
-| Universal Tracker | `tracker` branch, UT v0.3.8 (AP 0.6.9) | source-verified design; not run against this world yet |
+| `Archipelago.MultiClient.Net` (mod) | 6.7.1 | runtime-validated connect/login/replay/reconnect (#72) |
+| Universal Tracker | `tracker` branch, UT v0.3.8 (AP 0.6.9) | 12/12 config/seed sphere-pairs matched in `tools/apworld/run_ut_tests.py` (#59); not launched as the UT GUI against a live room |
 | Python | 3.11–3.13 | 3.13.5 used for the acceptance matrix |
 | AP 0.6.8 end-to-end | **0.6.8** | validated 2026-11-26: `.apworld` → `Generate.py` → `MultiServer.py` → AP client; seed 777, 360 missing locations at the 1.0.0 catalog, location `6300001` accepted and persisted on reconnect; current N=17 is 356 |
 

@@ -43,8 +43,8 @@ Consequences of filtering before creation, per excluded actor:
   the character item nor any potential line of that actor is in the pool.
 
 The counts make this checkable arithmetically: 15 locations per actor (6 zone, 8 zone boss,
-1 clear) + 105 shared (3 bosses, 50 mind levels, 42 crystals, 10 tactics), and 6 regions per
-actor + 58 shared (see [regions](52-apworld-regions.md)). The item pool is then sized
+1 clear) + 101 shared (3 bosses, 49 mind levels, 39 crystals, 10 tactics), and 6 regions per
+actor + 55 shared (see [regions](52-apworld-regions.md)). The item pool is then sized
 against the address-carrying locations, so an excluded actor cannot leave a dangling item.
 
 `starting_character` is resolved against the **entitled** set only:
@@ -70,11 +70,11 @@ actor gets its own subtest, so a failure names the offending subset and actor.
 
 | Owned packs | N (collab on) | Locations (collab on) | N (collab off) | Locations (collab off) |
 |---:|---:|---:|---:|---:|
-| 0 | 13 | 300 | 11 | 270 |
-| 1 | 14 | 315 | 12 | 285 |
-| 2 | 15 | 330 | 13 | 300 |
-| 3 | 16 | 345 | 14 | 315 |
-| 4 | 17 | 360 | 15 | 330 |
+| 0 | 13 | 296 | 11 | 266 |
+| 1 | 14 | 311 | 12 | 281 |
+| 2 | 15 | 326 | 13 | 296 |
+| 3 | 16 | 341 | 14 | 311 |
+| 4 | 17 | 356 | 15 | 326 |
 
 Each generated world pins:
 
@@ -89,7 +89,7 @@ Each generated world pins:
    aware scan (`"<Actor> —"`, `"<Actor> Zone "`, `"Character: <Actor>"`) catches any
    remaining mention without false-positives on names such as
    `"Noel Vermillion — Zero-gun: Fenrir/Bullet Rain"`.
-3. **Counts**: `15N + 105` address-carrying locations, `6N + 58` regions, plus exactly the
+3. **Counts**: `15N + 101` address-carrying locations, `6N + 55` regions, plus exactly the
    two `address=None` milestone events.
 4. **Draw**: `starting_actor` is in `entitled_actors`, is never an excluded actor and is
    never in `placed_characters`.

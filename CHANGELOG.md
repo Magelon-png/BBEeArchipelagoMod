@@ -1,0 +1,56 @@
+# Changelog
+
+This file records the **client mod** releases. The Archipelago world has its own
+changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two numbers
+follow the same version from V1 onward (see
+[`docs/reference/versioning.md`](docs/reference/versioning.md)).
+
+## 1.2.1 — 2026-11-29
+
+First public V1 release of the BlazBlue Entropy Effect Archipelago mod.
+
+### Gameplay
+
+- Individual Breed runs fully integrated with Archipelago: characters, 171 potential
+  lines, 10 Progressive Mind Upgrade copies, 42 Mind crystals, five Zone Access items,
+  traps and four filler items.
+- Location checks for zones, 136 zone bosses, three shared bosses, run clears, 49 Mind
+  levels, 39 Mind crystal unlocks and 10 Tactics thresholds (356 checks at 17
+  characters).
+- Three distinct character clears complete the goal; the goal is sent once.
+- DeathLink send/receive with no echo, including the boss/reward boundary.
+- Normal, Advanced and Extreme available from the start; no difficulty items in V1.
+- Story-free bootstrap: tutorial skip, fully open lobby and pedestal.
+- Existing-save adoption with explicit consent, mismatch blocking and unknown-item
+  repair.
+- In-game UI: status chip, F1 details, F2 progress screen, F3 event log, F4 chat and
+  commands, F9 login.
+
+### Reliability
+
+- Per-seed save isolation under `Ap/<seed>/`; vanilla saves, settings and
+  `PlayerData` stay untouched.
+- Exactly-once item application through the save-resident ledger and stream prefix
+  hash; unknown items are recorded instead of guessed.
+- Strict `slot_data`, DLC entitlement and drift validation; a missing DLC pack blocks
+  before the AP save is created.
+- Version-aware connect policy; a newer server minor warns, a major mismatch blocks.
+- Release builds contain no diagnostics probes, cheats or self-tests.
+
+### Packaging
+
+- The release artifact is built by
+  [`tools/release/build_mod_release.py`](tools/release/build_mod_release.py) with a
+  deterministic zip, a per-file `SHA256SUMS` and a machine-readable
+  `release-manifest.json`.
+- Player installation and play guides:
+  [`docs/guides/installation.md`](docs/guides/installation.md) and
+  [`docs/guides/playing.md`](docs/guides/playing.md).
+- The V1 acceptance matrix and remaining manual checks are recorded in
+  [`docs/reference/91-v1-acceptance.md`](docs/reference/91-v1-acceptance.md).
+
+## 0.1.0 — 2026-11-26
+
+First internal development build. It contained the plugin foundation, the AP client,
+the item ledger, the location watchers and the in-game UI. It was never published as a
+V1 release; the plugin version now mirrors the world version.

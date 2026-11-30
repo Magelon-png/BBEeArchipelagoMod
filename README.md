@@ -1,0 +1,89 @@
+# BlazBlue Entropy Effect — Archipelago mod
+
+Archipelago implementation for *BlazBlue Entropy Effect*: a BepInEx 6 IL2CPP client
+mod and a Python Archipelago world for individual **Mind Training** sessions.
+
+V1 (mod and world **1.2.1**) supports:
+
+- one random starting character per slot, all other characters as items;
+- shared Zone 2–6 Access items and a zone-access gate;
+- 171 potential lines, 10 Progressive Mind Upgrade copies and 42 Mind crystals;
+- zone, 136 zone-boss, 3 shared-boss, clear, 49 Mind-level, 39 Mind-crystal and
+  10 Tactics location families (**356 checks** at 17 characters);
+- a three-distinct-character-clear goal;
+- traps, four filler items and DeathLink;
+- existing-save adoption, DLC validation and end-to-end versioning.
+
+The mod never ships a game asset. Game assemblies, extracted JavaScript, game data
+tables and saves stay out of the repository.
+
+## Quick start
+
+1. Read [Installation](docs/guides/installation.md) and install BepInEx 6 IL2CPP plus the
+   release.
+2. Generate a seed with `bbee.apworld` 1.2.1 and the YAML template in
+   `tools/apworld/templates/bbee.yaml`.
+3. Start the game, press **F9** on the title, enter the server and slot, and press
+   **Save**.
+4. Read [Playing](docs/guides/playing.md) for the UI, saves, gameplay rules and
+   troubleshooting.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Architecture](docs/architecture.md) | How the plugin is put together: layers, threads, contracts, flows, extension guide. |
+| [Player guides](docs/guides/README.md) | Install, connect, play, back up and troubleshoot. |
+| [V1 acceptance](docs/reference/91-v1-acceptance.md) | The recorded acceptance matrix, known limits and release checklist. |
+| [V1 milestones](docs/V1%20milestones.md) | The V1 scope and the issue that implemented each line. |
+| [Versioning](docs/reference/versioning.md) | World/client semver, `slot_data` compatibility and the release checklist. |
+| [World README](worlds/bbee/README.md) | The AP world, catalog and packaging. |
+| [Reference index](docs/reference/) | Per-issue implementation references (#50–#131). |
+| [Discovery](docs/discovery/) | The reverse-engineering notes behind the implementation. |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `Plugin.cs`, `Runtime/`, `ApClient/`, `Items/`, feature folders | The C# mod. |
+| `js/` | External game-override scripts shipped next to the DLL. |
+| `Data/` | Embedded trap, UI-string and DLC catalogs. |
+| `worlds/bbee/` | The Archipelago world (`bbee.apworld` source). |
+| `docs/` | Architecture, player guides, reference, discovery and data catalogs. |
+| `tools/` | World packaging/tests, seed simulation and the mod release packager. |
+| `tests/` | Pure MSTest contract suite (no game DLLs). |
+
+## Build and test
+
+```bash
+# C# contract tests (no game assemblies needed)
+dotnet test tests/BbEeArchipelagoMod.Tests
+
+# Plugin, Debug and Release
+dotnet build -c Debug
+dotnet build -c Release
+
+# World tests (inside an Archipelago 0.6.8 checkout)
+python -m pytest worlds/bbee/test -q
+
+# Version contract
+python tools/apworld/check_versions.py --check
+
+# Release artifact (self-hosted build with the game interop available)
+python tools/release/build_mod_release.py --output dist
+python tools/release/build_mod_release.py --verify dist
+```
+
+The plugin build needs the game's interop assemblies. They are not committed; see
+[`tools/release/README.md`](tools/release/README.md) and
+[`CONFIG.md`](CONFIG.md) (local only).
+
+## Contributing
+
+- Issues and pull requests: <https://github.com/Magelon-png/BBEeArchipelagoMod>.
+- Pull requests target `dev`.
+- Read [`AGENTS.md`](AGENTS.md) before changing the code; it defines the session
+  memory, the diagnostics-only boundary and the project rules.
+- Do not commit game assemblies, extracted JavaScript, game data files or saves.
+
+This is a fan project and is not affiliated with 91Act or Arc System Works.

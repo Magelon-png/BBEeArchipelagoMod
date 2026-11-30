@@ -88,3 +88,33 @@ Those are the milestones for the first version of the plugin.
   read-only and the tracker UI is UT's. `normal` is the tracked V1 difficulty model;
   `forced_max` is the V1.1 heat lock. See
   [`docs/discovery/37-universal-tracker.md`](discovery/37-universal-tracker.md)
+
+## Implementation map (V1 close-out)
+
+Every milestone above maps to an implemented issue; the acceptance record and the
+remaining owner-run checks are in
+[`docs/reference/91-v1-acceptance.md`](reference/91-v1-acceptance.md).
+
+| Milestone | Issue(s) |
+|---|---|
+| Individual Breed only; Co-op/Team excluded | #16, #70; Team runtime is V1.1 #48 |
+| Starting character, character items, DLC entitlement | #51, #58, #73, #75 |
+| Zone access and forced loss | #52, #78, #81 |
+| Potentials | #76 |
+| Mind levels, Progressive Mind Upgrade, crystals | #77, #115, #116, #117 |
+| Tactics | #84 |
+| Zone bosses and shared bosses | #82 |
+| Clear checks and 3-clear goal | #83 |
+| Item ledger, exactly-once receipt, unknown-item repair | #74 |
+| Traps | #79 |
+| Filler (EP, Repair Kit, AP, Fragmented Mind) | #80 |
+| DeathLink | #85, #98 |
+| Tutorial skip, open lobby, pedestal | #86 |
+| Normal/Advanced/Extreme availability | #87 (heat lock is V1.1 #108) |
+| In-game UI, login, log, hints, chat, progress | #88, #89, #101, #102, #103, #131 |
+| Save isolation (`Ap/<seed>/`) and adoption | #71, #90 |
+| `slot_data`, DLC and drift | #63, #73 |
+| Versioning policy and enforcement | #128 |
+| Release diagnostics strip | #122 |
+| AP world catalog, logic, tests, packaging, UT | #50–#65, #117 |
+| V1 acceptance, player docs and release packaging | #91 |

@@ -102,6 +102,35 @@ public sealed class VersionContractTests
         }
     }
 
+    /// <summary>
+    /// #91 owner decision: from the V1 release the plugin version mirrors the world
+    /// version. The number stays informational for connect compatibility, but a release
+    /// must not claim a plugin version that disagrees with the world it ships against.
+    /// </summary>
+    [TestMethod]
+    public void PluginVersionMirrorsTheWorldVersion()
+    {
+        var root = FindRepositoryRoot();
+
+        var versionText = File.ReadAllText(Path.Combine(root, "worlds", "bbee", "version.py"));
+        var worldVersion = Regex.Match(
+            versionText,
+            "^WORLD_VERSION\\s*=\\s*\"([^\"]+)\"",
+            RegexOptions.Multiline).Groups[1].Value;
+
+        var project = File.ReadAllText(Path.Combine(root, "BbEeArchipelagoMod.csproj"));
+        var pluginVersion = Regex.Match(
+            project,
+            "<Version>([^<]+)</Version>").Groups[1].Value;
+
+        Assert.IsFalse(string.IsNullOrEmpty(worldVersion), "version.py has no WORLD_VERSION");
+        Assert.IsFalse(string.IsNullOrEmpty(pluginVersion), "the csproj has no <Version>");
+        Assert.AreEqual(
+            worldVersion,
+            pluginVersion,
+            "the plugin version must mirror WORLD_VERSION (docs/reference/versioning.md)");
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

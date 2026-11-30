@@ -231,7 +231,7 @@ public static class ApJsBridge
             ApEventBus.Publish(
                 ApEventType.Error,
                 "js",
-                "The potential script is missing; Breed potential offers are not AP-controlled.",
+                "The potential script is missing; Mind Training potential offers are not AP-controlled.",
                 key: "js-potential-missing");
         }
 

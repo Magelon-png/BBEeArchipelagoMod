@@ -23,7 +23,7 @@ Per seed:
 + every entitled actor's normal potential lines
 + 10 Progressive Mind Upgrade copies
 + 42 mind crystals
-+ traps + filler = 14N - 122 + E
++ traps + filler = 14N - 126 + E
 ```
 
 `E` is the excluded actors' normal potential-line count. The starting actor's
@@ -32,20 +32,21 @@ the pool because the actor is owned.
 
 ## Budget
 
-The formula follows from `locations = 15N + 105`:
+The formula follows from `locations = 15N + 101` (catalog 1.2.0 retired the bootstrap
+location, Mind level 1 and the three quest-granted crystal locations; #115/#116):
 
 | N | Locations | Item pool | Traps + filler | Default traps/filler (50/50) |
 |---:|---:|---:|---:|---:|
-| 17 | 360 | 360 | 116 | 58 / 58 |
-| 15 | 330 | 330 | 110 | 55 / 55 |
-| 13 | 300 | 300 | 102 | 51 / 51 |
+| 17 | 356 | 356 | 112 | 56 / 56 |
+| 15 | 326 | 326 | 106 | 53 / 53 |
+| 13 | 296 | 296 | 98 | 49 / 49 |
 
 Excluding an actor removes its 15 locations, its character item and its potential
 lines together. The trap/filler copies absorb the remainder, so the pool length is
 always the real location count. A negative remainder is an explicit `OptionError`.
 
-The production default `trap_percentage` is **50**, which yields a 58/58 split at 116
-slots (and 55/55 at 110, 51/51 at 102). This supersedes the 53% draft in the discovery
+The production default `trap_percentage` is **50**, which yields a 56/56 split at 112
+slots (and 53/53 at 106, 49/49 at 98). This supersedes the 53% draft in the discovery
 documents. `trap_percentage=0` makes every remaining slot filler; `100` makes every
 slot a trap. Neither changes logic.
 
@@ -68,8 +69,8 @@ Crystal upgrade currency (+2 per receipt).
 
 The mind/crystal override is required because `CollectionState` only collects
 advancement items and `accessibility: full` only protects them (discovery 38 §5.7.5).
-Crystal items no longer gate their own locations: the 42 crystal locations are grouped
-into nine priority-ordered bands of five, and zones 2–5 count the crystal items (five
+Crystal items no longer gate their own locations: the 39 crystal locations are grouped
+into nine priority-ordered bands, and zones 2–5 count the crystal items (five
 per preceding zone). The items therefore remain `progression | useful` so the fill and
 `full` protect the five-per-zone budget.
 `get_filler_item_name` returns Exchange Points, the first repeatable filler, for
@@ -79,8 +80,8 @@ core-driven pool replacements; the four-way split is used for the generated pool
 
 The item tests build N=17/15/13 worlds and assert:
 
-- item count equals the real location count (360/330/300);
-- `T + F = 14N − 122 + E` and the default trap/filler splits;
+- item count equals the real location count (356/326/296);
+- `T + F = 14N − 126 + E` and the default trap/filler splits;
 - excluding an actor removes its character item and potential lines;
 - every pool name is a catalog definition with the catalog id;
 - the classification contract above;

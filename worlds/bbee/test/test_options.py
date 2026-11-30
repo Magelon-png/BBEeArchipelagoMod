@@ -395,6 +395,7 @@ class TemplateYamlTest(unittest.TestCase):
         self.assertNotIn("50 heat", difficulty_block)
         self.assertNotIn("Master", raw)
         self.assertNotIn("Expert", raw)
+        self.assertNotIn("Breed", raw)
 
         starting_block = raw.split("  starting_character:", 1)[1].split(
             "  trap_percentage:", 1

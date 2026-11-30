@@ -1,0 +1,79 @@
+# Issue #91 — mod-side CI that does not need the game.
+#
+# The plugin itself needs the game's interop assemblies (see mod-release.yml), but the
+# pure contract suite, the JS syntax and the release script do not. This workflow catches
+# a broken contract/JS/release script on every dev PR without any copyrighted input.
+
+name: Mod CI
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "**/*.cs"
+      - "BbEeArchipelagoMod.csproj"
+      - "tests/**"
+      - "tools/release/**"
+      - "js/**"
+      - "Data/**"
+      - "ApClient/**"
+      - "worlds/bbee/version.py"
+      - "CHANGELOG.md"
+      - ".github/workflows/mod-ci.yml"
+      - ".github/workflows/mod-release.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "**/*.cs"
+      - "BbEeArchipelagoMod.csproj"
+      - "tests/**"
+      - "tools/release/**"
+      - "js/**"
+      - "Data/**"
+      - "ApClient/**"
+      - "worlds/bbee/version.py"
+      - "CHANGELOG.md"
+      - ".github/workflows/mod-ci.yml"
+      - ".github/workflows/mod-release.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Contract tests, JS syntax and release script
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check the world/client/fixture version contract
+        run: python3 tools/apworld/check_versions.py --check
+
+      - name: Run the pure contract suite
+        run: dotnet test tests/BbEeArchipelagoMod.Tests/BbEeArchipelagoMod.Tests.csproj -c Release --nologo
+
+      - name: Check the external JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in js/*.js; do
+            node --check "$file"
+          done
+
+      - name: Check the release script
+        run: |
+          python3 -m py_compile tools/release/build_mod_release.py
+          python3 tools/release/build_mod_release.py --help >/dev/null
