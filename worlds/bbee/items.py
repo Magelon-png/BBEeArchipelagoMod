@@ -15,17 +15,9 @@ MIND_GATE_NAMES = frozenset(
     (data.MIND_UPGRADE_ITEM.name, *(item.name for item in data.CRYSTAL_ITEM_BY_ID.values()))
 )
 HEAT_REGULATOR_NAMES = frozenset({data.HEAT_REGULATOR_ITEM.name})
-MODE_UNLOCK_ITEM_NAMES = (
-    data.NORMAL_MODE_ITEM.name,
-    data.ADVANCED_MODE_ITEM.name,
-    data.EXTREME_MODE_ITEM.name,
+MODE_UNLOCK_NAMES = frozenset(
+    {data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name}
 )
-MODE_UNLOCK_NAMES = frozenset(MODE_UNLOCK_ITEM_NAMES)
-MODE_ITEM_BY_START = {
-    "normal": data.NORMAL_MODE_ITEM.name,
-    "advanced": data.ADVANCED_MODE_ITEM.name,
-    "extreme": data.EXTREME_MODE_ITEM.name,
-}
 POTENTIAL_NAMES = frozenset(
     item.name for items in data.POTENTIAL_ITEMS_BY_ACTOR.values() for item in items
 )
@@ -148,10 +140,9 @@ def create_all_items(world: Any) -> None:
     _, _, regulator_copies = heat_regulator_settings(world)
     pool.extend([data.HEAT_REGULATOR_ITEM.name] * regulator_copies)
     if bool(world.options.difficulty_unlocks.value):
-        # The start mode is always available; the other two are unlock items.
-        start_key = world.options.difficulty_unlock_start.current_key
-        start_name = MODE_ITEM_BY_START.get(start_key, data.EXTREME_MODE_ITEM.name)
-        pool.extend(name for name in MODE_UNLOCK_ITEM_NAMES if name != start_name)
+        pool.extend(
+            [data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name]
+        )
 
     location_count = sum(
         1

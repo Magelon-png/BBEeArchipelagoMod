@@ -366,7 +366,6 @@ ITEM_ROWS: tuple[tuple[int, str, str, str, int], ...] = (
     (6207001, 'bbee_item_heat_regulator', 'Progressive entropy reduction', 'progression', 20),
     (6207002, 'bbee_item_advanced_mode', 'Advanced Mode', 'progression', 1),
     (6207003, 'bbee_item_normal_mode', 'Normal Mode', 'progression', 1),
-    (6207004, 'bbee_item_extreme_mode', 'Extreme Mode', 'progression', 1),
     # END GENERATED ITEM_ROWS
 )
 
@@ -704,7 +703,6 @@ MIND_UPGRADE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_mind_upgrade"]
 HEAT_REGULATOR_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_heat_regulator"]
 ADVANCED_MODE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_advanced_mode"]
 NORMAL_MODE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_normal_mode"]
-EXTREME_MODE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_extreme_mode"]
 
 CRYSTAL_ITEM_BY_ID: dict[int, ItemDef] = {
     crystal_id: ITEM_BY_KEY[key] for crystal_id, key in CRYSTAL_ROWS
@@ -1203,8 +1201,8 @@ def entitled_actors(dlc_owned: set[str], include_collab_characters: bool) -> lis
 def validate_catalog() -> None:
     """Fail loudly when the committed catalog no longer matches the contract."""
 
-    if len(ITEM_DEFS) != 243:
-        raise CatalogError(f"expected 243 item definitions, got {len(ITEM_DEFS)}")
+    if len(ITEM_DEFS) != 242:
+        raise CatalogError(f"expected 242 item definitions, got {len(ITEM_DEFS)}")
     if PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies != len(ZONES) - 1:
         raise CatalogError(
             "Progressive Zone Access must have one copy per zone beyond zone 1"
@@ -1222,8 +1220,6 @@ def validate_catalog() -> None:
         raise CatalogError("Advanced Mode must be one progression item")
     if NORMAL_MODE_ITEM.max_copies != 1 or NORMAL_MODE_ITEM.category != "progression":
         raise CatalogError("Normal Mode must be one progression item")
-    if EXTREME_MODE_ITEM.max_copies != 1 or EXTREME_MODE_ITEM.category != "progression":
-        raise CatalogError("Extreme Mode must be one progression item")
     if any(key.startswith("bbee_item_zone_access_") for key in ITEM_BY_KEY):
         raise CatalogError("a per-zone access item is still in the active catalog")
     if len(ITEM_NAME_TO_ID) != len(ITEM_DEFS):

@@ -149,19 +149,18 @@ per-copy reduction. The floor is `max(0, starting − step × copies)` and the w
 options and keeps the effective 100/10/10 shape.
 
 2.3.0 adds the optional mode ladder behind `difficulty_unlocks` (default off, only with
-`progressive_entropy`): three append-only `progression` items, **Advanced Mode**
-(`6207002`), **Normal Mode** (`6207003`) and **Extreme Mode** (`6207004`), one copy each.
-`difficulty_unlock_start` selects the starting mode (default Extreme); the two non-start
-items are added to the pool. With the option off all three modes stay available and no
-mode item is pooled. The catalog is **243 definitions** / 356 placed copies (N=17),
-`catalog_version` **4**; the pool always equals the location count.
+`progressive_entropy`): two more append-only `progression` items, **Advanced Mode**
+(`6207002`) and **Normal Mode** (`6207003`), one copy each. With the option on the player
+starts on Extreme and the two items are added to the pool; with it off they are absent and
+the three modes stay available. The catalog is **242 definitions** / 356 placed copies
+(N=17), `catalog_version` **4**; the pool always equals the location count.
 
 The runtime is the mod's job, and the split is deliberate:
 
 | Owner | Scope |
 |---|---|
 | [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126) (world, 2.1.0) | Publish `progressive_entropy` and its `slot_data`, accept/restore it, update the template and this document, and prove generation equivalence. |
-| [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108) (mod, 2.1.0/2.2.0/2.3.0) | Apply the shared Entropy floor to **both Advanced and Extreme**: the regulator count and the seed's starting minimum/step set `floor = max(0, starting − step·n)`, the preset is composed to it, Extreme is selected first, the menu stays editable, saving below the floor is refused, and the heat rewards are audited. Max heat training and the Expert buffs already shipped in 2.0.0 (#87 follow-up). 2.3.0 also adds the optional `difficulty_unlocks` mode ladder (`difficulty_unlock_start` selects Normal/Advanced/Extreme; the other two are items). |
+| [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108) (mod, 2.1.0/2.2.0/2.3.0) | Apply the shared Entropy floor to **both Advanced and Extreme**: the regulator count and the seed's starting minimum/step set `floor = max(0, starting − step·n)`, the preset is composed to it, Extreme is selected first, the menu stays editable, saving below the floor is refused, and the heat rewards are audited. Max heat training and the Expert buffs already shipped in 2.0.0 (#87 follow-up). 2.3.0 also adds the optional `difficulty_unlocks` mode ladder (Extreme start, Advanced/Normal items). |
 
 The world-side change keeps the logic unchanged: zones 5/6 and the three shared bosses
 are already reachable with their progressive zone copies. The regulator copies are

@@ -119,10 +119,10 @@ game keeps running behind it).
   shows the ledger's Progressive Zone Access copies (`copies/max`) and the derived
   unlocked zones (`2..copies+1`); the line turns green once the clear threshold is met.
   The entropy line shows the received regulator count (`copies/max`) and the shared
-  minimum Entropy it allows (`max(0, starting_minimum_entropy − step·copies)`). The
-  difficulties line reflects the mode ladder: all three modes when `difficulty_unlocks`
-  is off, otherwise `difficulty_unlock_start` plus the received Mode-item unlocks. All
-  four lines are client state, so they also render from the offline snapshot.
+  minimum Entropy it allows (`max(0, 100 − 10·copies)`). The difficulties line reflects
+  the mode ladder: all three modes when `difficulty_unlocks` is off, otherwise Extreme
+  plus the received Advanced/Normal unlocks. All four lines are client state, so they
+  also render from the offline snapshot.
 - **Tabs**: click a tab header or press `Tab` (Left/Right arrows also select one).
 - **Scroll**: mouse wheel over the character list scrolls that list, otherwise the
   active pane; Up/Down and PageUp/PageDown scroll the active pane.

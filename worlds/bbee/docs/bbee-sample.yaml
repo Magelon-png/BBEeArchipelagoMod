@@ -60,7 +60,6 @@ BlazBlue Entropy Effect:
     # items. The AP clear can be earned on the easiest unlocked mode.
     false
 
-  difficulty_unlock_start: extreme
   starting_minimum_entropy: 100
   progressive_entropy_step: 10
 

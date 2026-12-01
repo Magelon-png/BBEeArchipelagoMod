@@ -9,13 +9,11 @@ follow the same version from V1 onward (see
 
 Ships with AP world **2.3.0**. Optional item-gated difficulty modes (#108 mode ladder).
 
-- New `difficulty_unlocks` option (only with `progressive_entropy`) and
-  `difficulty_unlock_start` (`normal`/`advanced`/`extreme`, default `extreme`). When on,
-  the client starts with the selected mode and adds the other two only when their
-  `Normal Mode` / `Advanced Mode` / `Extreme Mode` items arrive.
-- The ledger stores the one-shot `advancedMode` / `normalMode` / `extremeMode` unlock
-  flags. The difficulty plan publishes them and the start mode to the JS, which rewrites
-  the available mode list.
+- New `difficulty_unlocks` option (only with `progressive_entropy`). When on, the client
+  starts with Extreme and adds Advanced/Normal to the available modes only when the
+  `Advanced Mode` / `Normal Mode` items arrive.
+- The ledger stores the one-shot `advancedMode` / `normalMode` unlock flags. The
+  difficulty plan publishes them to the JS, which rewrites the available mode list.
 - The mode unlock handlers accept the first receipt (the apply engine calls the
   handler before the ledger flag is written) and rely on the ledger for one-shot
   semantics; a receipt is never rejected for a still-false flag.
@@ -32,7 +30,7 @@ Ships with AP world **2.3.0**. Optional item-gated difficulty modes (#108 mode l
   seeds; the world places `ceil(starting/step)` copies and the JS floor is
   `max(0, starting − step × copies)`. A `normal` seed keeps the effective 100/10/10
   shape. The F2 row shows the dynamic copy count and floor.
-- Catalog 243 definitions / 356 locations, `catalog_version` **4**, `schema_version` **2**.
+- Catalog 242 definitions / 356 locations, `catalog_version` **4**, `schema_version` **2**.
   A 2.2.x client is blocked by the exact catalog check.
 - Plugin version **2.3.0**.
 

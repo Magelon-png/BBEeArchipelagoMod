@@ -168,10 +168,8 @@ public static class ApProgressService
             HeatStartingMinimumEntropy = slot?.Options.StartingMinimumEntropy ?? 100,
             HeatStep = slot?.Options.ProgressiveEntropyStep ?? 10,
             ModeLadder = slot?.Options.IsModeLadder == true,
-            DifficultyUnlockStart = slot?.Options.DifficultyUnlockStart ?? "extreme",
             AdvancedModeUnlocked = ApItemApplier.AdvancedModeUnlocked,
             NormalModeUnlocked = ApItemApplier.NormalModeUnlocked,
-            ExtremeModeUnlocked = ApItemApplier.ExtremeModeUnlocked,
             Live = live && slot != null,
             CapturedAt = DateTimeOffset.UtcNow
         });

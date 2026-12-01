@@ -39,7 +39,6 @@ public static class ApDifficultyService
     private static string _lastDifficultyModel = string.Empty;
     private static string _lastDifficultyModelSeed = string.Empty;
     private static bool _lastModeLadder;
-    private static string _lastStartMode = "extreme";
     private static int _lastStartingMinimumEntropy = 100;
     private static int _lastEntropyStep = 10;
     private static int _lastRegulatorMax = 10;
@@ -73,7 +72,6 @@ public static class ApDifficultyService
         _lastDifficultyModel = string.Empty;
         _lastDifficultyModelSeed = string.Empty;
         _lastModeLadder = false;
-        _lastStartMode = "extreme";
         _lastStartingMinimumEntropy = 100;
         _lastEntropyStep = 10;
         _lastRegulatorMax = 10;
@@ -257,7 +255,7 @@ public static class ApDifficultyService
         if (!ApMode.Enabled)
             return new ApDifficultyPlan(
                 false, string.Empty, -1, -1, string.Empty, string.Empty, false, 0,
-                false, false, false, "extreme", false, 100, 10, 10);
+                false, false, false, 100, 10, 10);
 
         var allowForced = GameGate.IsSafeForApState;
         var regulators = ApItemApplier.HeatRegulators;
@@ -268,8 +266,6 @@ public static class ApDifficultyService
             var model = options?.DifficultyModel ?? string.Empty;
             var advancedUnlocked = ApItemApplier.AdvancedModeUnlocked;
             var normalUnlocked = ApItemApplier.NormalModeUnlocked;
-            var extremeUnlocked = ApItemApplier.ExtremeModeUnlocked;
-            var startMode = options?.DifficultyUnlockStart ?? "extreme";
             var starting = options?.StartingMinimumEntropy ?? 100;
             var step = options?.ProgressiveEntropyStep ?? 10;
             var regulatorMax = options?.ProgressiveEntropyItems ?? 10;
@@ -278,7 +274,6 @@ public static class ApDifficultyService
                 _lastDifficultyModel = model;
                 _lastDifficultyModelSeed = session.Seed;
                 _lastModeLadder = options?.IsModeLadder == true;
-                _lastStartMode = startMode;
                 _lastStartingMinimumEntropy = starting;
                 _lastEntropyStep = step;
                 _lastRegulatorMax = regulatorMax;
@@ -296,8 +291,6 @@ public static class ApDifficultyService
                 _lastModeLadder,
                 advancedUnlocked,
                 normalUnlocked,
-                startMode,
-                extremeUnlocked,
                 starting,
                 step,
                 regulatorMax);
@@ -313,8 +306,6 @@ public static class ApDifficultyService
             true, seed, -1, -1, string.Empty, cached, allowForced, regulators,
             cachedLadder, ApItemApplier.AdvancedModeUnlocked,
             ApItemApplier.NormalModeUnlocked,
-            sameSeed ? _lastStartMode : "extreme",
-            ApItemApplier.ExtremeModeUnlocked,
             sameSeed ? _lastStartingMinimumEntropy : 100,
             sameSeed ? _lastEntropyStep : 10,
             sameSeed ? _lastRegulatorMax : 10);

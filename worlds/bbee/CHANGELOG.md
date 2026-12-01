@@ -8,17 +8,15 @@
 Optional item-gated difficulty modes (#108 mode ladder).
 
 * New `difficulty_unlocks` toggle (default `false`), valid only with
-  `difficulty_model: progressive_entropy`, and `difficulty_unlock_start`
-  (`normal`/`advanced`/`extreme`, default `extreme`). When on, the player starts with the
-  selected mode; the other two are progression items and the AP clear can be earned on
-  any unlocked mode.
-* Three new append-only `progression` item definitions: `bbee_item_advanced_mode` /
-  **Advanced Mode** (id **6207002**), `bbee_item_normal_mode` / **Normal Mode**
-  (id **6207003**) and `bbee_item_extreme_mode` / **Extreme Mode** (id **6207004**), one
-  copy each. Only the two non-start items are added to the pool when the option is on.
-* Catalog: **243 item definitions** (was 240), `catalog_version` **4**. `schema_version`
-  stays **2**; `world_version` is **2.3.0**. The two option fields are additive and
-  optional. A 2.2.x client is blocked by the exact catalog check; ship both together.
+  `difficulty_model: progressive_entropy`. When on, the player starts with Extreme only;
+  `Advanced Mode` and `Normal Mode` are progression items and the AP clear can be earned
+  on the easiest unlocked mode.
+* Two new append-only `progression` item definitions: `bbee_item_advanced_mode` /
+  **Advanced Mode** (id **6207002**) and `bbee_item_normal_mode` / **Normal Mode**
+  (id **6207003**), one copy each. They are only added to the pool when the option is on.
+* Catalog: **242 item definitions** (was 240), `catalog_version` **4**. `schema_version`
+  stays **2**; `world_version` is **2.3.0**. `difficulty_unlocks` is an optional additive
+  option field. A 2.2.x client is blocked by the exact catalog check; ship both together.
 * Default seeds (`difficulty_unlocks: false`) keep all three modes available and the
   2.2.0 logic unchanged. The mode unlock items are absent from the pool in that case.
 * **Progressive entropy reduction is reclassified `useful` → `progression`** (owner

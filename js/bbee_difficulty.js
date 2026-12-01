@@ -49,10 +49,8 @@
             entropyStep: 10,
             regulatorMax: 10,
             modeLadder: false,
-            startMode: "extreme",
             advancedUnlocked: false,
             normalUnlocked: false,
-            extremeUnlocked: false,
             patched: false,
             guards: "",
             loginSeen: false,
@@ -1045,15 +1043,13 @@
             }
 
             var result = [];
-            if (state.startMode === "normal" || state.normalUnlocked) {
+            if (state.normalUnlocked) {
                 result.push(P.EBreedDungeonMode.Normal);
             }
-            if (state.startMode === "advanced" || state.advancedUnlocked) {
+            if (state.advancedUnlocked) {
                 result.push(P.EBreedDungeonMode.Master);
             }
-            if (state.startMode === "extreme" || state.extremeUnlocked) {
-                result.push(P.EBreedDungeonMode.Expert);
-            }
+            result.push(P.EBreedDungeonMode.Expert);
             return result;
         }
 
@@ -1818,15 +1814,8 @@
                 ? Math.max(0, Math.min(state.regulatorMax, asInt(args.regulators, 0)))
                 : 0;
             state.modeLadder = !!(args && args.modeLadder === true);
-            state.startMode = args
-                && (args.startMode === "normal"
-                    || args.startMode === "advanced"
-                    || args.startMode === "extreme")
-                ? args.startMode
-                : "extreme";
             state.advancedUnlocked = !!(args && args.advancedUnlocked === true);
             state.normalUnlocked = !!(args && args.normalUnlocked === true);
-            state.extremeUnlocked = !!(args && args.extremeUnlocked === true);
             state.allowForced = !!(args && args.allowForced === true);
             state.forced = state.armed
                 && state.allowForced
@@ -1840,10 +1829,8 @@
                 allowForced: state.allowForced,
                 regulators: state.regulators,
                 modeLadder: state.modeLadder,
-                startMode: state.startMode,
                 advancedUnlocked: state.advancedUnlocked,
                 normalUnlocked: state.normalUnlocked,
-                extremeUnlocked: state.extremeUnlocked,
                 startingMinimumEntropy: state.startingMinimumEntropy,
                 entropyStep: state.entropyStep,
                 regulatorMax: state.regulatorMax
@@ -2123,10 +2110,8 @@
                 entropyStep: state.entropyStep,
                 regulatorMax: state.regulatorMax,
                 modeLadder: state.modeLadder,
-                startMode: state.startMode,
                 advancedUnlocked: state.advancedUnlocked,
                 normalUnlocked: state.normalUnlocked,
-                extremeUnlocked: state.extremeUnlocked,
                 heatMenuOpen: heatMenuOpen(),
                 dungeonActive: dungeonActive(),
                 modeSeeded: state.modeSeededKey.length > 0,

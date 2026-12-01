@@ -94,16 +94,6 @@ settings matrix, the pool count and `slot_data` validation. A new
 through the real generator and validated every spoiler (10/20/5/10/10/0/10 copies;
 normal 50/5 keeps the effective 10); the JS harness covers 50/5 → floor 40 and
 90/10 → 60.
-
-The final #148 addition makes the mode-ladder start selectable:
-`difficulty_unlock_start` (`normal`/`advanced`/`extreme`, default `extreme`) and a third
-unlock item, **Extreme Mode** (`6207004`, progression, catalog 243). The world pools the
-two non-start items; `can_use_*` treats the start mode as free and requires the matching
-item for the other two; zone 5 needs Advanced or Extreme, zone 6 needs Extreme. The
-ledger/plan/JS/F2/bootstrap carry `startMode` and `extremeUnlocked`. Validation: world
-**331 passed / 11,593 subtests**; mod **382 passed**; the JS harness covers start
-Normal/Advanced; the generation smoke matrix covers all three starts under `full` and
-`minimal`.
 `tools/apworld/validate_apworld.py` now derives the
 expected item/location counts from the committed catalogs (it still had the 2.0.0
 `239` hard-coded and rejected the 242-item room).

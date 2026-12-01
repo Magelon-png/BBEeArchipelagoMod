@@ -118,7 +118,6 @@ before the game allows it.
 | `Progressive entropy reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. Never required for a check. |
 | `Advanced Mode` (option on) | progression | Unlocks Advanced when `difficulty_unlocks` is on. |
 | `Normal Mode` (option on) | progression | Unlocks Normal when `difficulty_unlocks` is on. |
-| `Extreme Mode` (option on) | progression | Unlocks Extreme when `difficulty_unlocks` is on. |
 | `Trap: Short Curse`, `Trap: Zone Curse`, `Trap: Run Curse` | trap | See [What do traps do?](#what-do-traps-do) |
 | `Filler: Exchange Points` | filler | Run currency. |
 | `Filler: Repair Kit` | filler | One extra healing charge in a run. |
@@ -157,8 +156,7 @@ not tracked.
 | `dlc_owned` | `[]` | The PC DLC character packs you own: `Rachel`, `Hazama`, `Bullet`, `Naoto`. |
 | `include_collab_characters` | `true` | Include the collab characters ICEY and The Prisoner. |
 | `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive entropy reduction, Extreme selected first, save guard). |
-| `difficulty_unlocks` | `false` | When `true` (only with `progressive_entropy`), the two non-start modes are locked behind their Mode items. |
-| `difficulty_unlock_start` | `extreme` | The mode available from the start when `difficulty_unlocks` is on: `normal`, `advanced` or `extreme`. |
+| `difficulty_unlocks` | `false` | When `true` (only with `progressive_entropy`), Advanced and Normal start locked behind the Advanced Mode / Normal Mode items. |
 | `starting_minimum_entropy` | `100` | Shared Advanced/Extreme floor before any Progressive entropy reduction copy (0..100); only applied with `progressive_entropy`. `0` places no copies. |
 | `progressive_entropy_step` | `10` | How much one Progressive entropy reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The world places `ceil(starting/step)` copies. |
 | `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from your entitled set. |
@@ -226,11 +224,10 @@ menu by hand.
 Optional, default `false`, and only valid with `progressive_entropy`.
 
 - **`false`** (default): Normal, Advanced and Extreme are available from the start.
-- **`true`**: the player starts with `difficulty_unlock_start` only. The other two modes
-  are progression items (`Normal Mode`, `Advanced Mode`, `Extreme Mode`); the AP clear can
-  be earned on any unlocked mode. `random` is not used here: pick `normal`, `advanced` or
-  `extreme` as the start. The items are optional in the sense that the seed still works
-  without them, but they are the intended way to play the other modes.
+- **`true`**: the player starts with **Extreme only**. `Advanced Mode` and `Normal Mode`
+  are progression items; the AP clear can be earned on the easiest unlocked mode. The
+  items are optional in the sense that the seed still works without them, but they are
+  the intended way to play an easier clear.
 
 ### `starting_minimum_entropy` and `progressive_entropy_step`
 
@@ -428,11 +425,9 @@ BlazBlue Entropy Effect:
     # Optional item-gated modes (only with progressive_entropy).
     #
     # false (default): all three modes are available from the start.
-    # true: start with difficulty_unlock_start only; the other two are progression
-    # items (Normal Mode / Advanced Mode / Extreme Mode).
+    # true: start with Extreme only; Advanced Mode and Normal Mode are progression
+    # items. The AP clear can be earned on the easiest unlocked mode.
     false
-
-  difficulty_unlock_start: extreme
 
   starting_minimum_entropy: 100
   progressive_entropy_step: 10

@@ -27,34 +27,21 @@ def character_rule(world: Any, actor: int) -> Rule:
     return has_item(world, data.CHARACTER_ITEM_BY_ACTOR[actor].name)
 
 
-def _mode_ladder(world: Any) -> bool:
-    return bool(world.options.difficulty_unlocks.value)
-
-
-def _starts_with(world: Any, mode: str) -> bool:
-    return (
-        world.options.difficulty_unlock_start.current_key == mode
-        if _mode_ladder(world)
-        else False
-    )
-
-
 def can_use_normal(world: Any, state: CollectionState) -> bool:
-    if not _mode_ladder(world) or _starts_with(world, "normal"):
+    if not bool(world.options.difficulty_unlocks.value):
         return True
     return state.has(data.NORMAL_MODE_ITEM.name, world.player)
 
 
 def can_use_advanced(world: Any, state: CollectionState) -> bool:
-    if not _mode_ladder(world) or _starts_with(world, "advanced"):
+    if not bool(world.options.difficulty_unlocks.value):
         return True
     return state.has(data.ADVANCED_MODE_ITEM.name, world.player)
 
 
 def can_use_extreme(world: Any, state: CollectionState) -> bool:
-    if not _mode_ladder(world) or _starts_with(world, "extreme"):
-        return True
-    return state.has(data.EXTREME_MODE_ITEM.name, world.player)
+    # Extreme is the starting difficulty in both models.
+    return True
 
 
 def crystal_count(state: CollectionState, player: int) -> int:
@@ -86,13 +73,14 @@ def zone_entry_rule(world: Any, zone: int) -> Rule:
     # Zones 2..5 assume five crystals and five mind levels per preceding zone.
     required = data.MIND_LEVELS_PER_BAND * (zone - 1)
     if zone == 5:
-        # Zone 5 is reachable on Advanced or Extreme. With the mode ladder on,
-        # the player needs one of those two modes (start mode or an unlock item).
+        # The zone chain represents the maximal (Extreme) progression, which is
+        # always available. The Advanced Mode item only gates the Advanced *clear*
+        # (see ``clear_rule``); it must not hide zone-5/6 checks from an Extreme
+        # player who has not unlocked the easier mode.
         return lambda state: (
             state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
             and crystal_count(state, player) >= required
             and mind_level_count(state, player) >= required
-            and (can_use_advanced(world, state) or can_use_extreme(world, state))
         )
     return lambda state: (
         state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
@@ -167,11 +155,10 @@ def clear_rule(world: Any) -> Rule:
     zone 4 with three copies in-game, so a player may earn the check "early";
     the AP goal uses the conservative four-copy requirement.
 
-    With ``difficulty_unlocks`` the clear is an OR over the unlocked modes: the
-    Normal clear (start Normal or the Normal Mode item) + four copies, the Advanced
-    clear (start Advanced or the Advanced Mode item) + the zone-5 entry, or the
-    Extreme clear (start Extreme or the Extreme Mode item) + the zone-6 entry (five
-    copies). The selected start mode is always available; the other two are items.
+    With ``difficulty_unlocks`` the clear is an OR over the unlocked modes:
+    Normal Mode + the four-copy clear, Advanced Mode + the zone-5 entry, or the
+    always-available Extreme + the zone-6 entry (five copies). The zone chain itself
+    stays mode-agnostic, because Extreme is always available and reaches zone 6.
     """
 
     if not bool(world.options.difficulty_unlocks.value):

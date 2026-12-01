@@ -30,7 +30,6 @@
     "accessibility": "full",
     "difficulty_model": "normal",
     "difficulty_unlocks": false,
-    "difficulty_unlock_start": "extreme",
     "starting_minimum_entropy": 100,
     "progressive_entropy_step": 10,
     "progressive_entropy_items": 10,
@@ -286,8 +285,7 @@
     "6206006": "bbee_item_progressive_zone_access",
     "6207001": "bbee_item_heat_regulator",
     "6207002": "bbee_item_advanced_mode",
-    "6207003": "bbee_item_normal_mode",
-    "6207004": "bbee_item_extreme_mode"
+    "6207003": "bbee_item_normal_mode"
   },
   "item_keys": {
     "Character: Ragna the Bloodedge": "bbee_item_character_100101",
@@ -531,8 +529,7 @@
     "Progressive Zone Access": "bbee_item_progressive_zone_access",
     "Progressive entropy reduction": "bbee_item_heat_regulator",
     "Advanced Mode": "bbee_item_advanced_mode",
-    "Normal Mode": "bbee_item_normal_mode",
-    "Extreme Mode": "bbee_item_extreme_mode"
+    "Normal Mode": "bbee_item_normal_mode"
   },
   "location_ids": {
     "6300001": "bbee_100101_zone_1",

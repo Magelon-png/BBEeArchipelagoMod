@@ -214,9 +214,6 @@ class DifficultyUnlocksItemTest(BBeeTestBase):
                 self.assertIs(item.classification, ItemClassification.progression)
                 self.assertEqual(item.code, data.ITEM_NAME_TO_ID[item.name])
 
-    def test_start_extreme_does_not_pool_extreme_mode(self) -> None:
-        self.assertEqual(_counts(self.world)[data.EXTREME_MODE_ITEM.name], 0)
-
     def test_pool_length_still_matches_the_locations(self) -> None:
         locations = [
             location
@@ -226,40 +223,11 @@ class DifficultyUnlocksItemTest(BBeeTestBase):
         self.assertEqual(len(_pool(self.world)), len(locations))
 
 
-class StartNormalUnlocksItemTest(BBeeTestBase):
-    options = options_for(
-        difficulty_model="progressive_entropy",
-        difficulty_unlocks=True,
-        difficulty_unlock_start="normal",
-    )
-
-    def test_normal_is_starting_and_advanced_extreme_are_items(self) -> None:
-        counts = _counts(self.world)
-        self.assertEqual(counts[data.NORMAL_MODE_ITEM.name], 0)
-        self.assertEqual(counts[data.ADVANCED_MODE_ITEM.name], 1)
-        self.assertEqual(counts[data.EXTREME_MODE_ITEM.name], 1)
-
-
-class StartAdvancedUnlocksItemTest(BBeeTestBase):
-    options = options_for(
-        difficulty_model="progressive_entropy",
-        difficulty_unlocks=True,
-        difficulty_unlock_start="advanced",
-    )
-
-    def test_advanced_is_starting_and_normal_extreme_are_items(self) -> None:
-        counts = _counts(self.world)
-        self.assertEqual(counts[data.ADVANCED_MODE_ITEM.name], 0)
-        self.assertEqual(counts[data.NORMAL_MODE_ITEM.name], 1)
-        self.assertEqual(counts[data.EXTREME_MODE_ITEM.name], 1)
-
-
 class ModeUnlockDisabledPoolTest(BBeeTestBase):
     def test_unlock_items_are_absent_by_default(self) -> None:
         counts = _counts(self.world)
         self.assertEqual(counts[data.ADVANCED_MODE_ITEM.name], 0)
         self.assertEqual(counts[data.NORMAL_MODE_ITEM.name], 0)
-        self.assertEqual(counts[data.EXTREME_MODE_ITEM.name], 0)
 
 
 class ProgressiveZoneAccessItemTest(BBeeTestBase):
