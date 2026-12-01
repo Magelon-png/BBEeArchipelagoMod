@@ -299,8 +299,16 @@ public static class ApItemApplier
 
         lock (Sync)
         {
-            if (_ledger == null || !_ledger.ZoneAccess.Remove(zone))
+            if (_ledger == null)
                 return false;
+
+            // Lock the zone by lowering the progressive copy count to zone - 2
+            // (zone N needs N-1 copies, #140).
+            var target = Math.Clamp(zone - 2, 0, ApItemLedger.ProgressiveZoneAccessCap);
+            if (_ledger.ProgressiveZoneAccess <= target)
+                return false;
+
+            _ledger.ProgressiveZoneAccess = target;
 
             // Desired state is not part of the cursor/hash; committing it is enough for
             // the next login/restore to see the zone as locked.
@@ -394,7 +402,7 @@ public static class ApItemApplier
         var sets = ledger == null
             ? "none"
             : $"c{ledger.Characters.Count} p{ledger.PotentialLines.Count} " +
-              $"x{ledger.MindCrystals.Count} z{ledger.ZoneAccess.Count} " +
+              $"x{ledger.MindCrystals.Count} z{ledger.ProgressiveZoneAccess} " +
               $"m{ledger.MindUpgradeCopies} t{ledger.PendingTraps.Count}/{ledger.ActiveTraps.Count} " +
               $"f{ledger.BufferedFillers.Count} u{ledger.UnmappedItems.Count}";
 

@@ -25,7 +25,10 @@ def _logic_item_names(world) -> list[str]:
         if actor != world.starting_actor:
             names.append(data.CHARACTER_ITEM_BY_ACTOR[actor].name)
         names.extend(item.name for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor])
-    names.extend(item.name for _, item in sorted(data.ZONE_ACCESS_ITEM_BY_ZONE.items()))
+    names.extend(
+        [data.PROGRESSIVE_ZONE_ACCESS_ITEM.name]
+        * data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies
+    )
     names.extend([data.MIND_UPGRADE_ITEM.name] * data.MIND_UPGRADE_ITEM.max_copies)
     names.extend(item.name for _, item in sorted(data.CRYSTAL_ITEM_BY_ID.items()))
     return names
@@ -68,8 +71,8 @@ class BudgetTestMixin:
             self.expected_n - 1,
         )
         self.assertEqual(
-            sum(counts[item.name] for item in data.ZONE_ACCESS_ITEM_BY_ZONE.values()),
-            5,
+            counts[data.PROGRESSIVE_ZONE_ACCESS_ITEM.name],
+            data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies,
         )
         self.assertEqual(counts[data.MIND_UPGRADE_ITEM.name], 10)
         self.assertEqual(
@@ -185,6 +188,32 @@ class N13BudgetTest(BudgetTestMixin, BBeeN13TestBase):
             for potential in data.POTENTIAL_ITEMS_BY_ACTOR[actor]:
                 self.assertEqual(counts[potential.name], 0)
         self.assertEqual(_excluded_potential_lines(self.world), 42)
+
+
+class ProgressiveZoneAccessItemTest(BBeeTestBase):
+    def test_one_item_with_five_copies(self) -> None:
+        definition = data.PROGRESSIVE_ZONE_ACCESS_ITEM
+        self.assertEqual(definition.name, "Progressive Zone Access")
+        self.assertEqual(definition.key, "bbee_item_progressive_zone_access")
+        self.assertEqual(definition.category, "progression")
+        self.assertEqual(definition.max_copies, len(data.ZONES) - 1)
+
+    def test_all_copies_are_progression_items_in_the_pool(self) -> None:
+        copies = [
+            item
+            for item in _pool(self.world)
+            if item.name == data.PROGRESSIVE_ZONE_ACCESS_ITEM.name
+        ]
+        self.assertEqual(len(copies), len(data.ZONES) - 1)
+        for item in copies:
+            self.assertIs(item.classification, ItemClassification.progression)
+            self.assertEqual(item.code, data.ITEM_NAME_TO_ID[item.name])
+
+    def test_only_the_first_copy_is_an_early_item(self) -> None:
+        early = self.world.multiworld.early_items[self.player]
+        self.assertEqual(
+            early.get(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name), 1
+        )
 
 
 class TrapPercentageBoundsTest(BBeeTestBase):

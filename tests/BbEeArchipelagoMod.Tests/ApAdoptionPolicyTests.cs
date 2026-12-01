@@ -89,7 +89,7 @@ public sealed class ApAdoptionPolicyTests
     public void BuildLedgerRebuildsDesiredStateAndSkipsOneShotEffects()
     {
         var slot = TestFixtures.ParseFixture();
-        var stream = StreamOf(slot, 6200001, 6202001, 6203001, 6206001, 6201001, 6204001, 6205001);
+        var stream = StreamOf(slot, 6200001, 6202001, 6203001, 6206006, 6201001, 6204001, 6205001);
         var plan = ApAdoptionPolicy.Plan(new ApAdoptionSnapshot
         {
             Ok = true,
@@ -103,6 +103,7 @@ public sealed class ApAdoptionPolicyTests
         Assert.AreEqual(1, result.Ledger.PotentialLines.Count);
         Assert.AreEqual(1, result.Ledger.MindUpgradeCopies);
         CollectionAssert.Contains(result.Ledger.MindCrystals.ToList(), 2);
+        Assert.AreEqual(1, result.Ledger.ProgressiveZoneAccess);
         CollectionAssert.Contains(result.Ledger.ZoneAccess.ToList(), 2);
         Assert.AreEqual(0, result.Ledger.PendingTraps.Count);
         Assert.AreEqual(0, result.Ledger.BufferedFillers.Count);

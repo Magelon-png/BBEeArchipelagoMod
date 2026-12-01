@@ -21,13 +21,7 @@ namespace BbEeArchipelagoMod.Client;
 public static partial class ApSlotDataContract
 {
     public const int ActorCount = 17;
-    public const int ItemCount = 243;
-
-    /// <summary>
-    /// The released pre-#80 catalog. The filler addition is append-only, so an older
-    /// seed remains fully playable with this mod (the two new ids are simply not in it).
-    /// </summary>
-    public const int LegacyItemCount = 241;
+    public const int ItemCount = 239;
 
     public const int LocationCount = 356;
 
@@ -352,14 +346,13 @@ public sealed class ApSlotData
             return false;
         }
 
-        if (itemIds.Count != ApSlotDataContract.ItemCount
-            && itemIds.Count != ApSlotDataContract.LegacyItemCount)
+        if (itemIds.Count != ApSlotDataContract.ItemCount)
         {
             return Fail(
                 out error,
                 "item_ids",
                 $"item_ids has {itemIds.Count} entries; catalog {catalogVersion} requires " +
-                $"{ApSlotDataContract.LegacyItemCount} or {ApSlotDataContract.ItemCount}.");
+                $"{ApSlotDataContract.ItemCount}.");
         }
 
         if (locationIds.Count != ApSlotDataContract.LocationCount)
@@ -571,6 +564,7 @@ public sealed class ApSlotData
         var counts = new Dictionary<ItemFamily, int>();
         var potentialKeys = new HashSet<string>(StringComparer.Ordinal);
         var crystalIds = new HashSet<int>();
+        var zoneAccessKeys = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var pair in itemIds)
         {
@@ -623,8 +617,10 @@ public sealed class ApSlotData
                     break;
 
                 case ItemFamily.ZoneAccess:
-                    if (!TryParseSuffix(key, ZoneAccessPrefix, out var zone) || zone is < 2 or > 6)
-                        return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid zone-access key '{key}'.");
+                    if (!string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ProgressiveZoneAccessKey}'.");
+                    if (!zoneAccessKeys.Add(key))
+                        return Fail(out error, "item_ids", $"duplicate progressive zone-access key '{key}'.");
                     break;
 
                 default:
@@ -642,7 +638,7 @@ public sealed class ApSlotData
             || !RequireCount(counts, ItemFamily.Crystal, 42, "mind crystal", out error)
             || !RequireCount(counts, ItemFamily.Trap, 3, "trap", out error)
             || !RequireCountAny(counts, ItemFamily.Filler, new[] { 2, 4 }, "filler", out error)
-            || !RequireCount(counts, ItemFamily.ZoneAccess, 5, "zone access", out error))
+            || !RequireCount(counts, ItemFamily.ZoneAccess, 1, "progressive zone access", out error))
         {
             return false;
         }
@@ -1111,9 +1107,13 @@ public sealed class ApSlotData
                 return Fail(out error, "zone_access_items", $"zone_access_items[{zone}] must be a string.");
 
             var key = property.Value.Value<string>() ?? string.Empty;
-            var expectedKey = ZoneAccessPrefix + zone.ToString(CultureInfo.InvariantCulture);
-            if (!string.Equals(key, expectedKey, StringComparison.Ordinal))
-                return Fail(out error, "zone_access_items", $"zone {zone} must map to '{expectedKey}', got '{key}'.");
+            if (!string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
+            {
+                return Fail(
+                    out error,
+                    "zone_access_items",
+                    $"zone {zone} must map to '{ProgressiveZoneAccessKey}', got '{key}'.");
+            }
 
             if (!itemIds.Values.Contains(key, StringComparer.Ordinal))
                 return Fail(out error, "zone_access_items", $"zone {zone} key '{key}' is not in item_ids.");
@@ -1137,7 +1137,7 @@ public sealed class ApSlotData
     private const string CrystalItemPrefix = "bbee_item_mind_crystal_";
     private const string TrapPrefix = "bbee_item_trap_";
     private const string FillerPrefix = "bbee_item_filler_";
-    private const string ZoneAccessPrefix = "bbee_item_zone_access_";
+    private const string ProgressiveZoneAccessKey = "bbee_item_progressive_zone_access";
     private const string CrystalLocationPrefix = "bbee_mind_crystal_";
 
     private enum ItemFamily

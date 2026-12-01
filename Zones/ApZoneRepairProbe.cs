@@ -42,9 +42,9 @@ public static class ApZoneRepairProbe
 
         ApLog.Warn(
             "Zones",
-            $"repair probe enabled on {key}; diagnostics only (removes " +
-            $"{(_zone is >= 2 and <= 6 ? $"zone {_zone}" : "the highest unlocked zone")} " +
-            "from the ledger so the restore gate can be tested).");
+            $"repair probe enabled on {key}; diagnostics only (lowers the progressive " +
+            $"zone copy count so {(_zone is >= 2 and <= 6 ? $"zone {_zone}" : "the highest unlocked zone")} " +
+            "is locked, for the restore gate test).");
     }
 
     public static void Unregister() => ApHotkeys.Unregister(HotkeyId);
@@ -75,14 +75,14 @@ public static class ApZoneRepairProbe
         {
             ApLog.Warn(
                 "Zones",
-                $"repair probe: zone {zone} is not in the ledger (before=[{before}]).");
+                $"repair probe: zone {zone} is already locked (before=[{before}]).");
             return;
         }
 
         var after = string.Join(",", ApItemApplier.ZoneAccess.OrderBy(value => value));
         ApLog.Info(
             "Zones",
-            $"repair probe removed zone {zone} (before=[{before}] after=[{after}]); " +
+            $"repair probe locked zone {zone} (before=[{before}] after=[{after}]); " +
             "the next applier tick commits it. Quit and restore a run in that zone.");
     }
 }

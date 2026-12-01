@@ -58,6 +58,55 @@ public sealed class ApProgressPolicyTests
     }
 
     [TestMethod]
+    public void ZoneAccessTracksCopiesUnlockedZonesAndTheClearRequirement()
+    {
+        var slot = TestFixtures.ParseFixture();
+
+        var none = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = slot.LocationIds,
+            LocationKeys = slot.LocationKeys,
+            ItemIds = slot.ItemIds,
+            ItemKeys = slot.ItemKeys,
+            ZoneAccessCopies = 0,
+            ZoneAccessMaxCopies = 5,
+            ZoneAccessRequiredCopies = 4,
+            Live = true
+        });
+        Assert.AreEqual(0, none.ZoneAccess.Copies);
+        Assert.AreEqual(0, none.ZoneAccess.UnlockedZones.Count);
+        Assert.IsFalse(none.ZoneAccess.ClearReady);
+
+        var three = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = slot.LocationIds,
+            LocationKeys = slot.LocationKeys,
+            ItemIds = slot.ItemIds,
+            ItemKeys = slot.ItemKeys,
+            ZoneAccessCopies = 3,
+            ZoneAccessMaxCopies = 5,
+            ZoneAccessRequiredCopies = 4,
+            Live = true
+        });
+        CollectionAssert.AreEqual(new[] { 2, 3, 4 }, three.ZoneAccess.UnlockedZones.ToArray());
+        Assert.IsFalse(three.ZoneAccess.ClearReady, "the clear needs the fourth copy");
+
+        var four = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = slot.LocationIds,
+            LocationKeys = slot.LocationKeys,
+            ItemIds = slot.ItemIds,
+            ItemKeys = slot.ItemKeys,
+            ZoneAccessCopies = 4,
+            ZoneAccessMaxCopies = 5,
+            ZoneAccessRequiredCopies = 4,
+            Live = true
+        });
+        CollectionAssert.AreEqual(new[] { 2, 3, 4, 5 }, four.ZoneAccess.UnlockedZones.ToArray());
+        Assert.IsTrue(four.ZoneAccess.ClearReady);
+    }
+
+    [TestMethod]
     public void TotalsComeFromTheSeedAndNotFromFrozenCounts()
     {
         var model = Build(TestFixtures.ParseFixture());
@@ -315,6 +364,7 @@ public sealed class ApProgressPolicyTests
         Assert.IsFalse(offline.Live);
         Assert.AreSame(live.Actors, offline.Actors);
         Assert.AreSame(live.Goal, offline.Goal);
+        Assert.AreSame(live.ZoneAccess, offline.ZoneAccess);
         Assert.AreSame(live.MindLevels, offline.MindLevels);
         Assert.AreEqual(live.SharedSections.Count, offline.SharedSections.Count);
         for (var index = 0; index < live.SharedSections.Count; index++)

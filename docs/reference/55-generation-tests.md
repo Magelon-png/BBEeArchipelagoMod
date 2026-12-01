@@ -121,26 +121,36 @@ the current production measurement is below. The script prints the pooled
 `full`/`minimal` goal `p50/p90/p95/max` and the per-config pass rates, so the
 acceptance CSV can be compared with this table after a run.
 
-### 1.3.0 measurement (2026-11-30)
+### 2.0.0 measurement (2026-12-01)
 
-`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 1.3.0 world (issues
-#135-#137): 610 rows (six base configs × 100 seeds plus two `trap_percentage: 0` spot
+`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 2.0.0 world (issue
+#140): 610 rows (six base configs × 100 seeds plus two `trap_percentage: 0` spot
 checks × 5 seeds), 0 generation/fill errors, **hard assertions PASS**.
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
-| n17-full-normal | 4 | 6 | 11 |
-| n17-minimal-normal | 4 | 6 | 11 |
-| n15-full-normal | 4 | 6 | 9 |
-| n15-minimal-normal | 4 | 6 | 9 |
-| n13-full-normal | 4 | 6 | 9 |
-| n13-minimal-normal | 4 | 6 | 9 |
+| n17-full-normal | 5 | 10 | 15 |
+| n17-minimal-normal | 5 | 10 | 14 |
+| n15-full-normal | 6 | 10 | 14 |
+| n15-minimal-normal | 6 | 10 | 15 |
+| n13-full-normal | 5 | 10 | 14 |
+| n13-minimal-normal | 5 | 10 | 14 |
 
-Pooled full/minimal goal: **p50=6, p90=8, p95=8, max=11**; sphere 1 is exactly 3
+Pooled full/minimal goal: **p50=10, p90=13, p95=13, max=15**; sphere 1 is exactly 3
 checks in every seed; `full` has 0 unreachable locations and 0 unreachable progression
-items; the goal is reachable in every seed. The #136 Mind tiers moved the minimum from 3
-to 4 and the median from 5 to 6 because the tier-1 Mind checks no longer arrive with the
-first-run milestone.
+items; the goal is reachable in every seed. Goal-sphere histogram: `full` 5:2, 6:6,
+7:25, 8:27, 9:60, 10:58, 11:44, 12:50, 13:19, 14:13, 15:1; `minimal` 5:2, 6:6, 7:23,
+8:34, 9:58, 10:54, 11:49, 12:49, 13:18, 14:11, 15:1. #140 moved the pooled median from
+6 to 10 and the max from 11 to 15: one progressive copy is an `early_items` entry, the
+other four are normal fill, and the clear condition needs the fourth copy. Sphere 1 still
+contains exactly three checks (zone 1 + its two zone bosses). The #142 Giant Slayer gate
+(one copy on top of its band-1 milestone) is included in this matrix.
+
+### 1.3.0 measurement (2026-11-30)
+
+Superseded; the 1.3.0 run measured `p50=6, p90=8, p95=8, max=11` with per-config medians
+of 6 and minimums of 4. The difference to the 2.0.0 table above is the #140 zone-chain
+placement, not a fill change.
 
 ## Determinism
 

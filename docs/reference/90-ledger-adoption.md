@@ -185,7 +185,7 @@ modified multidata. Recipe used on 2026-11-29:
 2. Set `precollected_items[slot] = [6200999]`.
 3. Save as **unknown** with `bytes([3]) + zlib.compress(Utils.restricted_dumps(obj))`.
 4. For the **known** variant, replace the unused catalog id `6200009` with `6200999` and keep
-   its `bbee_item_character_102201` key (`item_ids` count stays 243 and the `item_keys` set is
+   its `bbee_item_character_102201` key (`item_ids` count stays 239 and the `item_keys` set is
    unchanged), then save the same way.
 5. Start the unknown room; adopt the imported save. It records
    `unmapped item id 6200999 at index 0`, `adopted=True`, `unmapped=1`.

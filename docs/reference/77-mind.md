@@ -23,8 +23,9 @@ unlocks is still only a game unlock; it does nothing until the AP item arrives.
 >
 > **World-side 1.3.0 (2026-11-30, #136).** The 49 checks keep their ids and names but the AP
 > world now paces them in six zone tiers: levels 2-9 open with the first run, 10-17 need
-> `Zone 2 Access`, and so on through 42-50 with `Zone 6 Access`. The tiers are a contiguous
-> chain, and the rule has no crystal or effective-level requirement. The mod-side watcher,
+> one progressive zone copy, and so on through 42-50 with five copies (#140 replaced the
+> five `Zone N Access` items). The tiers are a contiguous chain, and the rule has no crystal
+> or effective-level requirement. The mod-side watcher,
 > adoption and raw-prefix sender are unchanged; only the generator placement behind these
 > checks changed. See [`52-apworld-regions.md`](52-apworld-regions.md).
 

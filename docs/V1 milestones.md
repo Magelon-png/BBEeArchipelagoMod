@@ -64,16 +64,19 @@ Those are the milestones for the first version of the plugin.
 - Tactic-type checks (use 5 different tactics of a type) are **documented but not V1**; see
   discovery 24 §17
 - Victory condition (Run clear with 3 characters)
-- Randomized items: characters (17 definitions, 16 placed per seed) + zone access (5), potential
-  lines (171), progressive mind upgrades (10 copies), mind crystals (42), traps (3 tiers over the
-  15 pool-1 debuffs, 61 copies by default) and Exchange Points/Repair Kit filler (55 copies by
-  default, buffered when received outside a Breed run); the placed pool is exactly 356 items for
-  356 locations, plus one precollected starting-character item that is never placed — see
-  discovery 23. There are **no difficulty items in V1**; the optional V1.1 Heat Regulator ladder
-  (10 copies, `useful`) is specified in discovery 20
+- Randomized items: characters (17 definitions, 16 placed per seed) + one Progressive Zone
+  Access item (5 copies, #140), potential lines (171), progressive mind upgrades (10 copies),
+  mind crystals (42), traps (3 tiers, 56 copies by default) and Exchange Points/Repair Kit/AP/
+  Fragmented Mind filler (56 copies by default, buffered when received outside a Mind Training
+  session); all 356 pool items for 356 locations (the first zone copy is the only
+  `early_items` entry), plus one precollected starting-character item that is never
+  placed — see discovery 23. There are **no
+  difficulty items in V1**; the optional V1.1 Heat Regulator ladder (10 copies, `useful`) is
+  specified in discovery 20
 - Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in
   fixed ranges (6200000+ characters, 6201000+ potential lines, 6202000+ mind items,
-  6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access), all inside
+  6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access; the five
+  per-zone ids are retired, `6206006` is the progressive item), all inside
   6200000–6300000. `6200018` (Bootstrap Character) is retired and never reused. The world owns the
   ids; the mod maps `ItemInfo.ItemId` through `slot_data.item_ids` and never guesses — see
   discovery 23 §2.2

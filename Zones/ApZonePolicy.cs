@@ -29,11 +29,11 @@ public enum ApZoneRestoreDecision
 }
 
 /// <summary>
-/// Pure zone-access rules (#78). Zone 1 is always free; zones 2..6 each need the shared
-/// <c>bbee_item_zone_access_&lt;n&gt;</c> ledger entry. The final phase of the run's own
-/// dungeon is a vanilla clear, so a Normal run never needs Zone 5 Access and a Master run
-/// never needs Zone 6 Access. The JavaScript gate mirrors this table; the C# side owns the
-/// diagnostics, the item validation and the tests.
+/// Pure zone-access rules (#78/#140). Zone 1 is always free; zones 2..6 derive from the
+/// ledger-owned Progressive Zone Access copy count (copy N unlocks zone N+1). The final
+/// phase of the run's own dungeon is a vanilla clear, so a Normal run never needs the
+/// fourth copy and a Master run never needs the fifth. The JavaScript gate mirrors this
+/// table; the C# side owns the diagnostics, the item validation and the tests.
 /// </summary>
 public static class ApZonePolicy
 {

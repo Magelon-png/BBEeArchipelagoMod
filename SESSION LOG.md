@@ -11,6 +11,104 @@ Rules:
 
 ---
 
+## 2026-12-01 — Progressive Zone Access and the Giant Slayer gate (#140 / #142, world 2.0.0 breaking)
+
+### Why one progressive family instead of five keys
+
+The five `Zone N Access` items were all registered in `early_items`, and the #140 evidence
+showed that removing that block was not enough: AP's restrictive fill still puts
+progression items in the first reachable locations, and a start sphere of 14 checks can
+receive all five. A copy count cannot do that: copy *N* means "zones 2..N+1", so the count
+is the chain and the "no all-five-early" acceptance is structural instead of a fill
+property. `data.zone_access_copies(zone)` is the single mapping used by the zone entry,
+Mind-tier and crystal rules, so the three pacers can never disagree.
+
+### Why only the first copy is early
+
+The first design pre-placed all five copies on the starting character's zone checks. The
+owner rejected that: pre-placement fixes the placement instead of letting the access
+rules decide, and it anchors the whole shared chain to one actor. The revised design
+registers only the **first** copy in `early_items` (one count); the other four are normal
+pool items. The early pass still costs one sphere-1 slot (the early-items mechanism is
+3:1 instead of the old 5:3), and the copy count still prevents all five zones from
+opening at the start. The itempool is back to the location count, and the UT path needs
+no placement logic because there is no pre-placement left.
+
+Two consequences are documented:
+
+- the starting-character precollect mutation is back to its original 15-location delta:
+  the other actors keep the shared chain and the 3-clear goal;
+- the early copy arrives with the first-run milestone, so Mind tiers 1 and 2 open
+  together. The #136 acceptance (no all-49 at once) still holds; the generation test
+  pins tiers 1+2.
+
+### Why this is a breaking major, not a legacy mapping
+
+Keeping the five definitions "just in case" would defeat the retirement: the active
+catalog would still contain the items the count replaced, and the mod would need two
+zone models forever. The exact-match contract already refuses a catalog it cannot
+interpret, so #140 takes the documented option: retire the ids/keys, bump
+`catalog_version` to 2 and let a 1.4.x seed fail closed. Because the new client can no
+longer read an older seed, the owner chose the **breaking** branch: `WORLD_VERSION` and
+`schema_version` are 2 (the policy forbids a major/schema divergence), with a migration
+note in both CHANGELOGs. The save ledger still migrates its
+old `zoneAccess` list (and a legacy receipt still parses) because the ledger is save data,
+not a seed contract; the next save writes only `progressiveZoneAccess`.
+
+### Why the mod stores a count, not a zone set
+
+`items`-side the count is the model; storing both a count and a set would allow a state
+where they disagree. `ApItemLedger.ZoneAccess` is derived (`2..count+1`) and the watcher,
+the repair probe and the JS gate read that one derived list. The JavaScript module keeps
+its `zones` array contract, so the only JS change is the comment; a game-side rewrite
+would have added risk for no behaviour change.
+
+### Why the clear condition needs a fourth copy
+
+The owner increased the clear condition to four copies, one above entering zone 4. The
+world gates every clear location with an `access_rule` (so the 3-distinct-clear goal and
+the fill follow it) and the client mirrors the rule in `ApClearPolicy.GoalReached`: a
+3-clear state with three copies stays pending instead of sending `ClientGoal`. The
+in-game run still ends normally at zone 4 with three copies, and the clear check is still
+sent when the run is won; only the goal waits. The spoiler playthrough and the goal
+spheres move later (pooled p50 9→10, max 14→15), which is the intended pacing cost.
+
+### Why Giant Slayer is a band-1 exception
+
+#142 asks for a rule on top of the band, not a band change: Giant Slayer is priority 3
+(band 1) but its in-game unlock needs zone 2, so `rule_zone = 2` means
+`Post First Run AND 1 progressive copy`. The item, location id, name, band, priority and
+quest/location flags stay identical; only `CRYSTAL_RULE_ROWS` and the expected mutation
+delta move. Implementing it after #140 (not against the old five-key model) is what the
+issue's dependency asks, and the focused test proves the two halves of the rule.
+
+### Runtime pass (2026-12-01)
+
+A partial owner pass on the no-Naoto room (seed `16079933568956431308`, 341 locations,
+starting Hibiki) validated the gate itself: the early copy arrived from `Hibiki — Zone 1`,
+`zones` moved to `[2]`, zone 2 loaded and its check was queued, and finishing zone 2 with
+one copy forced the loss with the new `Zone 3 locked - earn more Progressive Zone Access`
+message. The 3-clear/4-copy goal is deferred to a full clear outside this issue. The pass
+also exposed an F1 defect: `clear=` printed the `List<int>` type instead of the clear
+count; it now prints `cleared=N/3`. The owner also noticed that the F2 Shared tab did not
+surface the shared zone chain, so it now has a **Zone access** line (copies/max, derived
+unlocked zones, clear requirement) fed from the ledger and included in the offline
+snapshot. A game-side `RecycleWindow` rejection in
+`GuideUI_TipJumpDownImp` appeared during a scene transition with no mod frame in the
+stack, so it is recorded as vanilla, not a mod regression.
+
+### Validation and open items
+
+World pytest 251 passed / 8,292 subtests; 610-row generation matrix PASS (pooled goal
+p50=10/max=15; sphere 1 = 3); UT 6/6 configs match; mod 360 passed in Debug and Release;
+`node --check` on all JS; `check_versions.py --check` OK. The release artifact was built
+with `--allow-dirty` against the current HEAD for verification; rebuild it from the final
+clean commit. The in-game copy → next-zone transition (connected and queued) and the
+legacy-ledger migration in a real save are the remaining owner checks.
+
+---
+
+
 ## 2026-11-30 — Configurable Potential handling implemented (#138, world 1.4.0)
 
 > PR: [#144](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/144) (open against `dev`, closes #138).

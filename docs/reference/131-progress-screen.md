@@ -113,7 +113,11 @@ game keeps running behind it).
   Actors not in the seed are dimmed and marked. The detail pane shows the actor summary,
   every zone, every zone boss, the clear and every potential line, with distinct
   checked/pending/missing markers and the history-only mismatch marker.
-- **Shared tab**: one line per family summary followed by every row, then the goal.
+- **Shared tab**: one line per family summary followed by every row, then the **Zone
+  access** status, then the goal. The Zone access line is not a location family: it shows
+  the ledger's Progressive Zone Access copies (`copies/max`) and the derived unlocked
+  zones (`2..copies+1`); the line turns green once the clear threshold is met. It is
+  client state, so it also renders from the offline snapshot.
 - **Tabs**: click a tab header or press `Tab` (Left/Right arrows also select one).
 - **Scroll**: mouse wheel over the character list scrolls that list, otherwise the
   active pane; Up/Down and PageUp/PageDown scroll the active pane.

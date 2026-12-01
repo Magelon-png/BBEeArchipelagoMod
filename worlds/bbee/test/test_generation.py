@@ -75,16 +75,18 @@ class GenerationSmokeTest(unittest.TestCase):
                 self.assertTrue(multiworld.has_beaten_game(state))
 
     def test_mind_levels_are_paced_by_zone_tiers(self) -> None:
-        # Issue #136: the first post-milestone sphere must not offer all 49
-        # Mind-level checks at once. Only tier 1 (levels 2-9) opens with the
-        # first-run milestone; the later tiers wait for their Zone Access items.
+        # Issues #136/#140: the first post-milestone sphere must not offer all 49
+        # Mind-level checks at once.  Zone 1's completion earns the first
+        # progressive copy, so tiers 1 and 2 (levels 2-17) open together; the
+        # later tiers wait for the remaining progressive copies.
         multiworld = _generate(1, "full")
         all_mind = {
             location.name for location in data.MIND_LEVEL_LOCATION.values()
         }
-        tier_one = {
+        opening_tiers = {
             data.MIND_LEVEL_LOCATION[level].name
-            for level in data.MIND_TIER_LEVELS[1]
+            for tier in (1, 2)
+            for level in data.MIND_TIER_LEVELS[tier]
         }
         first_mind_sphere = None
         for sphere in multiworld.get_spheres():
@@ -98,7 +100,7 @@ class GenerationSmokeTest(unittest.TestCase):
                 break
 
         self.assertIsNotNone(first_mind_sphere, "no Mind-level check was reachable")
-        self.assertEqual(first_mind_sphere, tier_one)
+        self.assertEqual(first_mind_sphere, opening_tiers)
         self.assertEqual(len(all_mind), 49)
         self.assertLess(len(first_mind_sphere), len(all_mind))
 

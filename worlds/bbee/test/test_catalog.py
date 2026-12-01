@@ -33,11 +33,11 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 class CatalogStaticTest(unittest.TestCase):
     def test_counts_and_names(self) -> None:
-        self.assertEqual(len(data.ITEM_DEFS), 243)
+        self.assertEqual(len(data.ITEM_DEFS), 239)
         self.assertEqual(len(data.LOCATION_DEFS), 356)
-        self.assertEqual(len(data.ITEM_NAME_TO_ID), 243)
+        self.assertEqual(len(data.ITEM_NAME_TO_ID), 239)
         self.assertEqual(len(data.LOCATION_NAME_TO_ID), 356)
-        self.assertEqual(len(data.ITEM_BY_KEY), 243)
+        self.assertEqual(len(data.ITEM_BY_KEY), 239)
         self.assertEqual(len(data.LOCATION_BY_KEY), 356)
         self.assertEqual(len(data.ACTORS), 17)
         self.assertEqual(sum(len(v) for v in data.POTENTIAL_ITEMS_BY_ACTOR.values()), 171)
@@ -95,7 +95,7 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
 
     def test_item_catalog_matches(self) -> None:
         rows = _rows(self.data_dir / "23-item_catalog.csv")
-        self.assertEqual(len(rows), 243)
+        self.assertEqual(len(rows), 239)
         expected = {
             (int(row["itemId"]), row["key"], row["itemName"], row["category"], int(row["maxCopies"]))
             for row in rows
@@ -168,9 +168,17 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
             for row in items
             if row["key"].startswith("bbee_item_character_")
         }
-        zone_access_items = [
-            row for row in items if row["key"].startswith("bbee_item_zone_access_")
+        progressive_rows = [
+            row
+            for row in items
+            if row["key"] == "bbee_item_progressive_zone_access"
         ]
+        self.assertEqual(len(progressive_rows), 1)
+        progressive_copies = int(progressive_rows[0]["maxCopies"])
+        self.assertEqual(progressive_copies, len(data.ZONES) - 1)
+        self.assertFalse(
+            [row for row in items if row["key"].startswith("bbee_item_zone_access_")]
+        )
         mind_copies = [
             int(row["maxCopies"])
             for row in items
@@ -212,7 +220,7 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
 
                 logic_items = (
                     (expected_n - 1)
-                    + len(zone_access_items)
+                    + progressive_copies
                     + sum(potential_by_actor[actor] for actor in entitled)
                     + mind_copies
                     + len(crystals)

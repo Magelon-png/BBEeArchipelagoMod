@@ -78,26 +78,32 @@ public sealed class ApClearPolicyTests
     [TestMethod]
     public void GoalNeedsThreeDistinctCharacters()
     {
-        Assert.IsFalse(ApClearPolicy.GoalReached(0));
-        Assert.IsFalse(ApClearPolicy.GoalReached(1));
-        Assert.IsFalse(ApClearPolicy.GoalReached(2));
-        Assert.IsTrue(ApClearPolicy.GoalReached(3));
-        Assert.IsTrue(ApClearPolicy.GoalReached(4));
-        Assert.IsTrue(ApClearPolicy.GoalReached(17));
+        Assert.IsFalse(ApClearPolicy.GoalReached(0, 5));
+        Assert.IsFalse(ApClearPolicy.GoalReached(1, 5));
+        Assert.IsFalse(ApClearPolicy.GoalReached(2, 5));
+        Assert.IsFalse(
+            ApClearPolicy.GoalReached(3, 3),
+            "three clears with three zone copies must wait for the fourth copy");
+        Assert.IsTrue(ApClearPolicy.GoalReached(3, 4));
+        Assert.IsTrue(ApClearPolicy.GoalReached(4, 4));
+        Assert.IsTrue(ApClearPolicy.GoalReached(17, 5));
     }
 
     [TestMethod]
     public void ShouldSendGoalRequiresConnectionSafetyAndNoPriorSend()
     {
-        Assert.IsTrue(ApClearPolicy.ShouldSendGoal(true, true, false, false, 3));
-        Assert.IsTrue(ApClearPolicy.ShouldSendGoal(true, true, false, false, 4));
+        Assert.IsTrue(ApClearPolicy.ShouldSendGoal(true, true, false, false, 3, 4));
+        Assert.IsTrue(ApClearPolicy.ShouldSendGoal(true, true, false, false, 4, 5));
 
-        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, false, false, 2));
-        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(false, true, false, false, 3));
-        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, false, false, false, 3));
-        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, true, false, 3));
-        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, false, true, 3));
-        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, true, true, 3));
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, false, false, 2, 5));
+        Assert.IsFalse(
+            ApClearPolicy.ShouldSendGoal(true, true, false, false, 3, 3),
+            "the fourth zone copy gates the clear condition");
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(false, true, false, false, 3, 4));
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, false, false, false, 3, 4));
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, true, false, 3, 4));
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, false, true, 3, 4));
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(true, true, true, true, 3, 4));
     }
 
     [TestMethod]

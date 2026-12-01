@@ -7,9 +7,10 @@
 // 1 Hz `state` call is the same emit function, so a missed wrapper is recovered without a
 // second source of truth. It never changes a return value.
 //
-// Gate (#78): the item ledger owns the unlocked shared zones (pushed by C# through
-// `zones.arm`). Zone 1 is always free; zones 2..6 need their `bbee_item_zone_access_<n>`.
-// A locked transition sends the finished zone's check first, shows a native message
+// Gate (#78/#140): the item ledger owns the Progressive Zone Access copy count (pushed by
+// C# through `zones.arm` as the derived unlocked zone set). Zone 1 is always free; zones
+// 2..6 unlock in order as copy 1..5 arrive, because the C# side expands the copy count to
+// zones 2..count+1. A locked transition sends the finished zone's check first, shows a native message
 // (C# renders `toast.zone_locked` from the `Zone` event) and calls
 // `BattleBreedRun.Quit(LoseQuit)` instead of entering the locked phase. A restored run
 // whose current zone is locked is forced out at the next `breedStageInit`. Nothing here

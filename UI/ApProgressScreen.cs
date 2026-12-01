@@ -1011,6 +1011,20 @@ public sealed class ApProgressScreen : IDisposable
             }
         }
 
+        var zoneAccess = _model.ZoneAccess;
+        var zonesText = zoneAccess.UnlockedZones.Count == 0
+            ? _strings.Get("progress.shared.zone_access.none")
+            : string.Join(",", zoneAccess.UnlockedZones);
+        _sharedLines.Add(new ApProgressLine(
+            _strings.Format(
+                "progress.shared.zone_access",
+                ("copies", zoneAccess.Copies),
+                ("max", zoneAccess.MaxCopies),
+                ("zones", ApUiTheme.Escape(zonesText))),
+            zoneAccess.ClearReady ? CheckedColor
+            : zoneAccess.Copies > 0 ? PendingColor
+            : TextNormal));
+
         var goal = _model.Goal;
         _sharedLines.Add(new ApProgressLine(
             _strings.Format(

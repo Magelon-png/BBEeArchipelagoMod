@@ -59,26 +59,31 @@ requirement to finish.
 - Your slot grants **one starting character** at login. Every other entitled character is a
   normal item: `Character: <name>`. You cannot start a run with a character you have not
   received.
-- The zone chain is **shared by every character**. Five items — `Zone 2 Access` through
-  `Zone 6 Access` — unlock the next zone for all characters at once. The gate is checked at
-  the zone transition: if the next zone's item is missing, the run stops there with a
-  message instead of loading the locked zone.
-- The goal path is zones 1–4, so `Zone 2 Access`, `Zone 3 Access` and `Zone 4 Access` are
-  the zone items you need to win.
+- The zone chain is **shared by every character** and is earned in order with one item
+  family: `Progressive Zone Access` (five copies). Copy 1 unlocks zone 2, copy 2 zone 3,
+  and so on: a later zone never opens with fewer copies. The gate is checked at the zone
+  transition: if the next copy is missing, the run stops there with a message instead of
+  loading the locked zone.
+- The **first copy is placed early** in your multiworld; the other four copies are
+  normal items you find like any other. The copy count decides the depth: two copies
+  cannot open zone 4 without the missing copy.
+- The goal path is zones 1–4, and the **clear check needs four copies** (one more than
+  entering zone 4): you can win a run with three, but the third clear only counts after
+  the fourth copy arrives.
 - Zones 2–5 also expect **five Mind crystals and five Mind levels per preceding zone** (5
   for zone 2, 10 for zone 3, 15 for zone 4, 20 for zone 5). Zone 6 needs only its own
-  access item.
+  copy.
 - **Zone 5 only exists in Advanced and Extreme runs** and ends with Susanoo;
   **zone 6 only exists in Extreme runs** and ends with Take-Mikazuchi and Izanami. Both are
-  optional: `Zone 5 Access` and `Zone 6 Access` exist for completionists and for the three
-  shared boss checks.
+  optional: the fourth and fifth copies exist for completionists and for the three shared
+  boss checks.
 
 ### Mind, crystals and tactics
 
 - **Mind levels.** The 49 Mind-level checks start at level 2: a new save already begins at
   level 1, so level 1 is not a check. They follow your raw in-game level and are paced with
-  the zones: levels 2–9 open once any character has finished a first run, 10–17 need
-  `Zone 2 Access`, 18–25 zone 3, 26–33 zone 4, 34–41 zone 5 and 42–50 zone 6.
+  the zones: levels 2–9 open once any character has finished a first run, 10–17 need one
+  progressive zone copy, 18–25 two, 26–33 three, 34–41 four and 42–50 five.
 - **Progressive Mind Upgrade.** Ten copies of this item raise the *effective* Mind level
   used by the game's attributes, slots and effects: each copy is worth five levels, up to
   the cap of 50. Copies are useful everywhere but never gate the Mind level checks.
@@ -86,7 +91,7 @@ requirement to finish.
   quests when a save starts and have no check. The checks are grouped in bands of five: the
   first band opens with a first run, the next four bands follow the zone 2–5 pacing above,
   and the remaining bands open after a first clear. A crystal whose in-game unlock needs a
-  zone also requires that zone's Access item.
+  zone also requires the matching progressive zone copies.
 - **Tactics.** Collecting tactics in runs is tracked by ten thresholds: 15, 30, 45, 60, 75,
   90, 105, 120, 135 and 150 collected tactics. They open after a first clear.
 
@@ -106,7 +111,7 @@ before the game allows it.
 | Item family | Classification | What it does |
 |---|---|---|
 | `Character: <name>` | progression | Unlocks a character for Mind Training sessions. The starting character is granted at login instead. |
-| `Zone 2 Access` … `Zone 6 Access` | progression | Unlocks that zone for every character. |
+| `Progressive Zone Access` (5 copies) | progression | Each copy unlocks the next zone for every character: copy 1 zone 2, … copy 5 zone 6. |
 | `Progressive Mind Upgrade` (10 copies) | progression + useful | +5 effective Mind levels per copy, up to 50. |
 | Mind crystals (42) | progression + useful | The crystal unlock itself; also the budget for deep zones. |
 | Potentials (one set per character) | useful | Extra move/upgrade choices for that character; never required for the goal. |
@@ -337,7 +342,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 1.4.0 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 2.0.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################

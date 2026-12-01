@@ -17,9 +17,9 @@ never guesses a number.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | int | shape version of `slot_data` (currently `1`) |
-| `world_version` | str | apworld release (`1.4.0`); UT must match it |
-| `catalog_version` | int | catalog generation (currently `1`); append-only changes bump it |
+| `schema_version` | int | shape version of `slot_data` (currently `2`) |
+| `world_version` | str | apworld release (`2.0.0`); UT must match it |
+| `catalog_version` | int | catalog generation (currently `2`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
 | `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
@@ -31,14 +31,14 @@ never guesses a number.
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
-| `item_ids` | object | numeric AP item id (string) → canonical key, all 243 definitions |
-| `item_keys` | object | AP item name → canonical key, all 243 definitions |
+| `item_ids` | object | numeric AP item id (string) → canonical key, all 239 definitions |
+| `item_keys` | object | AP item name → canonical key, all 239 definitions |
 | `location_ids` | object | numeric AP location id (string) → canonical key, all 356 rows |
 | `location_keys` | object | AP location name → canonical key, all 356 rows |
 | `trap_items` | object | trap AP name → key (3 tiers) |
-| `zone_access_items` | object | zone (`"2".."6"`) → key |
+| `zone_access_items` | object | zone (`"2".."6"`) → key; every zone maps to the one `bbee_item_progressive_zone_access` key (#140) |
 
-`item_ids` and `location_ids` are **complete and reversible**: 243 unique keys and 356
+`item_ids` and `location_ids` are **complete and reversible**: 239 unique keys and 356
 unique keys, all values present in the catalog. They are published for the whole
 catalog, not filtered to the entitled set, because the mod needs to recognise old or
 foreign ids at connect. `characters` + `starting_character` is exactly the entitled
@@ -48,9 +48,9 @@ Example (abridged):
 
 ```json
 {
-  "schema_version": 1,
-  "world_version": "1.4.0",
-  "catalog_version": 1,
+  "schema_version": 2,
+  "world_version": "2.0.0",
+  "catalog_version": 2,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
   "dlc_characters": [100401, 101401, 102201, 103101],
@@ -70,7 +70,7 @@ Example (abridged):
     "6203001": "bbee_item_mind_crystal_2",
     "6204001": "bbee_item_trap_short",
     "6205001": "bbee_item_filler_ep",
-    "6206001": "bbee_item_zone_access_2"
+    "6206006": "bbee_item_progressive_zone_access"
   },
   "item_keys": { "Character: Ragna the Bloodedge": "bbee_item_character_100101" },
   "location_ids": {
@@ -79,7 +79,7 @@ Example (abridged):
   },
   "location_keys": { "Ragna the Bloodedge — Zone 1": "bbee_100101_zone_1" },
   "trap_items": { "Trap: Short Curse": "bbee_item_trap_short" },
-  "zone_access_items": { "2": "bbee_item_zone_access_2" }
+  "zone_access_items": { "2": "bbee_item_progressive_zone_access", "3": "bbee_item_progressive_zone_access" }
 }
 ```
 
@@ -112,16 +112,19 @@ Version rules:
 * `world_version` changes on every release; Universal Tracker regenerates with the
   installed world, so a version mismatch must be loud.
 * `catalog_version` changes when ids/keys are appended or a game-table rebalance
-  changes the catalog. A bump is not a renumber. **#80 exception (owner decision):** the
-  two append-only filler additions (`6205003`/`6205004`) deliberately keep catalog `1`
-  so older seeds remain usable; the validator accepts both the released 241-entry map
-  (2 fillers) and the 243-entry map (4 fillers), and only a stale mod would stop on the
-  new filler id (the ledger records that safely). A future breaking catalog change still
-  bumps the version.
+  changes the catalog. A bump is not a renumber. The #80 filler additions kept catalog
+  `1` because they were append-only; **#140** retired the five zone-access ids, so
+  `catalog_version` is now `2` and the item map is exactly 239 entries again. A
+  pre-2.0.0 payload is blocked by the exact catalog check instead of being partly
+  readable. This implements the "otherwise the exact catalog check blocks them" branch of
+  the #140 issue; the backwards-compatible branch would keep catalog `1` and accept both
+  item maps (see `74-item-ledger.md`).
 * Retired ids/keys (`6200018`, `6307001`, `bbee_item_bootstrap_character`,
   `bbee_start`) are never reused. `data.validate_catalog()` asserts this at import.
   Catalog 1.2.0 also retired `6304001` / `bbee_mind_level_1` (#116) and `6306019`,
-  `6306022`, `6306033` / `bbee_mind_crystal_24`, `_33`, `_45` (#115).
+  `6306022`, `6306033` / `bbee_mind_crystal_24`, `_33`, `_45` (#115). Catalog 2
+  (#140) retired `6206001..6206005` / `bbee_item_zone_access_2..6` in favour of
+  `6206006` / `bbee_item_progressive_zone_access`.
 
 ## Universal Tracker
 

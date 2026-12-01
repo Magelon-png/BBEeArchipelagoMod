@@ -160,6 +160,9 @@ public static class ApProgressService
             ClearedActors = ApItemApplier.ClearedActors,
             VictorySent = ApItemApplier.VictorySent,
             GoalCharacters = ApClearCatalog.GoalCharacterCount,
+            ZoneAccessCopies = ApItemApplier.ZoneAccess.Count,
+            ZoneAccessMaxCopies = ApItemLedger.ProgressiveZoneAccessCap,
+            ZoneAccessRequiredCopies = ApClearCatalog.RequiredZoneAccessCopies,
             Live = live && slot != null,
             CapturedAt = DateTimeOffset.UtcNow
         });

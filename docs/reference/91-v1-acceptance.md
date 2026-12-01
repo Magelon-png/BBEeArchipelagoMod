@@ -15,18 +15,18 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **1.4.0** (mirrors the world from V1) |
-| World version | **1.4.0** |
-| `schema_version` | 1 |
-| `catalog_version` | 1 |
+| Plugin version | **2.0.0** (mirrors the world from V1) |
+| World version | **2.0.0** |
+| `schema_version` | 2 |
+| `catalog_version` | 2 |
 | Minimum Archipelago | **0.6.8** |
 | `Archipelago.MultiClient.Net` | **6.7.1** |
 | Universal Tracker pin | `Tracker_v0.3.8` (AP 0.6.9), commit `d923c759…` |
-| Item definitions | **243** |
+| Item definitions | **239** |
 | Locations at N=17 | **356** (`N=15` 326, `N=13` 296) |
 | Shared locations | **101** (3 bosses + 49 Mind levels + 39 crystals + 10 Tactics) |
 | Per-actor locations | **15** (6 zones + 8 zone bosses + 1 clear) |
-| Goal | 3 distinct character clears |
+| Goal | 3 distinct character clears, each clear gated at **4** `Progressive Zone Access` copies |
 | Default accessibility | `full` |
 | Save namespace | `Ap/<server seed>/` |
 
@@ -51,7 +51,11 @@ Family breakdown at N=17:
 | 50 Mind levels | **49** (levels 2..50; level 1 is the save start) | #116 |
 | 42 crystal locations | **39** (24/33/45 are quest-granted at login) | #115 |
 | 42 crystals | 42 **items**, 39 checks | #115 |
-| 241 item definitions | **243** (AP and Fragmented Mind fillers) | #80 |
+| 241 item definitions | **239**: #80 added the AP and Fragmented Mind fillers (243), then #140 retired the five distinct zone keys and added one Progressive Zone Access item | #80, #140 |
+| Five early `Zone N Access` items | **One `Progressive Zone Access` item, 5 copies**; only the first copy is an early item, the other four are normal fill | #140 |
+| Giant Slayer only followed its band | **Giant Slayer (crystal 4) needs 1 progressive copy** on top of the band-1 milestone | #142 |
+| A clear needed the zone-4 entry (3 copies) | **Clear condition needs 4 copies**, one above zone 4; the goal follows | #140 |
+| Minor release with catalog 1 | **Breaking 2.0.0**: `schema_version`/`catalog_version` 2; a pre-2.0.0 seed is refused (migration note in both CHANGELOGs) | #140 |
 | `/Master/` | **Advanced** in player text | `LEXICON.md` |
 | `/Expert/` | **Extreme** in player text | `LEXICON.md` |
 | Difficulty lock in V1 | V1 only makes all three modes available; the heat lock is V1.1 | #87, #108 |
@@ -84,7 +88,7 @@ Status legend:
 | Lobby fully open (quests, dialogue, mode select, pedestal) | PASS | #86 (quest 8/2000, dialogue 30000, `lock=[]`, `IModeSelect`) |
 | Starting character granted at the login seam | PASS | #75 (fresh slot 2 `grant actor=102901`, `owned=1`; no natural unlock leak) |
 | Vanilla save untouched when AP is disabled | PASS | #75 (disable in-process, `armed=False`); #71 |
-| `slot_data` accepted, maps complete and reversible | PASS | #73 (happy room 241/360; 1.2.1 fixtures 243/356) |
+| `slot_data` accepted, maps complete and reversible | PASS | #73 (happy room 241/360); fixtures 239/356 since catalog 2 (#140) |
 | DLC declared but missing blocks before save creation | PASS | #73 (Naoto room blocked with `missing character DLC`, no seed switch) |
 | Server restart / same-seed reconnect | PASS | #72, #75 (reconnect without a `Blocked` state) |
 | Credential/login screen (server, password, slot) | PASS | #89 tests 1–9 |
@@ -104,7 +108,7 @@ Status legend:
 | Item families: 171 potential lines | PARTIAL | #76 zero-line and one-line offers recorded; remaining 170 rely on the same catalog/policy tests |
 | Item families: 10 Mind copies | PASS | #77 (0, 1, 2 copies recorded; 10-copy cap automated) |
 | Item families: 42 crystals | PARTIAL | #77 item handler/catalog + #115 quest-granted set; full equip flow listed as remaining |
-| Item families: 5 zone access | PASS | #78 (Zone 2 and Zone 5 recorded) |
+| Item family: Progressive Zone Access (5 copies) | PASS (unit) | #140 (copy count 0..5, derived zones, idempotent ledger, legacy receipt migration); in-game copy → next-zone transition is the #140 matrix item below |
 | Traps (3 tiers) | PASS | #79 (buffer, multiple in one room, duplicate reroll, short/zone/run expiry, reload) |
 | Fillers (EP, Repair Kit, AP, Fragmented Mind) | PASS | #80 (all four, run/lobby boundaries, reload) |
 
@@ -211,14 +215,14 @@ that implemented it.
 | One starting character per slot via `slot_data` | #51, #75 | Implemented |
 | DLC-only characters when the pack is owned; missing packs block | #21, #58, #73 | Implemented |
 | Special actors ICEY / The Prisoner | #23, #75 | Implemented |
-| Zone access (Zone 2–6) and forced loss | #52, #78, #81 | Implemented |
+| Zone access (progressive copies for zones 2–6) and forced loss | #52, #78, #81, #140 | Implemented |
 | Potential lines as items | #76 | Implemented |
 | Mind levels (2..50) and Progressive Mind Upgrade | #77, #116 | Implemented |
 | Mind crystals (42 items / 39 checks) | #77, #115, #117 | Implemented |
 | Tactics thresholds (10) | #84 | Implemented |
 | Crystal/Mind economy reached in practice | #80 | Implemented (AP/Fragmented Mind fillers) |
 | Zone bosses (136) and shared bosses (3) | #82 | Implemented |
-| 356 locations / 243 item definitions | #54, #115, #116, #117 | Implemented |
+| 356 locations / 239 item definitions | #54, #115, #116, #117, #140 | Implemented |
 | Region graph and logic | #52, #38, #44 | Implemented |
 | Normal/Advanced/Extreme available from the start | #87 (heat lock V1.1 #108) | Implemented |
 | Tactic-type checks | Discovery 24 §17 | Documented, not V1 |
@@ -276,7 +280,7 @@ remains the gameplay/options reference shipped inside `bbee.apworld`.
 Artifact layout (copy the `BbEeArchipelagoMod-<version>/BepInEx` folder over the game root):
 
 ```text
-BbEeArchipelagoMod-1.4.0/
+BbEeArchipelagoMod-2.0.0/
   BepInEx/plugins/BbEeArchipelagoMod/
     BbEeArchipelagoMod.dll
     Archipelago.MultiClient.Net.dll

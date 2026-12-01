@@ -14,6 +14,14 @@ public static class ApClearCatalog
     /// <summary>The V1 goal: three characters cleared at least once in this seed+slot.</summary>
     public const int GoalCharacterCount = 3;
 
+    /// <summary>
+    /// Progressive Zone Access copies required for the clear condition (#140 owner
+    /// decision). The AP world gates every clear location at this threshold, one more
+    /// than entering zone 4. A Normal run still finishes zone 4 with three copies in
+    /// game, but the goal waits for the fourth copy.
+    /// </summary>
+    public const int RequiredZoneAccessCopies = 4;
+
     private static readonly int[] ActorIdsInternal =
     {
         100101, // Ragna the Bloodedge

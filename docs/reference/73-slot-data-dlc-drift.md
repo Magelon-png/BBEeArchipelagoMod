@@ -68,8 +68,8 @@ Actor/option invariants:
 * `dlc_characters` is exactly the DLC subset of the declared `dlc_owned` tags and is
   contained in the entitled set;
 * ICEY/The Prisoner are present iff `include_collab_characters` is true;
-* `trap_items` is the three trap keys, `zone_access_items` is zones 2..6 with the
-  documented keys;
+* `trap_items` is the three trap keys, `zone_access_items` is zones 2..6 and every
+  entry maps to the one `bbee_item_progressive_zone_access` key (#140);
 * the mind-crystal item ids and crystal location ids describe the same crystal set.
 
 `death_link` is accepted top-level and inside `options`; if both are present they
