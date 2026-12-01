@@ -157,6 +157,9 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApItemHandlers.Register(new ApMindCrystalItemHandler());
         ApItemHandlers.Register(new ApPotentialLineItemHandler());
         ApItemHandlers.Register(new ApZoneAccessItemHandler());
+        ApItemHandlers.Register(new ApHeatRegulatorItemHandler());
+        ApItemHandlers.Register(new ApModeUnlockItemHandler(ApItemFamily.AdvancedMode));
+        ApItemHandlers.Register(new ApModeUnlockItemHandler(ApItemFamily.NormalMode));
         ApItemHandlers.Register(new ApTrapItemHandler());
         ApItemHandlers.Register(new ApFillerItemHandler());
         ApWatchers.Register(new ApMindWatcher());

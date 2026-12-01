@@ -376,6 +376,83 @@ public sealed class ApProgressPolicyTests
         Assert.AreSame(offline, offline.WithLive(false), "rebasing to the same value is a no-op");
     }
 
+    [TestMethod]
+    public void HeatRegulatorDerivesTheSharedEntropyFloor()
+    {
+        Assert.AreEqual(100, BuildLadder(0).HeatRegulator.Floor);
+        Assert.AreEqual(70, BuildLadder(3).HeatRegulator.Floor);
+        Assert.AreEqual(0, BuildLadder(10).HeatRegulator.Floor);
+
+        var authored = BuildLadder(12);
+        Assert.AreEqual(10, authored.HeatRegulator.Copies, "copies clamp at 10");
+        Assert.AreEqual(0, authored.HeatRegulator.Floor);
+
+        var custom = ApProgressPolicy.Build(new ApProgressInput
+        {
+            HeatRegulatorCopies = 4,
+            HeatRegulatorMaxCopies = 10,
+            HeatStartingMinimumEntropy = 50,
+            HeatStep = 5
+        });
+        Assert.AreEqual(30, custom.HeatRegulator.Floor);
+
+        var zero = ApProgressPolicy.Build(new ApProgressInput
+        {
+            HeatRegulatorCopies = 3,
+            HeatRegulatorMaxCopies = 0,
+            HeatStartingMinimumEntropy = 50,
+            HeatStep = 5
+        });
+        Assert.AreEqual(0, zero.HeatRegulator.Copies);
+        Assert.AreEqual(50, zero.HeatRegulator.Floor);
+    }
+
+    [TestMethod]
+    public void DifficultiesFollowTheModeLadderFlag()
+    {
+        var open = ApProgressPolicy.Build(new ApProgressInput());
+        Assert.IsFalse(open.Difficulties.ModeLadder);
+        Assert.IsTrue(open.Difficulties.NormalUnlocked);
+        Assert.IsTrue(open.Difficulties.AdvancedUnlocked);
+        Assert.IsTrue(open.Difficulties.ExtremeUnlocked);
+
+        var locked = ApProgressPolicy.Build(new ApProgressInput { ModeLadder = true });
+        Assert.IsTrue(locked.Difficulties.ModeLadder);
+        Assert.IsFalse(locked.Difficulties.NormalUnlocked);
+        Assert.IsFalse(locked.Difficulties.AdvancedUnlocked);
+        Assert.IsTrue(locked.Difficulties.ExtremeUnlocked);
+
+        var unlocked = ApProgressPolicy.Build(new ApProgressInput
+        {
+            ModeLadder = true,
+            AdvancedModeUnlocked = true,
+            NormalModeUnlocked = true
+        });
+        Assert.IsTrue(unlocked.Difficulties.NormalUnlocked);
+        Assert.IsTrue(unlocked.Difficulties.AdvancedUnlocked);
+    }
+
+    [TestMethod]
+    public void RebasedSnapshotKeepsTheSharedDifficultyRows()
+    {
+        var live = BuildLadder(4);
+        var offline = live.WithLive(false);
+        Assert.AreEqual(60, offline.HeatRegulator.Floor);
+        Assert.AreSame(live.HeatRegulator, offline.HeatRegulator);
+        Assert.AreSame(live.Difficulties, offline.Difficulties);
+    }
+
+    private static ApProgressModel BuildLadder(int copies)
+        => ApProgressPolicy.Build(new ApProgressInput
+        {
+            HeatRegulatorCopies = copies,
+            HeatRegulatorMaxCopies = 10,
+            HeatStartingMinimumEntropy = 100,
+            HeatStep = 10,
+            ModeLadder = true,
+            Live = true
+        });
+
     private static ApProgressModel Build(
         ApSlotData slot,
         IReadOnlySet<long>? checkedIds = null,

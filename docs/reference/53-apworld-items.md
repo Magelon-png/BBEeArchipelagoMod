@@ -23,8 +23,14 @@ Per seed:
 + every entitled actor's normal potential lines
 + 10 Progressive Mind Upgrade copies
 + 42 mind crystals
-+ traps + filler = 14N - 126 + E
++ ceil(starting_minimum_entropy / progressive_entropy_step) regulator copies (#108)
++ 2 mode unlock items when difficulty_unlocks is on (#108 3.0.0)
++ traps + filler = 14N - 126 + E - regulator_copies
 ```
+
+The regulator count is 10 for the default 100/10 (and for a `normal` seed, which ignores
+the settings) and 20 for 100/5; `starting_minimum_entropy: 0` places none. The 3.0.0
+option is documented in [`51-apworld-options.md`](51-apworld-options.md).
 
 `E` is the excluded actors' normal potential-line count. The starting actor's
 character item is precollected (never placed), but all of its potential lines stay in
@@ -41,9 +47,14 @@ location, Mind level 1 and the three quest-granted crystal locations; #115/#116)
 
 | N | Locations | Item pool | Traps + filler | Default traps/filler (50/50) |
 |---:|---:|---:|---:|---:|
-| 17 | 356 | 356 | 112 | 56 / 56 |
-| 15 | 326 | 326 | 106 | 53 / 53 |
-| 13 | 296 | 296 | 98 | 49 / 49 |
+| 17 | 356 | 356 | 102 | 51 / 51 |
+| 15 | 326 | 326 | 96 | 48 / 48 |
+| 13 | 296 | 296 | 88 | 44 / 44 |
+
+With `difficulty_unlocks: true` the two unlock items take two of those trap/filler slots,
+so the same rows become 100/94/86 (50/47/43 traps at 50%). A different regulator count
+adjusts the same rows: 20 copies (100/5) subtracts another 10, 5 copies (50/10) adds 5,
+and `starting_minimum_entropy: 0` adds 10.
 
 Excluding an actor removes its 15 locations, its character item and its potential
 lines together. The trap/filler copies absorb the remainder, so the pool length is
@@ -65,7 +76,7 @@ Crystal upgrade currency (+2 per receipt).
 
 | Family | Classification |
 |---|---|
-| characters, Progressive Zone Access | `progression` |
+| characters, Progressive Zone Access, Progressive entropy reduction | `progression` |
 | Progressive Mind Upgrade, mind crystals | `progression | useful` |
 | potential lines | `useful` |
 | traps | `trap` |
@@ -77,6 +88,9 @@ Crystal items no longer gate their own locations: the 39 crystal locations are g
 into nine priority-ordered bands, and zones 2–5 count the crystal items (five
 per preceding zone). The items therefore remain `progression | useful` so the fill and
 `full` protect the five-per-zone budget.
+The Progressive entropy reduction copies are `progression` so the fill treats them as
+advancement (owner decision 2026-12-01), but no access rule or goal checks them.
+
 `get_filler_item_name` returns Exchange Points, the first repeatable filler, for
 core-driven pool replacements; the four-way split is used for the generated pool.
 

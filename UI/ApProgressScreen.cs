@@ -1025,6 +1025,23 @@ public sealed class ApProgressScreen : IDisposable
             : zoneAccess.Copies > 0 ? PendingColor
             : TextNormal));
 
+        var regulator = _model.HeatRegulator;
+        _sharedLines.Add(new ApProgressLine(
+            _strings.Format(
+                "progress.shared.heat_regulator",
+                ("copies", regulator.Copies),
+                ("max", regulator.MaxCopies),
+                ("floor", regulator.Floor)),
+            regulator.Copies >= regulator.MaxCopies ? CheckedColor
+            : regulator.Copies > 0 ? PendingColor
+            : TextNormal));
+
+        _sharedLines.Add(new ApProgressLine(
+            _strings.Format(
+                "progress.shared.difficulties",
+                ("modes", ApUiTheme.Escape(UnlockedDifficulties(_model.Difficulties)))),
+            TextNormal));
+
         var goal = _model.Goal;
         _sharedLines.Add(new ApProgressLine(
             _strings.Format(
@@ -1033,6 +1050,18 @@ public sealed class ApProgressScreen : IDisposable
                 ("required", goal.Required),
                 ("state", _strings.Get(goal.VictorySent ? "progress.goal.sent" : "progress.goal.pending"))),
             goal.Cleared >= goal.Required || goal.VictorySent ? CheckedColor : TextNormal));
+    }
+
+    private string UnlockedDifficulties(ApDifficultyProgress difficulties)
+    {
+        var modes = new List<string>(3);
+        if (difficulties.NormalUnlocked)
+            modes.Add(_strings.Get("progress.difficulty.normal"));
+        if (difficulties.AdvancedUnlocked)
+            modes.Add(_strings.Get("progress.difficulty.advanced"));
+        if (difficulties.ExtremeUnlocked)
+            modes.Add(_strings.Get("progress.difficulty.extreme"));
+        return string.Join(", ", modes);
     }
 
     private static string SectionKey(ApProgressKind kind)

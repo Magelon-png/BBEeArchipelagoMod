@@ -169,6 +169,52 @@ public sealed class ApZoneAccessProgress
     public bool ClearReady => Copies >= Required;
 }
 
+/// <summary>
+/// The shared Progressive entropy reduction ladder (#108): received copies and the
+/// minimum Entropy floor they allow (1 copy = 90, … 10 copies = 0).
+/// </summary>
+public sealed class ApHeatRegulatorProgress
+{
+    public ApHeatRegulatorProgress(
+        int copies,
+        int maxCopies,
+        int startingMinimumEntropy,
+        int step)
+    {
+        MaxCopies = Math.Max(0, maxCopies);
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+        StartingMinimumEntropy = Math.Clamp(startingMinimumEntropy, 0, 100);
+        Step = step == 5 ? 5 : 10;
+        Floor = Math.Max(0, StartingMinimumEntropy - Step * Copies);
+    }
+
+    public int Copies { get; }
+    public int MaxCopies { get; }
+    public int StartingMinimumEntropy { get; }
+    public int Step { get; }
+    public int Floor { get; }
+}
+
+/// <summary>The difficulties available for a new run (#108 mode ladder).</summary>
+public sealed class ApDifficultyProgress
+{
+    public ApDifficultyProgress(bool modeLadder, bool normalUnlocked, bool advancedUnlocked)
+    {
+        ModeLadder = modeLadder;
+        NormalUnlocked = !modeLadder || normalUnlocked;
+        AdvancedUnlocked = !modeLadder || advancedUnlocked;
+    }
+
+    /// <summary>True when Advanced/Normal are item-gated.</summary>
+    public bool ModeLadder { get; }
+
+    public bool NormalUnlocked { get; }
+    public bool AdvancedUnlocked { get; }
+
+    /// <summary>Extreme is the starting difficulty in both models.</summary>
+    public bool ExtremeUnlocked => true;
+}
+
 /// <summary>The shared goal row: distinct clears and the one-shot victory flag.</summary>
 public sealed class ApGoalProgress
 {
@@ -195,6 +241,8 @@ public sealed class ApProgressModel
         ApProgressSection sharedBosses,
         ApGoalProgress goal,
         ApZoneAccessProgress zoneAccess,
+        ApHeatRegulatorProgress heatRegulator,
+        ApDifficultyProgress difficulties,
         bool live,
         DateTimeOffset capturedAt,
         int unknownKeys)
@@ -206,6 +254,8 @@ public sealed class ApProgressModel
         SharedBosses = sharedBosses;
         Goal = goal;
         ZoneAccess = zoneAccess;
+        HeatRegulator = heatRegulator;
+        Difficulties = difficulties;
         Live = live;
         CapturedAt = capturedAt;
         UnknownKeys = unknownKeys;
@@ -235,6 +285,12 @@ public sealed class ApProgressModel
     /// <summary>Shared Progressive Zone Access copies, unlocked zones and clear requirement (#140).</summary>
     public ApZoneAccessProgress ZoneAccess { get; }
 
+    /// <summary>Shared Progressive entropy reduction copies and the minimum Entropy (#108).</summary>
+    public ApHeatRegulatorProgress HeatRegulator { get; }
+
+    /// <summary>Currently unlocked difficulties (#108 mode ladder).</summary>
+    public ApDifficultyProgress Difficulties { get; }
+
     /// <summary>True when the model comes from the current connection, false for a cached copy.</summary>
     public bool Live { get; }
 
@@ -254,6 +310,8 @@ public sealed class ApProgressModel
                 SharedBosses,
                 Goal,
                 ZoneAccess,
+                HeatRegulator,
+                Difficulties,
                 live,
                 CapturedAt,
                 UnknownKeys);
@@ -312,6 +370,18 @@ public sealed class ApProgressInput
     public int ZoneAccessCopies { get; init; }
     public int ZoneAccessMaxCopies { get; init; } = 5;
     public int ZoneAccessRequiredCopies { get; init; } = 4;
+
+    /// <summary>Ledger-owned Progressive entropy reduction copies and the Entropy cap (#108).</summary>
+    public int HeatRegulatorCopies { get; init; }
+    public int HeatRegulatorMaxCopies { get; init; } = 10;
+    public int HeatStartingMinimumEntropy { get; init; } = 100;
+    public int HeatStep { get; init; } = 10;
+
+    /// <summary>True when the seed item-gates Advanced/Normal (#108 mode ladder).</summary>
+    public bool ModeLadder { get; init; }
+    public bool AdvancedModeUnlocked { get; init; }
+    public bool NormalModeUnlocked { get; init; }
+
     public bool Live { get; init; }
     public DateTimeOffset CapturedAt { get; init; } = DateTimeOffset.UtcNow;
 }
@@ -492,6 +562,15 @@ public static class ApProgressPolicy
                 input.ZoneAccessCopies,
                 input.ZoneAccessMaxCopies,
                 input.ZoneAccessRequiredCopies),
+            new ApHeatRegulatorProgress(
+                input.HeatRegulatorCopies,
+                input.HeatRegulatorMaxCopies,
+                input.HeatStartingMinimumEntropy,
+                input.HeatStep),
+            new ApDifficultyProgress(
+                input.ModeLadder,
+                input.NormalModeUnlocked,
+                input.AdvancedModeUnlocked),
             input.Live,
             input.CapturedAt,
             unknown);

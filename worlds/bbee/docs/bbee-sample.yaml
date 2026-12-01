@@ -14,7 +14,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 2.0.0 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 3.0.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################
@@ -42,11 +42,26 @@ BlazBlue Entropy Effect:
     true
 
   difficulty_model:
-    # Difficulty availability.
+    # Difficulty setup.
     #
-    # normal: Normal, Advanced and Extreme are available from the start, and no
-    # item or check requires a specific difficulty. This is the only value.
+    # normal: Normal, Advanced and Extreme are available from the start, and the
+    # Entropy menu stays your own choice.
+    # progressive_entropy: the same three modes are available from the start, and the
+    # mod applies the progressive Entropy setup: the shared floor is lowered by each
+    # Progressive entropy reduction copy, Extreme is selected first, and saving the
+    # Entropy menu below the floor is refused.
     normal
+
+  difficulty_unlocks:
+    # Optional item-gated modes (only with progressive_entropy).
+    #
+    # false (default): Normal, Advanced and Extreme are available from the start.
+    # true: start with Extreme only; Advanced Mode and Normal Mode are progression
+    # items. The AP clear can be earned on the easiest unlocked mode.
+    false
+
+  starting_minimum_entropy: 100
+  progressive_entropy_step: 10
 
   starting_character:
     # The character your slot starts with, or random.

@@ -45,7 +45,7 @@ The manifest is `bbee/archipelago.json`:
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "2.0.0",
+  "world_version": "3.0.0",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -105,6 +105,9 @@ The current release is:
 | 1.2.1 | 2026-11-29 | Default `accessibility` is `full`; no catalog or `slot_data` shape change. |
 | 1.3.0 | 2026-11-30 | Mind levels paced by six zone tiers (#136); player-facing option text and a shipped sample YAML (#135/#137); no catalog or `slot_data` shape change. |
 | 2.0.0 | 2026-12-01 | Breaking: `schema_version`/`catalog_version` 2. One `Progressive Zone Access` item replaces the five per-zone keys (#140); the clear condition needs four copies; Giant Slayer needs one copy (#142). Catalog 239 items. |
+| 2.1.0 | 2026-12-01 | Additive `difficulty_model` value `progressive_entropy` (#126); logic-neutral. The mod applies the progressive Entropy setup (#108). No catalog or `slot_data` shape change. |
+| 2.2.0 | 2026-12-01 | 10-copy **Progressive entropy reduction** item (`6207001`, useful) lowers the shared Advanced/Extreme Entropy floor 100→0 (90/80/…). Catalog 240 definitions, `catalog_version` 3; 10 trap/filler slots absorbed; no location change. |
+| 3.0.0 | 2026-12-01 | **Breaking.** `schema_version` 3 / `catalog_version` 4. Optional `difficulty_unlocks` mode ladder (#108) plus **Advanced Mode** (`6207002`) and **Normal Mode** (`6207003`), one progression copy each and only pooled when the option is on; configurable regulator floor. Catalog 242 definitions; no location change. 2.x clients are blocked; ship the apworld and mod together. |
 | 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants the whole received line, `add_to_pool` keeps vanilla one-level-at-a-time selection in potential rooms/offers; no catalog change. |
 
 The bump rules, the single-source generation and the release checklist are in
@@ -128,10 +131,15 @@ Known gaps:
 
 * UT v0.3.8 reports AP 0.6.9; a strict `compatibility: 0` room rejects the 0.6.8/0.6.9
   mix. Pin UT and the server together. The world supports `ut_can_gen_without_yaml`.
-* V1 supports only `normal`: Normal, Advanced and Extreme are available from the
-  start and zones 5/6 need only their fourth/fifth progressive zone copy plus the
-  existing crystal/mind budget, with no difficulty gate. The retired `native_heat`
-  milestone model and the 2.1.0 `progressive_entropy` heat lock are not generated.
+* 3.0.0 supports two models: `normal` and `progressive_entropy`, plus the configurable
+  Progressive entropy reduction ladder (progression; default 100→0 by 10, with
+  `starting_minimum_entropy`/`progressive_entropy_step`). By default both keep
+  Normal, Advanced and Extreme available from the start, and zones 5/6 need only their
+  fourth/fifth progressive zone copy plus the existing crystal/mind budget, with no
+  difficulty gate. The optional `difficulty_unlocks` ladder (3.0.0) starts on Extreme and
+  pools the two unlock items. The retired `native_heat` milestone model and the
+  never-shipped `forced_max` name are
+  not generated; the regulator does not gate any location.
 * The 3-clear goal is a fixed V1 rule, not an option.
 * Multiworld progression balancing and cross-world logic are not part of the
   generation matrix (the reference #44 run documents the solo baseline).

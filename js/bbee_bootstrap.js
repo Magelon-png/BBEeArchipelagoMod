@@ -1073,6 +1073,49 @@
             return true;
         }
 
+        // #108 mode ladder: the readiness pass must not re-add the locked modes.
+        // The difficulty module owns the plan; ask it for the current ladder state.
+        // Before that module is armed, fall back to the full list (2.0.0 behaviour)
+        // and let its apply pass remove the locked modes.
+        function wantedModes() {
+            var P = pbdef();
+            if (!P || !P.EBreedDungeonMode) {
+                return [];
+            }
+
+            var all = [
+                P.EBreedDungeonMode.Normal,
+                P.EBreedDungeonMode.Master,
+                P.EBreedDungeonMode.Expert
+            ];
+            var difficulty = typeof ap.getModule === "function"
+                ? ap.getModule("difficulty")
+                : null;
+            if (!difficulty || typeof difficulty.state !== "function") {
+                return all;
+            }
+
+            var snapshot = null;
+            try {
+                snapshot = difficulty.state();
+            } catch (error) {
+                return all;
+            }
+            if (!snapshot || snapshot.modeLadder !== true) {
+                return all;
+            }
+
+            var ladder = [];
+            if (snapshot.normalUnlocked) {
+                ladder.push(P.EBreedDungeonMode.Normal);
+            }
+            if (snapshot.advancedUnlocked) {
+                ladder.push(P.EBreedDungeonMode.Master);
+            }
+            ladder.push(P.EBreedDungeonMode.Expert);
+            return ladder;
+        }
+
         function ensureModes() {
             var player = playerInstance();
             var P = pbdef();
@@ -1081,7 +1124,7 @@
                 return { changed: false };
             }
 
-            var wanted = [P.EBreedDungeonMode.Normal, P.EBreedDungeonMode.Master, P.EBreedDungeonMode.Expert];
+            var wanted = wantedModes();
             var changed = false;
             var current = typeof player.GetDungeonAvailableMode === "function"
                 ? player.GetDungeonAvailableMode()
@@ -1121,7 +1164,7 @@
             if (typeof current.indexOf !== "function") {
                 return false;
             }
-            var wanted = [P.EBreedDungeonMode.Normal, P.EBreedDungeonMode.Master, P.EBreedDungeonMode.Expert];
+            var wanted = wantedModes();
             for (var index = 0; index < wanted.length; index++) {
                 if (typeof wanted[index] === "number" && current.indexOf(wanted[index]) < 0) {
                     return true;

@@ -384,7 +384,13 @@ class TemplateYamlTest(unittest.TestCase):
         self.assertEqual(set(section), set(BBeeOptions.type_hints))
         self.assertEqual(section["accessibility"]["full"], 50)
         self.assertEqual(section["difficulty_model"]["normal"], 50)
+        self.assertEqual(section["difficulty_model"]["progressive_entropy"], 0)
         self.assertNotIn("forced_max", section["difficulty_model"])
+        self.assertNotIn("native_heat", section["difficulty_model"])
+        self.assertEqual(section["starting_minimum_entropy"][100], 50)
+        self.assertEqual(section["starting_minimum_entropy"][50], 0)
+        self.assertEqual(section["progressive_entropy_step"][10], 50)
+        self.assertEqual(section["progressive_entropy_step"][5], 0)
         self.assertEqual(section["starting_character"]["random"], 50)
         self.assertEqual(section["potential_handling"]["auto_grant"], 50)
         self.assertEqual(section["potential_handling"]["add_to_pool"], 0)
@@ -405,6 +411,8 @@ class TemplateYamlTest(unittest.TestCase):
         self.assertIn("Advanced", difficulty_block)
         self.assertIn("Extreme", difficulty_block)
         self.assertIn("from the start", difficulty_block)
+        self.assertIn("progressive_entropy", difficulty_block)
+        self.assertIn("progressive Entropy", difficulty_block)
         self.assertNotIn("native_heat", difficulty_block)
         self.assertNotIn("forced_max", difficulty_block)
         self.assertNotIn("finished run", difficulty_block)
@@ -418,6 +426,43 @@ class TemplateYamlTest(unittest.TestCase):
         )[0]
         self.assertIn("dlc_owned", starting_block)
         self.assertIn("include_collab_characters", starting_block)
+
+
+class DifficultyUnlocksOptionTest(unittest.TestCase):
+    """#108 mode ladder option: optional, default off, progressive_entropy only."""
+
+    def test_default_is_off(self) -> None:
+        from worlds.bbee.options import DifficultyUnlocks
+
+        self.assertEqual(DifficultyUnlocks.default, 0)
+
+    def test_on_with_progressive_entropy_is_accepted(self) -> None:
+        world = _world(
+            1,
+            options_for(
+                difficulty_model="progressive_entropy", difficulty_unlocks=True
+            ),
+        )
+        self.assertTrue(world.options.difficulty_unlocks.value)
+
+    def test_on_with_normal_model_is_rejected(self) -> None:
+        with self.assertRaises(OptionError) as context:
+            _world(1, options_for(difficulty_model="normal", difficulty_unlocks=True))
+        self.assertIn("difficulty_unlocks", str(context.exception))
+
+    def test_off_with_normal_model_stays_valid(self) -> None:
+        world = _world(1, options_for(difficulty_model="normal", difficulty_unlocks=False))
+        self.assertFalse(world.options.difficulty_unlocks.value)
+
+    def test_slot_data_publishes_the_flag(self) -> None:
+        world = _world(
+            1,
+            options_for(
+                difficulty_model="progressive_entropy", difficulty_unlocks=True
+            ),
+        )
+        payload = slot_data.build_slot_data(world)
+        self.assertTrue(payload["options"]["difficulty_unlocks"])
 
 
 if __name__ == "__main__":

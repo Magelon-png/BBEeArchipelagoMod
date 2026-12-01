@@ -47,7 +47,9 @@ set_rules        the same #38 rules
 | Restored value | Source field | Effect on the generated graph | Logic? |
 |---|---|---|---|
 | `accessibility` | `options.accessibility` | `full` protects progression locations after the goal; `minimal` (the empty-YAML default) does not. Different spheres. | **Yes** |
-| `difficulty_model` | `options.difficulty_model` | selects the zone 5/6 gate rules. V1 has only `normal`; the value still has to be restored because the empty YAML would use the same default today but a future model must not silently fall back. | **Yes** |
+| `difficulty_model` | `options.difficulty_model` | 2.1.0: both values use the same zone 5/6 rules, so the graph is unchanged; the value still has to be restored because it drives the client-side setup and a future model must not silently fall back. The 2.2.0 Heat Regulator is an item, not a `slot_data` field. | No (logic-neutral in 2.1.0) |
+| `difficulty_unlocks` | `options.difficulty_unlocks` | 3.0.0: optional (missing = `false`); restored because it changes `can_use_normal`/`can_use_advanced`, the pool and the clear rule. | Yes (when on) |
+| `starting_minimum_entropy` / `progressive_entropy_step` | the two options plus the derived `progressive_entropy_items` | 3.0.0: restored so UT regenerates the same regulator count; a `normal` seed publishes the effective 100/10/10. | Yes (pool) |
 | `include_collab_characters`, `dlc_owned` | `options.*` | decide the entitled actor set, therefore N and the whole region/location/item set (N=17/15/13/11). | **Yes** |
 | `starting_character` | `starting_character` | picks which character's zone 1 is precollected and which actor is *not* placed; changes sphere 1 and the pool. | **Yes** |
 | `characters` | `characters` | the N−1 placed character items (`entitled − starting`). | **Yes** |
@@ -114,7 +116,7 @@ tracking instead of showing wrong logic. Tests cover:
 | extra key in `item_ids` (retired/unknown item id) | `item_ids` (map mismatch: unknown extra) |
 | extra key in `location_ids` (unknown location id) | `location_ids` |
 | changed key for a known id | `item_ids` / `location_ids` (`changed=[…]`) |
-| `difficulty_model: native_heat` (retired) or `progressive_entropy` (2.1.0) | `options.difficulty_model` |
+| `difficulty_model: native_heat` (retired) or `forced_max` (never shipped) | `options.difficulty_model` |
 | `accessibility: everything` | `options.accessibility` |
 | unknown `starting_character` actor | `starting_character` |
 | `world_version` mismatch | `world_version` |
@@ -233,27 +235,23 @@ update the table above. The script refuses a checkout whose base Archipelago dif
 `UT_BASE_VERSION` and a `HEAD` that differs from `UT_COMMIT`, so a stale clone cannot
 silently produce a green run.
 
-## Wording: `normal` today, `progressive_entropy` in 2.1.0
+## Wording: both models are shipped in 2.1.0
 
 The original #59 text said "`forced_max` tracks correctly; `native_heat` is documented as a
 gap". That described discovery 37's design at the time; `progressive_entropy` is the same
-model, renamed (name-only). Under the revised V1 scope
-(issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87),
-[difficulty model](57-difficulty-model.md)) there is **one** difficulty model, `normal`:
-Normal, Advanced and Extreme are available from the start, so zones 5 and 6 need only
-their fourth and fifth progressive copies and no rule branches on the model. Consequently:
+model, renamed (name-only). The 2.0.0 release shipped **one** difficulty model, `normal`
+(issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87)); 2.1.0 ships
+`progressive_entropy` as a second, logic-neutral value. Both keep Normal, Advanced and
+Extreme available from the start, so zones 5 and 6 need only their fourth and fifth
+progressive copies and no rule branches on the model. Consequently:
 
-* `slot_data.options.difficulty_model` is restored today and must equal `normal`; the
-  retired `native_heat` and the reserved `progressive_entropy` values are **rejected** with
-  `SlotDataError`;
-* the UT restore therefore covers `normal` completely;
-* `progressive_entropy` arrives with the 2.1.0 world-side heat lock
-  ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
-  [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)). When that model
-  is added, its rules must be reconstructible from `slot_data` alone — no game state —
-  which is exactly what `progressive_entropy` is designed for. `native_heat` stays
-  unsupported because its proxy (Master after any run, Expert after any clear) is game
-  state that UT's item-only `CollectionState` cannot observe.
+* `slot_data.options.difficulty_model` is restored and must be `normal` or
+  `progressive_entropy`; the retired `native_heat` and the never-shipped `forced_max`
+  values are **rejected** with `SlotDataError` (see `test_universal_tracker.py`);
+* the UT restore covers both shipped values completely, because the only difference is a
+  client-side setup and the rules are reconstructed from `slot_data` alone;
+* `native_heat` stays unsupported because its proxy (Master after any run, Expert after
+  any clear) is game state that UT's item-only `CollectionState` cannot observe.
 
 The mod's `ApSlotData` validates the value with an exact allow-list
 (`DifficultyModelValues`), so UT and the client are not symmetric here: UT can be taught

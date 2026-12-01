@@ -29,8 +29,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -49,6 +51,23 @@ GENERATED_SEED_SUFFIX = ".zip"  # the generated game archive, not the apworld
 EXPECTED_WORLD_VERSION = json.loads(
     (REPO_ROOT / "worlds" / "bbee" / "archipelago.json").read_text(encoding="utf-8")
 )["world_version"]
+
+_VERSION_PY = (REPO_ROOT / "worlds" / "bbee" / "version.py").read_text(encoding="utf-8")
+_SCHEMA_MATCH = re.search(r"^SCHEMA_VERSION\s*=\s*(\d+)", _VERSION_PY, re.MULTILINE)
+if _SCHEMA_MATCH is None:
+    raise RuntimeError("could not read SCHEMA_VERSION from worlds/bbee/version.py")
+EXPECTED_SCHEMA_VERSION = int(_SCHEMA_MATCH.group(1))
+
+
+def _catalog_count(name: str) -> int:
+    with (REPO_ROOT / "docs" / "data" / name).open(newline="", encoding="utf-8") as handle:
+        return sum(1 for _ in csv.DictReader(handle))
+
+
+# Derive the expected counts from the committed catalogs so this validator does
+# not drift when an append-only item/location change ships.
+EXPECTED_ITEM_COUNT = _catalog_count("23-item_catalog.csv")
+EXPECTED_LOCATION_COUNT = _catalog_count("24-location_catalog.csv")
 
 
 class ValidationError(RuntimeError):
@@ -309,18 +328,24 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
     missing = required - set(slot_data)
     if missing:
         raise ValidationError(f"slot_data is missing fields: {sorted(missing)}")
-    if slot_data["schema_version"] != 2:
-        raise ValidationError(f"unexpected schema_version {slot_data['schema_version']!r}")
+    if slot_data["schema_version"] != EXPECTED_SCHEMA_VERSION:
+        raise ValidationError(
+            f"unexpected schema_version {slot_data['schema_version']!r}, "
+            f"expected {EXPECTED_SCHEMA_VERSION}"
+        )
     if slot_data["world_version"] != EXPECTED_WORLD_VERSION:
         raise ValidationError(
             f"unexpected world_version {slot_data['world_version']!r}, "
             f"expected {EXPECTED_WORLD_VERSION!r}"
         )
-    if len(slot_data["item_ids"]) != 239:
-        raise ValidationError(f"item_ids has {len(slot_data['item_ids'])} entries, expected 239")
-    if len(slot_data["location_ids"]) != 356:
+    if len(slot_data["item_ids"]) != EXPECTED_ITEM_COUNT:
         raise ValidationError(
-            f"location_ids has {len(slot_data['location_ids'])} entries, expected 356"
+            f"item_ids has {len(slot_data['item_ids'])} entries, expected {EXPECTED_ITEM_COUNT}"
+        )
+    if len(slot_data["location_ids"]) != EXPECTED_LOCATION_COUNT:
+        raise ValidationError(
+            f"location_ids has {len(slot_data['location_ids'])} entries, "
+            f"expected {EXPECTED_LOCATION_COUNT}"
         )
     options = slot_data["options"]
     dlc_owned = options.get("dlc_owned")

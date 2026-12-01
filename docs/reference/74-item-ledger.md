@@ -39,7 +39,7 @@ changed hash, corrupt ledger, unknown item) remain covered by the pure suite.
 | `Items/ApItemApplyEngine.cs` | Pure cursor/hash gate and ordered tail walk; returns an outcome instead of touching Unity/JS/save. |
 | `Items/ApLedgerStartPolicy.cs` | Pure new-save/adoption/block/wait decision for a missing ledger. |
 | `Items/ApLedgerReadResult.cs` | Pure parser for the `items.ledger.read` payloads (missing/found/corrupt/retry, multi-env, mirror state). |
-| `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77); `Potential` is `Potential/ApPotentialItemHandler.cs` (#76). |
+| `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77); `Potential` is `Potential/ApPotentialItemHandler.cs` (#76); `HeatRegulator` is `Items/ApHeatRegulatorItemHandler.cs` and `AdvancedMode`/`NormalMode` are `Items/ApModeUnlockItemHandler.cs` (#108). |
 | `Items/ApItemApplier.cs` | Main-thread scheduler: ledger read/policy, engine call, commit/save, adoption/block notices. |
 | `Items/ApClobberProbe.cs` | Debug-only F7 probe (#122): `U.SetClientData` + `ManualSave` for the POC A mirror/clobber check. |
 | `ApClient/ApClient.cs` | Packet-level `ApItemStream` feed, gap → `SyncPacket` with the next replay flagged, `ItemStreamReady` for reconnect safety. |
@@ -66,6 +66,9 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "mindCrystals": [2],
   "progressiveZoneAccess": 2,
   "mindUpgradeCopies": 2,
+  "heatRegulators": 1,
+  "advancedMode": true,
+  "normalMode": false,
   "fillerBalances": { "ep": 3, "heal": 1, "ap": 2, "frag": 1 },
   "pendingTraps": [{ "streamIndex": 8, "trapId": "bbee_item_trap_short", "tier": "short", "state": "pending" }],
   "activeTraps": [],
@@ -164,6 +167,9 @@ The desired state is ledger-owned and idempotent:
 | Progressive Mind Upgrade | `mindUpgradeCopies = min(10, copies + 1)`; the 11th is a no-op |
 | Mind crystal | add id to `mindCrystals` |
 | Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
+| Progressive entropy reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
+| Advanced Mode (#108 3.0.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |
+| Normal Mode (#108 3.0.0) | `normalMode = true` (one-shot; a second copy is a no-op) |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |
 | Filler | append `{streamIndex, kind, amount}`; kinds `ep`, `heal`, `ap`, `frag`; the four balances are derived from the queue |
 

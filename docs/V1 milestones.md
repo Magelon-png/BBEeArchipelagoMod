@@ -51,8 +51,8 @@ Those are the milestones for the first version of the plugin.
   (owner decision 2026-11-29; the earlier `minimal` default was tied to the retired
   difficulty proxy), with `minimal` available for short seeds; see
   [`docs/discovery/38-archipelago-regions.md`](discovery/38-archipelago-regions.md)
-- Difficulty: **Normal/Advanced/Extreme availability is V1**; the heat-based lock (max heat,
-  Advanced 50 budget, Extreme default, read-only menu) is 2.1.0
+- Difficulty: **Normal/Advanced/Extreme availability was V1**; the progressive Entropy
+  setup (Advanced 50 budget, Extreme default, guarded menu) ships in 2.1.0
   ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)) and uses the
   `progressive_entropy` model (formerly drafted as `forced_max`).
   progressive Heat Regulator budget. A clear happens at the mode's final phase (Normal zone 4,
@@ -72,8 +72,8 @@ Those are the milestones for the first version of the plugin.
   session); all 356 pool items for 356 locations (the first zone copy is the only
   `early_items` entry), plus one precollected starting-character item that is never
   placed — see discovery 23. There are **no
-  difficulty items in V1**; the optional future Heat Regulator ladder (10 copies, `useful`) is
-  specified in discovery 20
+  difficulty items in V1**; the 2.2.0/3.0.0 Progressive entropy reduction ladder
+  (configurable copy count, `progression`) is specified in discovery 20
 - Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in
   fixed ranges (6200000+ characters, 6201000+ potential lines, 6202000+ mind items,
   6203000+ crystals, 6204000+ traps, 6205000+ filler, 6206000+ zone access; the five
@@ -89,8 +89,8 @@ Those are the milestones for the first version of the plugin.
 - UI => in-game
 - Universal Tracker: **YAML-less support** via `ut_can_gen_without_yaml` and `slot_data`
   (`options` + random results + the existing id/key maps); the player runs UT separately, it is
-  read-only and the tracker UI is UT's. `normal` is the tracked V1 difficulty model;
-  `progressive_entropy` is the 2.1.0 heat lock. See
+  read-only and the tracker UI is UT's. `normal` and `progressive_entropy` are both
+  tracked from `slot_data`; the latter is the 2.1.0 setup. See
   [`docs/discovery/37-universal-tracker.md`](discovery/37-universal-tracker.md)
 
 ## Implementation map (V1 close-out)
@@ -114,7 +114,7 @@ remaining owner-run checks are in
 | Filler (EP, Repair Kit, AP, Fragmented Mind) | #80 |
 | DeathLink | #85, #98 |
 | Tutorial skip, open lobby, pedestal | #86 |
-| Normal/Advanced/Extreme availability | #87 (heat lock is 2.1.0 #108) |
+| Normal/Advanced/Extreme availability | #87 (the 2.1.0 progressive Entropy setup is #108/#126) |
 | In-game UI, login, log, hints, chat, progress | #88, #89, #101, #102, #103, #131 |
 | Save isolation (`Ap/<seed>/`) and adoption | #71, #90 |
 | `slot_data`, DLC and drift | #63, #73 |

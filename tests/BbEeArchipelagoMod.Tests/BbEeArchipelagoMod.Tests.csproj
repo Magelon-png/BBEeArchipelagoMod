@@ -29,6 +29,8 @@
         <Compile Include="../../Items/ApItemLedger.cs" Link="Source/ApItemLedger.cs"/>
         <Compile Include="../../Items/ApItemStream.cs" Link="Source/ApItemStream.cs"/>
         <Compile Include="../../Items/ApItemHandlers.cs" Link="Source/ApItemHandlers.cs"/>
+        <Compile Include="../../Items/ApHeatRegulatorItemHandler.cs" Link="Source/ApHeatRegulatorItemHandler.cs"/>
+        <Compile Include="../../Items/ApModeUnlockItemHandler.cs" Link="Source/ApModeUnlockItemHandler.cs"/>
         <Compile Include="../../Characters/ApCharacterStartPolicy.cs" Link="Source/ApCharacterStartPolicy.cs"/>
         <Compile Include="../../Bootstrap/ApBootstrapPolicy.cs" Link="Source/ApBootstrapPolicy.cs"/>
         <Compile Include="../../Mind/ApMindPolicy.cs" Link="Source/ApMindPolicy.cs"/>

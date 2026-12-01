@@ -6,8 +6,9 @@
 > crystal locations) and [#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116)
 > (Mind Upgrade level 1); the mod-side halves ship together with this document's rules
 > (epic #68).
-> Status: **implemented**, `world_version` **2.0.0** (the zone gate reads the #140
-> Progressive Zone Access copy count since 2.0.0; #142 moved Giant Slayer onto it).
+> Status: **implemented**, `world_version` **2.1.0** (the zone gate reads the #140
+> Progressive Zone Access copy count since 2.0.0; #142 moved Giant Slayer onto it;
+> 2.1.0 adds the logic-neutral `progressive_entropy` value, #126).
 >
 > Sibling documents: [mind](77-mind.md), [`slot_data`](63-slot-data.md),
 > [options](51-apworld-options.md), [generation tests](55-generation-tests.md).
@@ -136,7 +137,9 @@ generation matrix is the guard. The 6-config acceptance matrix runs with the new
 
 ## Versioning and coupling
 
-`world_version` is **2.0.0** (a major release) after #140/#142. A 2.0.0 seed needs the
-matching mod: it validates the 239-item / 356-location catalog, and a pre-2.0.0 seed is
-blocked by the exact catalog check (the five per-zone ids are retired). The rule change
-itself only affects newly generated seeds. The heat-based V1.1 work stays in #108.
+`world_version` is **2.1.0**. The catalog is still the 2.0.0 one (239 items / 356
+locations, `schema_version`/`catalog_version` 2); 2.1.0 adds only the logic-neutral
+`progressive_entropy` value and its fixtures. A 2.1.0 seed needs the matching mod; a
+pre-2.0.0 seed is blocked by the exact catalog check (the five per-zone ids are retired).
+The rule change itself only affects newly generated seeds. The `progressive_entropy`
+runtime setup is the mod-side #108 change.

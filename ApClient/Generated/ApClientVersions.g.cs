@@ -8,7 +8,7 @@ namespace BbEeArchipelagoMod.Client;
 
 public static partial class ApSlotDataContract
 {
-    public const int SchemaVersion = 2;
-    public const int CatalogVersion = 2;
-    public const string WorldVersion = "2.0.0";
+    public const int SchemaVersion = 3;
+    public const int CatalogVersion = 4;
+    public const string WorldVersion = "3.0.0";
 }

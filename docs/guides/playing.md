@@ -13,7 +13,7 @@ the mod, Universal Tracker and troubleshooting.
 4. Choose `accessibility` (`full` is the default; `minimal` is for short goal-focused
    seeds) and a `starting_character` (or keep `random`).
 5. Generate the seed on <https://archipelago.gg> or a compatible server using the
-   `bbee.apworld` **2.0.0** world.
+   `bbee.apworld` **2.2.0** world.
 
 The sample and the committed template `tools/apworld/templates/bbee.yaml` list the same
 options and declare the same required Archipelago and world versions. The sample is a
@@ -148,9 +148,21 @@ adoption.
   goal, which is sent once.
 - **Co-op and Team runs are not tracked.** Only individual Mind Training sessions emit
   checks and count for the goal.
-- **Difficulty:** Normal, Advanced and Extreme are available from the start in V1. There
-  are no difficulty items and no check requires a specific mode. The heat menu stays
-  editable.
+- **Difficulty:** by default Normal, Advanced and Extreme are available from the start in
+  either model. There is one **Progressive entropy reduction** progression item: each
+  copy lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step`
+  from `starting_minimum_entropy` (default 100/10 → 10 copies, 100, 90, … 0). No check
+  requires it. With `difficulty_model: normal` (the default) the Entropy menu
+  stays your own choice. With `progressive_entropy`, the mod composes the preset to the
+  shared floor for both modes, selects Extreme first, and refuses saving below the floor;
+  you can still make the run harder up to the cap. `starting_minimum_entropy` (0..100)
+  and `progressive_entropy_step` (10 or 5) set the floor and the per-copy reduction; the
+  world places `ceil(starting/step)` copies. A run keeps the Entropy and mode it started
+  with; a new regulator applies to the next run. If the seed sets
+  `difficulty_unlocks: true`, you start on **Extreme only** and the **Advanced Mode** and
+  **Normal Mode** items unlock the two easier difficulties; the goal can be cleared on the
+  easiest unlocked mode. The F2 Shared tab shows the regulator count, the minimum Entropy
+  and the unlocked difficulties.
 - **Traps:** the game's own negative effects for a short, zone or run duration. They
   never remove a check.
 - **Filler:** Exchange Points, Repair Kit, AP and Fragmented Mind. EP and Repair Kit are
@@ -180,7 +192,7 @@ These are intentional V1 boundaries, not defects:
 | Limitation | Detail |
 |---|---|
 | Individual Mind Training only | Co-op and Team do not emit checks or count for the goal (Team runtime validation is V1.1, #48). |
-| No heat-based difficulty lock | Normal/Advanced/Extreme are available; max-heat forcing, the Extreme default and a read-only heat menu are V1.1 (#108). V1 has no difficulty items. |
+| Difficulty lock is opt-in | By default Normal/Advanced/Extreme are always available and no difficulty item gates them. The progressive Entropy setup (shared floor for **both Advanced and Extreme**, 100 cap, Extreme first, save guard) applies only to `progressive_entropy` seeds (#108); a `normal` seed keeps the menu free. `difficulty_unlocks: true` is the opt-in mode ladder (Extreme start, two unlock items); it is only valid with `progressive_entropy`. |
 | No in-game tracker | Use Universal Tracker separately. |
 | English-only mod UI | Game-provided names still follow the game's language (they can appear in Chinese on a `chs` client). |
 | PC only | Non-PC releases are out of scope. |

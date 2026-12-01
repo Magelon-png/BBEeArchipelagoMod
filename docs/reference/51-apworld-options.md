@@ -20,7 +20,10 @@
 | `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the three-clear goal |
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
-| `difficulty_model` | `normal` | the only 2.0.0 model; `progressive_entropy` is reserved for 2.1.0 (#108, #126) |
+| `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` (2.1.0) applies the mod-side progressive Entropy setup (#108, #126) |
+| `difficulty_unlocks` | `false` | optional mode ladder (3.0.0, #108): `true` starts on Extreme and item-gates Advanced/Normal; only valid with `progressive_entropy` |
+| `starting_minimum_entropy` | `100` | shared Advanced/Extreme floor before any regulator copy (0..100); only applied with `progressive_entropy` |
+| `progressive_entropy_step` | `10` | how much one regulator copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`; the world places `ceil(starting/step)` copies |
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
 | `potential_handling` | `auto_grant` | `add_to_pool` offers received Potential lines; `auto_grant` grants them; never logic |
 | `trap_percentage` | `50` | weights traps vs filler; never logic |
@@ -28,8 +31,9 @@
 
 `accessibility` is AP's common option with a default of `full` (owner decision, 2026-11-29);
 `minimal` remains available for short, goal-focused seeds.
-`difficulty_model` has one value, `normal`, because V1 only needs the three modes
-available; `full` is the recommended accessibility with it.
+`difficulty_model` has two values in 2.1.0; both leave the three modes available unless
+`difficulty_unlocks` turns on the optional item ladder. `full` is the recommended
+accessibility with either.
 
 `potential_handling` is the #138 option and is logic-neutral. `auto_grant` (default)
 grants the whole received Potential line to the character starting an individual Mind
@@ -42,14 +46,50 @@ complete grant behaviour is documented in
 
 ### Difficulty model
 
-V1 supports only `normal`: **Normal**, **Advanced** and **Extreme** are available from
-the start, so zones 5 and 6 need only their fourth and fifth progressive zone copies
-plus the existing crystal/mind budget, with no difficulty gate. The retired
-`native_heat` model is rejected. `progressive_entropy` is reserved for the 2.1.0
-heat-based difficulty lock ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
-[#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)) and is rejected by
-the V1 world/mod. It is the same model previously drafted as `forced_max`; only the name
-changed.
+2.1.0/2.2.0/3.0.0 supports two values. By default both keep **Normal**, **Advanced** and
+**Extreme** available from the start, so zones 5 and 6 need only their fourth and fifth
+progressive zone copies plus the existing crystal/mind budget, with no difficulty gate.
+The retired `native_heat` model and the never-shipped draft name `forced_max` are
+rejected.
+
+- **`normal`** (default): the Entropy menu is the player's own choice.
+- **`progressive_entropy`** (2.1.0): the same logic, plus the mod-side progressive Entropy
+  setup ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
+  [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)): the shared
+  Advanced/Extreme floor is the 100 cap at 0 **Progressive entropy reduction** copies and drops by one
+  step per copy (90, 80, … 0 at 10; #108 2.2.0), the preset is composed to that floor,
+  Extreme is selected first, and saving the native Entropy menu below the floor is
+  refused. The player can still redistribute the options or make the run harder up to
+  the cap.
+
+The two values produce the same locations and logic; the Progressive entropy reduction is `progression` and
+never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
+[`108-progressive-entropy.md`](108-progressive-entropy.md).
+
+### Progressive Entropy settings
+
+`starting_minimum_entropy` (`0..100`, default `100`) and
+`progressive_entropy_step` (`10` default or `5`) shape the shared Advanced/Extreme floor
+for `progressive_entropy` seeds. The floor is `max(0, starting − step × copies)`, and the
+world places `ceil(starting / step)` **Progressive entropy reduction** copies (0 copies
+when `starting_minimum_entropy` is 0). The default 100/10 preserves the 3.0.0 behaviour
+(10 copies, 100 → 0). A `normal` seed ignores both options and keeps the effective
+100/10/10 shape.
+
+### Difficulty unlocks
+
+`difficulty_unlocks` (3.0.0, default `false`) is the optional mode ladder and is only
+valid with `difficulty_model: progressive_entropy` (a `normal` seed with it on is
+rejected with `OptionError`).
+
+- **off**: Normal, Advanced and Extreme are available from the start, exactly like 2.2.0.
+- **on**: the player starts with **Extreme only**. `Advanced Mode` (`6207002`) and
+  `Normal Mode` (`6207003`) are one-copy `progression` items added to the pool, and the AP
+  clear can be earned on the easiest unlocked mode. Every location stays reachable
+  because Extreme is always available and the clear rule ORs the unlocked modes.
+
+The items are not in the pool when the option is off, so a default seed's item set is
+unchanged.
 
 ## Entitled actor set
 

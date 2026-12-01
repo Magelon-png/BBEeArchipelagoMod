@@ -67,6 +67,12 @@ class BbEeWorld(World):
         else:
             self._apply_yaml_options()
         self._precollect_starting_character()
+        if bool(self.options.difficulty_unlocks.value) and (
+            self.options.difficulty_model.current_key != "progressive_entropy"
+        ):
+            raise OptionError(
+                "difficulty_unlocks requires difficulty_model: progressive_entropy"
+            )
         self._set_early_items()
 
     def _set_early_items(self) -> None:
