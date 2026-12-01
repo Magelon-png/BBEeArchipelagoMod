@@ -119,14 +119,14 @@ StartingCharacter.name_lookup[0] = "random"
 class PotentialHandling(Choice):
     """How received Potential lines are used in a Mind Training session.
 
-    ``add_to_pool`` makes each received Potential line available as an offer, so
-    the line has to be picked during a session before it is owned. ``auto_grant``
-    grants every received Potential line for the character when a session starts,
-    and immediately when the line arrives during a session; no Potential offer
-    appears.
+    ``add_to_pool`` follows vanilla progression: each received Potential line becomes
+    eligible for the session's potential rooms and offers, so the line has to be picked
+    during a session before it is owned. ``auto_grant`` grants every received Potential
+    line for the character when a session starts, and immediately when the line arrives
+    during a session; no Potential rooms or offers appear.
 
     The default is ``auto_grant``. Neither value changes which lines you receive.
-    Co-op and Team sessions still offer the line.
+    Co-op and Team sessions keep the offer behaviour.
     """
 
     display_name = "Potential Handling"

@@ -9,9 +9,10 @@
 > same C#-ledger/JS-mutation split for mind crystals).
 
 A character can only be offered a potential whose normal `(actorId, orderId)` line has
-been received as an Archipelago item. The line item does **not** grant a potential: it
-makes the line’s rows eligible for future Breed offers, in the current and later runs.
-The vanilla `preLabels` order inside a line is preserved.
+been received as an Archipelago item. The line item does **not** grant a potential: in
+`add_to_pool` it makes the line’s rows eligible for the session’s potential rooms and
+offers, in the current and later runs (vanilla progression). `auto_grant` grants the
+received rows directly instead. The vanilla `preLabels` order inside a line is preserved.
 
 ## Files
 

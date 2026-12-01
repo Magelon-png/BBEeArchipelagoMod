@@ -63,7 +63,7 @@ Family breakdown at N=17:
 | Hints/chat/log | F3 log (four tabs), F4 chat/commands, F11 tabs, F2 progress | #101–#103, #131 |
 | All 49 Mind levels open at the first-run milestone | Six zone tiers: 2-9 with `Post First Run`, then each `Zone N Access` through 42-50 | #136 |
 | Discovery/verification notes in option text | Only player-facing option text; sample YAML shipped in the apworld | #135, #137 |
-| Potential lines are only offered | `potential_handling` defaults to `auto_grant`, which grants received lines; `add_to_pool` keeps the offer pool | #138 |
+| Potential lines are only offered | `potential_handling` defaults to `auto_grant`, which grants received lines; `add_to_pool` offers them in the session's potential rooms | #138 |
 
 ## 3. Acceptance matrix
 

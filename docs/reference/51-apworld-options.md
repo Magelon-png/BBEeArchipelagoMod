@@ -33,9 +33,10 @@ available; `full` is the recommended accessibility with it.
 
 `potential_handling` is the #138 option and is logic-neutral. `auto_grant` (default)
 grants every received Potential line to the character starting an individual Mind
-Training session, and immediately when the line arrives during one; `add_to_pool` keeps
-the #76 behaviour where a received line is only eligible for an offer. Co-op/Team keep
-`add_to_pool` in V1. The complete grant behaviour is documented in
+Training session, and immediately when the line arrives during one; no Potential rooms
+or offers appear. `add_to_pool` follows vanilla progression: each received line becomes
+eligible for the session's potential rooms and offers. Co-op/Team keep `add_to_pool` in
+V1. The complete grant behaviour is documented in
 [`76-potential-gating.md`](76-potential-gating.md).
 
 ### Difficulty model

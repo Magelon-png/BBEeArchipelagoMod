@@ -9,8 +9,9 @@ Configurable Potential handling: `add_to_pool` or `auto_grant` (#138).
 
 * New `potential_handling` option. `auto_grant` (default) grants every received
   Potential line to the character starting a Mind Training session, and immediately when
-  the line arrives during a session; no Potential offer appears. `add_to_pool` keeps the
-  #76 behaviour where a received line is only eligible for an offer.
+  the line arrives during a session; no Potential rooms or offers appear. `add_to_pool`
+  follows vanilla progression: a received line becomes eligible for the session's
+  potential rooms and offers.
 * The option is logic-neutral: no item, location, rule, sphere or catalog change. The
   world publishes it as an optional field under `options`; a seed without the field
   (1.3.x) is read by the mod as `add_to_pool`.
