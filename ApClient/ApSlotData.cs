@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BbEeArchipelagoMod.Dlc;
+using BbEeArchipelagoMod.Potential;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -139,7 +140,8 @@ public sealed class ApSlotOptions
         bool includeCollabCharacters,
         IReadOnlyList<string> dlcOwned,
         int trapPercentage,
-        bool deathLink)
+        bool deathLink,
+        string potentialHandling = ApPotentialMode.AddToPool)
     {
         Accessibility = accessibility ?? string.Empty;
         DifficultyModel = difficultyModel ?? string.Empty;
@@ -147,6 +149,7 @@ public sealed class ApSlotOptions
         DlcOwned = dlcOwned ?? Array.Empty<string>();
         TrapPercentage = trapPercentage;
         DeathLink = deathLink;
+        PotentialHandling = ApPotentialMode.Normalize(potentialHandling);
     }
 
     public string Accessibility { get; }
@@ -156,11 +159,17 @@ public sealed class ApSlotOptions
     public int TrapPercentage { get; }
     public bool DeathLink { get; }
 
+    /// <summary>The seed's <c>potential_handling</c> mode (#138).</summary>
+    public string PotentialHandling { get; }
+
     public bool IsAccessibilityFull
         => string.Equals(Accessibility, "full", StringComparison.Ordinal);
 
     public bool IsNormalDifficulty
         => string.Equals(DifficultyModel, "normal", StringComparison.Ordinal);
+
+    public bool IsAutoGrant
+        => ApPotentialMode.IsAutoGrant(PotentialHandling);
 }
 
 /// <summary>
@@ -231,6 +240,7 @@ public sealed class ApSlotData
         => $"schema={SchemaVersion} world={WorldVersion} catalog={CatalogVersion} " +
            $"starting={StartingCharacter} characters={Characters.Count} " +
            $"dlc={DlcCharacters.Count} deathLink={DeathLink} " +
+           $"potentialHandling={Options.PotentialHandling} " +
            $"items={ItemIds.Count} locations={LocationIds.Count}";
 
     public static bool TryParse(
@@ -424,8 +434,25 @@ public sealed class ApSlotData
             }
         }
 
-        if (!ValidateOptions(root["options"], starting, entitled, dlc, deathLink, out var options, out error))
+        if (!ValidateOptions(
+                root["options"],
+                starting,
+                entitled,
+                dlc,
+                deathLink,
+                out var options,
+                out var optionsWarning,
+                out error))
+        {
             return false;
+        }
+
+        if (!string.IsNullOrEmpty(optionsWarning))
+        {
+            warning = string.IsNullOrEmpty(warning)
+                ? optionsWarning
+                : warning + " " + optionsWarning;
+        }
 
         if (!ValidateDlcEntitlement(starting, entitled, dlcCharacters, options, dlc, out error))
             return false;
@@ -528,7 +555,7 @@ public sealed class ApSlotData
         "trap_percentage"
     };
 
-    private static readonly string[] OptionalOptionFields = { "death_link" };
+    private static readonly string[] OptionalOptionFields = { "death_link", "potential_handling" };
 
     private static readonly string[] AccessibilityValues = { "full", "minimal" };
     private static readonly string[] DifficultyModelValues = { "normal" };
@@ -821,16 +848,41 @@ public sealed class ApSlotData
         ApDlcCatalog dlc,
         bool? topLevelDeathLink,
         out ApSlotOptions options,
+        out string optionsWarning,
         out ApSlotDataError error)
     {
         options = null!;
+        optionsWarning = string.Empty;
         error = default;
 
         if (token is not JObject root)
             return Fail(out error, "options", "options must be an object.");
 
-        if (!RequireExactFields(root, RequiredOptionFields, OptionalOptionFields, "options", out error))
-            return false;
+        // An option added by a newer world minor is additive and logic-neutral, so an
+        // older client connects and keeps its default instead of blocking the minor
+        // upgrade (docs/reference/versioning.md, #138).
+        var actual = new HashSet<string>(
+            root.Properties().Select(property => property.Name),
+            StringComparer.Ordinal);
+        var missing = RequiredOptionFields
+            .Where(name => !actual.Contains(name))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        if (missing.Length > 0)
+            return Fail(out error, "options", $"missing field(s): {Join(missing)}.");
+
+        var allowed = new HashSet<string>(RequiredOptionFields, StringComparer.Ordinal);
+        allowed.UnionWith(OptionalOptionFields);
+        var unknown = actual
+            .Except(allowed, StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        if (unknown.Length > 0)
+        {
+            optionsWarning =
+                $"The seed uses option field(s) this mod does not know ({Join(unknown)}); " +
+                "the mod uses the default behaviour for them. Updating the mod is recommended.";
+        }
 
         if (!TryReadString(root, "accessibility", "options.accessibility", out var accessibility, out error)
             || !TryReadString(root, "difficulty_model", "options.difficulty_model", out var difficulty, out error)
@@ -839,6 +891,28 @@ public sealed class ApSlotData
             || !TryReadInt(root, "trap_percentage", "options.trap_percentage", out var trapPercentage, out error))
         {
             return false;
+        }
+
+        var potentialHandling = ApPotentialMode.AddToPool;
+        if (root["potential_handling"] != null)
+        {
+            if (!TryReadString(
+                    root,
+                    "potential_handling",
+                    "options.potential_handling",
+                    out potentialHandling,
+                    out error))
+            {
+                return false;
+            }
+
+            if (!ApPotentialMode.IsKnown(potentialHandling))
+            {
+                return Fail(
+                    out error,
+                    "options.potential_handling",
+                    $"unexpected potential_handling '{potentialHandling}'.");
+            }
         }
 
         var deathLink = topLevelDeathLink ?? false;
@@ -919,7 +993,14 @@ public sealed class ApSlotData
                 $"starting_character {starting} is a DLC actor that is not declared in dlc_owned.");
         }
 
-        options = new ApSlotOptions(accessibility, difficulty, includeCollab, dlcOwned, trapPercentage, deathLink);
+        options = new ApSlotOptions(
+            accessibility,
+            difficulty,
+            includeCollab,
+            dlcOwned,
+            trapPercentage,
+            deathLink,
+            potentialHandling);
         return true;
     }
 

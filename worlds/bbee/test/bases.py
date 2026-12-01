@@ -16,6 +16,7 @@ def options_for(
     difficulty_model: str = "normal",
     accessibility: str = "full",
     starting_character: int | str = "random",
+    potential_handling: str = "auto_grant",
     trap_percentage: int = 50,
 ) -> dict[str, object]:
     return {
@@ -24,6 +25,7 @@ def options_for(
         "difficulty_model": difficulty_model,
         "accessibility": accessibility,
         "starting_character": starting_character,
+        "potential_handling": potential_handling,
         "trap_percentage": trap_percentage,
     }
 

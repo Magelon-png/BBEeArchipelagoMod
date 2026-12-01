@@ -22,6 +22,7 @@
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
 | `difficulty_model` | `normal` | the only V1 model; `forced_max` is reserved for V1.1 (#108) |
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
+| `potential_handling` | `auto_grant` | `add_to_pool` offers received Potential lines; `auto_grant` grants them; never logic |
 | `trap_percentage` | `50` | weights traps vs filler; never logic |
 | `death_link` | `false` | standard AP mixin; never logic |
 
@@ -29,6 +30,15 @@
 `minimal` remains available for short, goal-focused seeds.
 `difficulty_model` has one value, `normal`, because V1 only needs the three modes
 available; `full` is the recommended accessibility with it.
+
+`potential_handling` is the #138 option and is logic-neutral. `auto_grant` (default)
+grants the whole received Potential line to the character starting an individual Mind
+Training session, and immediately when the line arrives during one; no Potential rooms
+or offers appear. `add_to_pool` follows vanilla progression: each received line becomes
+eligible for the session's potential rooms and offers, and selecting it grants only one
+level inside the line, not the whole line. Co-op/Team keep `add_to_pool` in V1. The
+complete grant behaviour is documented in
+[`76-potential-gating.md`](76-potential-gating.md).
 
 ### Difficulty model
 
@@ -103,8 +113,9 @@ player-facing sample is
 [`worlds/bbee/docs/bbee-sample.yaml`](../../worlds/bbee/docs/bbee-sample.yaml), shipped
 inside the apworld as `bbee/docs/bbee-sample.yaml` and shown in the world page. A test
 asserts both cover every option in `BBeeOptions.type_hints` and the intended defaults
-(`full` accessibility, `normal`, `random` starting character, 50% traps, both collab
-characters). The `dlc_owned` comment lists the four valid pack names. A second guard
+(`full` accessibility, `normal`, `random` starting character, `auto_grant` potentials,
+50% traps, both collab characters). The `dlc_owned` comment lists the four valid pack
+names. A second guard
 rejects discovery/verification language and data-internal fields in the option docstrings
 and both YAML files, and pins `requires.version`/`requires.game` to
 `MINIMUM_AP_VERSION`/`WORLD_VERSION` (#135/#137).

@@ -3,6 +3,24 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 1.4.0 — 2026-11-30
+
+Configurable Potential handling: `add_to_pool` or `auto_grant` (#138).
+
+* New `potential_handling` option. `auto_grant` (default) grants the whole received
+  Potential line to the character starting a Mind Training session, and immediately when
+  the line arrives during a session; no Potential rooms or offers appear. `add_to_pool`
+  follows vanilla progression: a received line can be offered in a potential room, shop
+  or other reward screen, and selecting it grants one level inside the line, not the
+  whole line.
+* The option is logic-neutral: no item, location, rule, sphere or catalog change. The
+  world publishes it as an optional field under `options`; a seed without the field
+  (1.3.x) is read by the mod as `add_to_pool`.
+* `world_version` is **1.4.0**; `schema_version` and `catalog_version` stay 1 and the
+  catalog stays at 243 items / 356 locations.
+* Tests: option default/values, `slot_data` validation and restore, both-values
+  generation equivalence, and the player-text guard.
+
 ## 1.3.0 — 2026-11-30
 
 Mind-level zone pacing, player-facing option text and a shipped sample YAML (#135, #136,

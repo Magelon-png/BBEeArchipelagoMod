@@ -15,6 +15,7 @@ from worlds.bbee.options import (
     DifficultyModel,
     DlcOwned,
     IncludeCollabCharacters,
+    PotentialHandling,
     StartingCharacter,
     TrapPercentage,
 )
@@ -23,13 +24,14 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE_PATH = REPO_ROOT / "tools" / "apworld" / "templates" / "bbee.yaml"
 SAMPLE_PATH = Path(__file__).resolve().parents[1] / "docs" / "bbee-sample.yaml"
 
-# The six options whose docstrings are shown on the player options page.
+# The seven options whose docstrings are shown on the player options page.
 OPTION_CLASSES = {
     "accessibility": BBeeAccessibility,
     "dlc_owned": DlcOwned,
     "include_collab_characters": IncludeCollabCharacters,
     "difficulty_model": DifficultyModel,
     "starting_character": StartingCharacter,
+    "potential_handling": PotentialHandling,
     "trap_percentage": TrapPercentage,
 }
 
@@ -192,6 +194,7 @@ class SampleOptionFileTest(unittest.TestCase):
         self.assertIs(section["include_collab_characters"], True)
         self.assertEqual(section["difficulty_model"], "normal")
         self.assertEqual(section["starting_character"], "random")
+        self.assertEqual(section["potential_handling"], "auto_grant")
         self.assertEqual(section["trap_percentage"], 50)
         self.assertIs(section["death_link"], False)
 

@@ -48,7 +48,7 @@ actors.
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "1.3.0",
+  "world_version": "1.4.0",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }

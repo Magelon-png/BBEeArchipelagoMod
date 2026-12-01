@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Potential;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 
@@ -46,6 +47,8 @@ public sealed class SlotDataTests
         Assert.AreEqual(4, slot.DlcCharacters.Count);
         Assert.IsFalse(slot.DeathLink);
         Assert.IsFalse(slot.Options.DeathLink);
+        Assert.AreEqual(ApPotentialMode.AutoGrant, slot.Options.PotentialHandling);
+        Assert.IsTrue(slot.Options.IsAutoGrant);
         Assert.AreEqual(5, slot.ZoneAccessItems.Count);
         Assert.AreEqual(3, slot.TrapItems.Count);
         Assert.IsTrue(slot.TryGetItemKey(6200001, out var ragna));
@@ -511,6 +514,58 @@ public sealed class SlotDataTests
             error.ToString());
         Assert.IsFalse(slot.DeathLink);
         Assert.IsFalse(slot.Options.DeathLink);
+    }
+
+    [TestMethod]
+    public void MissingPotentialHandlingDefaultsToAddToPool()
+    {
+        var root = TestFixtures.Slot();
+        ((JObject)root["options"]!).Remove("potential_handling");
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(ApPotentialMode.AddToPool, slot.Options.PotentialHandling);
+        Assert.IsFalse(slot.Options.IsAutoGrant);
+    }
+
+    [TestMethod]
+    public void OlderSeedWithoutPotentialHandlingKeepsAddToPool()
+    {
+        // A 1.3.x payload predates the option; it must never inherit 1.4's default.
+        var root = TestFixtures.Slot();
+        root["world_version"] = "1.3.0";
+        ((JObject)root["options"]!).Remove("potential_handling");
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(ApPotentialMode.AddToPool, slot.Options.PotentialHandling);
+    }
+
+    [TestMethod]
+    public void UnknownPotentialHandlingIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["potential_handling"] = "automatic";
+
+        AssertRejected(root, "options.potential_handling");
+    }
+
+    [TestMethod]
+    public void UnknownOptionsFieldWarnsInsteadOfBlockingTheMinorUpgrade()
+    {
+        // #138 owner decision: an additive options.* field from a newer minor connects
+        // with a warning and keeps this client's default behaviour.
+        var root = TestFixtures.Slot();
+        root["options"]!["future_option"] = true;
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out var warning),
+            error.ToString());
+        Assert.IsNotNull(warning);
+        StringAssert.Contains(warning, "future_option");
+        Assert.AreEqual(ApPotentialMode.AutoGrant, slot.Options.PotentialHandling);
     }
 
     [TestMethod]

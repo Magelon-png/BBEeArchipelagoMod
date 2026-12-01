@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "world_version": "1.3.0",
+  "world_version": "1.4.0",
   "catalog_version": 1,
   "starting_character": 100101,
   "characters": [
@@ -36,6 +36,7 @@
       "Rachel"
     ],
     "death_link": false,
+    "potential_handling": "auto_grant",
     "trap_percentage": 50
   },
   "item_ids": {

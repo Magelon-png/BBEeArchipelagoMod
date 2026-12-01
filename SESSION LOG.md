@@ -11,6 +11,113 @@ Rules:
 
 ---
 
+## 2026-11-30 — Configurable Potential handling implemented (#138, world 1.4.0)
+
+> PR: [#144](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/144) (open against `dev`, closes #138).
+
+### Why the grant lives before `CanPotentialRandom`, not in `Generate`
+
+`FesActorUtils.Generate` is shared by Dead Cell and ICEY, so a postfix there would grant
+Potential rows in modes V1 deliberately leaves vanilla. `ModelBreedDungeon.CanPotentialRandom`
+is the first run-specific call after the actor and tables exist and before `generatePhase`
+can create a Potential room/device. Reconciling before it makes the room decision see the
+final state; wrapping `refreshPotentialReward` covers shop/rest/refresh paths, `potential.arm`
+covers a mid-session receipt, and the 1 Hz `potential.state` covers a restored run that never
+re-enters `BreedDungeonEnter`.
+
+### Why `auto_grant` keeps the #76 filter armed with an empty allow-list
+
+After the grant every row is in `_currentPotential`, but the cross-line `preLabels` closure
+still marks prerequisite lines as allowed even though they were never received. Returning an
+empty pool in `buildFilteredPool` is the only way to stop those rows from being offered; it
+also makes `CanPotentialRandom` false, and `checkReward` already converts a pending Skill
+reward to coins/refresh with `TipPotentialFull`. Co-op/Team keep the #76 offers because V1
+scopes the grant to individual runs; the module detects `ModelSecondBreedDungeon`/`IsMulti`
+and does not use the empty pool there.
+
+### Why the mode is persisted in the ledger
+
+The watcher keeps arming from the ledger while offline. An in-memory mode would silently fall
+back to `add_to_pool` after a restart without a server, leaking offers on an `auto_grant`
+seed. `ResolveMode` therefore prefers the connected seed even when the field is missing (a
+1.3.x seed means `add_to_pool`), and only uses the ledger copy offline. Old ledgers default to
+`add_to_pool` through a property initializer plus `Normalize`.
+
+### Why hidden combos are not written directly
+
+A `PotentialComboConf` combo has no unlock flag: the combo window derives "active" from
+`FesActor.potentials`, and the persistent record (`potentialCombo`, `allHiddenActor`) is
+written only by `UpdatePotentialRecord`. Per the owner decision the module calls that native
+method after a grant batch so history/combos appear mid-run, but it never writes the record
+fields itself and never grants the order-99 damage row. The JS reports the newly active combo
+ids for diagnostics; the native run-balance pass remains the source of the save state.
+
+### Why unknown `options.*` keys now warn
+
+The published minor policy promises that an older client connects to a newer additive minor,
+but `RequireExactFields` blocked the new `potential_handling` key. The owner chose the
+policy-consistent option: an unknown option key adds a warning and the client keeps its
+default; unknown values of a known field (or an unknown top-level field) still block. This
+also removes the need to correct the versioning table into an exception.
+
+### Validation shape
+
+The mode is logic-neutral, so the world tests assert the option/default/contract and a
+three-seed generation equivalence (locations, pool, spheres and placements). The JS is
+exercised by an external Node mock harness (offer regressions, whole-line grants,
+init/damage dedupe, mid-session/other-actor, combo + native record/HUD, restored top-up,
+Co-op, missing tables/not armed, uid reset). The remaining in-game matrix is listed in
+`STATUS.md`; it needs a real `auto_grant` session, a mid-session item, one completed combo,
+an `add_to_pool` seed and a 1.3.x room.
+
+### Room A validation: a hidden effect is a multi-line combo (2026-12-01)
+
+The first Room A pass received only three Noel lines (`Attack`, `Jump`, `Dash`). The mod
+granted them, recorded the history and detected combos `3007/3008/3011`, but the hidden
+effect on the Dash screen (Type XVI: Ignition Bolt) stayed inactive. That was not a grant
+failure: a `PotentialComboConf` row can list potentials from several lines, and the mod
+must not invent lines the slot never received. The test expectation was wrong.
+
+After `/release`, the slot had 161 potential lines. The active actor received 6 more
+lines / 19 rows, 20 additional combos became active, `triggers=1` installed them into the
+battle's `TriggerMgr`, and the hidden effects appeared. This also exposed a real timing
+gap: on a restored run the 1 Hz top-up can land after
+`BattleJs.AddPlayerTriggersFromFesActor` copied `FesActor.potentials` into the trigger
+manager, so the module now removes/re-adds the `PlayerTriggerNodeSource.Potential` nodes
+and calls `MarkSkillChainNeedRebuild` (the game's own potential-test `OnPotentialChanged`
+sequence). The UI `DataActorActions` cache and the pre-build trigger wrapper remain
+belt-and-braces. F1 reports `record=<calls>/<lastRecord>` and
+`triggers=<count>/<lastTrigger>`.
+
+The acceptance test should therefore send every id in the combo's `potentials` list —
+not just the line being inspected — before deciding a hidden effect is missing.
+
+### Room B validation: add_to_pool is unchanged (2026-12-01)
+
+Room B (`seed 24180048964801166870`, slot `BBEERoomB`, world 1.4.0) connected with
+`potentialHandling=add_to_pool` and `offerClosed=False`. One Rachel line was received; the
+sampler produced only `offer=[6400] orders=[1]`, filtering 40 unrelated rows, with
+`damage=6446 leaked=False damageBlocks=2`, `offers=2 empty=0`, and `granted=0 record=0
+triggers=0`. This is the #76 behaviour unchanged: the received line is offerable, no
+unreceived line or order-99 damage row leaks, and nothing is granted directly.
+
+### Room C validation: 1.3.x has no field and falls back cleanly (2026-12-01)
+
+Room C (`seed 87992315398294189224`, slot `BBEERoomC`, world 1.3.0) connected with
+`slot_data accepted … potentialHandling=add_to_pool items=243 locations=356` and
+`mode=add_to_pool offerClosed=False`. The old seed carried no `options.potential_handling`
+field, so the client used the `add_to_pool` default; no block and no newer-version warning
+appeared. `lines=raw:0` because no Potential item was received, with `granted=0 record=0
+triggers=0`. The final remote WebSocket close was the test room being stopped, not a
+contract failure. A follow-up fresh save applied one `Jin Kisaragi — Jump` line
+(`6201019`, order 13); the in-run offer was `offer=[5424] orders=[13] filtered=31
+damage=5440 leaked=False damageBlocks=2 offers=2 empty=0`, `granted=0 record=0
+triggers=0`, `calls=breed:2/generator:2 lastCall=100201/filtered:True`, `errors=0`.
+Only the received 1.3.x line was offered, so the room passes both the fallback and the
+in-run offer path.
+
+---
+
 ## 2026-11-30 — Discovery: configurable Potential handling (#139, for #138)
 
 ### Why the grant seam is the offer boundary, not `FesActorUtils.Generate`

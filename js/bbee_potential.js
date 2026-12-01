@@ -1,20 +1,18 @@
-// @version 2
-// bbee_potential.js — V1 potential-line gating for Breed offers (#76).
+// @version 3
+// bbee_potential.js — Potential-line gating and auto-grant (#76, #138).
 //
 // The item ledger is the authority: the AP potential-line set (actorId -> orderId)
-// is pushed by C# (`potential.arm`). This module filters the server-side offer
-// sampler in the game:
-//   * only rows whose line is unlocked may enter `ActorPotentialPool`;
-//   * the order-99 damage filler is gated by the same predicate;
-//   * cross-line `preLabels` are expanded transitively to prerequisite lines, and
-//     non-potential labels are treated as satisfied;
-//   * the filter is scoped to `ModelBreedDungeon` calls (Dead Cell / Explore / PvP
-//     keep the vanilla pools);
-//   * an empty unlocked set produces no offer and therefore no Skill room/device,
-//     because the vanilla `CanPotentialRandom`/`refreshPotentialReward` fallback is
-//     left in place.
-// It exposes the last offer/line state for C# diagnostics. No save write is needed:
-// the ledger is persistent AP state, the run's `potentialSelectList` history is not.
+// is pushed by C# (`potential.arm`) together with the seed's `potential_handling`
+// mode:
+//   * add_to_pool (#76): only rows whose line is unlocked may enter
+//     `ActorPotentialPool`; the cross-line `preLabels` closure is expanded;
+//   * auto_grant (#138): every row of every received line for the active individual
+//     character is granted with `FesActorUtils.AddPotential` at session start, on a
+//     restored run (1 Hz top-up) and as soon as a line arrives; the offer filter is
+//     armed with an empty allow-list, so no Potential offer appears.
+// The order-99 damage filler is gated by the same predicate in both modes. Co-op/Team
+// keep the add_to_pool behaviour in V1. No save write is needed for ownership: the
+// ledger is persistent AP state, the run's `potentialSelectList` history is not.
 
 "use strict";
 
@@ -31,9 +29,11 @@
         var DAMAGE_ORDER = 99;
 
         var state = {
-            version: "2",
+            version: "3",
             armed: false,
             patched: false,
+            mode: "add_to_pool",
+            offerClosed: false,
             raw: {},
             effective: {},
             rawLines: 0,
@@ -41,6 +41,7 @@
             closureExtra: 0,
             closureDirty: true,
             breedDepth: 0,
+            breedSecond: false,
             context: "",
             lastActor: 0,
             lastOffer: [],
@@ -56,6 +57,18 @@
             breedCalls: 0,
             lastCallActor: 0,
             lastCallFiltered: false,
+            grantRunUid: 0,
+            grantRunActor: 0,
+            grantedLines: [],
+            grantedRows: 0,
+            grantedSkipped: 0,
+            completedCombos: [],
+            lastGrant: "",
+            recordCalls: 0,
+            lastRecord: "",
+            triggerRefreshes: 0,
+            lastTrigger: "",
+            triggerBuiltUid: 0,
             errors: 0,
             lastError: "",
             lastAction: "",
@@ -64,7 +77,9 @@
             patches: {
                 generator: false,
                 damage: false,
-                breed: false
+                breed: false,
+                ui: false,
+                trigger: false
             }
         };
 
@@ -244,6 +259,72 @@
         function db() {
             var binding = tryRequire("DataBinding");
             return binding && (binding.DB || (binding.default && binding.default.DB)) || null;
+        }
+
+        function secondBreedType() {
+            var module = tryRequire("Server/Model/SecondBreedDungeon");
+            if (!module) {
+                return null;
+            }
+            return module.ModelSecondBreedDungeon
+                || (module.default && module.default.ModelSecondBreedDungeon)
+                || null;
+        }
+
+        function isSecondModel(model) {
+            if (!model)
+                return false;
+            try {
+                var second = secondBreedType();
+                if (second && typeof second === "function" && model instanceof second)
+                    return true;
+            } catch (ignored) {
+            }
+            try {
+                return !!model.IsMulti;
+            } catch (ignored) {
+                return false;
+            }
+        }
+
+        // The individual model is `ModelBreedDungeon.Instance`. Read the private
+        // `_instance` instead of the getter so a reconcile in the lobby cannot
+        // construct a blank model.
+        function liveIndividualModel() {
+            var Breed = breedDungeonType();
+            var model = Breed && Breed._instance ? Breed._instance : null;
+            if (!model)
+                return null;
+            try {
+                if (!model.FesActor || !model.initialized)
+                    return null;
+            } catch (ignored) {
+                return null;
+            }
+            if (isSecondModel(model))
+                return null;
+            return model;
+        }
+
+        function fesActorUtils() {
+            var module = unwrap(tryRequire("Server/Module/Actor"));
+            return module && (module.FesActorUtils || module) || null;
+        }
+
+        function stPotentialType() {
+            var module = unwrap(tryRequire("Gen/pbdef"));
+            return module && module.STPotential ? module.STPotential : null;
+        }
+
+        function battleJsType() {
+            return unwrap(tryRequire("GamePlay/Battle/BattleJs"));
+        }
+
+        function potentialComboConf() {
+            var X = xlsx();
+            return X && X.PotentialComboConf && X.PotentialComboConf.All
+                ? X.PotentialComboConf.All
+                : null;
         }
 
         // ------------------------------------------------------------ line set
@@ -467,6 +548,11 @@
         }
 
         function buildFilteredPool(actorId, pool) {
+            // #138: an individual auto_grant run owns every received row, so the
+            // offer sampler must see an empty allow-list. Co-op/Team keep #76.
+            if (state.mode === "auto_grant" && !state.breedSecond)
+                return [];
+
             var allowed = allowedPotentialIds(actorId);
             var filtered = [];
 
@@ -597,14 +683,24 @@
             var original = proto[name];
             var wrapped = function () {
                 var previous = state.context;
+                var previousSecond = state.breedSecond;
                 state.context = label;
+                state.breedSecond = isSecondModel(this);
                 state.breedCalls += 1;
                 state.breedDepth += 1;
                 try {
+                    if (state.armed && state.mode === "auto_grant") {
+                        try {
+                            reconcile(this, label);
+                        } catch (error) {
+                            recordError("potential.reconcile", error);
+                        }
+                    }
                     return original.apply(this, arguments);
                 } finally {
                     state.breedDepth -= 1;
                     state.context = previous;
+                    state.breedSecond = previousSecond;
                 }
             };
             wrapped.__bbeePotentialScope = true;
@@ -706,6 +802,9 @@
                 "refreshPotentialReward", "refresh");
             state.patches.breed = !!(canRandom && refresh);
 
+            state.patches.ui = installUiComboPatch();
+            state.patches.trigger = installBattleTriggerPatch();
+
             state.patched = state.patches.generator
                 && state.patches.damage
                 && state.patches.breed;
@@ -735,6 +834,10 @@
                 parts.push("damage");
             if (state.patches.breed)
                 parts.push("breed");
+            if (state.patches.ui)
+                parts.push("ui");
+            if (state.patches.trigger)
+                parts.push("trigger");
             return parts.length > 0 ? parts.join(",") : "none";
         }
 
@@ -835,10 +938,440 @@
             };
         }
 
+        // ------------------------------------------------------------ auto-grant (#138)
+
+        function addGrantedLine(actorId, orderId) {
+            var key = String(actorId) + ":" + String(orderId);
+            if (state.grantedLines.indexOf(key) < 0)
+                state.grantedLines.push(key);
+        }
+
+        function resetGrantRun(uid, actorId) {
+            state.grantRunUid = asInt(uid, 0);
+            state.grantRunActor = asInt(actorId, 0);
+            state.grantedLines = [];
+            state.grantedRows = 0;
+            state.grantedSkipped = 0;
+            state.completedCombos = [];
+            state.lastGrant = "";
+        }
+
+        function ownedPotentialIds(actor) {
+            var owned = {};
+            var list = actor && Array.isArray(actor.potentials) ? actor.potentials : [];
+            for (var index = 0; index < list.length; index++) {
+                var id = asInt(list[index] && list[index].id, 0);
+                if (id > 0)
+                    owned[String(id)] = true;
+            }
+            return owned;
+        }
+
+        function findActiveCombos(actorId, owned) {
+            var conf = potentialComboConf();
+            var combos = [];
+            if (!conf)
+                return combos;
+
+            for (var index = 0; index < conf.length; index++) {
+                var row = conf[index];
+                if (!row || asInt(row.actorId, 0) !== asInt(actorId, 0))
+                    continue;
+
+                var potentials = row.potentials || [];
+                if (potentials.length === 0)
+                    continue;
+
+                var complete = true;
+                for (var entry = 0; entry < potentials.length; entry++) {
+                    if (!owned[String(asInt(potentials[entry], 0))]) {
+                        complete = false;
+                        break;
+                    }
+                }
+
+                if (complete) {
+                    var comboId = asInt(row.id, 0);
+                    if (comboId > 0)
+                        combos.push(comboId);
+                }
+            }
+            return combos;
+        }
+
+        function refreshPotentialHud(actor) {
+            var actorId = asInt(actor && actor.id, 0);
+            try {
+                var player = playerInstance();
+                if (player && typeof player.UpdatePotentialRecord === "function") {
+                    var ids = [];
+                    var list = actor && Array.isArray(actor.potentials) ? actor.potentials : [];
+                    for (var index = 0; index < list.length; index++) {
+                        var id = asInt(list[index] && list[index].id, 0);
+                        if (id > 0)
+                            ids.push(id);
+                    }
+                    player.UpdatePotentialRecord(ids, actorId);
+                    state.recordCalls += 1;
+                    state.lastRecord = "ok actor=" + actorId + " rows=" + ids.length;
+                } else {
+                    state.lastRecord = "player-missing actor=" + actorId;
+                }
+            } catch (error) {
+                state.lastRecord = "error " + errorText(error);
+                recordError("potential.record", error);
+            }
+
+            try {
+                var Battle = battleJsType();
+                var ui = Battle && Battle.Instance ? Battle.Instance.UIMain : null;
+                if (ui && typeof ui.RefreshBlessStatusUI === "function")
+                    ui.RefreshBlessStatusUI(true);
+            } catch (error) {
+                recordError("potential.refresh", error);
+            }
+        }
+
+        // The actor-detail/Potential screen caches `DataActorActions.ObtainedActions`
+        // when it is built. A grant can complete a combo after that cache exists, so
+        // recompute the combo relationIds from the live `FesActor.potentials` before
+        // the screen draws them (#138, hidden effects).
+        // `BattleJs.AddPlayerTriggersFromFesActor` copies every potential trigger into
+        // the player's TriggerMgr. On a restored run that build can happen before the
+        // 1 Hz top-up, leaving hidden-effect triggers out of the fight. Reconcile the
+        // same live actor before the original reads `FesActor.potentials` (#138).
+        function installBattleTriggerPatch() {
+            var Battle = battleJsType();
+            if (!Battle || !Battle.prototype
+                || typeof Battle.prototype.AddPlayerTriggersFromFesActor !== "function"
+                || Battle.prototype.AddPlayerTriggersFromFesActor.__bbeePotentialTrigger) {
+                return false;
+            }
+
+            var original = Battle.prototype.AddPlayerTriggersFromFesActor;
+            var patched = function (target, actor) {
+                if (state.armed && state.mode === "auto_grant") {
+                    try {
+                        var model = liveIndividualModel();
+                        if (model && model.FesActor === actor)
+                            reconcile(model, "battle-trigger");
+                    } catch (error) {
+                        recordError("potential.triggers", error);
+                    }
+                }
+                var result = original.apply(this, arguments);
+                state.triggerBuiltUid = asInt(actor && actor.uid, 0);
+                return result;
+            };
+            patched.__bbeePotentialTrigger = true;
+            Battle.prototype.AddPlayerTriggersFromFesActor = patched;
+            return true;
+        }
+
+        // Mirrors `BattlePotentialTest.OnPotentialChanged`: remove the potential
+        // trigger nodes and let the native builder re-add every owned row. This is
+        // the supported way to apply a late grant to a live battle (#138).
+        function refreshPotentialTriggers(model, reason) {
+            var Battle = battleJsType();
+            var instance = Battle && Battle.Instance ? Battle.Instance : null;
+            var battle = instance ? instance.Battle : null;
+            if (!battle || !model || !model.FesActor)
+                return false;
+
+            // The native builder has not run for this run yet; it will include the new
+            // rows itself.
+            if (state.triggerBuiltUid !== asInt(model.FesActor.uid, 0))
+                return false;
+
+            var cs = tryRequire("csharp");
+            var enumSource = cs && cs.GamePlay && cs.GamePlay.PlayerTriggerNodeSource;
+            if (!enumSource || enumSource.Potential === undefined)
+                return false;
+
+            var actor = model.FesActor;
+            var actorId = asInt(actor.id, 0);
+            var players = [];
+            var seen = {};
+
+            function addPlayer(player) {
+                if (!player || !player.TriggerMgr)
+                    return;
+                var key = String(player.BaseID || actorId);
+                if (seen[key])
+                    return;
+                seen[key] = true;
+                if (asInt(player.BaseID, 0) === 0 || asInt(player.BaseID, 0) === actorId)
+                    players.push(player);
+            }
+
+            try {
+                addPlayer(battle.PlayerSelf);
+            } catch (error) {
+                recordError("potential.triggers.self", error);
+            }
+
+            try {
+                if (typeof battle.GetAllMainPlayersForDualMode === "function") {
+                    var list = battle.GetAllMainPlayersForDualMode(true);
+                    for (var index = 0; index < list.Count; index++)
+                        addPlayer(list.get_Item(index));
+                }
+            } catch (error) {
+                recordError("potential.triggers.players", error);
+            }
+
+            if (players.length === 0)
+                return false;
+
+            var refreshed = 0;
+            for (var playerIndex = 0; playerIndex < players.length; playerIndex++) {
+                var player = players[playerIndex];
+                try {
+                    var existing = player.TriggerMgr.FindTriggersBySource(enumSource.Potential);
+                    for (var triggerIndex = 0; triggerIndex < existing.Count; triggerIndex++)
+                        player.TriggerMgr.RemoveTriggerNodeByIdx(existing.get_Item(triggerIndex).Id);
+
+                    instance.AddPlayerTriggersFromFesActor(player, actor);
+                    if (player.SkillMgr && typeof player.SkillMgr.MarkSkillChainNeedRebuild === "function")
+                        player.SkillMgr.MarkSkillChainNeedRebuild();
+                    refreshed += 1;
+                } catch (error) {
+                    recordError("potential.triggers.refresh", error);
+                }
+            }
+
+            if (refreshed > 0) {
+                state.triggerRefreshes += refreshed;
+                state.lastTrigger = "actor=" + actorId + " players=" + refreshed + " reason=" + String(reason || "");
+                try {
+                    var ui = instance.UIMain;
+                    if (ui && typeof ui.RefreshBlessStatusUI === "function")
+                        ui.RefreshBlessStatusUI(true);
+                } catch (error) {
+                    recordError("potential.triggers.ui", error);
+                }
+            }
+            return refreshed > 0;
+        }
+
+        function installUiComboPatch() {
+            var module = tryRequire("Window/Potential/DataActorAction");            var Type = module
+                && (module.DataActorActions
+                    || (module.default && module.default.DataActorActions));
+            if (!Type || !Type.prototype
+                || typeof Type.prototype.GetObtainedComboActions !== "function"
+                || Type.prototype.GetObtainedComboActions.__bbeePotentialCombo) {
+                return false;
+            }
+
+            var original = Type.prototype.GetObtainedComboActions;
+            var patched = function () {
+                var result = original.call(this);
+                try {
+                    var actor = this.FesActor;
+                    var conf = potentialComboConf();
+                    if (!actor || !Array.isArray(actor.potentials) || !conf)
+                        return result;
+
+                    var owned = {};
+                    for (var index = 0; index < actor.potentials.length; index++) {
+                        var id = asInt(actor.potentials[index] && actor.potentials[index].id, 0);
+                        if (id > 0)
+                            owned[String(id)] = true;
+                    }
+
+                    var obtained = this.ObtainedActions instanceof Set
+                        ? this.ObtainedActions
+                        : new Set(this.ObtainedActions || []);
+                    var comboActions = result instanceof Set ? result : new Set(result || []);
+                    var actorId = asInt(actor.id, 0);
+
+                    for (var comboIndex = 0; comboIndex < conf.length; comboIndex++) {
+                        var combo = conf[comboIndex];
+                        if (!combo || asInt(combo.actorId, 0) !== actorId)
+                            continue;
+
+                        var potentials = combo.potentials || [];
+                        if (potentials.length === 0)
+                            continue;
+
+                        var complete = true;
+                        for (var entry = 0; entry < potentials.length; entry++) {
+                            if (!owned[String(asInt(potentials[entry], 0))]) {
+                                complete = false;
+                                break;
+                            }
+                        }
+
+                        if (!complete)
+                            continue;
+
+                        var relations = combo.relationId || [];
+                        for (var relationIndex = 0; relationIndex < relations.length; relationIndex++) {
+                            var relation = asInt(relations[relationIndex], 0);
+                            if (relation <= 0)
+                                continue;
+                            obtained.add(relation);
+                            comboActions.add(relation);
+                        }
+                    }
+
+                    this.ObtainedActions = obtained;
+                    this.ObtainedComboActions = comboActions;
+                    return comboActions;
+                } catch (error) {
+                    recordError("potential.uicombo", error);
+                    return result;
+                }
+            };
+            patched.__bbeePotentialCombo = true;
+            Type.prototype.GetObtainedComboActions = patched;
+            return true;
+        }
+
+        // Reconcile the live individual run against the ledger-owned lines. It is
+        // additive and idempotent: `AddPotential` dedupes by id, so reconnect, reload,
+        // adoption, a restored half-run and duplicate receipts never grant twice.
+        function reconcile(model, reason) {
+            if (!state.armed || state.mode !== "auto_grant")
+                return false;
+
+            model = model || liveIndividualModel();
+            if (!model)
+                return false;
+
+            // Co-op/Team keep the add_to_pool behaviour in V1 (#138).
+            if (isSecondModel(model))
+                return false;
+
+            var actor = model.FesActor;
+            if (!actor)
+                return false;
+
+            var actorId = asInt(actor.id, 0);
+            if (actorId <= 0)
+                return false;
+
+            var XU = xlsxUtils();
+            var orderMap = XU && XU.ActorPotentialOrderPool
+                ? XU.ActorPotentialOrderPool.get(actorId)
+                : null;
+            if (!orderMap)
+                return false;
+
+            var utils = fesActorUtils();
+            var Potential = stPotentialType();
+            if (!utils || typeof utils.AddPotential !== "function" || !Potential)
+                return false;
+
+            var uid = asInt(actor.uid, 0);
+            if (uid !== state.grantRunUid || actorId !== state.grantRunActor)
+                resetGrantRun(uid, actorId);
+
+            var lines = state.raw[actorKey(actorId)] || {};
+            var orders = [];
+            for (var order in lines) {
+                if (!Object.prototype.hasOwnProperty.call(lines, order))
+                    continue;
+                var orderId = asInt(order, 0);
+                if (orderId > 0)
+                    orders.push(orderId);
+            }
+            orders.sort(function (left, right) {
+                return left - right;
+            });
+
+            if (orders.length === 0)
+                return false;
+
+            var damageId = XU && XU.ActorDamagePotential
+                ? asInt(XU.ActorDamagePotential.get(actorId), 0)
+                : 0;
+            var owned = ownedPotentialIds(actor);
+            var generator = null;
+            try {
+                generator = model.potentialRandomGenerator;
+            } catch (error) {
+                recordError("potential.generator", error);
+            }
+
+            var added = 0;
+            var skipped = 0;
+            var linesTouched = 0;
+            var beforeCombos = findActiveCombos(actorId, owned);
+
+            for (var lineIndex = 0; lineIndex < orders.length; lineIndex++) {
+                var line = orders[lineIndex];
+                var rows = orderMap.get(line) || [];
+                var addedForLine = 0;
+
+                for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+                    var row = rows[rowIndex];
+                    var id = asInt(row && row.id, 0);
+                    if (id <= 0 || id === damageId)
+                        continue;
+                    if (owned[String(id)]) {
+                        skipped += 1;
+                        continue;
+                    }
+
+                    utils.AddPotential(actor, new Potential({ id: id }));
+                    owned[String(id)] = true;
+                    added += 1;
+                    addedForLine += 1;
+
+                    if (generator && typeof generator.UpdatePotential === "function") {
+                        try {
+                            generator.UpdatePotential(new Potential({ id: id }));
+                        } catch (error) {
+                            recordError("potential.update", error);
+                        }
+                    }
+                }
+
+                if (addedForLine > 0) {
+                    addGrantedLine(actorId, line);
+                    linesTouched += 1;
+                }
+            }
+
+            state.grantedRows += added;
+            state.grantedSkipped = skipped;
+
+            if (added > 0) {
+                var active = findActiveCombos(actorId, owned);
+                state.completedCombos = [];
+                for (var comboIndex = 0; comboIndex < active.length; comboIndex++) {
+                    if (beforeCombos.indexOf(active[comboIndex]) < 0)
+                        state.completedCombos.push(active[comboIndex]);
+                }
+                refreshPotentialHud(actor);
+                if (reason === "poll" || reason === "arm") {
+                    try {
+                        refreshPotentialTriggers(model, reason);
+                    } catch (error) {
+                        recordError("potential.triggers", error);
+                    }
+                }
+                state.lastGrant = "actor=" + actorId
+                    + " lines=" + linesTouched
+                    + " rows=" + added
+                    + " skipped=" + skipped
+                    + " combos=" + state.completedCombos.length
+                    + " reason=" + String(reason || "reconcile");
+                state.lastAction = "grant " + state.lastGrant;
+                log("info", "grant " + state.lastGrant);
+            }
+
+            return added > 0;
+        }
+
         // ------------------------------------------------------------ public API
 
         function applyLines(args) {
             state.armed = !!(args && args.enabled);
+            state.mode = args && args.mode === "auto_grant" ? "auto_grant" : "add_to_pool";
+            state.offerClosed = state.armed && state.mode === "auto_grant";
             state.raw = {};
             state.rawLines = 0;
 
@@ -862,13 +1395,25 @@
             state.closureDirty = true;
             ensureClosure();
             var patched = installPatches();
+
+            if (state.armed && state.mode === "auto_grant") {
+                try {
+                    reconcile(liveIndividualModel(), "arm");
+                } catch (error) {
+                    recordError("potential.reconcile", error);
+                }
+            }
+
             state.lastAction = state.armed
-                ? "armed raw=" + state.rawLines + " effective=" + state.effectiveLines
+                ? "armed mode=" + state.mode + " raw=" + state.rawLines
+                    + " effective=" + state.effectiveLines
                 : "disarmed";
 
             return {
                 ok: true,
                 armed: state.armed,
+                mode: state.mode,
+                offerClosed: state.offerClosed,
                 patched: patched,
                 patchParts: patchParts(),
                 rawLines: state.rawLines,
@@ -928,6 +1473,32 @@
                 }
             }
 
+            // Restored runs never re-enter BreedDungeonEnter, so the 1 Hz snapshot is
+            // the top-up path for a line received before the run was restored (#138).
+            if (state.armed && state.mode === "auto_grant") {
+                try {
+                    reconcile(liveIndividualModel(), "poll");
+                } catch (error) {
+                    recordError("potential.reconcile", error);
+                }
+            }
+
+            if (state.armed && !state.patches.ui) {
+                try {
+                    state.patches.ui = installUiComboPatch();
+                } catch (error) {
+                    recordError("potential.uipatch", error);
+                }
+            }
+
+            if (state.armed && !state.patches.trigger) {
+                try {
+                    state.patches.trigger = installBattleTriggerPatch();
+                } catch (error) {
+                    recordError("potential.triggerpatch", error);
+                }
+            }
+
             var counts = tableCounts();
             return {
                 ok: true,
@@ -935,6 +1506,8 @@
                 armed: state.armed,
                 patched: state.patched,
                 patchParts: patchParts(),
+                mode: state.mode,
+                offerClosed: state.offerClosed,
                 rawLines: state.rawLines,
                 effectiveLines: state.effectiveLines,
                 closureExtra: state.closureExtra,
@@ -954,6 +1527,17 @@
                 breedCalls: state.breedCalls,
                 lastCallActor: state.lastCallActor,
                 lastCallFiltered: state.lastCallFiltered,
+                grantRunUid: state.grantRunUid,
+                grantRunActor: state.grantRunActor,
+                grantedLines: state.grantedLines.slice(0),
+                grantedRows: state.grantedRows,
+                grantedSkipped: state.grantedSkipped,
+                completedCombos: state.completedCombos.slice(0),
+                lastGrant: state.lastGrant,
+                recordCalls: state.recordCalls,
+                lastRecord: state.lastRecord,
+                triggerRefreshes: state.triggerRefreshes,
+                lastTrigger: state.lastTrigger,
                 errors: state.errors,
                 lastError: state.lastError,
                 lastAction: state.lastAction

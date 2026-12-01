@@ -116,6 +116,26 @@ StartingCharacter.options["random"] = 0
 StartingCharacter.name_lookup[0] = "random"
 
 
+class PotentialHandling(Choice):
+    """How received Potential lines are used in a Mind Training session.
+
+    ``add_to_pool`` follows vanilla progression: each received Potential line becomes
+    eligible for the session's potential rooms and offers. Selecting the line in a
+    potential room, shop or other reward screen grants only one level inside that line;
+    later levels follow the line's normal order. ``auto_grant`` grants the whole line
+    (every level) for the character when a session starts, and immediately when the line
+    arrives during a session; no Potential rooms or offers appear.
+
+    The default is ``auto_grant``. Neither value changes which lines you receive.
+    Co-op and Team sessions keep the offer behaviour.
+    """
+
+    display_name = "Potential Handling"
+    option_add_to_pool = 0
+    option_auto_grant = 50
+    default = option_auto_grant
+
+
 class TrapPercentage(Range):
     """Share of the remaining item slots that become traps.
 
@@ -142,4 +162,5 @@ class BBeeOptions(PerGameCommonOptions, DeathLinkMixin):
     include_collab_characters: IncludeCollabCharacters
     difficulty_model: DifficultyModel
     starting_character: StartingCharacter
+    potential_handling: PotentialHandling
     trap_percentage: TrapPercentage

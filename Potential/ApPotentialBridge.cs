@@ -13,6 +13,8 @@ public sealed class ApPotentialSnapshot
     public bool Armed { get; init; }
     public bool Patched { get; init; }
     public string PatchParts { get; init; } = string.Empty;
+    public string Mode { get; init; } = ApPotentialMode.AddToPool;
+    public bool OfferClosed { get; init; }
     public int RawLines { get; init; }
     public int EffectiveLines { get; init; }
     public int ClosureExtra { get; init; }
@@ -32,6 +34,17 @@ public sealed class ApPotentialSnapshot
     public int BreedCalls { get; init; }
     public int LastCallActor { get; init; }
     public bool LastCallFiltered { get; init; }
+    public IReadOnlyList<string> GrantedLines { get; init; } = Array.Empty<string>();
+    public int GrantedRows { get; init; }
+    public int GrantedSkipped { get; init; }
+    public int GrantRunUid { get; init; }
+    public int GrantRunActor { get; init; }
+    public IReadOnlyList<int> CompletedCombos { get; init; } = Array.Empty<int>();
+    public string LastGrant { get; init; } = string.Empty;
+    public int RecordCalls { get; init; }
+    public string LastRecord { get; init; } = string.Empty;
+    public int TriggerRefreshes { get; init; }
+    public string LastTrigger { get; init; } = string.Empty;
     public int Errors { get; init; }
     public string LastError { get; init; } = string.Empty;
     public string LastAction { get; init; } = string.Empty;
@@ -40,15 +53,24 @@ public sealed class ApPotentialSnapshot
         => $"{Armed}|{Patched}|{RawLines}|{EffectiveLines}|{ClosureExtra}|{ConfRows}|{OrderRows}|" +
            $"{LastActor}|{string.Join(",", LastOffer)}|{LastFiltered}|{DamageId}|{DamageLeaked}|" +
            $"{DamageBlocked}|{Offers}|{EmptyOffers}|{GeneratorCalls}|{BreedCalls}|" +
-           $"{LastCallActor}|{LastCallFiltered}|{Errors}|{LastError}|{LastAction}";
+           $"{LastCallActor}|{LastCallFiltered}|{Errors}|{LastError}|{LastAction}|" +
+           $"{Mode}|{OfferClosed}|{string.Join(",", GrantedLines)}|{GrantedRows}|" +
+           $"{GrantedSkipped}|{GrantRunUid}|{GrantRunActor}|{string.Join(",", CompletedCombos)}|" +
+           $"{LastGrant}|{RecordCalls}|{LastRecord}|{TriggerRefreshes}|{LastTrigger}";
 
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
+           $"mode={Mode} offerClosed={OfferClosed} " +
            $"lines=raw:{RawLines}/effective:{EffectiveLines} closureExtra={ClosureExtra} " +
            $"tables=conf:{ConfRows}/orders:{OrderRows}/pool:{PoolRows} " +
            $"lastActor={LastActor} offer={DescribeIds(LastOffer)} orders={DescribeIds(LastOrders)} " +
            $"filtered={LastFiltered} damage={DamageId} leaked={DamageLeaked} damageBlocks={DamageBlocked} " +
            $"offers={Offers} empty={EmptyOffers} " +
+           $"granted=lines:{GrantedLines.Count}/rows:{GrantedRows}/skipped:{GrantedSkipped} " +
+           $"run={GrantRunUid}/{GrantRunActor} combos={DescribeIds(CompletedCombos)} " +
+           $"lastGrant={(LastGrant.Length == 0 ? "none" : LastGrant)} " +
+           $"record={RecordCalls}/{LastRecord} " +
+           $"triggers={TriggerRefreshes}/{LastTrigger} " +
            $"calls=breed:{BreedCalls}/generator:{GeneratorCalls} " +
            $"lastCall={LastCallActor}/filtered:{LastCallFiltered} errors={Errors} " +
            $"lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
@@ -84,7 +106,10 @@ public static class ApPotentialBridge
 {
     private const int TimeoutMs = 1000;
 
-    public static bool Arm(bool enabled, IReadOnlyCollection<ApPotentialLine> lines)
+    public static bool Arm(
+        bool enabled,
+        IReadOnlyCollection<ApPotentialLine> lines,
+        string mode = ApPotentialMode.AddToPool)
     {
         var ordered = lines
             .Where(line => line.ActorId > 0 && line.OrderId > 0)
@@ -96,6 +121,7 @@ public static class ApPotentialBridge
         var args = JsonSerializer.Serialize(new
         {
             enabled,
+            mode = ApPotentialMode.Normalize(mode),
             lines = ordered.Select(line => new { actorId = line.ActorId, orderId = line.OrderId })
         });
 
@@ -115,6 +141,8 @@ public static class ApPotentialBridge
             Armed = GetBool(root, "armed"),
             Patched = GetBool(root, "patched"),
             PatchParts = GetString(root, "patchParts"),
+            Mode = ApPotentialMode.Normalize(GetString(root, "mode")),
+            OfferClosed = GetBool(root, "offerClosed"),
             RawLines = GetInt(root, "rawLines"),
             EffectiveLines = GetInt(root, "effectiveLines"),
             ClosureExtra = GetInt(root, "closureExtra"),
@@ -134,6 +162,17 @@ public static class ApPotentialBridge
             BreedCalls = GetInt(root, "breedCalls"),
             LastCallActor = GetInt(root, "lastCallActor"),
             LastCallFiltered = GetBool(root, "lastCallFiltered"),
+            GrantedLines = GetStringArray(root, "grantedLines"),
+            GrantedRows = GetInt(root, "grantedRows"),
+            GrantedSkipped = GetInt(root, "grantedSkipped"),
+            GrantRunUid = GetInt(root, "grantRunUid"),
+            GrantRunActor = GetInt(root, "grantRunActor"),
+            CompletedCombos = GetIntArray(root, "completedCombos"),
+            LastGrant = GetString(root, "lastGrant"),
+            RecordCalls = GetInt(root, "recordCalls"),
+            LastRecord = GetString(root, "lastRecord"),
+            TriggerRefreshes = GetInt(root, "triggerRefreshes"),
+            LastTrigger = GetString(root, "lastTrigger"),
             Errors = GetInt(root, "errors"),
             LastError = GetString(root, "lastError"),
             LastAction = GetString(root, "lastAction")
@@ -283,9 +322,30 @@ public static class ApPotentialBridge
             ? value.GetString() ?? string.Empty
             : string.Empty;
 
-    private static IReadOnlyList<int> GetIntArray(JsonElement root, string property)
+    private static IReadOnlyList<string> GetStringArray(JsonElement root, string property)
     {
         if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty(property, out var value)
+            || value.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<string>();
+        }
+
+        var items = new List<string>();
+        foreach (var element in value.EnumerateArray())
+        {
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                var text = element.GetString();
+                if (!string.IsNullOrEmpty(text))
+                    items.Add(text);
+            }
+        }
+        return items;
+    }
+
+    private static IReadOnlyList<int> GetIntArray(JsonElement root, string property)
+    {        if (root.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty(property, out var value)
             || value.ValueKind != JsonValueKind.Array)
         {

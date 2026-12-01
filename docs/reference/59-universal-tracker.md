@@ -52,6 +52,7 @@ set_rules        the same #38 rules
 | `characters` | `characters` | the N−1 placed character items (`entitled − starting`). | **Yes** |
 | `dlc_characters` | `dlc_characters` | mirrors the entitled DLC actors; used by the mod and by the equivalence test. | Derived |
 | `trap_percentage`, `death_link` | `options.*` / `death_link` | trap/filler split and the DeathLink flag. Neither gates a location, but restoring them keeps the pool identical so a sphere-by-sphere comparison is possible. | No |
+| `potential_handling` | `options.potential_handling` | client-only offer/grant mode; no item, location or rule. Restored so a future value cannot silently fall back. | No |
 | `schema_version`, `world_version`, `catalog_version` | top level | compatibility gate: a mismatch raises `SlotDataError`. | No (gate) |
 | `item_ids`, `item_keys`, `location_ids`, `location_keys`, `trap_items`, `zone_access_items` | top level | the mod's id→key contract; validated for exact equality with the world's tables. | No (mod) |
 

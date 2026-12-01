@@ -13,7 +13,7 @@ the mod, Universal Tracker and troubleshooting.
 4. Choose `accessibility` (`full` is the default; `minimal` is for short goal-focused
    seeds) and a `starting_character` (or keep `random`).
 5. Generate the seed on <https://archipelago.gg> or a compatible server using the
-   `bbee.apworld` **1.3.0** world.
+   `bbee.apworld` **1.4.0** world.
 
 The sample and the committed template `tools/apworld/templates/bbee.yaml` list the same
 options and declare the same required Archipelago and world versions. The sample is a
@@ -133,8 +133,9 @@ adoption.
 - **Zones:** Zone 1 is free; `Zone 2 Access` … `Zone 6 Access` are shared items. Missing
   the next zone's item forces the run to end at the transition with a message. The goal
   path is zones 1–4 on Normal.
-- **Potential:** only potential lines received as items are offered. A fresh save with
-  no line offers no potential room instead of an empty/broken one.
+- **Potential:** a received potential line is either offered or granted according to
+  `potential_handling` (`auto_grant` is the default and grants the whole line; `add_to_pool` keeps the potential rooms, where selecting the line grants one level at a time).
+  A fresh save with no line offers no potential room and grants nothing.
 - **Mind and crystals:** the raw Mind level drives the level checks; the effective level
   is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. A purchased crystal is not
   usable until its item arrives; the location still fires on first acquisition.

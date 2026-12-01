@@ -85,6 +85,20 @@ class StartingCharacterOptionTest(unittest.TestCase):
         self.assertEqual(actors(), actors())
 
 
+class PotentialHandlingOptionTest(unittest.TestCase):
+    def test_default_is_auto_grant(self) -> None:
+        options = options_for()
+        options.pop("potential_handling")
+        world = _world(1, options)
+        self.assertEqual(world.options.potential_handling.current_key, "auto_grant")
+
+    def test_both_values_are_accepted(self) -> None:
+        for value in ("add_to_pool", "auto_grant"):
+            with self.subTest(value=value):
+                world = _world(1, options_for(potential_handling=value))
+                self.assertEqual(world.options.potential_handling.current_key, value)
+
+
 class EntitledDrawTest(unittest.TestCase):
     def test_draws_stay_inside_the_entitled_set(self) -> None:
         cases = (
@@ -372,6 +386,8 @@ class TemplateYamlTest(unittest.TestCase):
         self.assertEqual(section["difficulty_model"]["normal"], 50)
         self.assertNotIn("forced_max", section["difficulty_model"])
         self.assertEqual(section["starting_character"]["random"], 50)
+        self.assertEqual(section["potential_handling"]["auto_grant"], 50)
+        self.assertEqual(section["potential_handling"]["add_to_pool"], 0)
         self.assertEqual(section["trap_percentage"][50], 50)
         self.assertEqual(section["dlc_owned"], [])
         self.assertEqual(section["include_collab_characters"]["true"], 50)

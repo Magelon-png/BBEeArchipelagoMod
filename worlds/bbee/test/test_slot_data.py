@@ -51,6 +51,9 @@ class SlotDataBuildTest(unittest.TestCase):
                 )
                 self.assertIsInstance(payload["death_link"], bool)
                 self.assertEqual(payload["death_link"], payload["options"]["death_link"])
+                self.assertEqual(
+                    payload["options"]["potential_handling"], "auto_grant"
+                )
 
     def test_maps_are_complete_and_reversible(self) -> None:
         _, payload = _build(1, options_for())
@@ -130,6 +133,13 @@ class SlotDataSchemaFailureTest(unittest.TestCase):
             lambda payload: payload["options"].__setitem__("difficulty_model", "max")
         )
 
+    def test_wrong_potential_handling(self) -> None:
+        self._assert_invalid(
+            lambda payload: payload["options"].__setitem__(
+                "potential_handling", "automatic"
+            )
+        )
+
     def test_native_heat_is_retired(self) -> None:
         self._assert_invalid(
             lambda payload: payload["options"].__setitem__("difficulty_model", "native_heat")
@@ -179,6 +189,7 @@ class SlotDataRestoreTest(unittest.TestCase):
                 include_collab_characters=False,
                 difficulty_model="normal",
                 accessibility="minimal",
+                potential_handling="add_to_pool",
                 trap_percentage=10,
             ),
         )
@@ -193,6 +204,7 @@ class SlotDataRestoreTest(unittest.TestCase):
         self.assertEqual(world.dlc_characters, source_world.dlc_characters)
         self.assertEqual(world.options.accessibility.current_key, "minimal")
         self.assertEqual(world.options.difficulty_model.current_key, "normal")
+        self.assertEqual(world.options.potential_handling.current_key, "add_to_pool")
         self.assertEqual(world.options.include_collab_characters.value, 0)
         self.assertEqual(world.options.dlc_owned.value, {"Hazama", "Bullet"})
         self.assertEqual(world.options.trap_percentage.value, 10)
