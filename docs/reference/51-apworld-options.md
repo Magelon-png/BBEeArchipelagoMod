@@ -21,7 +21,8 @@
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
 | `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` (2.1.0) applies the mod-side progressive Entropy setup (#108, #126) |
-| `difficulty_unlocks` | `false` | optional mode ladder (2.3.0, #108): `true` starts on Extreme and item-gates Advanced/Normal; only valid with `progressive_entropy` |
+| `difficulty_unlocks` | `false` | optional mode ladder (2.3.0, #108): `true` starts on `difficulty_unlock_start` and item-gates the other two modes; only valid with `progressive_entropy` |
+| `difficulty_unlock_start` | `extreme` | starting mode when `difficulty_unlocks` is on: `normal`, `advanced` or `extreme` |
 | `starting_minimum_entropy` | `100` | shared Advanced/Extreme floor before any regulator copy (0..100); only applied with `progressive_entropy` |
 | `progressive_entropy_step` | `10` | how much one regulator copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`; the world places `ceil(starting/step)` copies |
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
@@ -83,13 +84,14 @@ valid with `difficulty_model: progressive_entropy` (a `normal` seed with it on i
 rejected with `OptionError`).
 
 - **off**: Normal, Advanced and Extreme are available from the start, exactly like 2.2.0.
-- **on**: the player starts with **Extreme only**. `Advanced Mode` (`6207002`) and
-  `Normal Mode` (`6207003`) are one-copy `progression` items added to the pool, and the AP
-  clear can be earned on the easiest unlocked mode. Every location stays reachable
-  because Extreme is always available and the clear rule ORs the unlocked modes.
+- **on**: the player starts with `difficulty_unlock_start` (Normal, Advanced or Extreme;
+  default `extreme`). The other two modes are one-copy `progression` items:
+  `Normal Mode` (`6207003`), `Advanced Mode` (`6207002`) and `Extreme Mode` (`6207004`).
+  The AP clear can be earned on any unlocked mode. Every location stays reachable
+  because the start mode is always available and the other two are in the pool.
 
-The items are not in the pool when the option is off, so a default seed's item set is
-unchanged.
+The non-start items are not in the pool when the option is off, so a default seed's item
+set is unchanged.
 
 ## Entitled actor set
 

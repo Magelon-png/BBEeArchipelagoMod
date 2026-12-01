@@ -26,7 +26,8 @@ never guesses a number.
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
 | `options.difficulty_model` | str | `normal` or `progressive_entropy` (2.1.0, #126); both are logic-neutral |
-| `options.difficulty_unlocks` | bool | optional (2.3.0, #108): `true` item-gates Advanced/Normal; missing = `false`; only valid with `progressive_entropy` |
+| `options.difficulty_unlocks` | bool | optional (2.3.0, #108): `true` item-gates the non-start modes; missing = `false`; only valid with `progressive_entropy` |
+| `options.difficulty_unlock_start` | str | optional (2.3.0, #108): `normal`, `advanced` or `extreme`; the mode available before any unlock item; missing = `extreme` |
 | `options.starting_minimum_entropy` | int | optional (2.3.0, #108): shared floor before a regulator (0..100); missing = `100`; effective 100 for `normal` |
 | `options.progressive_entropy_step` | int | optional (2.3.0, #108): `5` or `10`; missing = `10`; effective 10 for `normal` |
 | `options.progressive_entropy_items` | int | derived (2.3.0, #108): `ceil(starting / step)` regulator copies; 10 for `normal` |
@@ -35,14 +36,14 @@ never guesses a number.
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
-| `item_ids` | object | numeric AP item id (string) → canonical key, all 242 definitions |
-| `item_keys` | object | AP item name → canonical key, all 242 definitions |
+| `item_ids` | object | numeric AP item id (string) → canonical key, all 243 definitions |
+| `item_keys` | object | AP item name → canonical key, all 243 definitions |
 | `location_ids` | object | numeric AP location id (string) → canonical key, all 356 rows |
 | `location_keys` | object | AP location name → canonical key, all 356 rows |
 | `trap_items` | object | trap AP name → key (3 tiers) |
 | `zone_access_items` | object | zone (`"2".."6"`) → key; every zone maps to the one `bbee_item_progressive_zone_access` key (#140) |
 
-`item_ids` and `location_ids` are **complete and reversible**: 242 unique keys and 356
+`item_ids` and `location_ids` are **complete and reversible**: 243 unique keys and 356
 unique keys, all values present in the catalog. They are published for the whole
 catalog, not filtered to the entitled set, because the mod needs to recognise old or
 foreign ids at connect. `characters` + `starting_character` is exactly the entitled
@@ -63,6 +64,7 @@ Example (abridged):
     "accessibility": "full",
     "difficulty_model": "normal",
     "difficulty_unlocks": false,
+    "difficulty_unlock_start": "extreme",
     "starting_minimum_entropy": 100,
     "progressive_entropy_step": 10,
     "progressive_entropy_items": 10,
@@ -141,11 +143,13 @@ Version rules:
   **240 definitions** and `catalog_version` is **3**; `schema_version` stays **2**. The
   item is `useful` and the placed pool still equals the location count (the 10 copies
   absorb 10 trap/filler slots). Fixtures are regenerated at 240 items.
-* **2.3.0** (#108) adds the optional `options.difficulty_unlocks` toggle and two
-  append-only `progression` items, `Advanced Mode` (`6207002`) and `Normal Mode`
-  (`6207003`). The catalog is **242 definitions** and `catalog_version` is **4**;
-  `schema_version` stays **2** because the new option field is additive and optional.
-  The items are only pooled when the option is on. Fixtures are regenerated at 242 items.
+* **2.3.0** (#108) adds the optional `options.difficulty_unlocks` toggle,
+  `options.difficulty_unlock_start`, and three append-only `progression` items,
+  `Advanced Mode` (`6207002`), `Normal Mode` (`6207003`) and `Extreme Mode`
+  (`6207004`). The catalog is **243 definitions** and `catalog_version` is **4**;
+  `schema_version` stays **2** because the new option fields are additive and optional.
+  The two non-start items are only pooled when the toggle is on. Fixtures are regenerated
+  at 243 items.
 
 ## Universal Tracker
 

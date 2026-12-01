@@ -22,7 +22,7 @@
 | Minimum Archipelago | **0.6.8** |
 | `Archipelago.MultiClient.Net` | **6.7.1** |
 | Universal Tracker pin | `Tracker_v0.3.8` (AP 0.6.9), commit `d923c759…` |
-| Item definitions | **242** |
+| Item definitions | **243** |
 | Locations at N=17 | **356** (`N=15` 326, `N=13` 296) |
 | Shared locations | **101** (3 bosses + 49 Mind levels + 39 crystals + 10 Tactics) |
 | Per-actor locations | **15** (6 zones + 8 zone bosses + 1 clear) |

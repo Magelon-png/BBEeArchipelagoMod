@@ -33,6 +33,7 @@ OPTION_FIELDS = (
     "accessibility",
     "difficulty_model",
     "difficulty_unlocks",
+    "difficulty_unlock_start",
     "starting_minimum_entropy",
     "progressive_entropy_step",
     "progressive_entropy_items",
@@ -116,6 +117,7 @@ def build_slot_data(world: Any) -> dict[str, Any]:
             "accessibility": options.accessibility.current_key,
             "difficulty_model": options.difficulty_model.current_key,
             "difficulty_unlocks": bool(options.difficulty_unlocks.value),
+            "difficulty_unlock_start": options.difficulty_unlock_start.current_key,
             "starting_minimum_entropy": starting_minimum,
             "progressive_entropy_step": entropy_step,
             "progressive_entropy_items": regulator_copies,
@@ -235,6 +237,13 @@ def validate_slot_data(slot_data: Any) -> None:
     difficulty_unlocks = options["difficulty_unlocks"]
     _require_exact_type(difficulty_unlocks, bool, "options.difficulty_unlocks")
 
+    unlock_start = options["difficulty_unlock_start"]
+    _require_exact_type(unlock_start, str, "options.difficulty_unlock_start")
+    if unlock_start not in {"normal", "advanced", "extreme"}:
+        raise SlotDataError(
+            f"options.difficulty_unlock_start: unexpected {unlock_start!r}"
+        )
+
     starting_minimum = options["starting_minimum_entropy"]
     _require_exact_type(starting_minimum, int, "options.starting_minimum_entropy")
     if not 0 <= starting_minimum <= 100:
@@ -336,6 +345,9 @@ def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
         options["difficulty_model"]
     ]
     world.options.difficulty_unlocks.value = int(options["difficulty_unlocks"])
+    world.options.difficulty_unlock_start.value = type(
+        world.options.difficulty_unlock_start
+    ).options[options["difficulty_unlock_start"]]
     world.options.starting_minimum_entropy.value = int(
         options["starting_minimum_entropy"]
     )

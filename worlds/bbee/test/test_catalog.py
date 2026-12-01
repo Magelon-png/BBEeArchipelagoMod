@@ -33,11 +33,11 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 class CatalogStaticTest(unittest.TestCase):
     def test_counts_and_names(self) -> None:
-        self.assertEqual(len(data.ITEM_DEFS), 242)
+        self.assertEqual(len(data.ITEM_DEFS), 243)
         self.assertEqual(len(data.LOCATION_DEFS), 356)
-        self.assertEqual(len(data.ITEM_NAME_TO_ID), 242)
+        self.assertEqual(len(data.ITEM_NAME_TO_ID), 243)
         self.assertEqual(len(data.LOCATION_NAME_TO_ID), 356)
-        self.assertEqual(len(data.ITEM_BY_KEY), 242)
+        self.assertEqual(len(data.ITEM_BY_KEY), 243)
         self.assertEqual(len(data.LOCATION_BY_KEY), 356)
         self.assertEqual(len(data.ACTORS), 17)
         self.assertEqual(sum(len(v) for v in data.POTENTIAL_ITEMS_BY_ACTOR.values()), 171)
@@ -95,7 +95,7 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
 
     def test_item_catalog_matches(self) -> None:
         rows = _rows(self.data_dir / "23-item_catalog.csv")
-        self.assertEqual(len(rows), 242)
+        self.assertEqual(len(rows), 243)
         expected = {
             (int(row["itemId"]), row["key"], row["itemName"], row["category"], int(row["maxCopies"]))
             for row in rows

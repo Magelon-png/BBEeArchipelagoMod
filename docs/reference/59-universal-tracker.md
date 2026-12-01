@@ -48,7 +48,8 @@ set_rules        the same #38 rules
 |---|---|---|---|
 | `accessibility` | `options.accessibility` | `full` protects progression locations after the goal; `minimal` (the empty-YAML default) does not. Different spheres. | **Yes** |
 | `difficulty_model` | `options.difficulty_model` | 2.1.0: both values use the same zone 5/6 rules, so the graph is unchanged; the value still has to be restored because it drives the client-side setup and a future model must not silently fall back. The 2.2.0 Heat Regulator is an item, not a `slot_data` field. | No (logic-neutral in 2.1.0) |
-| `difficulty_unlocks` | `options.difficulty_unlocks` | 2.3.0: optional (missing = `false`); restored because it changes `can_use_normal`/`can_use_advanced`, the pool and the clear rule. | Yes (when on) |
+| `difficulty_unlocks` | `options.difficulty_unlocks` | 2.3.0: optional (missing = `false`); restored because it changes `can_use_normal`/`can_use_advanced`/`can_use_extreme`, the pool and the clear rule. | Yes (when on) |
+| `difficulty_unlock_start` | `options.difficulty_unlock_start` | 2.3.0: optional (missing = `extreme`); restored because it selects which two Mode items are pooled and which mode `can_use_*` treats as free. | Yes (when on) |
 | `starting_minimum_entropy` / `progressive_entropy_step` | the two options plus the derived `progressive_entropy_items` | 2.3.0: restored so UT regenerates the same regulator count; a `normal` seed publishes the effective 100/10/10. | Yes (pool) |
 | `include_collab_characters`, `dlc_owned` | `options.*` | decide the entitled actor set, therefore N and the whole region/location/item set (N=17/15/13/11). | **Yes** |
 | `starting_character` | `starting_character` | picks which character's zone 1 is precollected and which actor is *not* placed; changes sphere 1 and the pool. | **Yes** |

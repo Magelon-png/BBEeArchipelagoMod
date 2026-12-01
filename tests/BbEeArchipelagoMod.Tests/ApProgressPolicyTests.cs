@@ -422,6 +422,25 @@ public sealed class ApProgressPolicyTests
         Assert.IsFalse(locked.Difficulties.AdvancedUnlocked);
         Assert.IsTrue(locked.Difficulties.ExtremeUnlocked);
 
+        var normalStart = ApProgressPolicy.Build(new ApProgressInput
+        {
+            ModeLadder = true,
+            DifficultyUnlockStart = "normal"
+        });
+        Assert.IsTrue(normalStart.Difficulties.NormalUnlocked);
+        Assert.IsFalse(normalStart.Difficulties.AdvancedUnlocked);
+        Assert.IsFalse(normalStart.Difficulties.ExtremeUnlocked);
+
+        var normalStartUnlocked = ApProgressPolicy.Build(new ApProgressInput
+        {
+            ModeLadder = true,
+            DifficultyUnlockStart = "normal",
+            AdvancedModeUnlocked = true,
+            ExtremeModeUnlocked = true
+        });
+        Assert.IsTrue(normalStartUnlocked.Difficulties.AdvancedUnlocked);
+        Assert.IsTrue(normalStartUnlocked.Difficulties.ExtremeUnlocked);
+
         var unlocked = ApProgressPolicy.Build(new ApProgressInput
         {
             ModeLadder = true,

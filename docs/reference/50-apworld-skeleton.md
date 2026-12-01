@@ -67,7 +67,7 @@ from the code.
 
 | Catalog | Rows | Use |
 |---|---:|---|
-| `docs/data/23-item_catalog.csv` | 242 | `item_name_to_id`, definitions, classifications |
+| `docs/data/23-item_catalog.csv` | 243 | `item_name_to_id`, definitions, classifications |
 | `docs/data/23-potential_items.csv` | 171 | per-actor potential item lines |
 | `docs/data/23-mind_crystals.csv` | 42 | crystal item/location pairs |
 | `docs/data/24-location_catalog.csv` | 356 | `location_name_to_id`, families, actor |

@@ -42,7 +42,7 @@ No difficulty item, region edge or world rule changes: the value is a client swi
 | `Difficulty/ApDifficultyBridge.cs` | Sends the model in the plan (`difficulty.arm`) and parses the preset/guard counters in `difficulty.ensure`/`difficulty.state`. |
 | `Difficulty/ApDifficultyService.cs` | Builds the plan from the validated `slot_data` (`ApSlotData.Options.DifficultyModel`) and the ledger `heatRegulators`, caches the last model per seed for an offline pedestal, and runs the 1 Hz ensure pass. |
 | `Items/ApItemKey.cs`, `Items/ApItemLedger.cs`, `Items/ApHeatRegulatorItemHandler.cs` | Parse `bbee_item_heat_regulator`, store the 0..10 `heatRegulators` count, and validate each copy. |
-| `ApClient/ApSlotData.cs` | `DifficultyModelValues` accepts `normal` and `progressive_entropy`; `IsProgressiveEntropy`; optional `difficulty_unlocks` → `IsModeLadder`; catalog 242 includes the regulator and the two mode items. |
+| `ApClient/ApSlotData.cs` | `DifficultyModelValues` accepts `normal` and `progressive_entropy`; `IsProgressiveEntropy`; optional `difficulty_unlocks` → `IsModeLadder` and `difficulty_unlock_start`; catalog 243 includes the regulator and the three mode items. |
 | `Runtime/ApDiagnostics.cs` | Prints the `difficulty=` row, including model/forced, regulators/floor, preset and selected sums, cap, menu/run state and guard counters. |
 
 ## 3. Why the menu stays editable
@@ -230,15 +230,17 @@ shared floor 100→0). The mode ladder ships in **2.3.0** as an opt-in option:
 - **Default (`difficulty_unlocks: false`)**: all three modes are available from the start;
   the model only forces the Entropy setup. This is the 2.2.0 behaviour, unchanged.
 - **`difficulty_unlocks: true`** (only with `progressive_entropy`): the player starts on
-  Extreme. `Advanced Mode` (`6207002`) and `Normal Mode` (`6207003`) are one-copy
-  `progression` items. The JS client rewrites the model/DB available-mode list to
-  Extreme plus the received unlocks. The AP clear is an OR over the unlocked modes:
-  Normal Mode + the four-copy clear, Advanced Mode + the zone-5 entry, or Extreme + the
-  zone-6 entry. Every location stays reachable because Extreme is always available.
+  `difficulty_unlock_start` (Normal, Advanced or Extreme; default Extreme). The other two
+  modes are one-copy `progression` items: `Normal Mode` (`6207003`), `Advanced Mode`
+  (`6207002`) and `Extreme Mode` (`6207004`). The JS client rewrites the model/DB
+  available-mode list to the start mode plus the received unlocks. The AP clear is an OR
+  over the unlocked modes: the Normal clear + four copies, the Advanced clear + the
+  zone-5 entry, or the Extreme clear + the zone-6 entry. Every location stays reachable
+  because the start mode is always available and the other two are in the pool.
 
-The chosen item shape is two separate one-copy items (matching the discovery-20 ladder),
-and the goal accepts a clear on any unlocked mode. Catalog **242**, `catalog_version` **4**, `schema_version` **2**
-(the option field is additive and optional). The 2.2.x client is blocked by the exact
+The chosen item shape is three separate one-copy items (one per mode), and the goal
+accepts a clear on any unlocked mode. Catalog **243**, `catalog_version` **4**, `schema_version` **2**
+(the option fields are additive and optional). The 2.2.x client is blocked by the exact
 catalog check.
 
 Two client details matter here:

@@ -21,7 +21,7 @@ namespace BbEeArchipelagoMod.Client;
 public static partial class ApSlotDataContract
 {
     public const int ActorCount = 17;
-    public const int ItemCount = 242;
+    public const int ItemCount = 243;
 
     public const int LocationCount = 356;
 
@@ -137,6 +137,7 @@ public sealed class ApSlotOptions
         bool deathLink,
         string potentialHandling = ApPotentialMode.AddToPool,
         bool difficultyUnlocks = false,
+        string difficultyUnlockStart = "extreme",
         int startingMinimumEntropy = 100,
         int progressiveEntropyStep = 10,
         int progressiveEntropyItems = 10)
@@ -149,6 +150,7 @@ public sealed class ApSlotOptions
         DeathLink = deathLink;
         PotentialHandling = ApPotentialMode.Normalize(potentialHandling);
         DifficultyUnlocks = difficultyUnlocks;
+        DifficultyUnlockStart = NormalizeDifficultyStart(difficultyUnlockStart);
         StartingMinimumEntropy = startingMinimumEntropy;
         ProgressiveEntropyStep = progressiveEntropyStep;
         ProgressiveEntropyItems = progressiveEntropyItems;
@@ -167,6 +169,9 @@ public sealed class ApSlotOptions
     /// <summary>True when Advanced/Normal are item-gated (#108 mode ladder).</summary>
     public bool DifficultyUnlocks { get; }
 
+    /// <summary>The mode available from the start when <see cref="DifficultyUnlocks"/> is on.</summary>
+    public string DifficultyUnlockStart { get; }
+
     /// <summary>The shared Entropy floor before any regulator copy (0..100).</summary>
     public int StartingMinimumEntropy { get; }
 
@@ -177,6 +182,9 @@ public sealed class ApSlotOptions
     public int ProgressiveEntropyItems { get; }
 
     public bool IsModeLadder => DifficultyUnlocks;
+
+    public static string NormalizeDifficultyStart(string? value)
+        => value is "normal" or "advanced" or "extreme" ? value : "extreme";
 
     public bool IsAccessibilityFull
         => string.Equals(Accessibility, "full", StringComparison.Ordinal);
@@ -582,6 +590,7 @@ public sealed class ApSlotData
         "death_link",
         "potential_handling",
         "difficulty_unlocks",
+        "difficulty_unlock_start",
         "starting_minimum_entropy",
         "progressive_entropy_step",
         "progressive_entropy_items"
@@ -589,6 +598,7 @@ public sealed class ApSlotData
 
     private static readonly string[] AccessibilityValues = { "full", "minimal" };
     private static readonly string[] DifficultyModelValues = { "normal", "progressive_entropy" };
+    private static readonly string[] DifficultyUnlockStartValues = { "normal", "advanced", "extreme" };
 
     private static bool ValidateItemFamilies(
         IReadOnlyDictionary<long, string> itemIds,
@@ -675,6 +685,11 @@ public sealed class ApSlotData
                         return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{NormalModeKey}'.");
                     break;
 
+                case ItemFamily.ExtremeMode:
+                    if (!string.Equals(key, ExtremeModeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ExtremeModeKey}'.");
+                    break;
+
                 default:
                     return Fail(
                         out error,
@@ -693,7 +708,8 @@ public sealed class ApSlotData
             || !RequireCount(counts, ItemFamily.ZoneAccess, 1, "progressive zone access", out error)
             || !RequireCount(counts, ItemFamily.HeatRegulator, 1, "heat regulator", out error)
             || !RequireCount(counts, ItemFamily.AdvancedMode, 1, "advanced mode", out error)
-            || !RequireCount(counts, ItemFamily.NormalMode, 1, "normal mode", out error))
+            || !RequireCount(counts, ItemFamily.NormalMode, 1, "normal mode", out error)
+            || !RequireCount(counts, ItemFamily.ExtremeMode, 1, "extreme mode", out error))
         {
             return false;
         }
@@ -980,6 +996,20 @@ public sealed class ApSlotData
             }
         }
 
+        var difficultyUnlockStart = "extreme";
+        if (root["difficulty_unlock_start"] != null)
+        {
+            if (!TryReadString(
+                    root,
+                    "difficulty_unlock_start",
+                    "options.difficulty_unlock_start",
+                    out difficultyUnlockStart,
+                    out error))
+            {
+                return false;
+            }
+        }
+
         var startingMinimumEntropy = 100;
         if (root["starting_minimum_entropy"] != null
             && !TryReadInt(
@@ -1050,6 +1080,12 @@ public sealed class ApSlotData
                 out error,
                 "options.starting_minimum_entropy",
                 "starting_minimum_entropy must be 0..100.");
+
+        if (!DifficultyUnlockStartValues.Contains(difficultyUnlockStart, StringComparer.Ordinal))
+            return Fail(
+                out error,
+                "options.difficulty_unlock_start",
+                $"unexpected difficulty_unlock_start '{difficultyUnlockStart}'.");
 
         if (progressiveEntropyStep is not (5 or 10))
             return Fail(
@@ -1128,6 +1164,7 @@ public sealed class ApSlotData
             deathLink,
             potentialHandling,
             difficultyUnlocks,
+            difficultyUnlockStart,
             startingMinimumEntropy,
             progressiveEntropyStep,
             progressiveEntropyItems);
@@ -1275,6 +1312,7 @@ public sealed class ApSlotData
     private const string HeatRegulatorKey = "bbee_item_heat_regulator";
     private const string AdvancedModeKey = "bbee_item_advanced_mode";
     private const string NormalModeKey = "bbee_item_normal_mode";
+    private const string ExtremeModeKey = "bbee_item_extreme_mode";
     private const string CrystalLocationPrefix = "bbee_mind_crystal_";
 
     private enum ItemFamily
@@ -1289,6 +1327,7 @@ public sealed class ApSlotData
         HeatRegulator,
         AdvancedMode,
         NormalMode,
+        ExtremeMode,
         Unknown
     }
 
@@ -1305,6 +1344,7 @@ public sealed class ApSlotData
             6207001 => ItemFamily.HeatRegulator,
             6207002 => ItemFamily.AdvancedMode,
             6207003 => ItemFamily.NormalMode,
+            6207004 => ItemFamily.ExtremeMode,
             _ => ItemFamily.Unknown
         };
 

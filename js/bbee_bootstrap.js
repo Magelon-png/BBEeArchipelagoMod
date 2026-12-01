@@ -1105,14 +1105,17 @@
                 return all;
             }
 
+            var start = snapshot.startMode;
             var ladder = [];
-            if (snapshot.normalUnlocked) {
+            if (start === "normal" || snapshot.normalUnlocked) {
                 ladder.push(P.EBreedDungeonMode.Normal);
             }
-            if (snapshot.advancedUnlocked) {
+            if (start === "advanced" || snapshot.advancedUnlocked) {
                 ladder.push(P.EBreedDungeonMode.Master);
             }
-            ladder.push(P.EBreedDungeonMode.Expert);
+            if (start === "extreme" || snapshot.extremeUnlocked) {
+                ladder.push(P.EBreedDungeonMode.Expert);
+            }
             return ladder;
         }
 

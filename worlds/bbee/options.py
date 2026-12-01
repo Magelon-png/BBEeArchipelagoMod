@@ -86,13 +86,31 @@ class DifficultyUnlocks(Toggle):
     Off (default): Normal, Advanced and Extreme are available from the start, as in
     the normal difficulty model.
 
-    On: the player starts with Extreme only. Advanced Mode and Normal Mode are
-    progression items in the pool, and the AP clear can be earned on the easiest
-    unlocked mode. Only available with ``difficulty_model: progressive_entropy``.
+    On: the player starts with ``difficulty_unlock_start`` only (Extreme by default).
+    The other two difficulties are progression items in the pool
+    (Normal Mode / Advanced Mode / Extreme Mode), and the AP clear can be earned
+    on any unlocked mode. Only available with
+    ``difficulty_model: progressive_entropy``.
     """
 
     display_name = "Progressive Difficulty Unlocks"
     default = 0
+
+
+class DifficultyUnlockStart(Choice):
+    """Which difficulty is available from the start when ``difficulty_unlocks`` is on.
+
+    The other two difficulties are unlocked by their one-copy progression items
+    (Normal Mode, Advanced Mode, Extreme Mode). Only applied when
+    ``difficulty_unlocks`` is on; the default keeps the 2.3.0 behaviour (Extreme
+    only at the start).
+    """
+
+    display_name = "Progressive Difficulty Start"
+    option_normal = 1
+    option_advanced = 2
+    option_extreme = 3
+    default = option_extreme
 
 
 class StartingMinimumEntropy(Range):
@@ -218,6 +236,7 @@ class BBeeOptions(PerGameCommonOptions, DeathLinkMixin):
     include_collab_characters: IncludeCollabCharacters
     difficulty_model: DifficultyModel
     difficulty_unlocks: DifficultyUnlocks
+    difficulty_unlock_start: DifficultyUnlockStart
     starting_minimum_entropy: StartingMinimumEntropy
     progressive_entropy_step: ProgressiveEntropyStep
     starting_character: StartingCharacter

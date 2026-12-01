@@ -126,6 +126,10 @@ public sealed class ApItemLedger
     [JsonPropertyName("normalMode")]
     public bool NormalModeUnlocked { get; set; }
 
+    /// <summary>True when the Extreme Mode item was received (#108 mode ladder).</summary>
+    [JsonPropertyName("extremeMode")]
+    public bool ExtremeModeUnlocked { get; set; }
+
     [JsonPropertyName("fillerBalances")]
     public ApLedgerFillerBalances FillerBalances { get; set; } = new();
 
@@ -416,6 +420,12 @@ public sealed class ApItemLedger
                 NormalModeUnlocked = true;
                 break;
 
+            case ApItemFamily.ExtremeMode:
+                if (ExtremeModeUnlocked)
+                    return false;
+                ExtremeModeUnlocked = true;
+                break;
+
             case ApItemFamily.Trap:
                 if (PendingTraps.Any(trap => trap.StreamIndex == streamIndex))
                     return false;
@@ -533,6 +543,7 @@ public sealed class ApItemLedger
            $"crystals={MindCrystals.Count} progressiveZones={ProgressiveZoneAccess} " +
            $"mindCopies={MindUpgradeCopies} heatRegulators={HeatRegulators} " +
            $"advancedMode={AdvancedModeUnlocked} normalMode={NormalModeUnlocked} " +
+           $"extremeMode={ExtremeModeUnlocked} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
            $"fillers={BufferedFillers.Count} " +
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +

@@ -107,7 +107,7 @@ The current release is:
 | 2.0.0 | 2026-12-01 | Breaking: `schema_version`/`catalog_version` 2. One `Progressive Zone Access` item replaces the five per-zone keys (#140); the clear condition needs four copies; Giant Slayer needs one copy (#142). Catalog 239 items. |
 | 2.1.0 | 2026-12-01 | Additive `difficulty_model` value `progressive_entropy` (#126); logic-neutral. The mod applies the progressive Entropy setup (#108). No catalog or `slot_data` shape change. |
 | 2.2.0 | 2026-12-01 | 10-copy **Progressive entropy reduction** item (`6207001`, useful) lowers the shared Advanced/Extreme Entropy floor 100→0 (90/80/…). Catalog 240 definitions, `catalog_version` 3; 10 trap/filler slots absorbed; no location change. |
-| 2.3.0 | 2026-12-01 | Optional `difficulty_unlocks` mode ladder (#108) plus **Advanced Mode** (`6207002`) and **Normal Mode** (`6207003`), one progression copy each and only pooled when the option is on. Catalog 242 definitions, `catalog_version` 4; `schema_version` stays 2; no location change. |
+| 2.3.0 | 2026-12-01 | Optional `difficulty_unlocks` mode ladder (#108) plus **Advanced Mode** (`6207002`), **Normal Mode** (`6207003`) and **Extreme Mode** (`6207004`), one progression copy each and only pooled when the option is on. `difficulty_unlock_start` selects the starting mode (default Extreme); the other two are items. Catalog 243 definitions, `catalog_version` 4; `schema_version` stays 2; no location change. |
 | 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants the whole received line, `add_to_pool` keeps vanilla one-level-at-a-time selection in potential rooms/offers; no catalog change. |
 
 The bump rules, the single-source generation and the release checklist are in

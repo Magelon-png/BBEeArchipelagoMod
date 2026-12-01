@@ -336,7 +336,7 @@ Conventions every module follows:
 |---|---|---|---|---|---|
 | `characters` | `bbee_characters.js` | `arm, state, ensureStarting, grantActor, isOwned, removeActor, grantToken` | `ApCharacterBridge` (all) | `enabled, seed, team, slot, slotName, startingCharacter` | – (policy is synchronous) |
 | `bootstrap` | `bbee_bootstrap.js` | `arm, ensure, state` | `ApBootstrapBridge` (all) | `enabled, seed, team, slot, slotName, startingCharacter` | – |
-| `difficulty` | `bbee_difficulty.js` | `arm, ensure, state` | `ApDifficultyBridge` (all) | `enabled, seed, team, slot, slotName, model, allowForced, regulators, modeLadder, advancedUnlocked, normalUnlocked, startingMinimumEntropy, entropyStep, regulatorMax` | – |
+| `difficulty` | `bbee_difficulty.js` | `arm, ensure, state` | `ApDifficultyBridge` (all) | `enabled, seed, team, slot, slotName, model, allowForced, regulators, modeLadder, startMode, advancedUnlocked, normalUnlocked, extremeUnlocked, startingMinimumEntropy, entropyStep, regulatorMax` | – |
 | `mind` | `bbee_mind.js` | `arm, apply, state, debugGrantCurrency` | `ApMindBridge` (`arm`, `apply`, `state`; `debug*` is diagnostics) | `enabled, copies, crystals[]` | – |
 | `potential` | `bbee_potential.js` | `arm, apply, history, state` | `ApPotentialBridge` (`arm`, `state`, `history`) | `enabled, lines[{actorId, orderId}]` | – |
 | `zones` | `bbee_zones.js` | `arm, apply, state, finishRoom` | `ApZonesBridge` (`arm`, `state`, `finishRoom`) | `enabled, zones[]` | `Zone` |

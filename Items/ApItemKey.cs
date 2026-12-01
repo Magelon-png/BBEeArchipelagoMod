@@ -17,7 +17,8 @@ public enum ApItemFamily
     ProgressiveZoneAccess,
     HeatRegulator,
     AdvancedMode,
-    NormalMode
+    NormalMode,
+    ExtremeMode
 }
 
 /// <summary>
@@ -47,6 +48,7 @@ public readonly record struct ApItemKey(
     public const string HeatRegulatorKey = "bbee_item_heat_regulator";
     public const string AdvancedModeKey = "bbee_item_advanced_mode";
     public const string NormalModeKey = "bbee_item_normal_mode";
+    public const string ExtremeModeKey = "bbee_item_extreme_mode";
 
     /// <summary>The four V1 buffered filler kinds (#80).</summary>
     public const string FillerExchangePoints = "ep";
@@ -151,6 +153,12 @@ public readonly record struct ApItemKey(
         if (string.Equals(key, NormalModeKey, StringComparison.Ordinal))
         {
             parsed = parsed with { Family = ApItemFamily.NormalMode };
+            return true;
+        }
+
+        if (string.Equals(key, ExtremeModeKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.ExtremeMode };
             return true;
         }
 

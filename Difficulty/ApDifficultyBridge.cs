@@ -18,6 +18,8 @@ public readonly record struct ApDifficultyPlan(
     bool ModeLadder,
     bool AdvancedUnlocked,
     bool NormalUnlocked,
+    string StartMode,
+    bool ExtremeUnlocked,
     int StartingMinimumEntropy,
     int EntropyStep,
     int RegulatorMax)
@@ -25,7 +27,8 @@ public readonly record struct ApDifficultyPlan(
     public string Signature
         => $"{(Enabled ? 1 : 0)}|{Seed}|{Team}|{Slot}|{SlotName}|{DifficultyModel}|" +
            $"{(AllowForced ? 1 : 0)}|{HeatRegulators}|{(ModeLadder ? 1 : 0)}|" +
-           $"{(AdvancedUnlocked ? 1 : 0)}|{(NormalUnlocked ? 1 : 0)}|" +
+           $"{(AdvancedUnlocked ? 1 : 0)}|{(NormalUnlocked ? 1 : 0)}|{StartMode}|" +
+           $"{(ExtremeUnlocked ? 1 : 0)}|" +
            $"{StartingMinimumEntropy}|{EntropyStep}|{RegulatorMax}";
 
     public override string ToString()
@@ -33,7 +36,8 @@ public readonly record struct ApDifficultyPlan(
            $"team={Team} slot={Slot} " +
            $"model={(string.IsNullOrEmpty(DifficultyModel) ? "<unknown>" : DifficultyModel)} " +
            $"forcedAllowed={AllowForced} regulators={HeatRegulators} " +
-           $"modeLadder={ModeLadder} advanced={AdvancedUnlocked} normal={NormalUnlocked} " +
+           $"modeLadder={ModeLadder} startMode={StartMode} " +
+           $"advanced={AdvancedUnlocked} normal={NormalUnlocked} extreme={ExtremeUnlocked} " +
            $"start={StartingMinimumEntropy} step={EntropyStep} max={RegulatorMax}";
 }
 
@@ -192,6 +196,8 @@ public static class ApDifficultyBridge
             modeLadder = plan.ModeLadder,
             advancedUnlocked = plan.AdvancedUnlocked,
             normalUnlocked = plan.NormalUnlocked,
+            startMode = plan.StartMode,
+            extremeUnlocked = plan.ExtremeUnlocked,
             startingMinimumEntropy = plan.StartingMinimumEntropy,
             entropyStep = plan.EntropyStep,
             regulatorMax = plan.RegulatorMax

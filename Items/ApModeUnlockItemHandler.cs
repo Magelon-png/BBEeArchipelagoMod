@@ -18,7 +18,9 @@ public sealed class ApModeUnlockItemHandler : IItemHandler
 {
     public ApModeUnlockItemHandler(ApItemFamily family)
     {
-        if (family is not (ApItemFamily.AdvancedMode or ApItemFamily.NormalMode))
+        if (family is not (ApItemFamily.AdvancedMode
+            or ApItemFamily.NormalMode
+            or ApItemFamily.ExtremeMode))
             throw new ArgumentOutOfRangeException(nameof(family));
         Family = family;
     }

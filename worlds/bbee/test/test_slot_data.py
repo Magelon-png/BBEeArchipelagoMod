@@ -57,7 +57,7 @@ class SlotDataBuildTest(unittest.TestCase):
 
     def test_maps_are_complete_and_reversible(self) -> None:
         _, payload = _build(1, options_for())
-        self.assertEqual(len(payload["item_ids"]), 242)
+        self.assertEqual(len(payload["item_ids"]), 243)
         self.assertEqual(len(payload["location_ids"]), 356)
         self.assertEqual(
             set(payload["item_ids"].values()), {item.key for item in data.ITEM_DEFS}
@@ -66,7 +66,7 @@ class SlotDataBuildTest(unittest.TestCase):
             set(payload["location_ids"].values()),
             {location.key for location in data.LOCATION_DEFS},
         )
-        self.assertEqual(len(set(payload["item_ids"].values())), 242)
+        self.assertEqual(len(set(payload["item_ids"].values())), 243)
         self.assertEqual(len(set(payload["location_ids"].values())), 356)
         self.assertEqual(
             payload["item_keys"],
@@ -94,6 +94,23 @@ class SlotDataBuildTest(unittest.TestCase):
         self.assertEqual(payload["options"]["starting_minimum_entropy"], 50)
         self.assertEqual(payload["options"]["progressive_entropy_step"], 5)
         self.assertEqual(payload["options"]["progressive_entropy_items"], 10)
+        self.assertEqual(payload["options"]["difficulty_unlock_start"], "extreme")
+
+    def test_difficulty_unlock_start_is_published_and_validated(self) -> None:
+        _, payload = _build(
+            4,
+            options_for(
+                difficulty_model="progressive_entropy",
+                difficulty_unlocks=True,
+                difficulty_unlock_start="normal",
+            ),
+        )
+        slot_data.validate_slot_data(payload)
+        self.assertEqual(payload["options"]["difficulty_unlock_start"], "normal")
+
+        payload["options"]["difficulty_unlock_start"] = "master"
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
 
     def test_normal_publishes_the_effective_defaults(self) -> None:
         _, payload = _build(

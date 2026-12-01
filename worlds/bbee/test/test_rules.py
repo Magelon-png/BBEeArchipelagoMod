@@ -450,5 +450,47 @@ class ModeLadderRulesTest(BBeeTestBase):
         self.assertTrue(clear(state))
 
 
+class StartNormalModeLadderRulesTest(BBeeTestBase):
+    options = options_for(
+        difficulty_model="progressive_entropy",
+        difficulty_unlocks=True,
+        difficulty_unlock_start="normal",
+    )
+
+    def test_normal_is_available_and_the_other_modes_are_items(self) -> None:
+        state = _state(self.world)
+        self.assertTrue(rules.can_use_normal(self.world, state))
+        self.assertFalse(rules.can_use_advanced(self.world, state))
+        self.assertFalse(rules.can_use_extreme(self.world, state))
+        _collect(self.world, state, data.ADVANCED_MODE_ITEM.name)
+        self.assertTrue(rules.can_use_advanced(self.world, state))
+        self.assertFalse(rules.can_use_extreme(self.world, state))
+        _collect(self.world, state, data.EXTREME_MODE_ITEM.name)
+        self.assertTrue(rules.can_use_extreme(self.world, state))
+
+    def test_normal_clear_needs_no_unlock_item(self) -> None:
+        state = _state(self.world)
+        _collect_zone_access(self.world, state, 5)  # four copies
+        self.assertTrue(rules.clear_rule(self.world)(state))
+
+
+class StartAdvancedModeLadderRulesTest(BBeeTestBase):
+    options = options_for(
+        difficulty_model="progressive_entropy",
+        difficulty_unlocks=True,
+        difficulty_unlock_start="advanced",
+    )
+
+    def test_advanced_is_available_and_the_other_modes_are_items(self) -> None:
+        state = _state(self.world)
+        self.assertTrue(rules.can_use_advanced(self.world, state))
+        self.assertFalse(rules.can_use_normal(self.world, state))
+        self.assertFalse(rules.can_use_extreme(self.world, state))
+        _collect(self.world, state, data.NORMAL_MODE_ITEM.name)
+        self.assertTrue(rules.can_use_normal(self.world, state))
+        _collect(self.world, state, data.EXTREME_MODE_ITEM.name)
+        self.assertTrue(rules.can_use_extreme(self.world, state))
+
+
 if __name__ == "__main__":
     unittest.main()

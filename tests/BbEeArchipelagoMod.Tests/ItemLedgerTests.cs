@@ -22,6 +22,7 @@ public sealed class ItemLedgerTests
         ledger.HeatRegulators = 4;
         ledger.AdvancedModeUnlocked = true;
         ledger.NormalModeUnlocked = true;
+        ledger.ExtremeModeUnlocked = true;
         ledger.PendingTraps.Add(new ApLedgerTrap
         {
             StreamIndex = 4,
@@ -54,6 +55,7 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(4, parsed.HeatRegulators);
         Assert.IsTrue(parsed.AdvancedModeUnlocked);
         Assert.IsTrue(parsed.NormalModeUnlocked);
+        Assert.IsTrue(parsed.ExtremeModeUnlocked);
         Assert.AreEqual(2, parsed.FillerBalances.ExchangePoints);
         Assert.AreEqual(1, parsed.FillerBalances.RepairKits);
         Assert.AreEqual(1, parsed.PendingTraps.Count);
@@ -76,13 +78,17 @@ public sealed class ItemLedgerTests
         var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
         Assert.IsTrue(ApItemKey.TryParse("bbee_item_advanced_mode", out var advanced));
         Assert.IsTrue(ApItemKey.TryParse("bbee_item_normal_mode", out var normal));
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_extreme_mode", out var extreme));
 
         Assert.IsFalse(ledger.AdvancedModeUnlocked);
         Assert.IsFalse(ledger.NormalModeUnlocked);
+        Assert.IsFalse(ledger.ExtremeModeUnlocked);
         ledger.ApplyDesiredState(advanced, 1);
         ledger.ApplyDesiredState(normal, 1);
+        ledger.ApplyDesiredState(extreme, 1);
         Assert.IsTrue(ledger.AdvancedModeUnlocked);
         Assert.IsTrue(ledger.NormalModeUnlocked);
+        Assert.IsTrue(ledger.ExtremeModeUnlocked);
 
         // A second copy is ignored rather than toggling the flag off.
         ledger.ApplyDesiredState(advanced, 2);

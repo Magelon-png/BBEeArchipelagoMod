@@ -108,6 +108,15 @@ BlazBlue Entropy Effect:
     'false': 50
     'true': 0
 
+  difficulty_unlock_start:
+    # The difficulty available from the start when difficulty_unlocks is on.
+    # The other two become Normal Mode / Advanced Mode / Extreme Mode items.
+    # extreme (default) keeps the 2.3.0 behaviour; normal and advanced start
+    # with the easier mode instead.
+    extreme: 50
+    advanced: 0
+    normal: 0
+
   starting_minimum_entropy:
     # The shared Advanced/Extreme Entropy floor before any Progressive entropy
     # reduction copy (only with progressive_entropy). 100 (default) starts at the

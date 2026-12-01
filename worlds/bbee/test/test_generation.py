@@ -23,6 +23,7 @@ def _generate(
     potential_handling: str = "auto_grant",
     difficulty_model: str = "normal",
     difficulty_unlocks: bool = False,
+    difficulty_unlock_start: str = "extreme",
     dlc_owned: set[str] | None = None,
 ):
     options = options_for(
@@ -30,6 +31,7 @@ def _generate(
         potential_handling=potential_handling,
         difficulty_model=difficulty_model,
         difficulty_unlocks=difficulty_unlocks,
+        difficulty_unlock_start=difficulty_unlock_start,
     )
     if dlc_owned is not None:
         options["dlc_owned"] = dlc_owned
@@ -190,30 +192,38 @@ class GenerationSmokeTest(unittest.TestCase):
                 self.assertEqual(_placements(normal), _placements(progressive))
 
     def test_mode_ladder_generates_and_reaches_the_goal(self) -> None:
-        for seed, accessibility in itertools.product((1, 2, 3), ("full", "minimal")):
-            with self.subTest(seed=seed, accessibility=accessibility):
-                multiworld = _generate(
-                    seed,
-                    accessibility,
-                    difficulty_model="progressive_entropy",
-                    difficulty_unlocks=True,
-                )
-                counts = Counter(item.name for item in multiworld.itempool)
-                self.assertEqual(counts["Advanced Mode"], 1)
-                self.assertEqual(counts["Normal Mode"], 1)
-                self.assertEqual(len(multiworld.itempool), 356)
+        starts = (
+            ("extreme", ("Advanced Mode", "Normal Mode"), "Extreme Mode"),
+            ("normal", ("Advanced Mode", "Extreme Mode"), "Normal Mode"),
+            ("advanced", ("Normal Mode", "Extreme Mode"), "Advanced Mode"),
+        )
+        for start, items, start_item in starts:
+            for seed, accessibility in itertools.product((1, 2), ("full", "minimal")):
+                with self.subTest(start=start, seed=seed, accessibility=accessibility):
+                    multiworld = _generate(
+                        seed,
+                        accessibility,
+                        difficulty_model="progressive_entropy",
+                        difficulty_unlocks=True,
+                        difficulty_unlock_start=start,
+                    )
+                    counts = Counter(item.name for item in multiworld.itempool)
+                    for item in items:
+                        self.assertEqual(counts[item], 1, item)
+                    self.assertEqual(counts[start_item], 0, start_item)
+                    self.assertEqual(len(multiworld.itempool), 356)
 
-                state = CollectionState(multiworld)
-                goal = False
-                for sphere in multiworld.get_spheres():
-                    if not sphere:
-                        break
-                    for location in sphere:
-                        state.collect(location.item, True, location)
-                    if multiworld.has_beaten_game(state):
-                        goal = True
-                        break
-                self.assertTrue(goal, "goal unreachable with the mode ladder")
+                    state = CollectionState(multiworld)
+                    goal = False
+                    for sphere in multiworld.get_spheres():
+                        if not sphere:
+                            break
+                        for location in sphere:
+                            state.collect(location.item, True, location)
+                        if multiworld.has_beaten_game(state):
+                            goal = True
+                            break
+                    self.assertTrue(goal, "goal unreachable with the mode ladder")
 
     def test_minimal_seed_reaches_the_goal(self) -> None:
         for seed in range(1, 4):

@@ -236,7 +236,8 @@ public sealed class ApItemApplyEngineTests
         // then performs the one-shot unlock.
         var slot = Slot;
         var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
-        var stream = Stream(0, Item(6207002, 0), Item(6207003, 0));
+        var stream = Stream(
+            0, Item(6207002, 0), Item(6207003, 0), Item(6207004, 0));
 
         var outcome = ApItemApplyEngine.Apply(
             ledger,
@@ -246,14 +247,16 @@ public sealed class ApItemApplyEngineTests
             {
                 ApItemFamily.AdvancedMode => new ApModeUnlockItemHandler(ApItemFamily.AdvancedMode),
                 ApItemFamily.NormalMode => new ApModeUnlockItemHandler(ApItemFamily.NormalMode),
+                ApItemFamily.ExtremeMode => new ApModeUnlockItemHandler(ApItemFamily.ExtremeMode),
                 _ => ApItemHandlers.Resolve(family)
             });
 
         Assert.AreEqual(ApItemApplyOutcomeKind.Applied, outcome.Kind);
-        Assert.AreEqual(2, outcome.AppliedCount);
+        Assert.AreEqual(3, outcome.AppliedCount);
         Assert.IsTrue(ledger.AdvancedModeUnlocked);
         Assert.IsTrue(ledger.NormalModeUnlocked);
-        Assert.AreEqual(2, ledger.LastAppliedIndex);
+        Assert.IsTrue(ledger.ExtremeModeUnlocked);
+        Assert.AreEqual(3, ledger.LastAppliedIndex);
     }
 
     private static ApItemApplyOutcome Apply(

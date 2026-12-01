@@ -232,8 +232,8 @@ class ProgressiveEntropyReductionItemTest(unittest.TestCase):
         self.assertNotIn(self.REGULATOR_ID, data.RETIRED_ITEM_IDS)
         self.assertEqual(data.HEAT_REGULATOR_ITEM.item_id, self.REGULATOR_ID)
 
-    def test_catalog_has_242_definitions(self) -> None:
-        self.assertEqual(len(data.ITEM_DEFS), 242)
+    def test_catalog_has_243_definitions(self) -> None:
+        self.assertEqual(len(data.ITEM_DEFS), 243)
 
 
 class ModeUnlockItemsTest(unittest.TestCase):
@@ -255,9 +255,18 @@ class ModeUnlockItemsTest(unittest.TestCase):
         self.assertEqual(definition.category, "progression")
         self.assertEqual(definition.max_copies, 1)
 
+    def test_extreme_mode_definition(self) -> None:
+        definition = data.EXTREME_MODE_ITEM
+        self.assertEqual(definition.item_id, 6207004)
+        self.assertEqual(definition.key, "bbee_item_extreme_mode")
+        self.assertEqual(definition.name, "Extreme Mode")
+        self.assertEqual(definition.category, "progression")
+        self.assertEqual(definition.max_copies, 1)
+
     def test_ids_are_not_retired(self) -> None:
         self.assertNotIn(6207002, data.RETIRED_ITEM_IDS)
         self.assertNotIn(6207003, data.RETIRED_ITEM_IDS)
+        self.assertNotIn(6207004, data.RETIRED_ITEM_IDS)
 
 
 class V1DifficultyDefaultsTest(unittest.TestCase):

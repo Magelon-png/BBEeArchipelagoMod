@@ -137,6 +137,9 @@ public static class ApItemApplier
     /// <summary>True when Normal Mode was received (#108 optional mode ladder).</summary>
     public static bool NormalModeUnlocked => _ledger?.NormalModeUnlocked == true;
 
+    /// <summary>True when Extreme Mode was received (#108 optional mode ladder).</summary>
+    public static bool ExtremeModeUnlocked => _ledger?.ExtremeModeUnlocked == true;
+
     /// <summary>Queued trap receipts (#79); applied by the JS room-finish boundary.</summary>
     public static IReadOnlyList<ApLedgerTrap> PendingTraps
         => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.PendingTraps;

@@ -198,21 +198,29 @@ public sealed class ApHeatRegulatorProgress
 /// <summary>The difficulties available for a new run (#108 mode ladder).</summary>
 public sealed class ApDifficultyProgress
 {
-    public ApDifficultyProgress(bool modeLadder, bool normalUnlocked, bool advancedUnlocked)
+    public ApDifficultyProgress(
+        bool modeLadder,
+        string startMode,
+        bool normalUnlocked,
+        bool advancedUnlocked,
+        bool extremeUnlocked)
     {
         ModeLadder = modeLadder;
-        NormalUnlocked = !modeLadder || normalUnlocked;
-        AdvancedUnlocked = !modeLadder || advancedUnlocked;
+        StartMode = string.IsNullOrEmpty(startMode) ? "extreme" : startMode;
+        NormalUnlocked = !modeLadder || StartMode == "normal" || normalUnlocked;
+        AdvancedUnlocked = !modeLadder || StartMode == "advanced" || advancedUnlocked;
+        ExtremeUnlocked = !modeLadder || StartMode == "extreme" || extremeUnlocked;
     }
 
-    /// <summary>True when Advanced/Normal are item-gated.</summary>
+    /// <summary>True when the difficulties are item-gated.</summary>
     public bool ModeLadder { get; }
+
+    /// <summary>The mode available from the start when the ladder is on.</summary>
+    public string StartMode { get; }
 
     public bool NormalUnlocked { get; }
     public bool AdvancedUnlocked { get; }
-
-    /// <summary>Extreme is the starting difficulty in both models.</summary>
-    public bool ExtremeUnlocked => true;
+    public bool ExtremeUnlocked { get; }
 }
 
 /// <summary>The shared goal row: distinct clears and the one-shot victory flag.</summary>
@@ -379,8 +387,10 @@ public sealed class ApProgressInput
 
     /// <summary>True when the seed item-gates Advanced/Normal (#108 mode ladder).</summary>
     public bool ModeLadder { get; init; }
+    public string DifficultyUnlockStart { get; init; } = "extreme";
     public bool AdvancedModeUnlocked { get; init; }
     public bool NormalModeUnlocked { get; init; }
+    public bool ExtremeModeUnlocked { get; init; }
 
     public bool Live { get; init; }
     public DateTimeOffset CapturedAt { get; init; } = DateTimeOffset.UtcNow;
@@ -569,8 +579,10 @@ public static class ApProgressPolicy
                 input.HeatStep),
             new ApDifficultyProgress(
                 input.ModeLadder,
+                input.DifficultyUnlockStart,
                 input.NormalModeUnlocked,
-                input.AdvancedModeUnlocked),
+                input.AdvancedModeUnlocked,
+                input.ExtremeModeUnlocked),
             input.Live,
             input.CapturedAt,
             unknown);
