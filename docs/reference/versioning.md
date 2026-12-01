@@ -37,7 +37,7 @@ and how a client decides whether a seed is playable.
 | 1.3.0 paced the 49 Mind-level checks by six zone tiers (#136) | **minor** | Only newly generated seeds change; old seeds keep their recorded logic and stay playable, and no id, name or `slot_data` shape changed. |
 | 1.4.0 added the optional `potential_handling` option (#138) | **minor** | Additive and optional: a 1.3.x payload without the field keeps `add_to_pool`, and an older client treats an unknown `options.*` key as a warning while it keeps its default. |
 | 2.0.0 replaced the five zone items with one `Progressive Zone Access` item, gated the clear at four copies (#140) and gated Giant Slayer (#142) | **major** | The item catalog changed and old seeds are refused by the exact catalog/schema check, so `schema_version` and `catalog_version` are both 2 and the migration note is mandatory. |
-| `forced_max` (V1.1 heat lock) as a new `difficulty_model` value and option behaviour | **minor** | Additive option value; an older client sees only the values it knows and `slot_data` stays readable. |
+| `progressive_entropy` (2.1.0 heat lock, formerly drafted as `forced_max`) as a new `difficulty_model` value and option behaviour | **minor** | Additive option value in the world and UT. The mod validates `difficulty_model` with an exact allow-list, so the matching client must accept the value in the same release; an older client blocks a `progressive_entropy` seed. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 | A `slot_data` shape change, or removing/renaming a location/item id without a retiree | **major** | Old seeds or old clients can no longer be interpreted safely; requires a `schema_version` bump and a migration note. |
 

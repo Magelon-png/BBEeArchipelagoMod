@@ -94,7 +94,7 @@ The replacement test asserts the V1 equivalent of "no difficulty gate":
 
 If a heat-based lock returns in V1.1
 ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)), this
-test is the place to reintroduce a real `forced_max` mutation.
+test is the place to reintroduce a real `progressive_entropy` mutation.
 
 ## 3. Row-by-row rule drift
 

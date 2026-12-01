@@ -137,7 +137,7 @@ completion rule, where it is evaluated after a sweep and cannot gate an entrance
 
 ## Verification
 
-Rule unit tests cover the character gate, every zone edge, the forced-max difficulty
+Rule unit tests cover the character gate, every zone edge, the difficulty availability
 rules, Mind tiers, crystals, tactics, shared bosses and victory. The independence test
 removes every trap/filler item from `get_all_state()` and asserts the reachable set is
 unchanged, so no rule references trap/filler items.

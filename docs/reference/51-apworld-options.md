@@ -20,7 +20,7 @@
 | `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the three-clear goal |
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
-| `difficulty_model` | `normal` | the only V1 model; `forced_max` is reserved for V1.1 (#108) |
+| `difficulty_model` | `normal` | the only 2.0.0 model; `progressive_entropy` is reserved for 2.1.0 (#108, #126) |
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
 | `potential_handling` | `auto_grant` | `add_to_pool` offers received Potential lines; `auto_grant` grants them; never logic |
 | `trap_percentage` | `50` | weights traps vs filler; never logic |
@@ -43,10 +43,13 @@ complete grant behaviour is documented in
 ### Difficulty model
 
 V1 supports only `normal`: **Normal**, **Advanced** and **Extreme** are available from
-the start, so zones 5 and 6 only need their fourth and fifth progressive zone copies. The retired
-`native_heat` model is rejected. `forced_max` is reserved for the V1.1 heat-based
-difficulty lock ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108))
-and is rejected by the V1 world/mod.
+the start, so zones 5 and 6 need only their fourth and fifth progressive zone copies
+plus the existing crystal/mind budget, with no difficulty gate. The retired
+`native_heat` model is rejected. `progressive_entropy` is reserved for the 2.1.0
+heat-based difficulty lock ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
+[#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)) and is rejected by
+the V1 world/mod. It is the same model previously drafted as `forced_max`; only the name
+changed.
 
 ## Entitled actor set
 

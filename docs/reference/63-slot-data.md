@@ -25,7 +25,7 @@ never guesses a number.
 | `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
-| `options.difficulty_model` | str | `normal` (the only V1 model); `forced_max` is V1.1 |
+| `options.difficulty_model` | str | `normal` (the only 2.0.0 model); `progressive_entropy` is 2.1.0 (#126) |
 | `options.potential_handling` | str | `add_to_pool` or `auto_grant`; optional for a 1.3.x seed (missing = `add_to_pool`); logic-neutral |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |

@@ -37,6 +37,7 @@ using them in a player-facing surface, and update this table with the verified n
 | Project / internal term | Current usage | Status |
 |---|---|---|
 | `zone` / `phaseIndex` (run depth 1..6) | zones 1–6, `Zone N Access` | project/AP term; game UI name not verified |
+| heat level / `progressive_entropy` (formerly `forced_max`) | Entropy, progressive entropy | the game's data calls `baseInfo.heat` the "Entropy/heat level" (Extreme rows read "Entropy ≥ 15"); `forced_max` is the retired draft name and belongs only in historical notes |
 | `consciousInfo.level` / "Conscious" | Mind, mind levels, Progressive Mind Upgrade | mod/project term; game UI name not verified |
 | `ConsciousCrystalPool` / mind crystal | Mind Crystal | project term; game UI name not verified |
 | `blessSelect` / `BlessConf` | Tactics, tactics thresholds | project term; game UI name not verified |

@@ -56,9 +56,10 @@ summaries).
   against the game's English UI and add it to `LEXICON.md`.
 - Extreme is normally unlocked by clearing an Advanced run with at least 50 heat. V1
   supports only the `normal` difficulty model: the mod makes Normal/Advanced/Extreme
-  available from the start. There is no `native_heat` world option in V1. `forced_max`
-  is the V1.1 heat lock
-  ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)).
+  available from the start. There is no `native_heat` world option in V1.
+  `progressive_entropy` (formerly drafted as `forced_max`) is the 2.1.0 heat lock
+  ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
+  [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)).
 
 ## Follow up => Github issues (source of truth for the plan)
 
