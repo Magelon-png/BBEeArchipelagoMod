@@ -163,43 +163,6 @@ The container loads other AP worlds too; missing optional dependencies for unrel
 worlds are expected and do not prevent the BBEe room from starting. Search the logs for
 `BlazBlue Entropy Effect` and `server listening`.
 
-## Three concurrent rooms (runtime tests)
-
-Use the additional compose project
-[`tools/apworld/docker/docker-compose.rooms.yml`](../../tools/apworld/docker/docker-compose.rooms.yml)
-when a test needs two world modes and an older seed at the same time. It serves three
-rooms from the ignored `build/bbee-rooms/` tree:
-
-| Service | Address | Slot | World | Potential mode |
-|---|---|---|---|---|
-| `room-a` | `ws://127.0.0.1:38281` | `BBEERoomA` | 1.4.0 | default `auto_grant` |
-| `room-b` | `ws://127.0.0.1:38282` | `BBEERoomB` | 1.4.0 | `add_to_pool` |
-| `room-c` | `ws://127.0.0.1:38283` | `BBEERoomC` | 1.3.0 | field absent |
-
-Inputs (all ignored by git):
-
-```text
-build/bbee-rooms/apworld/bbee-1.4.0.apworld
-build/bbee-rooms/apworld/bbee-1.3.0.apworld
-build/bbee-rooms/room-a/multidata.archipelago
-build/bbee-rooms/room-b/multidata.archipelago
-build/bbee-rooms/room-c/multidata.archipelago
-```
-
-Generate them with the usual `build_apworld.py` / `generate_test_world.py` workflow (use a
-YAML with `potential_handling: add_to_pool` for room B and the 1.3.0 apworld for room C).
-Then run:
-
-```bash
-docker compose -f tools/apworld/docker/docker-compose.rooms.yml up -d
-docker compose -f tools/apworld/docker/docker-compose.rooms.yml ps
-docker attach bbee-room-a    # /send ... ; Ctrl-P Ctrl-Q detaches
-docker compose -f tools/apworld/docker/docker-compose.rooms.yml down
-```
-
-The `/send`, `/players` and `!`-vs-`/` rules above apply. Do not run the single-room
-project on ports 38281–38283 at the same time.
-
 ## 4. Validate the room
 
 Use the client-only mode of the validator. It reads `NetUtils.py`/`Utils.py` from the AP
