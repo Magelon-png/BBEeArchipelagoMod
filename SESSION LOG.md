@@ -13,6 +13,8 @@ Rules:
 
 ## 2026-11-30 — Configurable Potential handling implemented (#138, world 1.4.0)
 
+> PR: [#144](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/144) (open against `dev`, closes #138).
+
 ### Why the grant lives before `CanPotentialRandom`, not in `Generate`
 
 `FesActorUtils.Generate` is shared by Dead Cell and ICEY, so a postfix there would grant
