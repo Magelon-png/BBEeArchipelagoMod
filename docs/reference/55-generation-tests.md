@@ -121,9 +121,9 @@ the current production measurement is below. The script prints the pooled
 `full`/`minimal` goal `p50/p90/p95/max` and the per-config pass rates, so the
 acceptance CSV can be compared with this table after a run.
 
-### 2.3.0 measurement (2026-12-01)
+### 3.0.0 measurement (2026-12-01)
 
-`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 2.3.0 world (optional
+`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 3.0.0 world (optional
 `difficulty_unlocks`, default off; 242-item catalog): 610 rows, 0 generation/fill errors,
 **hard assertions PASS**. Default seeds do not pool the two unlock items, so the logic is
 unchanged; the default 10 `progression` regulators still absorb ten trap/filler slots (a custom count adjusts the split). The separate
@@ -143,7 +143,7 @@ Pooled full/minimal goal: **full p50=10, p90=13, p95=13, max=16**; **minimal p50
 p90=13, p95=13, max=16**. `full` has 0 unreachable locations and sphere 1 remains three
 checks. UT is **6/6**.
 
-### Configurable Progressive Entropy matrix (2.3.0)
+### Configurable Progressive Entropy matrix (3.0.0)
 
 `tools/apworld/validate_progressive_entropy_options.py` runs the real generator for
 seven configurations and validates each spoiler: the header options, the number of

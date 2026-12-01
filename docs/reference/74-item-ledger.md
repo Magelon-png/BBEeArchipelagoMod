@@ -168,8 +168,8 @@ The desired state is ledger-owned and idempotent:
 | Mind crystal | add id to `mindCrystals` |
 | Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
 | Progressive entropy reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
-| Advanced Mode (#108 2.3.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |
-| Normal Mode (#108 2.3.0) | `normalMode = true` (one-shot; a second copy is a no-op) |
+| Advanced Mode (#108 3.0.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |
+| Normal Mode (#108 3.0.0) | `normalMode = true` (one-shot; a second copy is a no-op) |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |
 | Filler | append `{streamIndex, kind, amount}`; kinds `ep`, `heal`, `ap`, `frag`; the four balances are derived from the queue |
 

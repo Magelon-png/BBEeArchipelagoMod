@@ -5,9 +5,13 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
-## 2.3.0 — 2026-12-01
+## 3.0.0 — 2026-12-01
 
-Ships with AP world **2.3.0**. Optional item-gated difficulty modes (#108 mode ladder).
+Ships with AP world **3.0.0**. **Breaking:** `schema_version` is **3** and
+`catalog_version` is **4**; 2.x clients are blocked and a 3.0.0 client cannot read a 2.x
+seed. Update the apworld and the mod together. This folds in the unreleased 2.3.0 work.
+
+Optional item-gated difficulty modes (#108 mode ladder).
 
 - New `difficulty_unlocks` option (only with `progressive_entropy`). When on, the client
   starts with Extreme and adds Advanced/Normal to the available modes only when the
@@ -30,9 +34,9 @@ Ships with AP world **2.3.0**. Optional item-gated difficulty modes (#108 mode l
   seeds; the world places `ceil(starting/step)` copies and the JS floor is
   `max(0, starting − step × copies)`. A `normal` seed keeps the effective 100/10/10
   shape. The F2 row shows the dynamic copy count and floor.
-- Catalog 242 definitions / 356 locations, `catalog_version` **4**, `schema_version` **2**.
-  A 2.2.x client is blocked by the exact catalog check.
-- Plugin version **2.3.0**.
+- Catalog 242 definitions / 356 locations, `catalog_version` **4**, `schema_version` **3**.
+  A 2.x client is blocked by the exact schema/catalog check.
+- Plugin version **3.0.0**.
 
 ## 2.2.0 — 2026-12-01
 

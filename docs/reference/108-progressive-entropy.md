@@ -222,10 +222,10 @@ Do not launch the game from the agent; the owner runs these checks.
    probes levels that have no row, so pass `3` (silent); otherwise one log can collect
    tens of thousands of `表格HeatPunishConf中没有找到对应数据` errors.
 
-## 12. Optional mode ladder (`difficulty_unlocks`, 2.3.0)
+## 12. Optional mode ladder (`difficulty_unlocks`, 3.0.0)
 
 The Progressive entropy reduction is implemented in **2.2.0** (10 copies, id 6207001,
-shared floor 100→0). The mode ladder ships in **2.3.0** as an opt-in option:
+shared floor 100→0). The mode ladder ships in **3.0.0** as an opt-in option:
 
 - **Default (`difficulty_unlocks: false`)**: all three modes are available from the start;
   the model only forces the Entropy setup. This is the 2.2.0 behaviour, unchanged.
@@ -237,7 +237,7 @@ shared floor 100→0). The mode ladder ships in **2.3.0** as an opt-in option:
   zone-6 entry. Every location stays reachable because Extreme is always available.
 
 The chosen item shape is two separate one-copy items (matching the discovery-20 ladder),
-and the goal accepts a clear on any unlocked mode. Catalog **242**, `catalog_version` **4**, `schema_version` **2**
+and the goal accepts a clear on any unlocked mode. Catalog **242**, `catalog_version` **4**, `schema_version` **3**
 (the option field is additive and optional). The 2.2.x client is blocked by the exact
 catalog check.
 

@@ -18,48 +18,81 @@ and how a client decides whether a seed is playable.
 
 | Bump | Meaning |
 |---|---|
-| **Major** | Incompatible with previous versions. A newer client cannot safely read an older seed, or an older client cannot safely play a newer seed. |
-| **Minor** | Adds features while staying backwards compatible within the same major. Old seeds stay readable; an older client connects but may miss the new features. |
-| **Patch** | Bug fixes only. Always backwards compatible within the same major. |
+| **Major** | Incompatible with previous versions. **Any `schema_version` or `catalog_version` change is major**: the client requires an exact match, so a newer client cannot read an older seed and an older client cannot play a newer seed. |
+| **Minor** | Additive, optional features or options that leave `schema_version` and `catalog_version` unchanged. A newer client reads older seeds; an older client connects and may miss the feature. |
+| **Patch** | Bug fixes only: no wire, catalog or schema change. |
 
-"Backwards compatible" means **both directions within a major**:
+"Backwards compatible" is only possible when the **schema and catalog match**. The exact
+gates are the real compatibility contract; `WORLD_VERSION` is the human-facing summary.
 
-- a newer release reads and plays seeds produced by an older release of the same major;
-- an older client connects to a newer world when the difference is additive. It may
-  not understand the new features, so it warns (never blocks) for a newer server minor.
+### Decision rule (read before bumping)
+
+1. **Did any catalog data change?** Any item/location row, id, key, name, category,
+   `maxCopies`, trap/filler split, or catalog CSV change → `catalog_version++`. This is
+   **major**, and a major requires `schema_version++` and a migration note.
+2. **Did the `slot_data` shape change?** Missing/renamed/retyped field, new required
+   field, changed semantics → `schema_version++`. This is **major**, even when the
+   catalog is unchanged.
+3. **Does an older client block a new value?** A new `difficulty_model` value or any
+   value the client validates with an exact allow-list is a hard block for that seed;
+   it is **major** unless the client is changed to warn instead of block.
+4. **Only additive, optional options/behaviour, with the same schema/catalog and every
+   old value still accepted?** → **minor**.
+5. **No wire, id or catalog change at all?** → **patch**.
+
+**Never label an append-only item/location addition as minor.** The catalog gate blocks
+in both directions; "append-only" describes the ids, not the compatibility.
+
+### Historical correction (2026-12-01)
+
+Before 3.0.0, append-only catalog changes (1.2.0, 2.1.0, 2.2.0) and the unreleased 2.3.0
+work were sometimes described as minor because the old text said "an older client
+connects". That was wrong: the client's exact catalog/schema check blocks the seed in
+both directions. The historical CHANGELOG labels are unchanged, but the corrected rule
+is used from **3.0.0** onward. The unreleased 2.3.0 work is folded into 3.0.0.
 
 ### Repository examples
 
 | Change | Bump | Why |
 |---|---|---|
-| 1.2.0 removed four location checks (`bbee_start`, Mind level 1, three quest-granted crystals) and added crystal zone rules | **minor** | The ids are retired, never reused, and the remaining ids/keys stay readable; a 1.1 client may miss the new rules but can still load the seed. |
+| 1.2.0 removed four location checks (`bbee_start`, Mind level 1, three quest-granted crystals) and added crystal zone rules | **major (historical label: minor)** | The catalog changed; the exact gate blocks cross-version play. |
 | 1.2.1 switched the default `accessibility` from `minimal` to `full` | **patch** | No wire, id or catalog change; existing seeds keep their recorded option. |
-| 1.3.0 paced the 49 Mind-level checks by six zone tiers (#136) | **minor** | Only newly generated seeds change; old seeds keep their recorded logic and stay playable, and no id, name or `slot_data` shape changed. |
-| 1.4.0 added the optional `potential_handling` option (#138) | **minor** | Additive and optional: a 1.3.x payload without the field keeps `add_to_pool`, and an older client treats an unknown `options.*` key as a warning while it keeps its default. |
-| 2.0.0 replaced the five zone items with one `Progressive Zone Access` item, gated the clear at four copies (#140) and gated Giant Slayer (#142) | **major** | The item catalog changed and old seeds are refused by the exact catalog/schema check, so `schema_version` and `catalog_version` are both 2 and the migration note is mandatory. |
-| `progressive_entropy` (2.1.0 heat lock, formerly drafted as `forced_max`) as a new `difficulty_model` value and option behaviour | **minor** | Additive option value in the world and UT. The mod validates `difficulty_model` with an exact allow-list, so the matching client must accept the value in the same release; an older client blocks a `progressive_entropy` seed. |
-| 2.2.0 added the 10-copy Heat Regulator | **minor** | Append-only `useful` item definition (`6207001`); catalog 240, `catalog_version` 3. No location or rule change; the 10 copies absorb trap/filler slots. The exact catalog check blocks a 2.1.x client. |
-| 2.3.0 added the optional `difficulty_unlocks` mode ladder | **minor** | Two append-only `progression` items (`6207002`/`6207003`), only pooled when the option is on; catalog 242, `catalog_version` 4. The existing regulator is reclassified `useful` → `progression` (no rule gate). The new `starting_minimum_entropy`/`progressive_entropy_step` options make the regulator count dynamic (`ceil(starting/step)`); they are additive and optional. `schema_version` stays 2. The exact catalog check blocks a 2.2.x client; a `normal` seed is unchanged. |
+| 1.3.0 paced the 49 Mind-level checks by six zone tiers (#136) | **minor** | Only newly generated seeds change; old seeds keep their recorded logic, and no id, name, `slot_data` shape or catalog changed. |
+| 1.4.0 added the optional `potential_handling` option (#138) | **minor** | Additive and optional: a 1.3.x payload without the field keeps `add_to_pool`, and an unknown `options.*` key warns while the client keeps its default. |
+| 2.0.0 replaced the five zone items with one `Progressive Zone Access` item, gated the clear at four copies (#140) and gated Giant Slayer (#142) | **major** | The item catalog changed; `schema_version` and `catalog_version` were both bumped and a migration note was mandatory. |
+| `progressive_entropy` (2.1.0, formerly `forced_max`) as a new `difficulty_model` value | **major (historical label: minor)** | The client's exact allow-list blocks the value on an older client; it is a hard block for the seed. |
+| 2.2.0 added the 10-copy Heat Regulator | **major (historical label: minor)** | Append-only `useful` item (`6207001`); catalog 240/`catalog_version` 3. The exact catalog check blocks a 2.1.x client, and a 2.2.x client blocks a 2.1.x seed. |
+| 3.0.0 adds the mode ladder, configurable floor and regulator reclassification | **major** | Catalog 242/`catalog_version` 4 and `schema_version` 3. A 2.x client is blocked in both directions; the apworld and mod must ship together. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
-| A `slot_data` shape change, or removing/renaming a location/item id without a retiree | **major** | Old seeds or old clients can no longer be interpreted safely; requires a `schema_version` bump and a migration note. |
 
 ### What is a major change here
 
-- a `slot_data` shape change (missing/renamed/retyped field, new required field);
+- **any `catalog_version` bump** — including an append-only item, location, check,
+  character or boss row; the exact catalog gate blocks both directions;
+- **any `schema_version` bump** — including a field addition/rename/retype or changed
+  `slot_data` semantics;
+- a new option value that an older client's exact allow-list blocks;
 - removed or renamed location/item ids **without** keeping them in the retiree lists;
 - a logic change that strands an already generated old seed;
 - a client change that cannot read an older seed's state or save ledger.
 
 A **major bump requires a matching `schema_version` bump and a migration note** in the
 CHANGELOG and this document. `schema_version` and `WORLD_VERSION` major must never
-diverge.
+diverge. When a catalog change forces a major, bump both `catalog_version` and
+`schema_version` even if the field shape is unchanged; the schema gate is what blocks the
+old client.
 
 ### What is a minor change
 
-- new option values or options that are additive and default-safe;
-- appended items, locations, checks, characters or boss rows;
+- new options or option values that are additive, optional, and leave the exact
+  `schema_version`/`catalog_version` gates unchanged, and that an older client can keep
+  as a warning/default;
 - new client features that read older seeds unchanged;
-- new zones/rules that only affect newly generated seeds and leave old seeds playable.
+- new zones/rules that only affect newly generated seeds, leave old seeds playable and do
+  not change the catalog or `slot_data` shape.
+
+**Not minor:** appended items, locations, checks, characters or boss rows (they bump
+`catalog_version`), and any new value an older client blocks.
 
 ### What is a patch
 
@@ -71,14 +104,15 @@ field, no changed `slot_data` semantics.
 | Version | Location | Meaning | Compatibility |
 |---|---|---|---|
 | `WORLD_VERSION` | `worlds/bbee/version.py` (mirrored in `archipelago.json` and the generated client file) | release of the apworld | semver; see the matrix below |
-| `SCHEMA_VERSION` | `version.py` → generated client contract | shape of `slot_data` | **exact match**; a mismatch is a blocking dialog |
-| `CATALOG_VERSION` | `version.py` → generated client contract | ids/keys/catalog generation (append-only today) | **exact match**; a mismatch is a blocking dialog |
+| `SCHEMA_VERSION` | `version.py` → generated client contract | shape of `slot_data` | **exact match**; a mismatch is a blocking dialog and **major** |
+| `CATALOG_VERSION` | `version.py` → generated client contract | ids/keys/catalog generation (append-only ids, but still a hard gate) | **exact match**; a mismatch is a blocking dialog and **major** |
 | Plugin version | `BbEeArchipelagoMod.csproj` `<Version>` → `MyPluginInfo.PLUGIN_VERSION` | client release, shown in logs and F1 | informational; from V1 it mirrors `WORLD_VERSION` (enforced by `VersionContractTests`) |
 
 Relationships:
 
 - a `schema_version` bump **implies** a `WORLD_VERSION` major bump;
-- a catalog/id change implies **at least** a `WORLD_VERSION` minor bump;
+- a catalog/id change implies a `catalog_version` bump and a **`WORLD_VERSION` major**
+  (and a matching `schema_version` bump); it is never a minor;
 - a new client-only feature bumps the plugin version and, when it changes the observable
   contract, the `WORLD_VERSION` minor;
 - from the V1 release (1.2.1) the plugin version **mirrors** `WORLD_VERSION` so a release
@@ -137,8 +171,10 @@ is direction-aware:
 | unparsable version | **block** |
 
 `schema_version` and `catalog_version` mismatches are always blocking, regardless of
-`WORLD_VERSION`. The warning names both versions and the direction; it is a toast, not
-a dialog, and the session continues.
+`WORLD_VERSION`. A seed with a different schema/catalog is a **major** compatibility
+case, not a minor; the table's "minor older/newer" rows only apply when both exact gates
+match. The warning names both versions and the direction; it is a toast, not a dialog,
+and the session continues.
 
 ## 5. Universal Tracker and the AP floor
 
@@ -154,13 +190,15 @@ server/generator; the UT pin is documented in
 
 No release without the following bookkeeping:
 
+0. **Run the decision rule first.** If the catalog CSV or `slot_data` shape changed, the
+   release is **major**, not minor. If you are about to write "minor" while the
+   `catalog_version` or `schema_version` changes, stop and reclassify.
 1. Decide the bump with section 1.
 2. Update `worlds/bbee/version.py`:
    - `WORLD_VERSION` always;
    - `SCHEMA_VERSION` on every major release (its major must never diverge from
-     `WORLD_VERSION`, and a wire-shape change always bumps it) and on an incompatible
-     catalog change like 2.0.0;
-   - `CATALOG_VERSION` for a catalog/id change.
+     `WORLD_VERSION`, and a wire-shape or catalog change always bumps it);
+   - `CATALOG_VERSION` for a catalog/id change; this also forces the major/schema bump.
 3. Update `worlds/bbee/archipelago.json` (`world_version`, `minimum_ap_version` when the
    AP floor changes).
 4. Add the `## <WORLD_VERSION> — <date>` entry at the top of
@@ -205,9 +243,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `2.3.0` |
-| `SCHEMA_VERSION` | `2` |
+| `WORLD_VERSION` | `3.0.0` |
+| `SCHEMA_VERSION` | `3` |
 | `CATALOG_VERSION` | `4` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `2.3.0` |
+| Plugin version | `3.0.0` |
 | Items / locations | `242` / `356` |

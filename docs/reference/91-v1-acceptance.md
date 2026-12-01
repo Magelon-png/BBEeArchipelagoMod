@@ -15,9 +15,9 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **2.3.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **2.3.0** (additive `progressive_entropy`, Progressive entropy reduction, optional mode ladder; catalog 4) |
-| `schema_version` | 2 |
+| Plugin version | **3.0.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
+| World version | **3.0.0** (additive `progressive_entropy`, Progressive entropy reduction, optional mode ladder; catalog 4) |
+| `schema_version` | 3 |
 | `catalog_version` | 4 |
 | Minimum Archipelago | **0.6.8** |
 | `Archipelago.MultiClient.Net` | **6.7.1** |
@@ -251,7 +251,7 @@ The issue asks for the following topics. All are covered:
 | Archipelago setup (host/port/slot/password/seed, YAML options, world version) | [`docs/guides/playing.md`](../guides/playing.md) §1–2; world page |
 | `Ap/<seed>/` save model, backup/restore, local-only data | [`docs/guides/playing.md`](../guides/playing.md) §4; [`reference/71`](71-save-isolation.md) |
 | DLC ownership and `dlc_owned` | [`docs/guides/playing.md`](../guides/playing.md) §1, §5; [`reference/58`](58-dlc-entitlement.md) |
-| Difficulty model (Normal/Advanced/Extreme; 2.1.0 `progressive_entropy`, 2.2.0 Progressive entropy reduction, 2.3.0 optional `difficulty_unlocks` mode ladder and configurable `starting_minimum_entropy`/`progressive_entropy_step`) | [`docs/guides/playing.md`](../guides/playing.md) §5, §7; [`reference/87`](87-difficulty-lock.md), [`reference/108`](108-progressive-entropy.md) |
+| Difficulty model (Normal/Advanced/Extreme; 2.1.0 `progressive_entropy`, 2.2.0 Progressive entropy reduction, 3.0.0 optional `difficulty_unlocks` mode ladder and configurable `starting_minimum_entropy`/`progressive_entropy_step`) | [`docs/guides/playing.md`](../guides/playing.md) §5, §7; [`reference/87`](87-difficulty-lock.md), [`reference/108`](108-progressive-entropy.md) |
 | Traps, filler, DeathLink | [`docs/guides/playing.md`](../guides/playing.md) §5; `reference/79`, `80`, `85` |
 | Universal Tracker pairing / YAML-less | [`docs/guides/playing.md`](../guides/playing.md) §6; [`reference/59`](59-universal-tracker.md) |
 | Known limitations | [`docs/guides/playing.md`](../guides/playing.md) §7 |

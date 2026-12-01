@@ -17,8 +17,8 @@ never guesses a number.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | int | shape version of `slot_data` (currently `2`) |
-| `world_version` | str | apworld release (`2.3.0`); UT must match it |
+| `schema_version` | int | shape/compatibility version of `slot_data` (currently `3`; an exact mismatch is blocking) |
+| `world_version` | str | apworld release (`3.0.0`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `4`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
@@ -26,10 +26,10 @@ never guesses a number.
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
 | `options.difficulty_model` | str | `normal` or `progressive_entropy` (2.1.0, #126); both are logic-neutral |
-| `options.difficulty_unlocks` | bool | optional (2.3.0, #108): `true` item-gates Advanced/Normal; missing = `false`; only valid with `progressive_entropy` |
-| `options.starting_minimum_entropy` | int | optional (2.3.0, #108): shared floor before a regulator (0..100); missing = `100`; effective 100 for `normal` |
-| `options.progressive_entropy_step` | int | optional (2.3.0, #108): `5` or `10`; missing = `10`; effective 10 for `normal` |
-| `options.progressive_entropy_items` | int | derived (2.3.0, #108): `ceil(starting / step)` regulator copies; 10 for `normal` |
+| `options.difficulty_unlocks` | bool | optional (3.0.0, #108): `true` item-gates Advanced/Normal; missing = `false`; only valid with `progressive_entropy` |
+| `options.starting_minimum_entropy` | int | optional (3.0.0, #108): shared floor before a regulator (0..100); missing = `100`; effective 100 for `normal` |
+| `options.progressive_entropy_step` | int | optional (3.0.0, #108): `5` or `10`; missing = `10`; effective 10 for `normal` |
+| `options.progressive_entropy_items` | int | derived (3.0.0, #108): `ceil(starting / step)` regulator copies; 10 for `normal` |
 | `options.potential_handling` | str | `add_to_pool` or `auto_grant`; optional for a 1.3.x seed (missing = `add_to_pool`); logic-neutral |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
@@ -52,8 +52,8 @@ Example (abridged):
 
 ```json
 {
-  "schema_version": 2,
-  "world_version": "2.3.0",
+  "schema_version": 3,
+  "world_version": "3.0.0",
   "catalog_version": 4,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
@@ -141,11 +141,13 @@ Version rules:
   **240 definitions** and `catalog_version` is **3**; `schema_version` stays **2**. The
   item is `useful` and the placed pool still equals the location count (the 10 copies
   absorb 10 trap/filler slots). Fixtures are regenerated at 240 items.
-* **2.3.0** (#108) adds the optional `options.difficulty_unlocks` toggle and two
-  append-only `progression` items, `Advanced Mode` (`6207002`) and `Normal Mode`
-  (`6207003`). The catalog is **242 definitions** and `catalog_version` is **4**;
-  `schema_version` stays **2** because the new option field is additive and optional.
-  The items are only pooled when the option is on. Fixtures are regenerated at 242 items.
+* **3.0.0** (#108) is a **breaking major**: `schema_version` **3**, `catalog_version`
+  **4**, catalog **242 definitions**. It adds the optional `options.difficulty_unlocks`
+  toggle and two append-only `progression` items, `Advanced Mode` (`6207002`) and
+  `Normal Mode` (`6207003`), only pooled when the option is on, plus the configurable
+  regulator floor options. The exact schema/catalog gate blocks 2.x clients and 3.0.0
+  clients block 2.x seeds; ship the apworld and mod together. Fixtures are regenerated at
+  242 items.
 
 ## Universal Tracker
 

@@ -24,12 +24,12 @@ Per seed:
 + 10 Progressive Mind Upgrade copies
 + 42 mind crystals
 + ceil(starting_minimum_entropy / progressive_entropy_step) regulator copies (#108)
-+ 2 mode unlock items when difficulty_unlocks is on (#108 2.3.0)
++ 2 mode unlock items when difficulty_unlocks is on (#108 3.0.0)
 + traps + filler = 14N - 126 + E - regulator_copies
 ```
 
 The regulator count is 10 for the default 100/10 (and for a `normal` seed, which ignores
-the settings) and 20 for 100/5; `starting_minimum_entropy: 0` places none. The 2.3.0
+the settings) and 20 for 100/5; `starting_minimum_entropy: 0` places none. The 3.0.0
 option is documented in [`51-apworld-options.md`](51-apworld-options.md).
 
 `E` is the excluded actors' normal potential-line count. The starting actor's

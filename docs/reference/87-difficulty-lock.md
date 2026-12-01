@@ -109,12 +109,12 @@ default and the read-only menu.
 - The vanilla heat menu remains editable; a saved heat selection from a previous build
   is the player's state, not something this module rewrites.
 
-The 2.1.0/2.2.0/2.3.0 releases
+The 2.1.0/2.2.0/3.0.0 releases
 ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
 [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)) add the
 `progressive_entropy` model on top of this availability contract: the shared **Heat
 Regulator** floor for both Advanced and Extreme (100 at 0 copies, 90, 80, … 0 at 10),
-Extreme as the default, and the read-only/guarded menu. 2.3.0's optional
+Extreme as the default, and the read-only/guarded menu. 3.0.0's optional
 `difficulty_unlocks` mode ladder starts on Extreme and adds Advanced/Normal only when
 their items arrive; with the option off (default) this whole section is unchanged. See
 [`108-progressive-entropy.md`](108-progressive-entropy.md). The V1 acceptance below still

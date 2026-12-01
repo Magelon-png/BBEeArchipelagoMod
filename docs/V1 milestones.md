@@ -72,7 +72,7 @@ Those are the milestones for the first version of the plugin.
   session); all 356 pool items for 356 locations (the first zone copy is the only
   `early_items` entry), plus one precollected starting-character item that is never
   placed — see discovery 23. There are **no
-  difficulty items in V1**; the 2.2.0/2.3.0 Progressive entropy reduction ladder
+  difficulty items in V1**; the 2.2.0/3.0.0 Progressive entropy reduction ladder
   (configurable copy count, `progression`) is specified in discovery 20
 - Item ids: every definition has a **stable numeric AP item id** in the catalog (`itemId`), in
   fixed ranges (6200000+ characters, 6201000+ potential lines, 6202000+ mind items,

@@ -21,7 +21,7 @@
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
 | `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` (2.1.0) applies the mod-side progressive Entropy setup (#108, #126) |
-| `difficulty_unlocks` | `false` | optional mode ladder (2.3.0, #108): `true` starts on Extreme and item-gates Advanced/Normal; only valid with `progressive_entropy` |
+| `difficulty_unlocks` | `false` | optional mode ladder (3.0.0, #108): `true` starts on Extreme and item-gates Advanced/Normal; only valid with `progressive_entropy` |
 | `starting_minimum_entropy` | `100` | shared Advanced/Extreme floor before any regulator copy (0..100); only applied with `progressive_entropy` |
 | `progressive_entropy_step` | `10` | how much one regulator copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`; the world places `ceil(starting/step)` copies |
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
@@ -46,7 +46,7 @@ complete grant behaviour is documented in
 
 ### Difficulty model
 
-2.1.0/2.2.0/2.3.0 supports two values. By default both keep **Normal**, **Advanced** and
+2.1.0/2.2.0/3.0.0 supports two values. By default both keep **Normal**, **Advanced** and
 **Extreme** available from the start, so zones 5 and 6 need only their fourth and fifth
 progressive zone copies plus the existing crystal/mind budget, with no difficulty gate.
 The retired `native_heat` model and the never-shipped draft name `forced_max` are
@@ -72,13 +72,13 @@ never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) a
 `progressive_entropy_step` (`10` default or `5`) shape the shared Advanced/Extreme floor
 for `progressive_entropy` seeds. The floor is `max(0, starting − step × copies)`, and the
 world places `ceil(starting / step)` **Progressive entropy reduction** copies (0 copies
-when `starting_minimum_entropy` is 0). The default 100/10 preserves the 2.3.0 behaviour
+when `starting_minimum_entropy` is 0). The default 100/10 preserves the 3.0.0 behaviour
 (10 copies, 100 → 0). A `normal` seed ignores both options and keeps the effective
 100/10/10 shape.
 
 ### Difficulty unlocks
 
-`difficulty_unlocks` (2.3.0, default `false`) is the optional mode ladder and is only
+`difficulty_unlocks` (3.0.0, default `false`) is the optional mode ladder and is only
 valid with `difficulty_model: progressive_entropy` (a `normal` seed with it on is
 rejected with `OptionError`).
 

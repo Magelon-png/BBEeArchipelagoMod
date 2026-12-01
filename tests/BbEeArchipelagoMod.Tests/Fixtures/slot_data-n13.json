@@ -1,6 +1,6 @@
 {
-  "schema_version": 2,
-  "world_version": "2.3.0",
+  "schema_version": 3,
+  "world_version": "3.0.0",
   "catalog_version": 4,
   "starting_character": 100101,
   "characters": [

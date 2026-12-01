@@ -3,7 +3,12 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
-## 2.3.0 — 2026-12-01
+## 3.0.0 — 2026-12-01
+
+**Breaking release.** The exact schema/catalog gate now blocks cross-version play in both
+directions: a 2.x client cannot read this seed, and a 3.0.0 client cannot read a 2.x seed.
+Ship the apworld and the mod together. `schema_version` is **3** and `catalog_version` is
+**4**; the catalog has 242 definitions. This folds in the unreleased 2.3.0 work.
 
 Optional item-gated difficulty modes (#108 mode ladder).
 
@@ -15,8 +20,9 @@ Optional item-gated difficulty modes (#108 mode ladder).
   **Advanced Mode** (id **6207002**) and `bbee_item_normal_mode` / **Normal Mode**
   (id **6207003**), one copy each. They are only added to the pool when the option is on.
 * Catalog: **242 item definitions** (was 240), `catalog_version` **4**. `schema_version`
-  stays **2**; `world_version` is **2.3.0**. `difficulty_unlocks` is an optional additive
-  option field. A 2.2.x client is blocked by the exact catalog check; ship both together.
+  is **3**; `world_version` is **3.0.0**. `difficulty_unlocks` is an optional additive
+  option field. A 2.x client is blocked by the exact schema/catalog check; ship both
+  together. See the corrected policy in `docs/reference/versioning.md`.
 * Default seeds (`difficulty_unlocks: false`) keep all three modes available and the
   2.2.0 logic unchanged. The mode unlock items are absent from the pool in that case.
 * **Progressive entropy reduction is reclassified `useful` → `progression`** (owner

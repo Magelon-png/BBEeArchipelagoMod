@@ -10,7 +10,7 @@
 > **Naming:** `progressive_entropy` is the 2.1.0 model value. It is the same design
 > previously drafted as `forced_max`; the rename is name-only. Historical discovery
 > documents and old CHANGELOG entries keep the old name.
-> Status: 2.1.0 model, 2.2.0 Progressive entropy reduction and the 2.3.0 optional mode
+> Status: 2.1.0 model, 2.2.0 Progressive entropy reduction and the 3.0.0 optional mode
 > ladder (`difficulty_unlocks`) implemented and verified against Archipelago **0.6.8**.
 >
 > Sibling documents: [options/starting character](51-apworld-options.md),
@@ -74,11 +74,11 @@ The left column restates the original #57 acceptance from the pre-revision desig
 | `native_heat`: zone 5 reachable after the post-first-run proxy, zone 6 after the post-clear proxy | The value does not exist; no rule consults a run/clear milestone for zones 5/6. | **obsolete** |
 | `progressive_entropy`: zones 5/6 and the shared bosses reachable with their access items and no run/clear proxy | `can_use_extreme` always returns `True`; `can_use_advanced` returns `True` unless `difficulty_unlocks` is on. The progressive zone copies + 20 crystals + 4 Progressive Mind Upgrade copies reach zone 5, Susanoo, and the fifth copy reaches zone 6 and Extreme Bosses. The zone 5/6 entrance rules evaluate `True` with both milestone events explicitly uncollected. | **met** |
 | `slot_data.options.difficulty_model` published for the mod and Universal Tracker | `build_slot_data` publishes the chosen key; `validate_slot_data` accepts `normal` and `progressive_entropy` and rejects `native_heat`/`forced_max`; `restore_slot_data` round-trips both (UT path). | **met** |
-| No logic-gating difficulty item by default | 2.2.0 adds exactly one `progression` Progressive entropy reduction (a configured copy count, `6207001`); no location or goal depends on it. 2.3.0's two `progression` unlock items exist but are absent from the pool unless `difficulty_unlocks` is on. | **met (2.3.0)** |
+| No logic-gating difficulty item by default | 2.2.0 adds exactly one `progression` Progressive entropy reduction (a configured copy count, `6207001`); no location or goal depends on it. 3.0.0's two `progression` unlock items exist but are absent from the pool unless `difficulty_unlocks` is on. | **met (3.0.0)** |
 | `accessibility` defaults to `full` | `BBeeAccessibility.default == Accessibility.option_full` (key `full`); the owner switched the default from `minimal` on 2026-11-29. | **met** |
 | The player template explains the model without internal jargon | `TemplateYamlTest` and `test_player_text.py` assert the `difficulty_model` block lists Advanced/Extreme "from the start", names both values, never `native_heat`/`forced_max`, and the whole file contains neither internal `Master` nor `Expert`. | **met** |
 | The model is trackable and the region graph is unchanged by it | One `slot_data` string drives the mod and UT; the graph, ids and goal are identical for every model. `test_generation.py::test_difficulty_model_is_logic_neutral` compares locations, pool, spheres and placements for both values at N=17/15/13. | **met** |
-| Generation equivalence on the 2.0.0 baseline | A `normal` and a `progressive_entropy` seed with the same options produce the same 356/326/296 locations, the same 240-definition item pool (10 progression regulators included, no unlock items), the same spheres and placements, and zero unreachable locations under `full`. The 2.3.0 `difficulty_unlocks` seed is covered separately for reachability. | **met** |
+| Generation equivalence on the 2.0.0 baseline | A `normal` and a `progressive_entropy` seed with the same options produce the same 356/326/296 locations, the same 240-definition item pool (10 progression regulators included, no unlock items), the same spheres and placements, and zero unreachable locations under `full`. The 3.0.0 `difficulty_unlocks` seed is covered separately for reachability. | **met** |
 
 Tests: [`worlds/bbee/test/test_difficulty.py`](../../worlds/bbee/test/test_difficulty.py)
 (option surface, `slot_data` contract, no-difficulty-items rule, defaults, zone 5/6
@@ -142,13 +142,13 @@ zone-access chain and it never removes a gate.
 the item; it only lowers the shared Advanced/Extreme Entropy floor. The default is
 100 at 0 copies, 90, 80, … 0 at 10.
 
-2.3.0 makes the ladder configurable: `starting_minimum_entropy` (0..100, default 100)
+3.0.0 makes the ladder configurable: `starting_minimum_entropy` (0..100, default 100)
 sets the floor before any copy, and `progressive_entropy_step` (10 default or 5) sets the
 per-copy reduction. The floor is `max(0, starting − step × copies)` and the world places
 `ceil(starting / step)` copies (0 when starting is 0). A `normal` seed ignores both
 options and keeps the effective 100/10/10 shape.
 
-2.3.0 adds the optional mode ladder behind `difficulty_unlocks` (default off, only with
+3.0.0 adds the optional mode ladder behind `difficulty_unlocks` (default off, only with
 `progressive_entropy`): two more append-only `progression` items, **Advanced Mode**
 (`6207002`) and **Normal Mode** (`6207003`), one copy each. With the option on the player
 starts on Extreme and the two items are added to the pool; with it off they are absent and
@@ -160,13 +160,13 @@ The runtime is the mod's job, and the split is deliberate:
 | Owner | Scope |
 |---|---|
 | [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126) (world, 2.1.0) | Publish `progressive_entropy` and its `slot_data`, accept/restore it, update the template and this document, and prove generation equivalence. |
-| [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108) (mod, 2.1.0/2.2.0/2.3.0) | Apply the shared Entropy floor to **both Advanced and Extreme**: the regulator count and the seed's starting minimum/step set `floor = max(0, starting − step·n)`, the preset is composed to it, Extreme is selected first, the menu stays editable, saving below the floor is refused, and the heat rewards are audited. Max heat training and the Expert buffs already shipped in 2.0.0 (#87 follow-up). 2.3.0 also adds the optional `difficulty_unlocks` mode ladder (Extreme start, Advanced/Normal items). |
+| [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108) (mod, 2.1.0/2.2.0/3.0.0) | Apply the shared Entropy floor to **both Advanced and Extreme**: the regulator count and the seed's starting minimum/step set `floor = max(0, starting − step·n)`, the preset is composed to it, Extreme is selected first, the menu stays editable, saving below the floor is refused, and the heat rewards are audited. Max heat training and the Expert buffs already shipped in 2.0.0 (#87 follow-up). 3.0.0 also adds the optional `difficulty_unlocks` mode ladder (Extreme start, Advanced/Normal items). |
 
 The world-side change keeps the logic unchanged: zones 5/6 and the three shared bosses
 are already reachable with their progressive zone copies. The regulator copies are
 append-only `progression` items, not a new gate; the Progressive entropy reduction ladder from
 [discovery 20 §5](../discovery/20-difficulty-model.md) is implemented as the 2.2.0
-floor item; the optional 2.3.0 mode ladder adds the two unlock items behind
+floor item; the optional 3.0.0 mode ladder adds the two unlock items behind
 `difficulty_unlocks`.
 
 See [`108-progressive-entropy.md`](108-progressive-entropy.md) for the client contract.
@@ -190,7 +190,7 @@ See [`108-progressive-entropy.md`](108-progressive-entropy.md) for the client co
 - `difficulty_unlocks` defaults to off, is rejected with `OptionError` on a `normal`
   model, and the three-seed ladder smoke test reaches the goal under `full` and `minimal`
   with both unlock items in the pool.
-- `python tools/apworld/check_versions.py --check` and `dotnet test` pass at 2.3.0.
+- `python tools/apworld/check_versions.py --check` and `dotnet test` pass at 3.0.0.
 
 ## Pitfalls
 

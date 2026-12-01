@@ -11,6 +11,41 @@ Rules:
 
 ---
 
+## 2026-12-01 — 3.0.0 breaking major and versioning-policy correction (#108/#126)
+
+### Why this is a major, not a minor
+
+The client validates `schema_version` and `catalog_version` with an **exact match**. A
+catalog or schema bump therefore blocks play in both directions: a 2.x client cannot read a
+3.0.0 seed, and a 3.0.0 client cannot read a 2.x seed. The old policy described append-only
+item additions as minor because "an older client connects"; that was wrong, and 2.2.0/2.3.0
+were labeled minor under it. 3.0.0 is the first release that follows the corrected rule:
+**any `catalog_version` or `schema_version` change is major**, and a major requires a
+matching schema bump and migration note. The unreleased 2.3.0 work is folded into 3.0.0.
+
+### The start-mode experiment was reverted
+
+`difficulty_unlock_start` and the `Extreme Mode` item were reverted: the user can grant a
+mode item through `start_inventory` (for example `Advanced Mode: 1`). The reverted ladder
+always leaves Extreme available, so `start_inventory` adds a mode but cannot lock Extreme.
+
+### Policy change
+
+`docs/reference/versioning.md` now has a decision rule:
+catalog row/id/key/name/category/maxCopies change → catalog bump → major; `slot_data`
+shape change → schema bump → major; a new value an older client blocks → major; only
+additive options with identical schema/catalog are minor; nothing on the wire is patch.
+The examples and release checklist explicitly say **never write "minor" while the
+catalog or schema changes**. Historical labels are called out rather than rewritten.
+
+### Validation
+
+World pytest **311 passed / 10,136 subtests**; mod **378 passed** Debug/Release;
+`check_versions` 3.0.0/schema 3/catalog 4/242; JS check/harness PASS; `dist/bbee.apworld`
+3.0.0; release artifact `BbEeArchipelagoMod-3.0.0.zip` `sha256 15e13e45…` verified; the
+plugin was copied (DLL `f82b8af0…`, difficulty JS `d541ba1f…`) and the ladder room was
+regenerated for 3.0.0 (seed `68728891733871672675`).
+
 ## 2026-12-01 — 2.3.0 optional mode ladder, F2 difficulty rows and the HeatPunishConf log flood (#108)
 
 ### Why two one-copy unlock items, not one progressive item
