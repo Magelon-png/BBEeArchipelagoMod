@@ -1020,8 +1020,7 @@ public sealed class ApProgressScreen : IDisposable
                 "progress.shared.zone_access",
                 ("copies", zoneAccess.Copies),
                 ("max", zoneAccess.MaxCopies),
-                ("zones", ApUiTheme.Escape(zonesText)),
-                ("required", zoneAccess.Required)),
+                ("zones", ApUiTheme.Escape(zonesText))),
             zoneAccess.ClearReady ? CheckedColor
             : zoneAccess.Copies > 0 ? PendingColor
             : TextNormal));

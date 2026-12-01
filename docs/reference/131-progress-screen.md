@@ -115,8 +115,8 @@ game keeps running behind it).
   checked/pending/missing markers and the history-only mismatch marker.
 - **Shared tab**: one line per family summary followed by every row, then the **Zone
   access** status, then the goal. The Zone access line is not a location family: it shows
-  the ledger's Progressive Zone Access copies (`copies/max`), the derived unlocked zones
-  (`2..copies+1`) and the clear requirement (`clear needs 4`, green at/above it). It is
+  the ledger's Progressive Zone Access copies (`copies/max`) and the derived unlocked
+  zones (`2..copies+1`); the line turns green once the clear threshold is met. It is
   client state, so it also renders from the offline snapshot.
 - **Tabs**: click a tab header or press `Tab` (Left/Right arrows also select one).
 - **Scroll**: mouse wheel over the character list scrolls that list, otherwise the

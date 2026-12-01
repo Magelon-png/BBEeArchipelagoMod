@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "default": "en",
   "strings": {
     "en": {
@@ -237,7 +237,7 @@
       "progress.potential.mismatch": "{marker}  {name}  (in the save history, never received)",
       "progress.potential.fallback": "{actorId} \u2014 potential {orderId}",
       "progress.actor.fallback": "Character {actorId}",
-      "progress.shared.zone_access": "Zone access: {copies}/{max} copies - zones: {zones} - clear needs {required}",
+      "progress.shared.zone_access": "Zone access: {copies}/{max} copies - zones: {zones}",
       "progress.shared.zone_access.none": "none (zone 1 only)",
       "progress.shared.mind_levels": "Mind Upgrade",
       "progress.shared.mind_crystals": "Mind Crystals",
