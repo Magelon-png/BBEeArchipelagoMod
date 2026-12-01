@@ -49,6 +49,7 @@
         <Compile Include="../../DeathLink/ApDeathLinkPolicy.cs" Link="Source/ApDeathLinkPolicy.cs"/>
         <Compile Include="../../Clear/ApClearCatalog.cs" Link="Source/ApClearCatalog.cs"/>
         <Compile Include="../../Clear/ApClearPolicy.cs" Link="Source/ApClearPolicy.cs"/>
+        <Compile Include="../../Clear/ApGoalSettings.cs" Link="Source/ApGoalSettings.cs"/>
         <Compile Include="../../Traps/ApTrapCatalog.cs" Link="Source/ApTrapCatalog.cs"/>
         <Compile Include="../../Traps/ApTrapPolicy.cs" Link="Source/ApTrapPolicy.cs"/>
         <Compile Include="../../Traps/ApTrapStateUpdate.cs" Link="Source/ApTrapStateUpdate.cs"/>

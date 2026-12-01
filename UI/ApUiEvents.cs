@@ -1537,12 +1537,21 @@ public static class ApUiEvents
             case ApEventType.Victory:
             {
                 var count = Int(root, hasRoot, "count") ?? Int(root, hasRoot, "characters") ?? 0;
+                var condition = String(root, hasRoot, "condition") ?? string.Empty;
+                var message = condition switch
+                {
+                    "total_clears" => strings.Format(
+                        "dialog.victory.clears",
+                        ("count", Int(root, hasRoot, "progress") ?? count)),
+                    "specific_character" => strings.Get("dialog.victory.specific"),
+                    _ => strings.Format("dialog.victory", ("count", count))
+                };
                 ApUiLog.AddEvent(
                     KindLabel("log.label.victory"),
-                    strings.Format("dialog.victory", ("count", count)),
+                    message,
                     ApLogEventSeverity.Success);
                 Enqueue(ApUiNotice.Dialog(
-                    strings.Format("dialog.victory", ("count", count)),
+                    message,
                     yesNo: false,
                     key: "victory",
                     fatal: true,

@@ -40,7 +40,20 @@ actually installed, and that the save belongs to the seed and slot you are conne
 
 ## What is the goal?
 
-**Three distinct characters cleared.**
+**Three distinct characters cleared**, by default.
+
+The seed owner can change the victory condition:
+
+- **Distinct characters** (default): clear with a set number of different characters.
+- **Specific character**: one clear with one named character. A `random` draw is resolved
+  when the seed is generated and the character is shown in game.
+- **Total clears**: a number of clears with no character requirement, so repeating the
+  same character counts.
+
+The owner can also require that a clear meets a **minimum difficulty** (`normal`,
+`advanced` or `extreme`) and/or a **minimum Entropy** total (0..100). Those filters only
+decide whether a clear counts towards the goal: a clear below them still sends its own
+check and rewards.
 
 A clear is a **winning individual Mind Training session that finishes its final phase**.
 On Normal a run ends at zone 4, which is the shortest route to a clear; clearing at
@@ -152,7 +165,7 @@ not tracked.
 
 | Option | Default | Description |
 |---|---|---|
-| `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the three-clear goal. |
+| `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the victory goal. |
 | `dlc_owned` | `[]` | The PC DLC character packs you own: `Rachel`, `Hazama`, `Bullet`, `Naoto`. |
 | `include_collab_characters` | `true` | Include the collab characters ICEY and The Prisoner. |
 | `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive entropy reduction, Extreme selected first, save guard). |
@@ -162,6 +175,12 @@ not tracked.
 | `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from your entitled set. |
 | `potential_handling` | `auto_grant` | `auto_grant` grants the whole received Potential line in a Mind Training session; `add_to_pool` offers it in potential rooms, shops and other reward screens, where selecting it grants one level inside the line. |
 | `trap_percentage` | `50` | Percentage of the leftover item slots that become traps; the rest becomes filler. |
+| `victory_condition` | `distinct_characters` | How the seed is won: `distinct_characters`, `specific_character` or `total_clears`. |
+| `goal_character_count` | `3` | How many different characters must clear for `distinct_characters`; cannot exceed your entitled roster. |
+| `goal_specific_character` | `random` | The character to clear for `specific_character`, or `random` for an entitled draw. The resolved character is shown in game. |
+| `goal_clear_count` | `3` | How many clears `total_clears` needs; repeating the same character counts (1..99). |
+| `goal_minimum_difficulty` | `any` | The lowest run difficulty that counts: `any`, `normal`, `advanced` or `extreme`. |
+| `goal_minimum_heat` | `0` | The lowest run Entropy that counts (0..100). A below-value clear still sends its check. |
 | `death_link` | `false` | Standard Archipelago DeathLink. |
 
 The other options in the YAML are the standard Archipelago ones. `progression_balancing`
@@ -176,7 +195,7 @@ needed to play.
 - **`full`** (default): every check in the seed is guaranteed reachable with the items in
   your slot. This is the default so a seed can be completed 100% without checking the
   option.
-- **`minimal`**: only the three-clear goal is guaranteed to be reachable. Some optional
+- **`minimal`**: only the victory goal is guaranteed to be reachable. Some optional
   checks (deep crystals, some tactics) may be out of reach in that particular seed. Choose
   it for a short, goal-focused seed.
 
@@ -269,6 +288,27 @@ After characters, zone access, potentials, Mind upgrades and crystals are placed
 remaining slots are traps and filler. `trap_percentage` sets the trap share; the default 50
 gives 56 traps and 56 filler with 17 characters. `0` makes them all filler and `100` makes
 them all traps. Logic is identical either way.
+
+### `victory_condition`
+
+The default is **`distinct_characters`**: clear with `goal_character_count` different
+characters (3 by default). The number cannot be higher than the characters your options
+entitle you to; generation stops with an error naming the available count instead of
+silently lowering it.
+
+The two other values:
+
+- **`specific_character`**: one clear with the character named in `goal_specific_character`.
+  `random` (the default there) draws from your entitled characters when the seed is
+  generated, and the in-game goal row names the character you need. Naming an unowned DLC
+  pack or a collab character you disabled stops generation with an error.
+- **`total_clears`**: `goal_clear_count` clears with no character requirement, so you can
+  clear with the same character repeatedly. The count may be higher than your roster.
+
+`goal_minimum_difficulty` and `goal_minimum_heat` add a qualification filter. A clear
+below the chosen difficulty or Entropy still sends its own check and rewards; it just does
+not count towards the victory goal. The in-game goal row (F2) always shows the selected
+condition, your progress and the filter.
 
 ## What happens if I die? (DeathLink)
 
@@ -384,7 +424,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 2.2.0 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 3.1.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################
@@ -395,7 +435,7 @@ BlazBlue Entropy Effect:
     # How many checks the generator guarantees to be reachable.
     #
     # full: every check in the seed (default).
-    # minimal: only the three-clear goal; some optional checks may be out of reach.
+    # minimal: only the victory goal; some optional checks may be out of reach.
     full
 
   dlc_owned:
@@ -416,15 +456,16 @@ BlazBlue Entropy Effect:
     #
     # normal: Normal, Advanced and Extreme are available from the start, and the
     # Entropy menu stays your own choice.
-    # progressive_entropy: the same three modes, with the progressive Entropy setup
-    # applied by the mod (shared floor from Progressive entropy reduction, Extreme
-    # selected first, save guard).
+    # progressive_entropy: the same three modes are available from the start, and the
+    # mod applies the progressive Entropy setup: the shared floor is lowered by each
+    # Progressive entropy reduction copy, Extreme is selected first, and saving the
+    # Entropy menu below the floor is refused.
     normal
 
   difficulty_unlocks:
     # Optional item-gated modes (only with progressive_entropy).
     #
-    # false (default): all three modes are available from the start.
+    # false (default): Normal, Advanced and Extreme are available from the start.
     # true: start with Extreme only; Advanced Mode and Normal Mode are progression
     # items. The AP clear can be earned on the easiest unlocked mode.
     false
@@ -453,6 +494,47 @@ BlazBlue Entropy Effect:
     # starts, and as soon as it arrives during one. No Potential rooms or offers appear.
     # Co-op and Team sessions keep the offer behaviour.
     auto_grant
+
+  victory_condition:
+    # How the seed is won.
+    #
+    # distinct_characters: clear with a number of different characters.
+    # specific_character: one clear with the character named below, or a random
+    # entitled character. The resolved character is shown in game.
+    # total_clears: a number of clears with no character requirement; repeating
+    # the same character counts.
+    #
+    # Every clear still sends its own check and rewards. The two filters below
+    # only decide whether a clear counts towards the victory goal.
+    distinct_characters
+
+  goal_character_count:
+    # How many different characters must clear for distinct_characters. It
+    # cannot be higher than the number of characters these options entitle you
+    # to.
+    3
+
+  goal_specific_character:
+    # The character to clear for specific_character, or random. A random draw
+    # comes from the characters your options entitle you to.
+    random
+
+  goal_clear_count:
+    # How many clears the goal needs for total_clears. Repeating the same
+    # character counts, so this may be higher than the roster size.
+    3
+
+  goal_minimum_difficulty:
+    # The lowest run difficulty that counts towards the victory goal: any,
+    # normal, advanced or extreme. A clear below the value still sends its own
+    # check and rewards; it only does not count towards the goal.
+    any
+
+  goal_minimum_heat:
+    # The lowest run Entropy that counts towards the victory goal, from 0 to
+    # 100. This is the Entropy total shown in the Entropy menu, not the training
+    # level. 0 accepts every clear.
+    0
 
   trap_percentage:
     # Share of the remaining item slots that become traps, from 0 to 100.
@@ -511,7 +593,6 @@ BlazBlue Entropy Effect:
   plando_items:
     # Manual item placement. Empty means the generator places everything.
     []
-```
 
 If something looks wrong (a character you do not own, a missing zone, a check that does not
 register), the mod's log panel and the repository's issue tracker are the first places to

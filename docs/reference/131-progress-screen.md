@@ -121,8 +121,10 @@ game keeps running behind it).
   The entropy line shows the received regulator count (`copies/max`) and the shared
   minimum Entropy it allows (`max(0, 100 − 10·copies)`). The difficulties line reflects
   the mode ladder: all three modes when `difficulty_unlocks` is off, otherwise Extreme
-  plus the received Advanced/Normal unlocks. All four lines are client state, so they
-  also render from the offline snapshot.
+  plus the received Advanced/Normal unlocks. The goal line shows the selected condition
+  and its qualified progress plus the difficulty/Entropy filter (#149), for example
+  `Goal: 2/5 distinct characters | minimum Advanced, min Entropy 50`. All four lines are
+  client state, so they also render from the offline snapshot.
 - **Tabs**: click a tab header or press `Tab` (Left/Right arrows also select one).
 - **Scroll**: mouse wheel over the character list scrolls that list, otherwise the
   active pane; Up/Down and PageUp/PageDown scroll the active pane.

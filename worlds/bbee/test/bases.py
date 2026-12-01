@@ -21,6 +21,12 @@ def options_for(
     starting_character: int | str = "random",
     potential_handling: str = "auto_grant",
     trap_percentage: int = 50,
+    victory_condition: str = "distinct_characters",
+    goal_character_count: int = 3,
+    goal_specific_character: int | str = "random",
+    goal_clear_count: int = 3,
+    goal_minimum_difficulty: str = "any",
+    goal_minimum_heat: int = 0,
 ) -> dict[str, object]:
     return {
         "dlc_owned": dlc_owned,
@@ -33,6 +39,12 @@ def options_for(
         "starting_character": starting_character,
         "potential_handling": potential_handling,
         "trap_percentage": trap_percentage,
+        "victory_condition": victory_condition,
+        "goal_character_count": goal_character_count,
+        "goal_specific_character": goal_specific_character,
+        "goal_clear_count": goal_clear_count,
+        "goal_minimum_difficulty": goal_minimum_difficulty,
+        "goal_minimum_heat": goal_minimum_heat,
     }
 
 

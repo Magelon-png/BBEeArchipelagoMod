@@ -11,6 +11,76 @@ Rules:
 
 ---
 
+## 2026-12-01 — Configurable victory conditions and qualified clears (#149, world 3.1.0)
+
+### Why the world models only the base condition
+
+The generator can inspect `clear` locations but not a run's mode or its Entropy total, so
+it cannot evaluate "an Advanced clear above 50 Entropy". Trying to model the filters in
+logic would require game-state proxies, exactly the untrackable approach that retired
+`native_heat` (#87) and breaks Universal Tracker. The split is therefore explicit: the
+world builds the base condition (N distinct / the named actor / `min(clear_count,
+clear locations)`) so the spoiler and `!collect` are sensible, and the **mod** is the
+authority for the two filters. This is the only place the two sides can disagree, so the
+disagreement is bounded and documented: a below-filter clear is a valid clear location but
+not a goal clear.
+
+### Why an additive minor and not a blocking major
+
+The new fields are optional and every old value is still accepted, so the exact
+schema/catalog gates are untouched (3/4) and a resolvable seed behaves identically without
+the new options. The cost is that an older 3.0.0 client sees unknown `options.*` keys
+(warn, keep the default) and would apply the default 3-distinct goal to a non-default
+seed. The owner chose to follow the issue's minor release and document "ship the apworld
+and the mod together"; making it a major just to block a non-default goal would have
+invalidated every existing save for a feature that is opt-in.
+
+### Why the run heat is `dungeon.baseInfo.heat`
+
+`ModelBreedDungeon.BreedDungeonEnter` bakes `baseInfo.heat` once from the selected
+`HeatPunishConf` rows; it is the 0..100 Entropy total shown in the menu. The 0..10 training
+level (`heatRecord.currentLevel`) is a different number and would make the filter almost
+meaningless. A live run keeps its baked value, so a regulator received mid-run does not
+retroactively change a clear's qualification — consistent with the #108 "apply to the next
+run" rule.
+
+### Why the qualified progress is separate from `clearedActors`
+
+`clearedActors` is the clear-check set: it must keep every successful clear even when the
+run is below the filter, because the clear location is still sent. Reusing it for the goal
+would either count a below-filter clear or lose the location. The ledger therefore keeps
+`qualifiedActors` (distinct) and `qualifiedClears` (monotonic) plus `lastGoalRun`, and the
+pending queue holds raw run facts until the seed's options are known (a clear earned
+offline must not be lost). When the filters are the default the effective qualified set is
+the union of `clearedActors` and `qualifiedActors`, which migrates a pre-3.1.0 save whose
+ledger only had `clearedActors`.
+
+### Why the run id comes from `baseInfo.seed`
+
+`total_clears` lets the same character count repeatedly, so the actor alone cannot dedupe
+a run. The JS run-object sequence is per session and would re-count a restored run. The
+dungeon base info seed is written into the save and survives a reload, so it dedupes the
+adoption path. When the game exposes no seed the mod never counts an adopted (`adopted:
+true`) clear, which is the conservative no-double-count rule; a new run still counts.
+
+### Why `specific_character: random` is resolved in the world
+
+The player must know which character to clear. Resolving `random` in `generate_early`
+from the entitled set (never from every actor option, which can pick an unowned DLC pack)
+and publishing the resolved id in `slot_data.options.goal_specific_character` lets the F2
+goal row and a login toast name the character without re-rolling in the client. The option
+value is normalized to 0 for the other conditions so a leftover YAML value cannot leak
+into the spoiler.
+
+### Validation
+
+World pytest **332 passed / 10,181 subtests**; mod **408 passed** Debug/Release;
+`check_versions` 3.1.0/schema 3/catalog 4/242; `generate_world_data --check` OK; the
+100-seed matrix is **610 rows, hard assertions PASS** (pooled full p50=10/p90=13/p95=14/
+max=16, the same shape as 3.0.0); UT **6/6**; fixtures regenerated; `dist/bbee.apworld`
+3.1.0. The JS `node --check`/harness were skipped because this machine has no JS runtime;
+the module change is limited to two new fields and the run-fact plumbing.
+
 ## 2026-12-01 — 3.0.0 breaking major and versioning-policy correction (#108/#126)
 
 ### Why this is a major, not a minor

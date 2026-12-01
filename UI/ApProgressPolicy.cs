@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Bosses;
+using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Potential;
 
 namespace BbEeArchipelagoMod.UI;
@@ -215,19 +216,43 @@ public sealed class ApDifficultyProgress
     public bool ExtremeUnlocked => true;
 }
 
-/// <summary>The shared goal row: distinct clears and the one-shot victory flag.</summary>
+/// <summary>The shared goal row: the selected condition and its progress (#149).</summary>
 public sealed class ApGoalProgress
 {
-    public ApGoalProgress(int cleared, int required, bool victorySent)
+    public ApGoalProgress(
+        ApGoalCondition condition,
+        int cleared,
+        int required,
+        int specificActorId,
+        string specificActorName,
+        ApGoalDifficulty minimumDifficulty,
+        int minimumHeat,
+        bool victorySent)
     {
+        Condition = condition;
         Cleared = Math.Max(0, cleared);
         Required = Math.Max(1, required);
+        SpecificActorId = specificActorId;
+        SpecificActorName = specificActorName ?? string.Empty;
+        MinimumDifficulty = minimumDifficulty;
+        MinimumHeat = Math.Clamp(minimumHeat, 0, 100);
         VictorySent = victorySent;
     }
 
+    public ApGoalCondition Condition { get; }
     public int Cleared { get; }
     public int Required { get; }
+    public int SpecificActorId { get; }
+    public string SpecificActorName { get; }
+    public ApGoalDifficulty MinimumDifficulty { get; }
+    public int MinimumHeat { get; }
     public bool VictorySent { get; }
+
+    public bool Reached => Cleared >= Required;
+
+    /// <summary>True when the seed accepts every clear regardless of mode and Entropy.</summary>
+    public bool AcceptsEveryClear
+        => MinimumDifficulty == ApGoalDifficulty.Any && MinimumHeat == 0;
 }
 
 /// <summary>Everything the #131 screen renders. Built purely from <c>slot_data</c> and live state.</summary>
@@ -363,8 +388,22 @@ public sealed class ApProgressInput
     public IReadOnlyDictionary<int, IReadOnlyCollection<int>>? HistoryPotentials { get; init; }
 
     public IReadOnlyCollection<int> ClearedActors { get; init; } = Array.Empty<int>();
+
+    /// <summary>Distinct characters whose clear qualified for the goal (#149).</summary>
+    public IReadOnlyCollection<int> QualifiedActors { get; init; } = Array.Empty<int>();
+
+    /// <summary>Monotonic qualified clear count for <c>total_clears</c> (#149).</summary>
+    public int QualifiedClears { get; init; }
+
     public bool VictorySent { get; init; }
-    public int GoalCharacters { get; init; } = 3;
+
+    /// <summary>The selected victory condition and its parameters (#149).</summary>
+    public ApGoalCondition GoalCondition { get; init; } = ApGoalCondition.DistinctCharacters;
+    public int GoalCharacterCount { get; init; } = 3;
+    public int GoalSpecificActor { get; init; }
+    public int GoalClearCount { get; init; } = 3;
+    public ApGoalDifficulty GoalMinimumDifficulty { get; init; } = ApGoalDifficulty.Any;
+    public int GoalMinimumHeat { get; init; }
 
     /// <summary>Ledger-owned Progressive Zone Access copies (#140).</summary>
     public int ZoneAccessCopies { get; init; }
@@ -540,6 +579,22 @@ public static class ApProgressPolicy
                 ordered));
         }
 
+        var goalSettings = new ApGoalSettings(
+            input.GoalCondition,
+            input.GoalCharacterCount,
+            input.GoalSpecificActor,
+            input.GoalClearCount,
+            input.GoalMinimumDifficulty,
+            input.GoalMinimumHeat);
+        var effectiveQualified = ApClearPolicy.EffectiveQualifiedActors(
+            goalSettings, input.QualifiedActors, input.ClearedActors);
+        var goalProgress = ApClearPolicy.QualifiedProgress(
+            goalSettings, effectiveQualified, input.QualifiedClears);
+        var goalActorName = goalSettings.Condition == ApGoalCondition.SpecificCharacter
+            && actorNames.TryGetValue(goalSettings.SpecificActor, out var goalName)
+                ? goalName
+                : string.Empty;
+
         return new ApProgressModel(
             actors,
             new ApProgressSection(
@@ -555,8 +610,13 @@ public static class ApProgressPolicy
                 ApProgressKind.SharedBosses,
                 sharedBosses.OrderBy(row => NumericSuffix(row.Key, SharedBossPrefix)).ToList()),
             new ApGoalProgress(
-                (input.ClearedActors ?? Array.Empty<int>()).Where(actor => actor > 0).Distinct().Count(),
-                input.GoalCharacters,
+                goalSettings.Condition,
+                goalProgress,
+                goalSettings.RequiredProgress,
+                goalSettings.SpecificActor,
+                goalActorName,
+                goalSettings.MinimumDifficulty,
+                goalSettings.MinimumHeat,
                 input.VictorySent),
             new ApZoneAccessProgress(
                 input.ZoneAccessCopies,

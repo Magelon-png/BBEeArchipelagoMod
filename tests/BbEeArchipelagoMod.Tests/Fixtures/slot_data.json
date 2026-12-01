@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "world_version": "3.0.0",
+  "world_version": "3.1.0",
   "catalog_version": 4,
   "starting_character": 100101,
   "characters": [
@@ -44,7 +44,13 @@
     ],
     "death_link": false,
     "potential_handling": "auto_grant",
-    "trap_percentage": 50
+    "trap_percentage": 50,
+    "victory_condition": "distinct_characters",
+    "goal_character_count": 3,
+    "goal_specific_character": 0,
+    "goal_clear_count": 3,
+    "goal_minimum_difficulty": "any",
+    "goal_minimum_heat": 0
   },
   "item_ids": {
     "6200001": "bbee_item_character_100101",

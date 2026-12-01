@@ -28,7 +28,7 @@ class BBeeAccessibility(Accessibility):
     """How many checks the generator guarantees to be reachable.
 
     ``full`` (default) guarantees every check in the seed. ``minimal`` guarantees
-    only the three-clear goal, so optional checks may be out of reach.
+    only the victory goal, so optional checks may be out of reach.
     """
 
     default = Accessibility.option_full
@@ -57,6 +57,90 @@ class IncludeCollabCharacters(DefaultOnToggle):
     """
 
     display_name = "Include Collab Characters"
+
+
+class VictoryCondition(Choice):
+    """How the seed is won.
+
+    ``distinct_characters`` (default): clear with a number of different characters.
+    ``goal_character_count`` sets how many.
+
+    ``specific_character``: one clear with the character named in
+    ``goal_specific_character``, or a random entitled character when that option is
+    ``random``.
+
+    ``total_clears``: a number of clears with no character requirement, so repeating
+    the same character counts. ``goal_clear_count`` sets how many.
+
+    Every clear still sends its own check and rewards. The difficulty and Entropy
+    filters only decide whether a clear counts towards the victory goal.
+    """
+
+    display_name = "Victory Condition"
+    option_distinct_characters = 0
+    option_specific_character = 1
+    option_total_clears = 2
+    default = option_distinct_characters
+
+
+class GoalCharacterCount(Range):
+    """How many different characters must clear for ``distinct_characters``.
+
+    The default is 3. The maximum is the number of characters your options entitle
+    you to, so a DLC pack that is not listed in ``dlc_owned`` cannot be required.
+    """
+
+    display_name = "Goal Character Count"
+    range_start = 1
+    range_end = 17
+    default = 3
+
+
+class GoalClearCount(Range):
+    """How many clears the goal needs for ``total_clears``.
+
+    Repeating the same character counts, so the value may be higher than the number
+    of characters in the seed. The default is 3.
+    """
+
+    display_name = "Goal Clear Count"
+    range_start = 1
+    range_end = 99
+    default = 3
+
+
+class GoalMinimumDifficulty(Choice):
+    """The lowest run difficulty that counts towards the victory goal.
+
+    ``any`` (default) accepts every clear. ``normal``, ``advanced`` and ``extreme``
+    accept only a clear at that difficulty or harder. A clear below the required
+    difficulty still sends its own check and rewards; it only does not count towards
+    the goal.
+
+    Advanced is the second difficulty and Extreme the third; a clear on Extreme also
+    satisfies ``advanced``.
+    """
+
+    display_name = "Goal Minimum Difficulty"
+    option_any = 0
+    option_normal = 1
+    option_advanced = 2
+    option_extreme = 3
+    default = option_any
+
+
+class GoalMinimumHeat(Range):
+    """The lowest run Entropy that counts towards the victory goal.
+
+    This is the Entropy total shown in the Entropy menu, from 0 to 100, not the
+    training level. ``0`` (default) accepts every clear. A clear below the value
+    still sends its own check and rewards; it only does not count towards the goal.
+    """
+
+    display_name = "Goal Minimum Entropy"
+    range_start = 0
+    range_end = 100
+    default = 0
 
 
 class DifficultyModel(Choice):
@@ -126,18 +210,14 @@ class ProgressiveEntropyStep(Choice):
     default = option_10
 
 
-class StartingCharacter(Choice):
-    """The character your slot starts with.
+class ActorChoice(Choice):
+    """Base for a choice over the 17 player characters, plus a ``random`` sentinel.
 
-    ``random`` draws one from the characters your options entitle you to: a DLC
-    character is only eligible when its pack is listed in ``dlc_owned``, and
-    ICEY or The Prisoner only when ``include_collab_characters`` is on.
-
-    Naming an ineligible character stops generation with an error instead of
-    substituting another character.
+    ``generate_early`` resolves the sentinel from the entitled actor set, so a
+    random draw can never pick an unowned DLC pack or a disabled collab
+    character.
     """
 
-    display_name = "Starting Character"
     option_ragna = 100101
     option_jin = 100201
     option_noel = 100301
@@ -158,10 +238,37 @@ class StartingCharacter(Choice):
     default = 0
 
     @classmethod
-    def from_text(cls, text: str) -> "StartingCharacter":
+    def from_text(cls, text: str) -> "ActorChoice":
         if text.strip().lower() in {"random", "0"}:
             return cls(0)
         return super().from_text(text)
+
+
+class StartingCharacter(ActorChoice):
+    """The character your slot starts with.
+
+    ``random`` draws one from the characters your options entitle you to: a DLC
+    character is only eligible when its pack is listed in ``dlc_owned``, and
+    ICEY or The Prisoner only when ``include_collab_characters`` is on.
+
+    Naming an ineligible character stops generation with an error instead of
+    substituting another character.
+    """
+
+    display_name = "Starting Character"
+
+
+class GoalSpecificCharacter(ActorChoice):
+    """The character to clear when the victory condition is ``specific_character``.
+
+    ``random`` draws one from the characters your options entitle you to, and the
+    resolved character is shown in game, so you always know which clear you need.
+
+    Naming an ineligible character stops generation with an error instead of
+    substituting another character.
+    """
+
+    display_name = "Goal Character"
 
 
 # Archipelago's ``Choice`` metaclass refuses a manually assigned ``option_random``
@@ -170,6 +277,8 @@ class StartingCharacter(Choice):
 # choice.  ``generate_early`` resolves the sentinel from the entitled actor set.
 StartingCharacter.options["random"] = 0
 StartingCharacter.name_lookup[0] = "random"
+GoalSpecificCharacter.options["random"] = 0
+GoalSpecificCharacter.name_lookup[0] = "random"
 
 
 class PotentialHandling(Choice):
@@ -222,4 +331,10 @@ class BBeeOptions(PerGameCommonOptions, DeathLinkMixin):
     progressive_entropy_step: ProgressiveEntropyStep
     starting_character: StartingCharacter
     potential_handling: PotentialHandling
+    victory_condition: VictoryCondition
+    goal_character_count: GoalCharacterCount
+    goal_specific_character: GoalSpecificCharacter
+    goal_clear_count: GoalClearCount
+    goal_minimum_difficulty: GoalMinimumDifficulty
+    goal_minimum_heat: GoalMinimumHeat
     trap_percentage: TrapPercentage

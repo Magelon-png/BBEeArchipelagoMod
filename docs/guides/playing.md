@@ -144,8 +144,10 @@ adoption.
 - **Bosses:** zone bosses count per character; the three zone-5/6 bosses count once per
   seed.
 - **Clears:** a winning individual Mind Training session that finishes its final phase
-  checks the character and counts toward the goal. Three distinct characters complete the
-  goal, which is sent once.
+  checks the character and counts toward the goal. The default goal is three distinct
+  characters, sent once; a seed can instead require a specific character, a number of
+  clears (repeats count) and/or a minimum difficulty/Entropy. A clear below those filters
+  still sends its own check and rewards.
 - **Co-op and Team runs are not tracked.** Only individual Mind Training sessions emit
   checks and count for the goal.
 - **Difficulty:** by default Normal, Advanced and Extreme are available from the start in

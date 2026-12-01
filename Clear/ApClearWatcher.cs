@@ -12,8 +12,8 @@ namespace BbEeArchipelagoMod.Clear;
 /// <summary>
 /// 1 Hz watcher for the V1 run-clear and victory contract (#83). It arms
 /// <c>js/bbee_clear.js</c>, sends one <c>bbee_&lt;actorId&gt;_clear</c> location per distinct
-/// character clear, and reports the Archipelago goal exactly once after three distinct
-/// clears in the same seed+slot.
+/// character clear, and reports the Archipelago goal exactly once when the seed's
+/// victory condition (#149) is met in the same seed+slot.
 ///
 /// The game-side clear detection and adoption are JavaScript. The save ledger is the AP
 /// state: it persists the cleared actors and the goal-sent marker, so a reload/reconnect
@@ -25,14 +25,16 @@ public sealed class ApClearWatcher : WatcherBase
     private const string LogCategory = "Clear";
 
     private readonly IVictoryReporter _victoryReporter;
-    private readonly HashSet<int> _pendingActors = new();
+    private readonly List<ApClearCompletion> _pendingCompletions = new();
+    private readonly HashSet<string> _processedRuns = new(StringComparer.Ordinal);
     private readonly HashSet<string> _unknownKeys = new(StringComparer.Ordinal);
     private string _lastPlanSignature = string.Empty;
     private Dictionary<string, long>? _keyIds;
     private string _keyMapSignature = string.Empty;
     private int _sent;
-    private int _lastClearedCount = -1;
+    private int _lastGoalProgress = -1;
     private int _lastZoneCopyCount = -1;
+    private string _lastClearDecision = string.Empty;
     private bool _goalPending;
     private bool _goalSent;
     private static ApClearWatcher? Sentinel { get; set; }
@@ -56,12 +58,34 @@ public sealed class ApClearWatcher : WatcherBase
         var watcher = Sentinel;
         var state = snapshot == null ? "state=unavailable" : snapshot.Describe();
         var ledgerActors = ApItemApplier.ClearedActors;
-        var goalActors = CountGoalActors(ApClient.Current?.Session.SlotDataModel, ledgerActors);
-        var victory = ApItemApplier.VictorySent ? "sent" : watcher?._goalPending == true ? "pending" : "no";
+        var slot = ApClient.Current?.Session.SlotDataModel;
+        var settings = slot == null
+            ? ApGoalSettings.Default
+            : ApGoalSettings.FromOptions(
+                slot.Options.VictoryCondition,
+                slot.Options.GoalCharacterCount,
+                slot.Options.GoalSpecificCharacter,
+                slot.Options.GoalClearCount,
+                slot.Options.GoalMinimumDifficulty,
+                slot.Options.GoalMinimumHeat);
+        var qualified = ApClearPolicy.EffectiveQualifiedActors(
+            settings, ApItemApplier.QualifiedActors, ledgerActors);
+        var progress = ApClearPolicy.QualifiedProgress(
+            settings, qualified, ApItemApplier.QualifiedClears);
+        var goalActors = CountGoalActors(slot, ledgerActors);
+        var victory = ApItemApplier.VictorySent
+            ? "sent"
+            : watcher?._goalPending == true ? "pending" : "no";
         var copies = ApItemApplier.ZoneAccess.Count;
-        return $"{state} sent={Sent} cleared={goalActors.Count}/{ApClearCatalog.GoalCharacterCount} " +
+        var lastDecision = watcher == null || watcher._lastClearDecision.Length == 0
+            ? "none"
+            : watcher._lastClearDecision;
+        return $"{state} sent={Sent} cleared={goalActors.Count} " +
+               $"qualified={qualified.Count}/{ApItemApplier.QualifiedClears} " +
+               $"goal={settings.ConditionName}:{progress}/{settings.RequiredProgress} " +
+               $"min={settings.DifficultyName} minHeat={settings.MinimumHeat} " +
                $"copies={copies}/{ApClearCatalog.RequiredZoneAccessCopies} " +
-               $"ledgerClears={ledgerActors.Count} victory={victory}";
+               $"victory={victory} lastClear={lastDecision}";
     }
 
     protected override void OnSaveLoadedCore(bool isNew) => ResetState();
@@ -74,10 +98,12 @@ public sealed class ApClearWatcher : WatcherBase
         _keyMapSignature = string.Empty;
         _keyIds = null;
         _unknownKeys.Clear();
-        _pendingActors.Clear();
+        _pendingCompletions.Clear();
+        _processedRuns.Clear();
         _sent = 0;
-        _lastClearedCount = -1;
+        _lastGoalProgress = -1;
         _lastZoneCopyCount = -1;
+        _lastClearDecision = string.Empty;
         _goalPending = false;
         _goalSent = false;
         LastSnapshot = null;
@@ -132,16 +158,16 @@ public sealed class ApClearWatcher : WatcherBase
             return;
 
         // The ledger can still be loading during the first seconds of a save. Keep the
-        // actor in memory so a clear is never lost; the poll drains it once the ledger is
-        // ready and sends its location before any goal packet.
+        // whole completion in memory so a clear is never lost; the poll drains it once
+        // the ledger is ready and sends its location before any goal packet.
         if (!ApItemApplier.LedgerLoaded)
         {
-            _pendingActors.Add(completion.ActorId);
+            QueuePendingCompletion(completion);
             ApLog.Info(
                 LogCategory,
                 $"clear actor={completion.ActorId} dungeon={completion.DungeonId} " +
                 $"phase={completion.CurrentPhase}/{completion.MaxPhase} mode={completion.ModeId} " +
-                $"quit={completion.QuitMode} source={source} " +
+                $"heat={completion.Heat} quit={completion.QuitMode} source={source} " +
                 "queued until the item ledger is loaded");
             return;
         }
@@ -149,14 +175,14 @@ public sealed class ApClearWatcher : WatcherBase
         var client = ApClient.Current;
         if (client == null)
         {
-            RecordActor(completion, "the AP client is unavailable", source);
+            RecordCompletion(completion, "the AP client is unavailable", source);
             return;
         }
 
         var session = client.Session;
         if (!session.IsConnected || session.SlotDataModel == null || !GameGate.IsSafeForApState)
         {
-            RecordActor(completion, "Archipelago is not connected/safe", source);
+            RecordCompletion(completion, "Archipelago is not connected/safe", source);
             return;
         }
 
@@ -164,20 +190,44 @@ public sealed class ApClearWatcher : WatcherBase
         // AP state. The goal itself is only evaluated on the next poll, so the location
         // packet is already ahead of the StatusUpdate in the sender queue.
         SendClearForActor(client, session.SlotDataModel, completion.ActorId, source);
-        RecordActor(completion, string.Empty, source);
+        RecordCompletion(completion, string.Empty, source);
         _goalPending = true;
     }
 
-    private void RecordActor(ApClearCompletion completion, string reason, string source)
+    private void QueuePendingCompletion(ApClearCompletion completion)
+    {
+        if (!string.IsNullOrEmpty(completion.RunId))
+        {
+            if (_pendingCompletions.Any(entry => entry.RunId == completion.RunId))
+                return;
+        }
+        else if (_pendingCompletions.Any(entry => entry.ActorId == completion.ActorId))
+        {
+            return;
+        }
+
+        _pendingCompletions.Add(completion);
+    }
+
+    private void RecordCompletion(ApClearCompletion completion, string reason, string source)
     {
         var added = ApItemApplier.RecordClearActor(completion.ActorId);
+        var goalQueued = ApItemApplier.QueueGoalClear(
+            completion.ActorId,
+            completion.ModeId,
+            completion.Heat,
+            completion.RunId,
+            completion.Adopted);
+
         ApLog.Info(
             LogCategory,
             $"clear actor={completion.ActorId} dungeon={completion.DungeonId} " +
             $"phase={completion.CurrentPhase}/{completion.MaxPhase} mode={completion.ModeId} " +
-            $"quit={completion.QuitMode} adopted={completion.Adopted} " +
+            $"heat={completion.Heat} quit={completion.QuitMode} adopted={completion.Adopted} " +
+            $"runId={(string.IsNullOrEmpty(completion.RunId) ? "-" : completion.RunId)} " +
             $"source={source} " +
-            $"{(added ? "recorded" : "already recorded")}" +
+            $"{(added ? "recorded" : "already recorded")} " +
+            $"goalQueued={goalQueued}" +
             (string.IsNullOrEmpty(reason) ? string.Empty : $" ({reason})"));
     }
 
@@ -205,12 +255,21 @@ public sealed class ApClearWatcher : WatcherBase
             LastSnapshot = snapshot;
 
             // The event is the primary path; this recovers a completion whose event was
-            // stranded (late install, reconnect, a restored final phase). An actor that is
-            // already in the ledger needs nothing from the outbox.
+            // stranded (late install, reconnect, a restored final phase). A run already
+            // processed in this session needs nothing from the outbox; a repeat clear of
+            // an already-cleared actor is still a new run for ``total_clears``, so only
+            // the run identity (or the actor when the game has no run id) dedupes here.
             foreach (var completion in snapshot.Completed)
             {
-                if (ApItemApplier.ClearedActors.Contains(completion.ActorId))
+                if (!string.IsNullOrEmpty(completion.RunId))
+                {
+                    if (!_processedRuns.Add(completion.RunId))
+                        continue;
+                }
+                else if (ApItemApplier.ClearedActors.Contains(completion.ActorId))
+                {
                     continue;
+                }
 
                 var source = string.IsNullOrEmpty(completion.Source)
                     ? "poll"
@@ -219,7 +278,7 @@ public sealed class ApClearWatcher : WatcherBase
             }
         }
 
-        DrainPendingActors();
+        DrainPendingCompletions();
 
         var client = ApClient.Current;
         if (client == null)
@@ -239,21 +298,19 @@ public sealed class ApClearWatcher : WatcherBase
         EvaluateGoal(client, session, session.SlotDataModel);
     }
 
-    private void DrainPendingActors()
+    private void DrainPendingCompletions()
     {
-        if (_pendingActors.Count == 0)
+        if (_pendingCompletions.Count == 0)
             return;
 
-        foreach (var actorId in _pendingActors.ToArray())
+        foreach (var completion in _pendingCompletions.ToArray())
         {
-            if (!ApItemApplier.RecordClearActor(actorId))
-            {
-                _pendingActors.Remove(actorId);
-                continue;
-            }
+            if (!ApItemApplier.LedgerLoaded)
+                return;
 
-            _pendingActors.Remove(actorId);
-            ApLog.Info(LogCategory, $"clear actor={actorId} recorded from the pending queue");
+            RecordCompletion(completion, "from the pending queue", "queued");
+            _pendingCompletions.Remove(completion);
+            _goalPending = true;
         }
     }
 
@@ -340,23 +397,43 @@ public sealed class ApClearWatcher : WatcherBase
 
     private void EvaluateGoal(IApClient client, ISessionInfo session, ApSlotData slotData)
     {
+        var settings = ApGoalSettings.FromOptions(
+            slotData.Options.VictoryCondition,
+            slotData.Options.GoalCharacterCount,
+            slotData.Options.GoalSpecificCharacter,
+            slotData.Options.GoalClearCount,
+            slotData.Options.GoalMinimumDifficulty,
+            slotData.Options.GoalMinimumHeat);
+
+        // Evaluate every clear earned since the last poll. A below-filter clear is
+        // dropped here only; its clear location was already sent above.
+        DrainGoalClears(settings);
+
         var ledgerActors = ApItemApplier.ClearedActors;
-        var actors = CountGoalActors(slotData, ledgerActors);
-        var count = actors.Count;
+        var qualifiedClears = ApItemApplier.QualifiedClears;
+        var qualified = ApClearPolicy.EffectiveQualifiedActors(
+            settings, ApItemApplier.QualifiedActors, ledgerActors);
+        var progress = ApClearPolicy.QualifiedProgress(settings, qualified, qualifiedClears);
+        var required = settings.RequiredProgress;
         var zoneCopies = ApItemApplier.ZoneAccess.Count;
-        if (count != _lastClearedCount || zoneCopies != _lastZoneCopyCount)
+        if (progress != _lastGoalProgress || zoneCopies != _lastZoneCopyCount)
         {
-            _lastClearedCount = count;
+            _lastGoalProgress = progress;
             _lastZoneCopyCount = zoneCopies;
             ApLog.Info(
                 LogCategory,
-                $"cleared {count}/{ApClearCatalog.GoalCharacterCount} distinct character(s) " +
-                $"[{string.Join(",", actors)}] " +
+                $"goal {settings.ConditionName} {progress}/{required} " +
+                $"qualified=[{string.Join(",", qualified.OrderBy(value => value))}] " +
+                $"clears={qualifiedClears} min={settings.DifficultyName} " +
+                $"minHeat={settings.MinimumHeat} " +
                 $"copies={zoneCopies}/{ApClearCatalog.RequiredZoneAccessCopies}" +
-                (ledgerActors.Count != count ? $" (ledger={ledgerActors.Count})" : string.Empty));
+                (ledgerActors.Count != qualified.Count
+                    ? $" (ledger={ledgerActors.Count})"
+                    : string.Empty));
         }
 
-        if (!ApClearPolicy.GoalReached(count, zoneCopies))
+        if (!ApClearPolicy.GoalReached(
+                settings, qualified, qualifiedClears, zoneCopies))
         {
             _goalPending = false;
             return;
@@ -386,7 +463,9 @@ public sealed class ApClearWatcher : WatcherBase
                 GameGate.IsSafeForApState,
                 session.ServerGoalAchieved,
                 ApItemApplier.VictorySent,
-                count,
+                settings,
+                qualified,
+                qualifiedClears,
                 zoneCopies))
         {
             return;
@@ -399,7 +478,7 @@ public sealed class ApClearWatcher : WatcherBase
             _goalPending = true;
             ApLog.Info(
                 LogCategory,
-                $"goal pending: {count} distinct clears, " +
+                $"goal pending: {settings.ConditionName} {progress}/{required}, " +
                 $"copies={zoneCopies}/{ApClearCatalog.RequiredZoneAccessCopies}; " +
                 "sending on the next poll");
             return;
@@ -419,18 +498,57 @@ public sealed class ApClearWatcher : WatcherBase
         _goalSent = true;
         _goalPending = false;
 
-        var publishedActors = actors.ToArray();
+        var publishedActors = qualified.OrderBy(value => value).ToArray();
         ApEventBus.Publish(
             ApEventType.Victory,
             "watcher:clear",
-            $"Victory: {count} distinct characters cleared",
+            $"Victory: {settings.ConditionName} goal reached",
             key: "victory",
-            json: JsonSerializer.Serialize(new { count, actors = publishedActors }));
-
+            json: JsonSerializer.Serialize(new
+            {
+                condition = settings.ConditionName,
+                progress,
+                required,
+                count = publishedActors.Length,
+                actors = publishedActors,
+                clears = qualifiedClears
+            }));
         ApLog.Info(
             LogCategory,
-            $"sent goal achieved after {count} distinct clears " +
+            $"sent goal achieved after {settings.ConditionName} {progress}/{required} " +
             $"[{string.Join(",", publishedActors)}] (one StatusUpdate ClientGoal)");
+    }
+
+    /// <summary>
+    /// Evaluates the queued clears against the seed's difficulty/Entropy filters.
+    /// A qualified clear advances the qualified set/counter; a below-filter clear is
+    /// dropped without touching the goal progress (#149).
+    /// </summary>
+    private void DrainGoalClears(ApGoalSettings settings)
+    {
+        foreach (var pending in ApItemApplier.PendingGoalClears)
+        {
+            var qualified = ApClearPolicy.IsQualified(
+                pending.ModeId,
+                pending.Heat,
+                settings.MinimumDifficulty,
+                settings.MinimumHeat);
+
+            if (qualified)
+                ApItemApplier.RecordQualifiedClear(
+                    pending.ActorId, pending.RunId, pending.Adopted);
+
+            _lastClearDecision =
+                $"actor={pending.ActorId} mode={pending.ModeId} heat={pending.Heat} " +
+                $"qualified={qualified}";
+            ApLog.Info(
+                LogCategory,
+                $"goal clear {_lastClearDecision} " +
+                $"(goal {settings.ConditionName}, min={settings.DifficultyName}, " +
+                $"minHeat={settings.MinimumHeat})");
+
+            ApItemApplier.RemoveGoalClear(pending);
+        }
     }
 
     private bool SyncPlan(bool enabled)

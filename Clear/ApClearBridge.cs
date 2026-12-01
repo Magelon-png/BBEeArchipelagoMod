@@ -13,6 +13,13 @@ public sealed class ApClearCompletion
     public int CurrentPhase { get; init; }
     public int MaxPhase { get; init; }
     public int ModeId { get; init; }
+
+    /// <summary>The run's baked Entropy total (0..100), from <c>dungeon.baseInfo.heat</c>.</summary>
+    public int Heat { get; init; }
+
+    /// <summary>A run identity that survives a reload; empty when the game exposes none.</summary>
+    public string RunId { get; init; } = string.Empty;
+
     public int QuitMode { get; init; }
     public bool DungeonFinished { get; init; }
     public bool PhaseFinished { get; init; }
@@ -34,6 +41,8 @@ public sealed class ApClearSnapshot
     public int CurrentPhase { get; init; }
     public int MaxPhase { get; init; }
     public int ModeId { get; init; }
+    public int Heat { get; init; }
+    public string RunId { get; init; } = string.Empty;
     public bool PhaseFinished { get; init; }
     public bool DungeonFinished { get; init; }
     public string BattleClass { get; init; } = string.Empty;
@@ -48,7 +57,7 @@ public sealed class ApClearSnapshot
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
            $"run=actor:{CurrentActor}/dungeon:{DungeonId}/phase:{CurrentPhase}/max:{MaxPhase}/" +
-           $"mode:{ModeId}/finished:{PhaseFinished}/dungeonFinished:{DungeonFinished} " +
+           $"mode:{ModeId}/heat:{Heat}/finished:{PhaseFinished}/dungeonFinished:{DungeonFinished} " +
            $"class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
            $"emitted={Emitted} completed={Completed.Count} " +
            $"errors={Errors} lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
@@ -88,6 +97,8 @@ public static class ApClearBridge
             CurrentPhase = GetInt(root, "currentPhase"),
             MaxPhase = GetInt(root, "maxPhase"),
             ModeId = GetInt(root, "modeId"),
+            Heat = GetInt(root, "heat"),
+            RunId = GetString(root, "runId"),
             PhaseFinished = GetBool(root, "phaseFinished"),
             DungeonFinished = GetBool(root, "dungeonFinished"),
             BattleClass = GetString(root, "battleClass"),
@@ -209,6 +220,8 @@ public static class ApClearBridge
                 CurrentPhase = GetInt(element, "currentPhase"),
                 MaxPhase = GetInt(element, "maxPhase"),
                 ModeId = GetInt(element, "modeId"),
+                Heat = GetInt(element, "heat"),
+                RunId = GetString(element, "runId"),
                 QuitMode = GetInt(element, "quitMode"),
                 DungeonFinished = GetBool(element, "dungeonFinished"),
                 PhaseFinished = GetBool(element, "phaseFinished"),

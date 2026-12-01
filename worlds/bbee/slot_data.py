@@ -41,11 +41,21 @@ OPTION_FIELDS = (
     "death_link",
     "potential_handling",
     "trap_percentage",
+    "victory_condition",
+    "goal_character_count",
+    "goal_specific_character",
+    "goal_clear_count",
+    "goal_minimum_difficulty",
+    "goal_minimum_heat",
 )
 
 ACCESSIBILITY_KEYS = frozenset({"full", "minimal"})
 DIFFICULTY_MODEL_KEYS = frozenset({"normal", "progressive_entropy"})
 POTENTIAL_HANDLING_KEYS = frozenset({"add_to_pool", "auto_grant"})
+VICTORY_CONDITION_KEYS = frozenset(
+    {"distinct_characters", "specific_character", "total_clears"}
+)
+GOAL_DIFFICULTY_KEYS = frozenset({"any", "normal", "advanced", "extreme"})
 
 REQUIRED_FIELDS = (
     "schema_version",
@@ -124,6 +134,12 @@ def build_slot_data(world: Any) -> dict[str, Any]:
             "death_link": bool(options.death_link.value),
             "potential_handling": options.potential_handling.current_key,
             "trap_percentage": int(options.trap_percentage.value),
+            "victory_condition": options.victory_condition.current_key,
+            "goal_character_count": int(options.goal_character_count.value),
+            "goal_specific_character": int(world.goal_actor),
+            "goal_clear_count": int(options.goal_clear_count.value),
+            "goal_minimum_difficulty": options.goal_minimum_difficulty.current_key,
+            "goal_minimum_heat": int(options.goal_minimum_heat.value),
         },
         "item_ids": _expected_item_ids(),
         "item_keys": _expected_item_keys(),
@@ -292,6 +308,70 @@ def validate_slot_data(slot_data: Any) -> None:
         raise SlotDataError("options.trap_percentage: expected 0..100")
 
     entitled = data.entitled_actors(set(dlc_owned), include_collab)
+
+    victory_condition = options["victory_condition"]
+    _require_exact_type(victory_condition, str, "options.victory_condition")
+    if victory_condition not in VICTORY_CONDITION_KEYS:
+        raise SlotDataError(
+            f"options.victory_condition: unexpected {victory_condition!r}"
+        )
+
+    goal_character_count = options["goal_character_count"]
+    _require_exact_type(goal_character_count, int, "options.goal_character_count")
+    if not 1 <= goal_character_count <= 17:
+        raise SlotDataError(
+            "options.goal_character_count: "
+            f"{goal_character_count} is outside 1..17"
+        )
+    if (
+        victory_condition == "distinct_characters"
+        and goal_character_count > len(entitled)
+    ):
+        raise SlotDataError(
+            "options.goal_character_count: "
+            f"{goal_character_count} exceeds the {len(entitled)} entitled characters"
+        )
+
+    goal_specific_character = options["goal_specific_character"]
+    _require_exact_type(
+        goal_specific_character, int, "options.goal_specific_character"
+    )
+    if victory_condition == "specific_character":
+        if goal_specific_character not in entitled:
+            raise SlotDataError(
+                "options.goal_specific_character: "
+                f"{goal_specific_character} is not an entitled character"
+            )
+    elif goal_specific_character != 0:
+        raise SlotDataError(
+            "options.goal_specific_character: expected 0 unless "
+            f"victory_condition is specific_character, got {goal_specific_character}"
+        )
+
+    goal_clear_count = options["goal_clear_count"]
+    _require_exact_type(goal_clear_count, int, "options.goal_clear_count")
+    if not 1 <= goal_clear_count <= 99:
+        raise SlotDataError(
+            f"options.goal_clear_count: {goal_clear_count} is outside 1..99"
+        )
+
+    goal_minimum_difficulty = options["goal_minimum_difficulty"]
+    _require_exact_type(
+        goal_minimum_difficulty, str, "options.goal_minimum_difficulty"
+    )
+    if goal_minimum_difficulty not in GOAL_DIFFICULTY_KEYS:
+        raise SlotDataError(
+            "options.goal_minimum_difficulty: "
+            f"unexpected {goal_minimum_difficulty!r}"
+        )
+
+    goal_minimum_heat = options["goal_minimum_heat"]
+    _require_exact_type(goal_minimum_heat, int, "options.goal_minimum_heat")
+    if not 0 <= goal_minimum_heat <= 100:
+        raise SlotDataError(
+            f"options.goal_minimum_heat: {goal_minimum_heat} is outside 0..100"
+        )
+
     if sorted([starting, *characters]) != entitled:
         raise SlotDataError(
             "characters/starting_character: do not match the entitled actor set "
@@ -345,6 +425,17 @@ def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
     world.options.potential_handling.value = type(
         world.options.potential_handling
     ).options[options["potential_handling"]]
+    world.options.victory_condition.value = type(
+        world.options.victory_condition
+    ).options[options["victory_condition"]]
+    world.options.goal_character_count.value = int(options["goal_character_count"])
+    world.options.goal_clear_count.value = int(options["goal_clear_count"])
+    world.options.goal_minimum_difficulty.value = type(
+        world.options.goal_minimum_difficulty
+    ).options[options["goal_minimum_difficulty"]]
+    world.options.goal_minimum_heat.value = int(options["goal_minimum_heat"])
+    world.goal_actor = int(options["goal_specific_character"])
+    world.options.goal_specific_character.value = world.goal_actor
     world.options.include_collab_characters.value = int(options["include_collab_characters"])
     world.options.dlc_owned.value = set(options["dlc_owned"])
     world.options.death_link.value = int(options["death_link"])

@@ -128,6 +128,15 @@ public readonly record struct ApWorldVersion(int Major, int Minor, int Patch)
 /// <summary>The logic-neutral world options published in <c>slot_data.options</c>.</summary>
 public sealed class ApSlotOptions
 {
+    public const string GoalConditionDistinctCharacters = "distinct_characters";
+    public const string GoalConditionSpecificCharacter = "specific_character";
+    public const string GoalConditionTotalClears = "total_clears";
+
+    public const string GoalDifficultyAny = "any";
+    public const string GoalDifficultyNormal = "normal";
+    public const string GoalDifficultyAdvanced = "advanced";
+    public const string GoalDifficultyExtreme = "extreme";
+
     public ApSlotOptions(
         string accessibility,
         string difficultyModel,
@@ -139,7 +148,13 @@ public sealed class ApSlotOptions
         bool difficultyUnlocks = false,
         int startingMinimumEntropy = 100,
         int progressiveEntropyStep = 10,
-        int progressiveEntropyItems = 10)
+        int progressiveEntropyItems = 10,
+        string victoryCondition = GoalConditionDistinctCharacters,
+        int goalCharacterCount = 3,
+        int goalSpecificCharacter = 0,
+        int goalClearCount = 3,
+        string goalMinimumDifficulty = GoalDifficultyAny,
+        int goalMinimumHeat = 0)
     {
         Accessibility = accessibility ?? string.Empty;
         DifficultyModel = difficultyModel ?? string.Empty;
@@ -152,6 +167,16 @@ public sealed class ApSlotOptions
         StartingMinimumEntropy = startingMinimumEntropy;
         ProgressiveEntropyStep = progressiveEntropyStep;
         ProgressiveEntropyItems = progressiveEntropyItems;
+        VictoryCondition = IsKnownGoalCondition(victoryCondition)
+            ? victoryCondition
+            : GoalConditionDistinctCharacters;
+        GoalCharacterCount = goalCharacterCount;
+        GoalSpecificCharacter = goalSpecificCharacter;
+        GoalClearCount = goalClearCount;
+        GoalMinimumDifficulty = IsKnownGoalDifficulty(goalMinimumDifficulty)
+            ? goalMinimumDifficulty
+            : GoalDifficultyAny;
+        GoalMinimumHeat = Math.Clamp(goalMinimumHeat, 0, 100);
     }
 
     public string Accessibility { get; }
@@ -175,6 +200,35 @@ public sealed class ApSlotOptions
 
     /// <summary>How many Progressive entropy reduction items this seed places.</summary>
     public int ProgressiveEntropyItems { get; }
+
+    /// <summary>The seed's victory condition (#149).</summary>
+    public string VictoryCondition { get; }
+
+    /// <summary>Required distinct characters for the <c>distinct_characters</c> goal.</summary>
+    public int GoalCharacterCount { get; }
+
+    /// <summary>The resolved goal actor for <c>specific_character</c>, else 0.</summary>
+    public int GoalSpecificCharacter { get; }
+
+    /// <summary>Required clears for the <c>total_clears</c> goal.</summary>
+    public int GoalClearCount { get; }
+
+    /// <summary>The lowest run difficulty that counts (<c>any</c>/<c>normal</c>/…).</summary>
+    public string GoalMinimumDifficulty { get; }
+
+    /// <summary>The minimum run Entropy total (0..100) that counts.</summary>
+    public int GoalMinimumHeat { get; }
+
+    public static bool IsKnownGoalCondition(string? value)
+        => value is GoalConditionDistinctCharacters
+            or GoalConditionSpecificCharacter
+            or GoalConditionTotalClears;
+
+    public static bool IsKnownGoalDifficulty(string? value)
+        => value is GoalDifficultyAny
+            or GoalDifficultyNormal
+            or GoalDifficultyAdvanced
+            or GoalDifficultyExtreme;
 
     public bool IsModeLadder => DifficultyUnlocks;
 
@@ -264,6 +318,7 @@ public sealed class ApSlotData
            $"starting={StartingCharacter} characters={Characters.Count} " +
            $"dlc={DlcCharacters.Count} deathLink={DeathLink} " +
            $"potentialHandling={Options.PotentialHandling} " +
+           $"goal={Options.VictoryCondition} " +
            $"items={ItemIds.Count} locations={LocationIds.Count}";
 
     public static bool TryParse(
@@ -584,7 +639,13 @@ public sealed class ApSlotData
         "difficulty_unlocks",
         "starting_minimum_entropy",
         "progressive_entropy_step",
-        "progressive_entropy_items"
+        "progressive_entropy_items",
+        "victory_condition",
+        "goal_character_count",
+        "goal_specific_character",
+        "goal_clear_count",
+        "goal_minimum_difficulty",
+        "goal_minimum_heat"
     };
 
     private static readonly string[] AccessibilityValues = { "full", "minimal" };
@@ -1019,6 +1080,78 @@ public sealed class ApSlotData
             return false;
         }
 
+        var victoryCondition = ApSlotOptions.GoalConditionDistinctCharacters;
+        if (root["victory_condition"] != null
+            && !TryReadString(
+                root,
+                "victory_condition",
+                "options.victory_condition",
+                out victoryCondition,
+                out error))
+        {
+            return false;
+        }
+
+        var goalCharacterCount = 3;
+        if (root["goal_character_count"] != null
+            && !TryReadInt(
+                root,
+                "goal_character_count",
+                "options.goal_character_count",
+                out goalCharacterCount,
+                out error))
+        {
+            return false;
+        }
+
+        var goalSpecificCharacter = 0;
+        if (root["goal_specific_character"] != null
+            && !TryReadInt(
+                root,
+                "goal_specific_character",
+                "options.goal_specific_character",
+                out goalSpecificCharacter,
+                out error))
+        {
+            return false;
+        }
+
+        var goalClearCount = 3;
+        if (root["goal_clear_count"] != null
+            && !TryReadInt(
+                root,
+                "goal_clear_count",
+                "options.goal_clear_count",
+                out goalClearCount,
+                out error))
+        {
+            return false;
+        }
+
+        var goalMinimumDifficulty = ApSlotOptions.GoalDifficultyAny;
+        if (root["goal_minimum_difficulty"] != null
+            && !TryReadString(
+                root,
+                "goal_minimum_difficulty",
+                "options.goal_minimum_difficulty",
+                out goalMinimumDifficulty,
+                out error))
+        {
+            return false;
+        }
+
+        var goalMinimumHeat = 0;
+        if (root["goal_minimum_heat"] != null
+            && !TryReadInt(
+                root,
+                "goal_minimum_heat",
+                "options.goal_minimum_heat",
+                out goalMinimumHeat,
+                out error))
+        {
+            return false;
+        }
+
         var deathLink = topLevelDeathLink ?? false;
         if (root["death_link"] != null)
         {
@@ -1066,6 +1199,79 @@ public sealed class ApSlotData
                 out error,
                 "options.progressive_entropy_items",
                 $"expected {expectedEntropyItems}, got {progressiveEntropyItems}.");
+
+        if (!ApSlotOptions.IsKnownGoalCondition(victoryCondition))
+        {
+            return Fail(
+                out error,
+                "options.victory_condition",
+                $"unexpected victory_condition '{victoryCondition}'.");
+        }
+
+        if (goalCharacterCount is < 1 or > 17)
+        {
+            return Fail(
+                out error,
+                "options.goal_character_count",
+                "goal_character_count must be 1..17.");
+        }
+
+        if (string.Equals(
+                victoryCondition,
+                ApSlotOptions.GoalConditionDistinctCharacters,
+                StringComparison.Ordinal)
+            && goalCharacterCount > entitled.Count)
+        {
+            return Fail(
+                out error,
+                "options.goal_character_count",
+                $"{goalCharacterCount} exceeds the {entitled.Count} entitled characters.");
+        }
+
+        if (string.Equals(
+                victoryCondition,
+                ApSlotOptions.GoalConditionSpecificCharacter,
+                StringComparison.Ordinal))
+        {
+            if (!entitled.Contains(goalSpecificCharacter))
+            {
+                return Fail(
+                    out error,
+                    "options.goal_specific_character",
+                    $"{goalSpecificCharacter} is not an entitled character.");
+            }
+        }
+        else if (goalSpecificCharacter != 0)
+        {
+            return Fail(
+                out error,
+                "options.goal_specific_character",
+                "expected 0 unless victory_condition is specific_character.");
+        }
+
+        if (goalClearCount is < 1 or > 99)
+        {
+            return Fail(
+                out error,
+                "options.goal_clear_count",
+                "goal_clear_count must be 1..99.");
+        }
+
+        if (!ApSlotOptions.IsKnownGoalDifficulty(goalMinimumDifficulty))
+        {
+            return Fail(
+                out error,
+                "options.goal_minimum_difficulty",
+                $"unexpected goal_minimum_difficulty '{goalMinimumDifficulty}'.");
+        }
+
+        if (goalMinimumHeat is < 0 or > 100)
+        {
+            return Fail(
+                out error,
+                "options.goal_minimum_heat",
+                "goal_minimum_heat must be 0..100.");
+        }
 
         var seenTags = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tag in dlcOwned)
@@ -1130,7 +1336,13 @@ public sealed class ApSlotData
             difficultyUnlocks,
             startingMinimumEntropy,
             progressiveEntropyStep,
-            progressiveEntropyItems);
+            progressiveEntropyItems,
+            victoryCondition,
+            goalCharacterCount,
+            goalSpecificCharacter,
+            goalClearCount,
+            goalMinimumDifficulty,
+            goalMinimumHeat);
         return true;
     }
 

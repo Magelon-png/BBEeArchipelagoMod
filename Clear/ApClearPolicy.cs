@@ -1,11 +1,14 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace BbEeArchipelagoMod.Clear;
 
 /// <summary>
 /// Pure run-clear and victory rules (#83). A clear is a winning <c>BattleBreedRun.Quit</c>
 /// (WinQuit / Phase6FinalQuit) whose final phase is actually resolved, or a restored final
-/// phase that is already resolved. The goal is three distinct characters per seed+slot.
+/// phase that is already resolved. The goal is the seed's selected victory condition
+/// (#149); the default is three distinct characters per seed+slot.
 /// </summary>
 public static class ApClearPolicy
 {
@@ -55,6 +58,88 @@ public static class ApClearPolicy
            && zoneAccessCopies >= ApClearCatalog.RequiredZoneAccessCopies;
 
     /// <summary>
+    /// The difficulty rank used by the goal filter. The game's ladder is
+    /// Normal (1) &lt; Advanced/Master (2) &lt; Extreme/Expert (4); any other mode is
+    /// rank 0 and only qualifies for an <see cref="ApGoalDifficulty.Any"/> goal.
+    /// </summary>
+    public static int DifficultyRank(int modeId)
+        => modeId switch
+        {
+            1 => (int)ApGoalDifficulty.Normal,
+            2 => (int)ApGoalDifficulty.Advanced,
+            4 => (int)ApGoalDifficulty.Extreme,
+            _ => 0
+        };
+
+    /// <summary>
+    /// True when a clear counts towards the goal: its run difficulty is at least
+    /// the seed's minimum and its Entropy total is at least the seed's minimum.
+    /// The clear location and its rewards are independent of this decision.
+    /// </summary>
+    public static bool IsQualified(
+        int modeId,
+        int heat,
+        ApGoalDifficulty minimumDifficulty,
+        int minimumHeat)
+        => DifficultyRank(modeId) >= (int)minimumDifficulty
+           && Math.Max(0, heat) >= Math.Max(0, minimumHeat);
+
+    /// <summary>
+    /// The qualified actors. A seed that accepts every clear can reuse the whole
+    /// cleared set, which also migrates a pre-3.1.0 save that only stored
+    /// <c>clearedActors</c>.
+    /// </summary>
+    public static IReadOnlyCollection<int> EffectiveQualifiedActors(
+        ApGoalSettings settings,
+        IEnumerable<int> qualifiedActors,
+        IEnumerable<int> clearedActors)
+    {
+        var result = new HashSet<int>();
+        foreach (var actor in qualifiedActors)
+        {
+            if (actor > 0)
+                result.Add(actor);
+        }
+
+        if (settings.AcceptsEveryClear)
+        {
+            foreach (var actor in clearedActors)
+            {
+                if (actor > 0)
+                    result.Add(actor);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>The goal progress shown in F2 and F1 for the selected condition.</summary>
+    public static int QualifiedProgress(
+        ApGoalSettings settings,
+        IReadOnlyCollection<int> effectiveQualifiedActors,
+        int qualifiedClears)
+        => settings.Condition switch
+        {
+            ApGoalCondition.SpecificCharacter
+                => effectiveQualifiedActors.Contains(settings.SpecificActor) ? 1 : 0,
+            ApGoalCondition.TotalClears => Math.Max(0, qualifiedClears),
+            _ => effectiveQualifiedActors.Count
+        };
+
+    /// <summary>
+    /// The goal is reached when the selected condition is satisfied and the
+    /// four-copy clear baseline (#140) is met.
+    /// </summary>
+    public static bool GoalReached(
+        ApGoalSettings settings,
+        IReadOnlyCollection<int> effectiveQualifiedActors,
+        int qualifiedClears,
+        int zoneAccessCopies)
+        => QualifiedProgress(settings, effectiveQualifiedActors, qualifiedClears)
+           >= settings.RequiredProgress
+           && zoneAccessCopies >= ApClearCatalog.RequiredZoneAccessCopies;
+
+    /// <summary>
     /// The first catalog actor that does not have a clear yet (0 when all are cleared).
     /// Used by the diagnostics-only clear probe; it keeps the probe's actor choice pure
     /// and testable.
@@ -76,21 +161,23 @@ public static class ApClearPolicy
 
     /// <summary>
     /// The goal packet is a connected, save-safe action. A server status of
-    /// <c>ClientGoal</c> or a persisted <c>victorySent</c> flag suppresses it; a duplicate
-    /// clear of an already-counted character cannot change the count.
+    /// <c>ClientGoal</c> or a persisted <c>victorySent</c> flag suppresses it; a
+    /// below-filter clear cannot advance the qualified progress.
     /// </summary>
     public static bool ShouldSendGoal(
         bool connected,
         bool safe,
         bool serverGoalAchieved,
         bool victorySent,
-        int clearedActors,
+        ApGoalSettings settings,
+        IReadOnlyCollection<int> effectiveQualifiedActors,
+        int qualifiedClears,
         int zoneAccessCopies)
         => connected
            && safe
            && !serverGoalAchieved
            && !victorySent
-           && GoalReached(clearedActors, zoneAccessCopies);
+           && GoalReached(settings, effectiveQualifiedActors, qualifiedClears, zoneAccessCopies);
 
     /// <summary>The JS arm signature; never the empty string (#76 lesson).</summary>
     public static string PlanSignature(bool enabled)

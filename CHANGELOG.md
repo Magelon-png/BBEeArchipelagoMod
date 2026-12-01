@@ -5,6 +5,35 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 3.1.0 — 2026-12-01
+
+Ships with AP world **3.1.0**. Additive: `schema_version` stays **3**, `catalog_version`
+stays **4**, and the default seed behaves exactly as before.
+
+Configurable victory conditions and qualified clears (#149).
+
+- The client validates and exposes the six new `slot_data.options` fields
+  (`victory_condition`, `goal_character_count`, `goal_specific_character`,
+  `goal_clear_count`, `goal_minimum_difficulty`, `goal_minimum_heat`). When a field is
+  missing the historical default applies: three distinct clears, any difficulty, Entropy 0.
+- The clear watcher stores the run's difficulty and baked Entropy
+  (`dungeon.baseInfo.heat`) with each clear and evaluates the two filters when the seed's
+  options are known. A below-filter clear still sends its clear location and rewards; it
+  only does not count towards the goal.
+- The ledger persists the qualified progress separately from `clearedActors`:
+  `qualifiedActors` (distinct characters), `qualifiedClears` (monotonic counter for
+  `total_clears`) and `lastGoalRun`, plus a small `pendingGoalClears` queue so a clear
+  earned offline is evaluated once the options are known. A restored/adopted run is not
+  counted twice; a new run of the same character counts for `total_clears`.
+- F2 Shared tab goal row shows the selected condition and its progress, for example
+  `Goal: Clear with Mai Natsume (0/1) | minimum Advanced, min Entropy 50`.
+- F1 `clear=` reports the goal mode, qualified progress, minimum difficulty/Entropy and
+  the last clear's decision.
+- `bbee_clear.js` v2 publishes the run's Entropy and a run identity that survives a
+  reload; the C# watcher uses them for the filters and the one-run dedupe.
+- Ship the apworld and the mod together: a 3.0.0 client warns about the new option keys and
+  falls back to the default 3-distinct goal.
+
 ## 3.0.0 — 2026-12-01
 
 Ships with AP world **3.0.0**. **Breaking:** `schema_version` is **3** and

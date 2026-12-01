@@ -3,6 +3,32 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 3.1.0 — 2026-12-01
+
+Configurable victory conditions and qualified-clear filters (#149). Additive: `schema_version`
+stays **3** and `catalog_version` stays **4**. A default YAML generates exactly the previous
+goal — **three distinct clears, any difficulty, Entropy 0** — and the logic, locations and item
+pool are unchanged.
+
+* New `victory_condition` choice: `distinct_characters` (default), `specific_character` or
+  `total_clears`.
+* New options: `goal_character_count` (1..17, default 3), `goal_specific_character` (an
+  entitled actor, or `random`), `goal_clear_count` (1..99, default 3),
+  `goal_minimum_difficulty` (`any`/`normal`/`advanced`/`extreme`) and `goal_minimum_heat`
+  (0..100 run Entropy).
+* The completion rule follows the selected base condition: N distinct clear locations, the
+  named character's clear, or `min(goal_clear_count, clear locations)` distinct clear
+  locations. The world cannot see a run's mode or Entropy, so the two filters are applied by
+  the mod at the clear event; a below-filter clear still sends its clear location and rewards.
+* `goal_specific_character: random` is resolved from the entitled set in `generate_early` and
+  the resolved actor is published in `slot_data`, so the in-game goal row can name it.
+* Guards: `goal_character_count` above the entitled set raises an `OptionError` naming the
+  requested/entitled counts, and an unentitled `goal_specific_character` (unowned DLC pack or
+  disabled collab character) raises an `OptionError` naming the missing option.
+* **Ship the apworld and the mod together.** A 3.0.0 client warns about the unknown option
+  keys and would use the default 3-distinct goal, so a non-default `victory_condition` needs
+  the 3.1.0 mod.
+
 ## 3.0.0 — 2026-12-01
 
 **Breaking release.** The exact schema/catalog gate now blocks cross-version play in both

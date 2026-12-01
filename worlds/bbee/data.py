@@ -683,7 +683,7 @@ def zone_access_copies(zone: int) -> int:
 # The clear check is paced at the zone-5 copy threshold: four copies, one more
 # than entering zone 4 needs (#140 owner decision).  A Normal run can still
 # finish zone 4 with three copies in-game; the AP logic is deliberately stricter
-# for the clear check and the 3-distinct-clear goal.
+# for the clear check and the victory goal.
 CLEAR_ZONE_ACCESS_COPIES = zone_access_copies(5)
 
 
