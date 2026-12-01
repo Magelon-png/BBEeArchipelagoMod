@@ -12,6 +12,8 @@ BepInEx/plugins/BbEeArchipelagoMod/
   js/*.js
 README.md
 CHANGELOG.md
+LICENSE.md
+THIRD-PARTY-NOTICES.md
 release-manifest.json
 SHA256SUMS
 ```
@@ -45,5 +47,10 @@ password is never written to disk.
 - `SHA256SUMS` lists every file in this archive.
 - The sibling `.zip.sha256` lists the archive itself.
 
-This archive contains no game asset, game DLL, extracted JavaScript, game data table or
-save.
+## License
+
+The mod code is MIT-licensed; see [`LICENSE.md`](LICENSE.md). The two bundled libraries
+(`Archipelago.MultiClient.Net`, `Newtonsoft.Json`) are MIT-licensed and their notices are
+in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). Game content is not covered by
+these licenses: this archive contains no game asset, game DLL, extracted JavaScript, game
+data table or save.

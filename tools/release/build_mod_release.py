@@ -503,6 +503,8 @@ def verify_tree(root: Path) -> None:
             raise ReleaseError(f"sha256 mismatch for {relative}")
 
     required = {
+        "LICENSE.md",
+        "THIRD-PARTY-NOTICES.md",
         "BepInEx/plugins/BbEeArchipelagoMod/BbEeArchipelagoMod.dll",
         "BepInEx/plugins/BbEeArchipelagoMod/Archipelago.MultiClient.Net.dll",
         "BepInEx/plugins/BbEeArchipelagoMod/Newtonsoft.Json.dll",
@@ -683,6 +685,14 @@ def build_release(args: argparse.Namespace) -> int:
     )
     (root / "README.md").write_text(artifact_readme, encoding="utf-8")
     shutil.copy2(REPO_ROOT / "CHANGELOG.md", root / "CHANGELOG.md")
+    # The artifact bundles two MIT assemblies, so the MIT notice and the third-party
+    # notices have to travel with the zip.
+    shutil.copy2(REPO_ROOT / "LICENSE.md", root / "LICENSE.md")
+    shutil.copy2(REPO_ROOT / "THIRD-PARTY-NOTICES.md", root / "THIRD-PARTY-NOTICES.md")
+    # They are written before the manifest so it lists (and hashes) them; `--verify`
+    # requires both in the manifest, not just in the folder.
+    payload["LICENSE.md"] = REPO_ROOT / "LICENSE.md"
+    payload["THIRD-PARTY-NOTICES.md"] = REPO_ROOT / "THIRD-PARTY-NOTICES.md"
 
     manifest = {
         "release_schema": 1,

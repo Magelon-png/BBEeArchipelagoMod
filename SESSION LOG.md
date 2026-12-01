@@ -11,6 +11,53 @@ Rules:
 
 ---
 
+## 2026-12-01 — MIT licensing and third-party notices (repository metadata)
+
+### Why MIT and not 0BSD or Apache-2.0
+
+MIT is the most permissive option that does not surprise a downstream user: it matches
+Archipelago and the two assemblies the mod already ships, so one license covers the
+plugin/world pair and attribution is the only obligation. 0BSD would drop the notice
+requirement but is rare enough to raise questions on a fan mod; Apache-2.0 adds NOTICE
+and patent terms, which makes it strictly less permissive for a consumer.
+
+### Why the license file is not the whole answer
+
+A release bundles `Archipelago.MultiClient.Net` and `Newtonsoft.Json`, both MIT, so MIT's
+"include the notice in all copies" clause is triggered by distribution, not by linking.
+`THIRD-PARTY-NOTICES.md` carries both full texts, the packager copies it and `LICENSE.md`
+into the artifact root, and `--verify` now refuses an artifact without them. BepInEx
+(LGPL-2.1), HarmonyX (MIT) and Il2CppInterop (LGPL-3.0) are dependencies the player
+installs, so they are credited but not redistributed; that distinction is what keeps the
+MIT choice valid without LGPL obligations.
+
+### Why the world carries its own license copy
+
+`bbee.apworld` is assembled from `worlds/bbee` only, so the root `LICENSE.md` never
+reaches someone who installs just the world. `worlds/bbee/LICENSE.md` ships as
+`bbee/LICENSE.md` and `build_apworld.py` now fails when it is missing (16 files instead of
+15). The archive bundles no third-party code — it imports Archipelago's MIT APIs — so the
+MIT text alone is sufficient there.
+
+### Why the scope carve-out
+
+The catalogs mirror game ids and names (`docs/data/*.csv`, `Data/traps.json`,
+`Data/dlc.json`, the `worlds/bbee` catalogs) that this project does not own. Licensing
+them under MIT would be a false claim, so the scope sections limit the grant to original
+code and leave game content with 91Act/Arc System Works. That keeps the existing
+"no game asset is committed or shipped" rule and the fan-project disclaimer coherent.
+
+### Validation
+
+`build_apworld.py` produces 16 files including `bbee/LICENSE.md`; `py_compile` passes for
+`build_apworld.py`, `build_mod_release.py` and `test_packaging.py`; the world suite is
+**333 passed / 10,181 subtests** including the new license assertion; the release zip is
+built and `--verify` OK. No code, catalog, `slot_data` or world-logic change, so
+`world_version`/plugin stay **3.2.0**, schema **3** and catalog **4**; no in-game pass is
+needed.
+
+---
+
 ## 2026-12-01 — Repeat Advanced/Extreme boss kill credits the sibling (#146, world 3.2.0)
 
 ### Why the rule needs a kill sequence and a per-run identity

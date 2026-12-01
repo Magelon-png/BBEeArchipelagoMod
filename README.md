@@ -80,6 +80,17 @@ The plugin build needs the game's interop assemblies. They are not committed; se
 [`tools/release/README.md`](tools/release/README.md) and
 [`CONFIG.md`](CONFIG.md) (local only).
 
+## License
+
+The code, the Archipelago world and the documentation are licensed under the **MIT**
+license; see [`LICENSE.md`](LICENSE.md). Release artifacts bundle two MIT-licensed
+assemblies and build against BepInEx (LGPL-2.1) — their notices are in
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+
+Game content is excluded from that license: *BlazBlue Entropy Effect* assets, names, ids
+and data-table values reproduced for mod compatibility remain the property of 91Act, Arc
+System Works and their licensors, and the project ships no game asset.
+
 ## Contributing
 
 - Issues and pull requests: <https://github.com/Magelon-png/BBEeArchipelagoMod>.
