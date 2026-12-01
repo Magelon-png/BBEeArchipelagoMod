@@ -154,6 +154,40 @@ public sealed class ApItemLedger
     [JsonPropertyName("victorySent")]
     public bool VictorySent { get; set; }
 
+    /// <summary>
+    /// Distinct characters whose clear qualified for the goal (#149). It is kept
+    /// separate from <see cref="ClearedActors"/> because a clear below the seed's
+    /// difficulty/Entropy filter still sends its location but must not advance the
+    /// goal.
+    /// </summary>
+    [JsonPropertyName("qualifiedActors")]
+    public List<int> QualifiedActors { get; set; } = new();
+
+    /// <summary>
+    /// Monotonic count of qualified clear events for <c>total_clears</c> (#149). A
+    /// repeat clear of one character counts once per run, never twice for the same
+    /// run after a reload.
+    /// </summary>
+    [JsonPropertyName("qualifiedClears")]
+    public int QualifiedClears { get; set; }
+
+    /// <summary>
+    /// The run identity of the last counted clear. A restored/adopted run keeps the
+    /// same identity, so it is not counted twice.
+    /// </summary>
+    [JsonPropertyName("lastGoalRun")]
+    public string LastGoalRun { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Clears that still have to be evaluated against the goal filters (#149). They
+    /// are kept as raw run facts so a clear earned offline is evaluated once the
+    /// seed's options are known.
+    /// </summary>
+    [JsonPropertyName("pendingGoalClears")]
+    public List<ApLedgerGoalClear> PendingGoalClears { get; set; } = new();
+
+    public const int GoalClearQueueCap = 128;
+
     [JsonPropertyName("unmappedItems")]
     public List<ApLedgerUnmappedItem> UnmappedItems { get; set; } = new();
 
@@ -483,6 +517,90 @@ public sealed class ApItemLedger
     }
 
     /// <summary>
+    /// Queues one clear event for the goal filter (#149). The raw run facts are
+    /// persisted so a clear earned offline is evaluated once the seed's options are
+    /// known. A run id, when present, dedupes the same run across polls/reloads.
+    /// </summary>
+    public bool QueueGoalClear(int actorId, int modeId, int heat, string? runId, bool adopted)
+    {
+        PendingGoalClears ??= new List<ApLedgerGoalClear>();
+        if (actorId <= 0)
+            return false;
+
+        var key = TrimRunId(runId);
+        if (!string.IsNullOrEmpty(key)
+            && PendingGoalClears.Any(entry => entry != null && entry.RunId == key))
+        {
+            return false;
+        }
+
+        PendingGoalClears.Add(new ApLedgerGoalClear
+        {
+            ActorId = actorId,
+            ModeId = modeId,
+            Heat = Math.Max(0, heat),
+            RunId = key,
+            Adopted = adopted
+        });
+
+        if (PendingGoalClears.Count > GoalClearQueueCap)
+        {
+            PendingGoalClears.RemoveRange(
+                0, PendingGoalClears.Count - GoalClearQueueCap);
+        }
+
+        Touch();
+        return true;
+    }
+
+    /// <summary>
+    /// Records the filter decision for one queued clear (#149). A qualified clear
+    /// adds its actor to the qualified set and, unless it is the run already
+    /// counted, increments the monotonic clear counter. A below-filter clear is
+    /// simply not recorded: its clear location is unaffected.
+    /// </summary>
+    public bool RecordQualifiedClear(int actorId, string? runId, bool adopted)
+    {
+        QualifiedActors ??= new List<int>();
+        var changed = false;
+
+        if (actorId > 0 && !QualifiedActors.Contains(actorId))
+        {
+            QualifiedActors.Add(actorId);
+            changed = true;
+        }
+
+        var key = TrimRunId(runId);
+        var counts = string.IsNullOrEmpty(key)
+            ? !adopted
+            : !string.Equals(key, LastGoalRun, StringComparison.Ordinal);
+        if (counts)
+        {
+            QualifiedClears = Math.Clamp(QualifiedClears + 1, 0, 9999);
+            LastGoalRun = key;
+            changed = true;
+        }
+
+        if (changed)
+            Touch();
+
+        return changed;
+    }
+
+    /// <summary>Removes one evaluated goal-clear entry. Returns true when it existed.</summary>
+    public bool RemoveGoalClear(ApLedgerGoalClear? entry)
+    {
+        if (entry == null || PendingGoalClears == null)
+            return false;
+
+        if (!PendingGoalClears.Remove(entry))
+            return false;
+
+        Touch();
+        return true;
+    }
+
+    /// <summary>
     /// Removes the filler receipts the JS module reported as applied (#80). The game
     /// effect already happened in the same JS turn, so this must stay a plain removal:
     /// a duplicate index or a stale report is a no-op and can never double-apply.
@@ -538,6 +656,8 @@ public sealed class ApItemLedger
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
            $"/ap{FillerBalances.AbilityPoints}/frag{FillerBalances.Fragments} " +
            $"clears={ClearedActors.Count} victorySent={VictorySent} " +
+           $"qualified={QualifiedActors.Count}/{QualifiedClears} " +
+           $"goalQueue={PendingGoalClears.Count} " +
            $"unmapped={UnmappedItems.Count} " +
            $"adopted={Adopted}";
 
@@ -595,6 +715,26 @@ public sealed class ApItemLedger
 
         ClearedActors.RemoveAll(actorId => actorId <= 0);
         ClearedActors = ClearedActors.Distinct().OrderBy(actorId => actorId).ToList();
+
+        QualifiedActors ??= new List<int>();
+        QualifiedActors.RemoveAll(actorId => actorId <= 0);
+        QualifiedActors = QualifiedActors.Distinct().OrderBy(actorId => actorId).ToList();
+        QualifiedClears = Math.Clamp(QualifiedClears, 0, 9999);
+        LastGoalRun = TrimRunId(LastGoalRun);
+
+        PendingGoalClears ??= new List<ApLedgerGoalClear>();
+        PendingGoalClears.RemoveAll(entry => entry == null);
+        foreach (var entry in PendingGoalClears)
+        {
+            entry.RunId = TrimRunId(entry.RunId);
+            entry.Heat = Math.Max(0, entry.Heat);
+        }
+
+        if (PendingGoalClears.Count > GoalClearQueueCap)
+        {
+            PendingGoalClears.RemoveRange(
+                0, PendingGoalClears.Count - GoalClearQueueCap);
+        }
 
         UnmappedItems.RemoveAll(unmapped => unmapped == null);
         foreach (var unmapped in UnmappedItems)
@@ -681,6 +821,15 @@ public sealed class ApItemLedger
 
     private static string UtcNow()
         => DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+
+    private static string TrimRunId(string? runId)
+    {
+        if (string.IsNullOrWhiteSpace(runId))
+            return string.Empty;
+
+        var value = runId.Trim();
+        return value.Length <= 96 ? value : value[..96];
+    }
 }
 
 /// <summary>Identity fields copied from the login and stored in the save ledger.</summary>
@@ -817,6 +966,32 @@ public sealed class ApLedgerFillerBalances
         AbilityPoints = Math.Max(0, AbilityPoints);
         Fragments = Math.Max(0, Fragments);
     }
+}
+
+/// <summary>One clear event waiting for the goal-filter decision (#149).</summary>
+public sealed class ApLedgerGoalClear
+{
+    [JsonPropertyName("actorId")]
+    public int ActorId { get; set; }
+
+    [JsonPropertyName("modeId")]
+    public int ModeId { get; set; }
+
+    /// <summary>The run's baked Entropy total (0..100).</summary>
+    [JsonPropertyName("heat")]
+    public int Heat { get; set; }
+
+    /// <summary>A run identity that survives a reload; empty when the game exposes none.</summary>
+    [JsonPropertyName("runId")]
+    public string RunId { get; set; } = string.Empty;
+
+    /// <summary>True when the completion came from the restore-adoption poll.</summary>
+    [JsonPropertyName("adopted")]
+    public bool Adopted { get; set; }
+
+    public override string ToString()
+        => $"actor={ActorId} mode={ModeId} heat={Heat} " +
+           $"run={(string.IsNullOrEmpty(RunId) ? "-" : RunId)} adopted={Adopted}";
 }
 
 /// <summary>One item id the catalog could not map; the cursor stops before it (#74).</summary>

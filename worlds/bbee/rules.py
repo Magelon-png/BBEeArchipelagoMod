@@ -250,24 +250,57 @@ def connect_all_regions(world: Any) -> None:
     menu.connect(world.tactics_region, "Menu -> Tactics", rule=tactics_rule(world))
 
 
-def set_all_rules(world: Any) -> None:
-    """Connect the graph and set the 3-distinct-clear completion rule.
+def set_completion_rule(world: Any) -> None:
+    """Build the completion rule for the selected victory condition (#149).
 
-    Victory is a goal, not a location or a region: it adds no AP location and no
-    item.  ``can_reach`` is safe here because this is the completion rule, not an
-    entrance rule (discovery 38 §4.2, discovery 44).  Each clear location also
-    carries the four-copy clear rule (#140), so the goal needs four Progressive
-    Zone Access copies even though a Normal run can finish zone 4 with three.
+    The world can only inspect ``clear`` locations: it cannot see a run's mode or
+    Entropy. The base condition is therefore modelled here (distinct/specific/
+    total) and the mod applies the difficulty/Entropy qualification filters when
+    it sends the goal. The world rule must stay achievable, so ``total_clears``
+    caps at the number of clear locations.
+
+    ``can_reach`` is safe in a completion rule (discovery 38 §4.2, discovery 44).
     """
 
-    connect_all_regions(world)
-    # Every clear location is gated at the four-copy threshold, so the
-    # 3-distinct-clear goal needs four Progressive Zone Access copies.
-    for location in world.clear_locations:
-        location.access_rule = clear_rule(world)
+    condition = world.options.victory_condition.current_key
+
+    if condition == "specific_character":
+        goal_name = data.CLEAR_LOCATION[world.goal_actor].name
+        goal_location = next(
+            location
+            for location in world.clear_locations
+            if location.name == goal_name
+        )
+        world.set_completion_rule(lambda state: state.can_reach(goal_location))
+        return
+
+    if condition == "total_clears":
+        required = min(
+            int(world.options.goal_clear_count.value), len(world.clear_locations)
+        )
+    else:
+        required = int(world.options.goal_character_count.value)
+
     world.set_completion_rule(
         lambda state: sum(
             1 for location in world.clear_locations if state.can_reach(location)
         )
-        >= 3
+        >= required
     )
+
+
+def set_all_rules(world: Any) -> None:
+    """Connect the graph and set the completion rule for the selected goal.
+
+    Victory is a goal, not a location or a region: it adds no AP location and no
+    item. Each clear location also carries the four-copy clear rule (#140), so the
+    goal needs four Progressive Zone Access copies even though a Normal run can
+    finish zone 4 with three.
+    """
+
+    connect_all_regions(world)
+    # Every clear location is gated at the four-copy threshold, so the goal needs
+    # four Progressive Zone Access copies.
+    for location in world.clear_locations:
+        location.access_rule = clear_rule(world)
+    set_completion_rule(world)

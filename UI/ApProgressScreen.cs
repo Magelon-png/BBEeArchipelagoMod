@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Potential;
@@ -1044,13 +1045,61 @@ public sealed class ApProgressScreen : IDisposable
 
         var goal = _model.Goal;
         _sharedLines.Add(new ApProgressLine(
-            _strings.Format(
-                "progress.goal.summary",
-                ("cleared", goal.Cleared),
-                ("required", goal.Required),
-                ("state", _strings.Get(goal.VictorySent ? "progress.goal.sent" : "progress.goal.pending"))),
-            goal.Cleared >= goal.Required || goal.VictorySent ? CheckedColor : TextNormal));
+            GoalLine(goal),
+            goal.Reached || goal.VictorySent ? CheckedColor : TextNormal));
     }
+
+    private string GoalLine(ApGoalProgress goal)
+    {
+        var filter = goal.AcceptsEveryClear
+            ? _strings.Format("progress.goal.filter.any", ("heat", goal.MinimumHeat))
+            : _strings.Format(
+                "progress.goal.filter.tier",
+                ("tier", DifficultyName(goal.MinimumDifficulty)),
+                ("heat", goal.MinimumHeat));
+        var state = _strings.Get(
+            goal.VictorySent ? "progress.goal.sent" : "progress.goal.pending");
+
+        switch (goal.Condition)
+        {
+            case ApGoalCondition.SpecificCharacter:
+                var name = string.IsNullOrEmpty(goal.SpecificActorName)
+                    ? _strings.Get("progress.goal.specific.fallback")
+                    : ApUiTheme.Escape(goal.SpecificActorName);
+                return _strings.Format(
+                    "progress.goal.specific",
+                    ("name", name),
+                    ("cleared", goal.Cleared),
+                    ("required", goal.Required),
+                    ("filter", filter),
+                    ("state", state));
+
+            case ApGoalCondition.TotalClears:
+                return _strings.Format(
+                    "progress.goal.total",
+                    ("cleared", goal.Cleared),
+                    ("required", goal.Required),
+                    ("filter", filter),
+                    ("state", state));
+
+            default:
+                return _strings.Format(
+                    "progress.goal.distinct",
+                    ("cleared", goal.Cleared),
+                    ("required", goal.Required),
+                    ("filter", filter),
+                    ("state", state));
+        }
+    }
+
+    private string DifficultyName(ApGoalDifficulty difficulty)
+        => difficulty switch
+        {
+            ApGoalDifficulty.Normal => _strings.Get("progress.difficulty.normal"),
+            ApGoalDifficulty.Advanced => _strings.Get("progress.difficulty.advanced"),
+            ApGoalDifficulty.Extreme => _strings.Get("progress.difficulty.extreme"),
+            _ => _strings.Get("progress.difficulty.any")
+        };
 
     private string UnlockedDifficulties(ApDifficultyProgress difficulties)
     {

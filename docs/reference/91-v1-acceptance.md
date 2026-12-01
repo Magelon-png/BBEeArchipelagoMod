@@ -228,7 +228,7 @@ that implemented it.
 | Region graph and logic | #52, #38, #44 | Implemented |
 | Normal/Advanced/Extreme available from the start | #87 (heat lock 2.1.0 #108) | Implemented |
 | Tactic-type checks | Discovery 24 §17 | Documented, not V1 |
-| 3-distinct-clear goal | #83 | Implemented |
+| 3-distinct-clear goal (configurable since 3.1.0, #149) | #83 | Implemented |
 | Randomized item pool | #53, #80 | Implemented |
 | Stable item ids / location ids | #50, #53, #54 | Implemented |
 | DeathLink | #85, #98 | Implemented |

@@ -51,7 +51,7 @@ Why `native_heat` was removed:
 | `progressive_entropy` (drafted as `forced_max`) | Its meaning is *runtime setup*: the shared Progressive entropy reduction floor for **both Advanced and Extreme** (`max(0, starting_minimum_entropy − step × copies)`; default 100 at 0 copies, 90, 80, … 0 at 10; the discovery's 50 Advanced budget and 97/98 sum were corrected by the owner on 2026-12-01), Extreme as the default mode and a guarded heat menu. That is mod work, first reproduced the terminal preset-stuck defect, and moved to 2.1.0/2.2.0 ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)). |
 
 The decision that makes the simplification safe is that **the goal never needs a
-difficulty gate**: victory is three distinct clears, and any character clears a Normal
+difficulty gate**: the default victory is three distinct clears, and any character clears a Normal
 run at zone 4 with `Progressive Zone Access` copies + the zone-4 crystal/mind budget.
 Advanced and Extreme only own optional content (zones 5/6, the three shared bosses), so
 *making them always available* is strictly more permissive than the old proxies and

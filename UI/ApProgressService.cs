@@ -158,8 +158,15 @@ public static class ApProgressService
                 .ToArray(),
             HistoryPotentials = history is { Ok: true } ? history.Orders : null,
             ClearedActors = ApItemApplier.ClearedActors,
+            QualifiedActors = ApItemApplier.QualifiedActors,
+            QualifiedClears = ApItemApplier.QualifiedClears,
             VictorySent = ApItemApplier.VictorySent,
-            GoalCharacters = ApClearCatalog.GoalCharacterCount,
+            GoalCondition = ParseGoalCondition(slot),
+            GoalCharacterCount = slot?.Options.GoalCharacterCount ?? 3,
+            GoalSpecificActor = slot?.Options.GoalSpecificCharacter ?? 0,
+            GoalClearCount = slot?.Options.GoalClearCount ?? 3,
+            GoalMinimumDifficulty = ParseGoalDifficulty(slot),
+            GoalMinimumHeat = slot?.Options.GoalMinimumHeat ?? 0,
             ZoneAccessCopies = ApItemApplier.ZoneAccess.Count,
             ZoneAccessMaxCopies = ApItemLedger.ProgressiveZoneAccessCap,
             ZoneAccessRequiredCopies = ApClearCatalog.RequiredZoneAccessCopies,
@@ -180,6 +187,20 @@ public static class ApProgressService
         var session = ApClient.Current?.Session;
         return session == null ? string.Empty : Key(session);
     }
+
+    private static ApGoalCondition ParseGoalCondition(ApSlotData? slot)
+        => slot != null
+           && ApGoalSettings.TryParseCondition(
+               slot.Options.VictoryCondition, out var condition)
+            ? condition
+            : ApGoalCondition.DistinctCharacters;
+
+    private static ApGoalDifficulty ParseGoalDifficulty(ApSlotData? slot)
+        => slot != null
+           && ApGoalSettings.TryParseDifficulty(
+               slot.Options.GoalMinimumDifficulty, out var difficulty)
+            ? difficulty
+            : ApGoalDifficulty.Any;
 
     private static string Key(ISessionInfo session)
         => ApProgressCache.KeyOf(session.Seed, session.Team, session.Slot);

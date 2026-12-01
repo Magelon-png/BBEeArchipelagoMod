@@ -69,6 +69,12 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "heatRegulators": 1,
   "advancedMode": true,
   "normalMode": false,
+  "clearedActors": [100101, 100201],
+  "victorySent": false,
+  "qualifiedActors": [100101, 100201],
+  "qualifiedClears": 2,
+  "lastGoalRun": "4985231",
+  "pendingGoalClears": [{ "actorId": 100301, "modeId": 4, "heat": 100, "runId": "4985232", "adopted": false }],
   "fillerBalances": { "ep": 3, "heal": 1, "ap": 2, "frag": 1 },
   "pendingTraps": [{ "streamIndex": 8, "trapId": "bbee_item_trap_short", "tier": "short", "state": "pending" }],
   "activeTraps": [],
@@ -168,6 +174,8 @@ The desired state is ledger-owned and idempotent:
 | Mind crystal | add id to `mindCrystals` |
 | Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
 | Progressive entropy reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
+| Clear / victory (#83) | `clearedActors` is the distinct clear set; `victorySent` is the one-shot goal guard |
+| Qualified goal progress (#149) | `qualifiedActors`/`qualifiedClears` are the filter-qualified progress, kept separate from `clearedActors`; `pendingGoalClears` holds a clear until the seed's options are known (bounded to 128); `lastGoalRun` dedupes a restored run |
 | Advanced Mode (#108 3.0.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |
 | Normal Mode (#108 3.0.0) | `normalMode = true` (one-shot; a second copy is a no-op) |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |

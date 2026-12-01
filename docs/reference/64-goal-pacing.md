@@ -110,7 +110,7 @@ This is the single most important technical fact for issue #64.
 
 `worlds/bbee/rules.py`: a clear is a zone-4 location, and the zone entries require
 `Zone N Access` plus `5 × (N−1)` distinct crystals and `5 × (N−1)` effective mind levels
-(`1`, `2`, `3` `Progressive Mind Upgrade` copies for zones 2, 3, 4). The 3-distinct-clear
+(`1`, `2`, `3` `Progressive Mind Upgrade` copies for zones 2, 3, 4). The default 3-distinct-clear
 goal therefore needs, in the state:
 
 | Family | Pickups |

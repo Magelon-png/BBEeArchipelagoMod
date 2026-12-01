@@ -666,6 +666,128 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
+    public void MissingGoalOptionsDefaultToTheHistoricalGoal()
+    {
+        var root = TestFixtures.Slot();
+        var options = (JObject)root["options"]!;
+        foreach (var key in new[]
+                 {
+                     "victory_condition", "goal_character_count",
+                     "goal_specific_character", "goal_clear_count",
+                     "goal_minimum_difficulty", "goal_minimum_heat"
+                 })
+        {
+            options.Remove(key);
+        }
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(
+            ApSlotOptions.GoalConditionDistinctCharacters,
+            slot.Options.VictoryCondition);
+        Assert.AreEqual(3, slot.Options.GoalCharacterCount);
+        Assert.AreEqual(0, slot.Options.GoalSpecificCharacter);
+        Assert.AreEqual(3, slot.Options.GoalClearCount);
+        Assert.AreEqual(
+            ApSlotOptions.GoalDifficultyAny, slot.Options.GoalMinimumDifficulty);
+        Assert.AreEqual(0, slot.Options.GoalMinimumHeat);
+    }
+
+    [TestMethod]
+    public void GoalOptionsParseCustomValues()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["victory_condition"] =
+            ApSlotOptions.GoalConditionSpecificCharacter;
+        root["options"]!["goal_character_count"] = 2;
+        root["options"]!["goal_specific_character"] = 103501;
+        root["options"]!["goal_clear_count"] = 5;
+        root["options"]!["goal_minimum_difficulty"] =
+            ApSlotOptions.GoalDifficultyExtreme;
+        root["options"]!["goal_minimum_heat"] = 60;
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(
+            ApSlotOptions.GoalConditionSpecificCharacter,
+            slot.Options.VictoryCondition);
+        Assert.AreEqual(2, slot.Options.GoalCharacterCount);
+        Assert.AreEqual(103501, slot.Options.GoalSpecificCharacter);
+        Assert.AreEqual(5, slot.Options.GoalClearCount);
+        Assert.AreEqual(
+            ApSlotOptions.GoalDifficultyExtreme, slot.Options.GoalMinimumDifficulty);
+        Assert.AreEqual(60, slot.Options.GoalMinimumHeat);
+    }
+
+    [TestMethod]
+    public void UnknownVictoryConditionIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["victory_condition"] = "race";
+        AssertRejected(root, "options.victory_condition");
+    }
+
+    [TestMethod]
+    public void UnknownGoalDifficultyIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["goal_minimum_difficulty"] = "nightmare";
+        AssertRejected(root, "options.goal_minimum_difficulty");
+    }
+
+    [TestMethod]
+    public void GoalSpecificCharacterMustBeEntitled()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["victory_condition"] =
+            ApSlotOptions.GoalConditionSpecificCharacter;
+        root["options"]!["goal_specific_character"] = 999999;
+        AssertRejected(root, "options.goal_specific_character");
+    }
+
+    [TestMethod]
+    public void GoalSpecificCharacterMustBeZeroForOtherConditions()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["goal_specific_character"] = 100101;
+        AssertRejected(root, "options.goal_specific_character");
+    }
+
+    [TestMethod]
+    public void GoalCharacterCountAboveTheEntitledSetIsRejected()
+    {
+        // slot_data-n16.json omits Naoto, so its entitled set is 16.
+        var root = JObject.Parse(
+            System.IO.File.ReadAllText(
+                System.IO.Path.Combine(TestFixtures.Directory, "slot_data-n16.json")));
+        root["options"]!["goal_character_count"] = 17;
+        AssertRejected(root, "options.goal_character_count");
+    }
+
+    [TestMethod]
+    public void GoalRangesAreValidated()
+    {
+        var cases = new (string Field, int Value)[]
+        {
+            ("goal_character_count", 0),
+            ("goal_character_count", 18),
+            ("goal_clear_count", 0),
+            ("goal_clear_count", 100),
+            ("goal_minimum_heat", -1),
+            ("goal_minimum_heat", 101)
+        };
+
+        foreach (var (field, value) in cases)
+        {
+            var root = TestFixtures.Slot();
+            root["options"]![field] = value;
+            AssertRejected(root, $"options.{field}");
+        }
+    }
+
+    [TestMethod]
     public void UnknownOptionsFieldWarnsInsteadOfBlockingTheMinorUpgrade()
     {
         // #138 owner decision: an additive options.* field from a newer minor connects

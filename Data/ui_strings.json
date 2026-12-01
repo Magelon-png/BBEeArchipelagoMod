@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "default": "en",
   "strings": {
     "en": {
@@ -51,6 +51,8 @@
       "dialog.slot_data": "Archipelago slot data was rejected:\n\n{message}",
       "dialog.save_blocked": "AP save isolation is blocked: {reason}",
       "dialog.victory": "Victory! You cleared the seed with {count} characters.",
+      "dialog.victory.clears": "Victory! You cleared the seed after {count} clears.",
+      "dialog.victory.specific": "Victory! You cleared the seed with the goal character.",
       "dialog.error": "Archipelago error: {message}",
       "dialog.identity_mismatch": "This save belongs to seed {save_seed}, slot {save_slot}, but the connection is seed {seed}, slot {slot}.",
       "login.title": "Archipelago login",
@@ -251,7 +253,13 @@
       "progress.shared.summary": "{name}: {checked}/{total} checked, {pending} pending",
       "progress.shared.row": "{marker}  {name}",
       "progress.shared.empty": "This seed has no {name} locations.",
-      "progress.goal.summary": "Goal: {cleared}/{required} characters cleared | victory {state}",
+      "progress.goal.distinct": "Goal: {cleared}/{required} distinct characters | {filter} | victory {state}",
+      "progress.goal.specific": "Goal: Clear with {name} ({cleared}/{required}) | {filter} | victory {state}",
+      "progress.goal.total": "Goal: {cleared}/{required} clears | {filter} | victory {state}",
+      "progress.goal.filter.any": "any difficulty, min Entropy {heat}",
+      "progress.goal.filter.tier": "minimum {tier}, min Entropy {heat}",
+      "progress.goal.specific.fallback": "the goal character",
+      "progress.difficulty.any": "Any",
       "progress.goal.sent": "sent",
       "progress.goal.pending": "not sent",
       "progress.empty.character": "Select a character.",

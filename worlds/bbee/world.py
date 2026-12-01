@@ -19,8 +19,8 @@ class BbEeWorld(World):
     The logic is a linear six-zone chain per entitled character.  The starting
     character is drawn per slot from the entitled actor set and precollected as
     an event item (code ``None``) for logic only; the mod grants it from
-    ``slot_data.starting_character``.  The victory condition is three distinct
-    character clears (discovery 38).
+    ``slot_data.starting_character``.  The victory condition is the selected
+    ``victory_condition`` (#149); the default is three distinct character clears.
     """
 
     game = data.GAME
@@ -40,6 +40,7 @@ class BbEeWorld(World):
     placed_characters: list[int]
     dlc_characters: list[int]
     starting_actor: int
+    goal_actor: int
 
     zone_regions: dict[tuple[int, int], Region]
     mind_tier_regions: list[Region]
@@ -132,6 +133,78 @@ class BbEeWorld(World):
         self.dlc_characters = [
             actor for actor in self.entitled_actors if actor in data.DLC_ACTORS
         ]
+        self._resolve_goal()
+
+    def _resolve_goal(self) -> None:
+        """Validate the victory condition and resolve the specific character.
+
+        The goal filters (minimum difficulty/Entropy) are client-side: the world
+        cannot see a run's mode or Entropy, so it only models the base clear
+        condition here. The mod is authoritative for the two filters.
+        """
+
+        condition = self.options.victory_condition.current_key
+        self.goal_actor = 0
+
+        if condition == "distinct_characters":
+            count = int(self.options.goal_character_count.value)
+            if not 1 <= count <= len(self.entitled_actors):
+                raise OptionError(
+                    "goal_character_count "
+                    f"{count} is outside 1..{len(self.entitled_actors)}, the number of "
+                    "characters these options entitle you to; lower the count or add "
+                    "a DLC pack to dlc_owned / enable include_collab_characters"
+                )
+            # Only specific_character uses this option; keep the resolved value
+            # honest for the other conditions (a leftover YAML value must not
+            # reach the spoiler).
+            self.options.goal_specific_character.value = 0
+            return
+
+        if condition == "total_clears":
+            count = int(self.options.goal_clear_count.value)
+            if not 1 <= count <= 99:
+                raise OptionError(
+                    f"goal_clear_count {count} is outside 1..99; set a count in that range"
+                )
+            self.options.goal_specific_character.value = 0
+            return
+
+        if condition != "specific_character":  # pragma: no cover - Choice guards this
+            raise OptionError(
+                f"victory_condition {condition!r} is not a supported condition"
+            )
+
+        chosen = int(self.options.goal_specific_character.value)
+        if chosen == 0:
+            # Draw from the entitled set, never from every defined option: AP's
+            # built-in random can pick an unowned DLC actor.
+            self.goal_actor = self.random.choice(self.entitled_actors)
+        elif chosen in self.entitled_actors:
+            self.goal_actor = chosen
+        else:
+            dlc_tag = data.DLC_TAG_BY_ACTOR.get(chosen)
+            if dlc_tag is not None:
+                raise OptionError(
+                    f"goal_specific_character {dlc_tag} ({chosen}) requires "
+                    f"'{dlc_tag}' in dlc_owned; add it or choose another actor. "
+                    f"Entitled actors: {sorted(self.entitled_actors)}"
+                )
+            if chosen in data.COLLAB_ACTORS:
+                raise OptionError(
+                    f"goal_specific_character {data.ACTOR_NAMES[chosen]} ({chosen}) "
+                    "requires include_collab_characters: true; enable it or "
+                    "choose another actor. "
+                    f"Entitled actors: {sorted(self.entitled_actors)}"
+                )
+            raise OptionError(
+                f"goal_specific_character {chosen} is not a known entitled actor. "
+                f"Entitled actors: {sorted(self.entitled_actors)}"
+            )
+
+        # Reflect the resolved draw in the option so the spoiler/logs show the
+        # actual actor instead of the "random" sentinel.
+        self.options.goal_specific_character.value = self.goal_actor
 
     def _precollect_starting_character(self) -> None:
         definition = data.CHARACTER_ITEM_BY_ACTOR[self.starting_actor]

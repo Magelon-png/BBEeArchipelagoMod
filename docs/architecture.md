@@ -1,6 +1,6 @@
 # Plugin architecture
 
-> Scope: the C# BepInEx mod in this repository (3.0.0).
+> Scope: the C# BepInEx mod in this repository (3.1.0).
 > Related: [`reference/69-plugin-foundation.md`](reference/69-plugin-foundation.md),
 > [`reference/70-runtime-integration.md`](reference/70-runtime-integration.md),
 > [`reference/72-ap-client.md`](reference/72-ap-client.md),
@@ -179,7 +179,7 @@ The save-resident ledger (`ModelClientCustomData.customData["bbee_ap"]`, schema 
 - desired state: characters, potential lines, Mind crystals, progressive zone copies, Mind
   copies;
 - one-shot queues: pending/active traps, buffered fillers;
-- progress: cleared actors, `victorySent`, adoption flag.
+- progress: cleared actors, qualified goal progress (`qualifiedActors`/`qualifiedClears`), `victorySent`, adoption flag.
 
 `ApItemApplyEngine` is pure. It refuses to rewind (`BlockedAhead`), refuses a changed
 prefix (`BlockedHash`), stops before an unknown id (`StoppedUnmapped`), retries or
@@ -376,7 +376,7 @@ and never relabels a cached model as live. Potential history is read-only throug
 | `Zones/` | Zone completion checks and shared zone-access gate | `ApZonesWatcher` |
 | `Bosses/` | 136 zone-boss and 3 shared-boss checks | `ApBossesWatcher` |
 | `Tactics/` | 10 live tactics thresholds | `ApTacticsWatcher` |
-| `Clear/` | Per-character clear checks and the one-shot 3-clear goal | `ApClearWatcher` |
+| `Clear/` | Per-character clear checks, the configurable victory condition and the qualified-clear filters (#149) | `ApClearWatcher` |
 | `Traps/` | Trap tier policy, room lifecycle, commit | `ApTrapsWatcher` |
 | `Fillers/` | Buffered EP/Repair Kit/AP/Fragmented Mind | `ApFillerWatcher` |
 | `DeathLink/` | Per-run send, received-link gate, no echo | `ApDeathLinkWatcher` |

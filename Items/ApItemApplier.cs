@@ -156,6 +156,56 @@ public static class ApItemApplier
     /// <summary>True once the Archipelago goal was queued for this seed+slot (#83).</summary>
     public static bool VictorySent => _ledger?.VictorySent ?? false;
 
+    /// <summary>Distinct characters whose clear qualified for the goal (#149).</summary>
+    public static IReadOnlyList<int> QualifiedActors
+        => _ledger == null ? Array.Empty<int>() : _ledger.QualifiedActors;
+
+    /// <summary>Monotonic qualified clear count for <c>total_clears</c> (#149).</summary>
+    public static int QualifiedClears => _ledger?.QualifiedClears ?? 0;
+
+    /// <summary>Clears still waiting for the goal-filter decision (#149).</summary>
+    public static IReadOnlyList<ApLedgerGoalClear> PendingGoalClears
+        => _ledger == null
+            ? Array.Empty<ApLedgerGoalClear>()
+            : _ledger.PendingGoalClears.ToArray();
+
+    /// <summary>
+    /// Queues one clear for the goal filter (#149). The caller must be on the
+    /// Unity thread; the next applier tick commits/saves the ledger.
+    /// </summary>
+    public static bool QueueGoalClear(
+        int actorId, int modeId, int heat, string? runId, bool adopted)
+    {
+        if (_ledger == null || actorId <= 0)
+            return false;
+
+        if (!_ledger.QueueGoalClear(actorId, modeId, heat, runId, adopted))
+            return false;
+
+        _dirty = true;
+        return true;
+    }
+
+    /// <summary>Records one qualified clear in the save ledger (#149).</summary>
+    public static bool RecordQualifiedClear(int actorId, string? runId, bool adopted)
+    {
+        if (_ledger == null || !_ledger.RecordQualifiedClear(actorId, runId, adopted))
+            return false;
+
+        _dirty = true;
+        return true;
+    }
+
+    /// <summary>Removes one evaluated goal-clear entry (#149).</summary>
+    public static bool RemoveGoalClear(ApLedgerGoalClear? entry)
+    {
+        if (_ledger == null || !_ledger.RemoveGoalClear(entry))
+            return false;
+
+        _dirty = true;
+        return true;
+    }
+
     /// <summary>Filler receipt counters for F1 (derived from <see cref="PendingFillers"/>).</summary>
     public static ApLedgerFillerBalances? FillerBalances => _ledger?.FillerBalances;
 

@@ -17,7 +17,7 @@
 
 | Option | Default | Notes |
 |---|---|---|
-| `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the three-clear goal |
+| `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the victory goal |
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
 | `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` (2.1.0) applies the mod-side progressive Entropy setup (#108, #126) |
@@ -27,6 +27,12 @@
 | `starting_character` | `random` | or an actor id; resolved in `generate_early` |
 | `potential_handling` | `auto_grant` | `add_to_pool` offers received Potential lines; `auto_grant` grants them; never logic |
 | `trap_percentage` | `50` | weights traps vs filler; never logic |
+| `victory_condition` | `distinct_characters` | 3.1.0 (#149): `distinct_characters`, `specific_character` or `total_clears` |
+| `goal_character_count` | `3` | distinct clears needed; bounded by the entitled actor count |
+| `goal_specific_character` | `random` | the character to clear for `specific_character`; resolved and published |
+| `goal_clear_count` | `3` | clears needed for `total_clears`; repeats count (1..99) |
+| `goal_minimum_difficulty` | `any` | `any`, `normal`, `advanced` or `extreme`; client-side filter |
+| `goal_minimum_heat` | `0` | minimum run Entropy (0..100); client-side filter |
 | `death_link` | `false` | standard AP mixin; never logic |
 
 `accessibility` is AP's common option with a default of `full` (owner decision, 2026-11-29);
@@ -90,6 +96,33 @@ rejected with `OptionError`).
 
 The items are not in the pool when the option is off, so a default seed's item set is
 unchanged.
+
+### Victory condition
+
+The victory condition is selectable per slot (#149). The default is byte-identical to the
+previous goal: **three distinct clears, any difficulty, Entropy 0**.
+
+| Value | Meaning | Extra option |
+|---|---|---|
+| `distinct_characters` (default) | Clear with **N different characters**. | `goal_character_count` (1..entitled, default 3) |
+| `specific_character` | **One** clear with a named character. | `goal_specific_character` (actor or `random`) |
+| `total_clears` | A number of clears with **no character requirement**; repeated clears of the same character count. | `goal_clear_count` (1..99, default 3) |
+
+The world models the **base** condition only: it counts reachable clear locations (N
+distinct, the named actor's clear, or `min(goal_clear_count, clear locations)`). It
+cannot see a run's mode or Entropy, so `goal_minimum_difficulty` and
+`goal_minimum_heat` are applied by the mod at the clear event. A clear below either
+filter still sends its own clear location and every normal reward; it only does not
+count towards the goal.
+
+`goal_specific_character: random` draws one entitled actor in `generate_early` and the
+resolved actor is published in `slot_data.options.goal_specific_character`, so the
+in-game goal row can name the character. An unowned DLC pack or a disabled collab
+character raises an `OptionError` naming the missing option; `goal_character_count`
+above the entitled set raises an `OptionError` naming the requested and entitled counts
+(it is never silently clamped).
+
+See [`149-victory-conditions.md`](149-victory-conditions.md) for the full contract.
 
 ## Entitled actor set
 

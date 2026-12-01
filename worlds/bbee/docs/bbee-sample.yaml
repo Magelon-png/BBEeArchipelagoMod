@@ -14,7 +14,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 3.0.0 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 3.1.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################
@@ -25,7 +25,7 @@ BlazBlue Entropy Effect:
     # How many checks the generator guarantees to be reachable.
     #
     # full: every check in the seed (default).
-    # minimal: only the three-clear goal; some optional checks may be out of reach.
+    # minimal: only the victory goal; some optional checks may be out of reach.
     full
 
   dlc_owned:
@@ -84,6 +84,47 @@ BlazBlue Entropy Effect:
     # starts, and as soon as it arrives during one. No Potential rooms or offers appear.
     # Co-op and Team sessions keep the offer behaviour.
     auto_grant
+
+  victory_condition:
+    # How the seed is won.
+    #
+    # distinct_characters: clear with a number of different characters.
+    # specific_character: one clear with the character named below, or a random
+    # entitled character. The resolved character is shown in game.
+    # total_clears: a number of clears with no character requirement; repeating
+    # the same character counts.
+    #
+    # Every clear still sends its own check and rewards. The two filters below
+    # only decide whether a clear counts towards the victory goal.
+    distinct_characters
+
+  goal_character_count:
+    # How many different characters must clear for distinct_characters. It
+    # cannot be higher than the number of characters these options entitle you
+    # to.
+    3
+
+  goal_specific_character:
+    # The character to clear for specific_character, or random. A random draw
+    # comes from the characters your options entitle you to.
+    random
+
+  goal_clear_count:
+    # How many clears the goal needs for total_clears. Repeating the same
+    # character counts, so this may be higher than the roster size.
+    3
+
+  goal_minimum_difficulty:
+    # The lowest run difficulty that counts towards the victory goal: any,
+    # normal, advanced or extreme. A clear below the value still sends its own
+    # check and rewards; it only does not count towards the goal.
+    any
+
+  goal_minimum_heat:
+    # The lowest run Entropy that counts towards the victory goal, from 0 to
+    # 100. This is the Entropy total shown in the Entropy menu, not the training
+    # level. 0 accepts every clear.
+    0
 
   trap_percentage:
     # Share of the remaining item slots that become traps, from 0 to 100.

@@ -18,7 +18,7 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape/compatibility version of `slot_data` (currently `3`; an exact mismatch is blocking) |
-| `world_version` | str | apworld release (`3.0.0`); UT must match it |
+| `world_version` | str | apworld release (`3.1.0`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `4`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
@@ -35,6 +35,12 @@ never guesses a number.
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
+| `options.victory_condition` | str | optional (3.1.0, #149): `distinct_characters` (missing default), `specific_character` or `total_clears` |
+| `options.goal_character_count` | int | optional (3.1.0, #149): 1..17, default `3`; at most the entitled actor count |
+| `options.goal_specific_character` | int | optional (3.1.0, #149): the **resolved** goal actor for `specific_character`, else `0` |
+| `options.goal_clear_count` | int | optional (3.1.0, #149): 1..99, default `3`; repeats count in the mod |
+| `options.goal_minimum_difficulty` | str | optional (3.1.0, #149): `any` (missing default), `normal`, `advanced` or `extreme`; client-side filter |
+| `options.goal_minimum_heat` | int | optional (3.1.0, #149): 0..100 run Entropy; client-side filter |
 | `item_ids` | object | numeric AP item id (string) → canonical key, all 242 definitions |
 | `item_keys` | object | AP item name → canonical key, all 242 definitions |
 | `location_ids` | object | numeric AP location id (string) → canonical key, all 356 rows |
@@ -53,7 +59,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 3,
-  "world_version": "3.0.0",
+  "world_version": "3.1.0",
   "catalog_version": 4,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
@@ -70,7 +76,13 @@ Example (abridged):
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
     "death_link": false,
     "potential_handling": "auto_grant",
-    "trap_percentage": 50
+    "trap_percentage": 50,
+    "victory_condition": "distinct_characters",
+    "goal_character_count": 3,
+    "goal_specific_character": 0,
+    "goal_clear_count": 3,
+    "goal_minimum_difficulty": "any",
+    "goal_minimum_heat": 0
   },
   "item_ids": {
     "6200001": "bbee_item_character_100101",
@@ -109,9 +121,10 @@ A mismatch raises `SlotDataError`. The tests mutate every field family (missing,
 mistyped, wrong version, missing map entry, unknown DLC tag, wrong character set) and
 assert the failure.
 
-The **mod** is deliberately more permissive than the world's own validator for one
-additive case (#138): `options.potential_handling` is optional, so a 1.3.x payload
-without it connects as `add_to_pool`, and an unknown `options.*` key warns instead of
+The **mod** is deliberately more permissive than the world's own validator for the
+additive cases: `options.potential_handling` is optional, so a 1.3.x payload without it
+connects as `add_to_pool`; the six 3.1.0 victory-condition fields are optional and keep
+their historical defaults when absent; and an unknown `options.*` key warns instead of
 blocking. Unknown values of a known field still block.
 
 Version rules:
@@ -148,6 +161,12 @@ Version rules:
   regulator floor options. The exact schema/catalog gate blocks 2.x clients and 3.0.0
   clients block 2.x seeds; ship the apworld and mod together. Fixtures are regenerated at
   242 items.
+* **3.1.0** (#149) adds the six optional victory-condition fields. It is **additive**:
+  `schema_version` stays **3** and `catalog_version` stays **4**; a payload without the
+  fields keeps the historical goal (three distinct clears, any difficulty, Entropy 0).
+  The world's completion rule follows the selected base condition, while the two
+  qualification filters are applied by the mod because the generator cannot see a run's
+  mode or Entropy. Fixtures are regenerated for `world_version` and the new fields.
 
 ## Universal Tracker
 
@@ -155,8 +174,9 @@ Version rules:
 `multiworld.re_gen_passthrough[game]`, validates the payload, then restores every
 logic-affecting option (`accessibility`, `difficulty_model`, `difficulty_unlocks`,
 `starting_minimum_entropy`, `progressive_entropy_step`, `include_collab_characters`,
-`dlc_owned`, `potential_handling`, `trap_percentage`) and the
-per-slot draw.
+`dlc_owned`, `potential_handling`, `trap_percentage`, `victory_condition`,
+`goal_character_count`, `goal_specific_character`, `goal_clear_count`,
+`goal_minimum_difficulty`, `goal_minimum_heat`) and the per-slot draw.
 `characters` gives the placed character items and `starting_character` is precollected
 as the `code is None` event, so `CollectionState` owns exactly the same character set
 as the real seed. UT ignores the numeric id maps; it uses the datapackage names.

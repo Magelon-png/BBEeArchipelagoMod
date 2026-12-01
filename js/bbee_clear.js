@@ -1,4 +1,4 @@
-// @version 1
+// @version 2
 // bbee_clear.js — V1 run-clear checks and victory progress (#83).
 //
 // The clear edge is `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)`, observed before the
@@ -12,7 +12,10 @@
 // excluded by the individual `SilentInstance` + `BattleBreed` dispatch key.
 //
 // The goal is not sent here: C# owns the clear location, the per-seed clear set and the
-// one-shot `SetGoalAchieved()` after three distinct characters.
+// one-shot `SetGoalAchieved()` after the selected victory condition (#83/#149). The
+// completion carries the run's baked Entropy (`dungeon.baseInfo.heat`) and a run id
+// (`dungeon.baseInfo.seed`) so the mod can apply the goal filters and avoid counting the
+// same run twice after a reload.
 
 "use strict";
 
@@ -31,7 +34,7 @@
         var MAX_COMPLETIONS = 24;
 
         var state = {
-            version: "1",
+            version: "2",
             armed: false,
             patched: false,
             patches: {
@@ -42,6 +45,8 @@
             currentPhase: 0,
             maxPhase: 0,
             modeId: 0,
+            heat: 0,
+            runId: "",
             phaseFinished: false,
             dungeonFinished: false,
             battleClass: "",
@@ -189,6 +194,35 @@
             }
         }
 
+        // The run's baked Entropy total. `ModelBreedDungeon.BreedDungeonEnter` computes
+        // it once from the selected HeatPunishConf rows; it is the 0..100 value shown
+        // in the Entropy menu, not the 0..10 training level (#149).
+        function heatOf(run) {
+            try {
+                var baseInfo = run && run.dungeon && run.dungeon.baseInfo;
+                return asInt(baseInfo && baseInfo.heat, 0);
+            } catch (error) {
+                return 0;
+            }
+        }
+
+        // A run identity that the save keeps across a reload. The dungeon base info
+        // carries the run seed; when it is unavailable the mod falls back to the
+        // adoption flag instead of inventing an id.
+        function runIdOf(run) {
+            try {
+                var baseInfo = run && run.dungeon && run.dungeon.baseInfo;
+                var seed = baseInfo && baseInfo.seed;
+                if (seed === undefined || seed === null) {
+                    return "";
+                }
+                var text = String(seed);
+                return text === "0" ? "" : text;
+            } catch (error) {
+                return "";
+            }
+        }
+
         // ------------------------------------------------------------ run facts
 
         function individualRun() {
@@ -240,6 +274,8 @@
                 currentPhase: currentPhase,
                 maxPhase: maxPhaseOf(dungeonId),
                 modeId: asInt(run && run.modeId, 0),
+                heat: heatOf(run),
+                runId: runIdOf(run),
                 phaseFinished: !!(phase && phase.finished),
                 dungeonFinished: dungeonFinished
             };
@@ -255,6 +291,8 @@
             state.currentPhase = facts.currentPhase;
             state.maxPhase = facts.maxPhase;
             state.modeId = facts.modeId;
+            state.heat = facts.heat;
+            state.runId = facts.runId;
             state.phaseFinished = facts.phaseFinished;
             state.dungeonFinished = facts.dungeonFinished;
 
@@ -316,6 +354,8 @@
                 currentPhase: facts.currentPhase,
                 maxPhase: facts.maxPhase,
                 modeId: facts.modeId,
+                heat: facts.heat,
+                runId: facts.runId,
                 quitMode: asInt(quitMode, 0),
                 dungeonFinished: facts.dungeonFinished,
                 phaseFinished: facts.phaseFinished,
@@ -329,6 +369,7 @@
 
             state.lastAction = "clear actor=" + facts.actorId + " phase=" +
                 facts.currentPhase + "/" + facts.maxPhase + " mode=" + facts.modeId +
+                " heat=" + facts.heat +
                 " quit=" + completion.quitMode + " source=" + completion.source;
 
             emitEvent(
@@ -342,6 +383,8 @@
                     currentPhase: completion.currentPhase,
                     maxPhase: completion.maxPhase,
                     modeId: completion.modeId,
+                    heat: completion.heat,
+                    runId: completion.runId,
                     quitMode: completion.quitMode,
                     dungeonFinished: completion.dungeonFinished,
                     phaseFinished: completion.phaseFinished,
@@ -386,6 +429,8 @@
                 state.currentPhase = 0;
                 state.maxPhase = 0;
                 state.modeId = 0;
+                state.heat = 0;
+                state.runId = "";
                 state.phaseFinished = false;
                 state.dungeonFinished = false;
                 state.battleClass = "";
@@ -469,6 +514,8 @@
             state.currentPhase = 0;
             state.maxPhase = 0;
             state.modeId = 0;
+            state.heat = 0;
+            state.runId = "";
             state.phaseFinished = false;
             state.dungeonFinished = false;
             state.battleClass = "";
@@ -514,6 +561,8 @@
                 currentPhase: state.currentPhase,
                 maxPhase: state.maxPhase,
                 modeId: state.modeId,
+                heat: state.heat,
+                runId: state.runId,
                 phaseFinished: state.phaseFinished,
                 dungeonFinished: state.dungeonFinished,
                 battleClass: state.battleClass,

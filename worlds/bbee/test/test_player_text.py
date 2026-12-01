@@ -14,17 +14,23 @@ from worlds.bbee.options import (
     BBeeOptions,
     DifficultyModel,
     DlcOwned,
+    GoalClearCount,
+    GoalCharacterCount,
+    GoalMinimumDifficulty,
+    GoalMinimumHeat,
+    GoalSpecificCharacter,
     IncludeCollabCharacters,
     PotentialHandling,
     StartingCharacter,
     TrapPercentage,
+    VictoryCondition,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE_PATH = REPO_ROOT / "tools" / "apworld" / "templates" / "bbee.yaml"
 SAMPLE_PATH = Path(__file__).resolve().parents[1] / "docs" / "bbee-sample.yaml"
 
-# The seven options whose docstrings are shown on the player options page.
+# The options whose docstrings are shown on the player options page.
 OPTION_CLASSES = {
     "accessibility": BBeeAccessibility,
     "dlc_owned": DlcOwned,
@@ -33,6 +39,12 @@ OPTION_CLASSES = {
     "starting_character": StartingCharacter,
     "potential_handling": PotentialHandling,
     "trap_percentage": TrapPercentage,
+    "victory_condition": VictoryCondition,
+    "goal_character_count": GoalCharacterCount,
+    "goal_specific_character": GoalSpecificCharacter,
+    "goal_clear_count": GoalClearCount,
+    "goal_minimum_difficulty": GoalMinimumDifficulty,
+    "goal_minimum_heat": GoalMinimumHeat,
 }
 
 # Vocabulary a player cannot act on: discovery/verification context, data-internal
@@ -196,6 +208,12 @@ class SampleOptionFileTest(unittest.TestCase):
         self.assertEqual(section["starting_character"], "random")
         self.assertEqual(section["potential_handling"], "auto_grant")
         self.assertEqual(section["trap_percentage"], 50)
+        self.assertEqual(section["victory_condition"], "distinct_characters")
+        self.assertEqual(section["goal_character_count"], 3)
+        self.assertEqual(section["goal_specific_character"], "random")
+        self.assertEqual(section["goal_clear_count"], 3)
+        self.assertEqual(section["goal_minimum_difficulty"], "any")
+        self.assertEqual(section["goal_minimum_heat"], 0)
         self.assertIs(section["death_link"], False)
 
     def test_requires_versions_match_the_world(self) -> None:

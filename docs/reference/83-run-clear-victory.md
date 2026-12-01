@@ -12,10 +12,13 @@ It queues one `bbee_<actorId>_clear` location. The AP clear location also requir
 **four `Progressive Zone Access` copies** (#140 owner decision), even though a Normal run
 can finish zone 4 with three copies in-game; the mod still sends the check when the run
 is won, and `ApClearPolicy.GoalReached`/`ShouldSendGoal` wait for the fourth copy before
-sending the goal. After **three distinct characters** have cleared in the
-same seed+slot, the mod sends exactly one Archipelago `ClientGoal` status update. Deaths,
-manual quits, timeouts, the results screen, Co-op/Team and the #78 forced zone loss never
-produce a clear or a goal.
+sending the goal. After the seed's victory condition is met in the same seed+slot, the
+mod sends exactly one Archipelago `ClientGoal` status update. The default condition is
+**three distinct characters**; since 3.1.0 the seed can select `specific_character` or
+`total_clears` and require a minimum run difficulty/Entropy (#149, see
+[`149-victory-conditions.md`](149-victory-conditions.md)). Deaths, manual quits,
+timeouts, the results screen, Co-op/Team and the #78 forced zone loss never produce a
+clear or a goal.
 
 ## Files
 
@@ -85,23 +88,28 @@ on the next connected poll. The **goal** is never queued across a disconnect.
 
 ## Victory
 
-The goal is three distinct actors in `clearedActors`. Only characters whose clear key is
-declared by the seed (`slot_data.location_ids`) count: an excluded DLC actor cannot be
+The goal is the selected victory condition (#149). The default is three distinct actors
+in `clearedActors`; `specific_character` needs the named actor's qualified clear and
+`total_clears` needs `goal_clear_count` qualified clears. Only characters whose clear key
+is declared by the seed (`slot_data.location_ids`) count: an excluded DLC actor cannot be
 played (the character firewall) and has no clear location, so it must not advance the
 world's completion rule.
 
 1. the clear location is queued first;
-2. the actor is added to the ledger;
-3. on the **next 1 Hz poll**, when the client is connected and the save is safe,
-   `ApClearPolicy.ShouldSendGoal` allows one `SendGoalAchieved()`;
-4. `victorySent` is persisted in the ledger and `IVictoryReporter.ReportGoal()` is called
+2. the actor is added to the ledger and the clear is queued for the goal filter;
+3. on the **next 1 Hz poll**, the pending clears are judged against the seed's minimum
+   difficulty/Entropy; only a qualified clear advances the goal progress;
+4. when the client is connected and the save is safe, `ApClearPolicy.ShouldSendGoal`
+   allows one `SendGoalAchieved()`;
+5. `victorySent` is persisted in the ledger and `IVictoryReporter.ReportGoal()` is called
    once.
 
 Guards:
 
 | Guard | Effect |
 |---|---|
-| `clearedActors` set | repeat clears of one character do not advance the count |
+| `qualifiedActors`/`qualifiedClears` | a below-filter clear does not advance the goal; a repeated character only counts once for `distinct_characters` |
+| `lastGoalRun` | a restored/adopted run is not counted twice; a new run counts again for `total_clears` |
 | ledger `victorySent` | a fourth clear, a reload or a reconnect does not send a second goal |
 | server `ClientGoal` | on connect `DataStorage.GetClientStatusAsync(slot, team)` is read; a `ClientGoal` result marks `victorySent` without a resend |
 | connected + safe gate | no goal while disconnected, no goal from the socket callback, no goal from the game's `Quit` path |
@@ -114,11 +122,13 @@ acknowledgement; a UI failure cannot prevent the status update.
 ## Diagnostics (F1)
 
 `clear=…` reports armed/patched parts, live run facts
-(`actor/dungeon/phase/max/mode/finished/dungeonFinished/class`), emitted/completed, the
-ledger `cleared=N/3 copies=N/4` count, and `victory=no|pending|sent`. Every queued clear logs
-`clear check queued actor=… location=… key=… source=…`; every distinct count change logs
-`cleared N/3 distinct character(s) [..]`; the goal logs
-`sent goal achieved after N distinct clears`.
+(`actor/dungeon/phase/max/mode/heat/finished/dungeonFinished/class`), emitted/completed,
+`qualified=<distinct>/<clears>`, the selected goal
+(`goal=<condition>:<progress>/<required>`), `min=<tier> minHeat=<n>`,
+`copies=N/4`, `victory=no|pending|sent` and the last clear's filter decision
+(`lastClear=actor=… mode=… heat=… qualified=…`). Every queued clear logs
+`goal clear actor=… mode=… heat=… qualified=…`. The goal logs
+`sent goal achieved after <condition> <progress>/<required>`.
 
 ## In-game acceptance pass
 
@@ -250,5 +260,5 @@ no `zone check queued` line, and the JS `zone 1 completed` line did not reach
 
 ## Out of scope
 
-The world's goal rule (#52/#54, already three distinct clear locations) and the UI dialog
-styling (#88).
+The world's goal rule (#52/#54) is the base condition; the configurable victory
+conditions and the qualified-clear filters are #149. The UI dialog styling is #88.

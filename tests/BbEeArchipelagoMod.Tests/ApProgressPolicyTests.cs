@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.UI;
@@ -287,12 +288,39 @@ public sealed class ApProgressPolicyTests
         {
             ClearedActors = new[] { 100101, 100201, 100101 },
             VictorySent = true,
-            GoalCharacters = 3
+            GoalCharacterCount = 3
         });
 
         Assert.AreEqual(2, model.Goal.Cleared);
         Assert.AreEqual(3, model.Goal.Required);
+        Assert.AreEqual(ApGoalCondition.DistinctCharacters, model.Goal.Condition);
+        Assert.IsTrue(model.Goal.AcceptsEveryClear);
         Assert.IsTrue(model.Goal.VictorySent);
+    }
+
+    [TestMethod]
+    public void GoalUsesQualifiedProgressForNonDefaultConditions()
+    {
+        var specific = ApProgressPolicy.Build(new ApProgressInput
+        {
+            QualifiedActors = new[] { 103501 },
+            GoalCondition = ApGoalCondition.SpecificCharacter,
+            GoalSpecificActor = 103501,
+            GoalMinimumDifficulty = ApGoalDifficulty.Advanced,
+            GoalMinimumHeat = 50
+        });
+        Assert.AreEqual(1, specific.Goal.Cleared);
+        Assert.AreEqual(1, specific.Goal.Required);
+        Assert.IsFalse(specific.Goal.AcceptsEveryClear);
+
+        var total = ApProgressPolicy.Build(new ApProgressInput
+        {
+            QualifiedClears = 2,
+            GoalCondition = ApGoalCondition.TotalClears,
+            GoalClearCount = 5
+        });
+        Assert.AreEqual(2, total.Goal.Cleared);
+        Assert.AreEqual(5, total.Goal.Required);
     }
 
     [TestMethod]

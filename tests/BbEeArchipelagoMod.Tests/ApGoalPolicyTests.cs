@@ -1,0 +1,238 @@
+using System;
+using System.Linq;
+using BbEeArchipelagoMod.Clear;
+using BbEeArchipelagoMod.Client;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace BbEeArchipelagoMod.Tests;
+
+/// <summary>
+/// #149: the pure victory-condition and qualified-clear policy. The world cannot see
+/// a run's mode or Entropy, so these rules are the client authority.
+/// </summary>
+[TestClass]
+public sealed class ApGoalPolicyTests
+{
+    private static ApGoalSettings Settings(
+        ApGoalCondition condition = ApGoalCondition.DistinctCharacters,
+        int characters = 3,
+        int actor = 0,
+        int clears = 3,
+        ApGoalDifficulty difficulty = ApGoalDifficulty.Any,
+        int heat = 0)
+        => new(condition, characters, actor, clears, difficulty, heat);
+
+    [TestMethod]
+    public void DefaultSettingsMatchTheHistoricalGoal()
+    {
+        var settings = ApGoalSettings.Default;
+
+        Assert.AreEqual(ApGoalCondition.DistinctCharacters, settings.Condition);
+        Assert.AreEqual(3, settings.CharacterCount);
+        Assert.AreEqual(0, settings.SpecificActor);
+        Assert.AreEqual(3, settings.ClearCount);
+        Assert.AreEqual(ApGoalDifficulty.Any, settings.MinimumDifficulty);
+        Assert.AreEqual(0, settings.MinimumHeat);
+        Assert.AreEqual(3, settings.RequiredProgress);
+        Assert.IsTrue(settings.AcceptsEveryClear);
+    }
+
+    [TestMethod]
+    public void DifficultyRankFollowsTheGameLadder()
+    {
+        // EBreedDungeonMode: Normal=1, Master/Advanced=2, Expert/Extreme=4.
+        Assert.AreEqual(1, ApClearPolicy.DifficultyRank(1));
+        Assert.AreEqual(2, ApClearPolicy.DifficultyRank(2));
+        Assert.AreEqual(3, ApClearPolicy.DifficultyRank(4));
+
+        // An unknown/missing mode only qualifies for an "any" goal.
+        Assert.AreEqual(0, ApClearPolicy.DifficultyRank(0));
+        Assert.AreEqual(0, ApClearPolicy.DifficultyRank(3));
+        Assert.AreEqual(0, ApClearPolicy.DifficultyRank(99));
+    }
+
+    [TestMethod]
+    public void AnyAcceptsEveryClear()
+    {
+        Assert.IsTrue(ApClearPolicy.IsQualified(1, 0, ApGoalDifficulty.Any, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(4, 100, ApGoalDifficulty.Any, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(0, 0, ApGoalDifficulty.Any, 0));
+    }
+
+    [TestMethod]
+    public void MinimumDifficultyFiltersByTier()
+    {
+        Assert.IsFalse(ApClearPolicy.IsQualified(1, 100, ApGoalDifficulty.Advanced, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(2, 0, ApGoalDifficulty.Advanced, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(4, 0, ApGoalDifficulty.Advanced, 0));
+
+        Assert.IsFalse(ApClearPolicy.IsQualified(1, 100, ApGoalDifficulty.Extreme, 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(2, 100, ApGoalDifficulty.Extreme, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(4, 0, ApGoalDifficulty.Extreme, 0));
+
+        Assert.IsTrue(ApClearPolicy.IsQualified(1, 0, ApGoalDifficulty.Normal, 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(0, 0, ApGoalDifficulty.Normal, 0));
+    }
+
+    [TestMethod]
+    public void MinimumHeatComparesTheRunEntropyTotal()
+    {
+        Assert.IsFalse(ApClearPolicy.IsQualified(4, 49, ApGoalDifficulty.Any, 50));
+        Assert.IsTrue(ApClearPolicy.IsQualified(4, 50, ApGoalDifficulty.Any, 50));
+        Assert.IsTrue(ApClearPolicy.IsQualified(4, 100, ApGoalDifficulty.Any, 50));
+        Assert.IsTrue(ApClearPolicy.IsQualified(4, 0, ApGoalDifficulty.Any, 0));
+    }
+
+    [TestMethod]
+    public void EffectiveQualifiedActorsOnlyUnionsForTheDefaultFilters()
+    {
+        var cleared = new[] { 100101, 100201 };
+        var qualified = new[] { 100301 };
+
+        var migrated = ApClearPolicy.EffectiveQualifiedActors(
+            Settings(), qualified, cleared);
+        CollectionAssert.AreEquivalent(
+            new[] { 100101, 100201, 100301 }, migrated.ToArray());
+
+        var filtered = ApClearPolicy.EffectiveQualifiedActors(
+            Settings(difficulty: ApGoalDifficulty.Advanced), qualified, cleared);
+        CollectionAssert.AreEquivalent(new[] { 100301 }, filtered.ToArray());
+    }
+
+    [TestMethod]
+    public void QualifiedProgressFollowsTheSelectedCondition()
+    {
+        var actors = new[] { 100101, 100201 };
+
+        Assert.AreEqual(
+            2,
+            ApClearPolicy.QualifiedProgress(
+                Settings(), actors, qualifiedClears: 7));
+
+        Assert.AreEqual(
+            1,
+            ApClearPolicy.QualifiedProgress(
+                Settings(ApGoalCondition.SpecificCharacter, actor: 100201),
+                actors,
+                qualifiedClears: 0));
+        Assert.AreEqual(
+            0,
+            ApClearPolicy.QualifiedProgress(
+                Settings(ApGoalCondition.SpecificCharacter, actor: 100301),
+                actors,
+                qualifiedClears: 0));
+
+        Assert.AreEqual(
+            7,
+            ApClearPolicy.QualifiedProgress(
+                Settings(ApGoalCondition.TotalClears, clears: 10),
+                actors,
+                qualifiedClears: 7));
+    }
+
+    [TestMethod]
+    public void RequiredProgressFollowsTheCondition()
+    {
+        Assert.AreEqual(3, Settings(characters: 3).RequiredProgress);
+        Assert.AreEqual(5, Settings(characters: 5).RequiredProgress);
+        Assert.AreEqual(1, Settings(ApGoalCondition.SpecificCharacter).RequiredProgress);
+        Assert.AreEqual(10, Settings(ApGoalCondition.TotalClears, clears: 10).RequiredProgress);
+    }
+
+    [TestMethod]
+    public void FromOptionsParsesAndDefaultsUnknownValues()
+    {
+        var parsed = ApGoalSettings.FromOptions(
+            ApSlotOptions.GoalConditionSpecificCharacter,
+            3,
+            103501,
+            3,
+            ApSlotOptions.GoalDifficultyAdvanced,
+            50);
+        Assert.AreEqual(ApGoalCondition.SpecificCharacter, parsed.Condition);
+        Assert.AreEqual(103501, parsed.SpecificActor);
+        Assert.AreEqual(ApGoalDifficulty.Advanced, parsed.MinimumDifficulty);
+        Assert.AreEqual(50, parsed.MinimumHeat);
+
+        var fallback = ApGoalSettings.FromOptions(
+            "race", 0, 0, 0, "nightmare", -5);
+        Assert.AreEqual(ApGoalCondition.DistinctCharacters, fallback.Condition);
+        Assert.AreEqual(3, fallback.CharacterCount);
+        Assert.AreEqual(3, fallback.ClearCount);
+        Assert.AreEqual(ApGoalDifficulty.Any, fallback.MinimumDifficulty);
+        Assert.AreEqual(0, fallback.MinimumHeat);
+
+        Assert.IsFalse(ApGoalSettings.TryParseCondition("race", out _));
+        Assert.IsFalse(ApGoalSettings.TryParseDifficulty("nightmare", out _));
+        Assert.IsTrue(ApGoalSettings.IsKnownCondition("total_clears"));
+        Assert.IsTrue(ApGoalSettings.IsKnownDifficulty("extreme"));
+    }
+
+    [TestMethod]
+    public void GoalReachedRequiresTheConditionAndTheFourCopyBaseline()
+    {
+        var settings = Settings(ApGoalCondition.TotalClears, clears: 2);
+        Assert.IsFalse(ApClearPolicy.GoalReached(settings, Array.Empty<int>(), 1, 5));
+        Assert.IsFalse(ApClearPolicy.GoalReached(settings, Array.Empty<int>(), 2, 3));
+        Assert.IsTrue(ApClearPolicy.GoalReached(settings, Array.Empty<int>(), 2, 4));
+    }
+
+    [TestMethod]
+    public void DefaultGoalStillNeedsThreeDistinctCharacters()
+    {
+        var settings = ApGoalSettings.Default;
+        Assert.IsFalse(ApClearPolicy.GoalReached(
+            settings, new[] { 100101, 100201 }, 2, 5));
+        Assert.IsTrue(ApClearPolicy.GoalReached(
+            settings, new[] { 100101, 100201, 100301 }, 3, 4));
+    }
+
+    [TestMethod]
+    public void SpecificActorComesFromTheResolvedSlotData()
+    {
+        var settings = ApGoalSettings.FromOptions(
+            ApSlotOptions.GoalConditionSpecificCharacter,
+            3,
+            103501,
+            3,
+            ApSlotOptions.GoalDifficultyAny,
+            0);
+
+        Assert.AreEqual(1, settings.RequiredProgress);
+        Assert.AreEqual(
+            1,
+            ApClearPolicy.QualifiedProgress(
+                settings, new[] { 103501 }, 0));
+    }
+
+    [TestMethod]
+    public void BelowFilterClearsDoNotSendTheGoalWhileTheBaseRuleIsMet()
+    {
+        // The server/world base rule sees three distinct clear locations, but only
+        // one of them was an Advanced-or-harder clear. The mod must keep waiting.
+        var settings = Settings(
+            ApGoalCondition.DistinctCharacters,
+            characters: 3,
+            difficulty: ApGoalDifficulty.Advanced);
+
+        var cleared = new[] { 100101, 100201, 100301 };
+        var qualified = new[] { 100101 };
+        var effective = ApClearPolicy.EffectiveQualifiedActors(
+            settings, qualified, cleared);
+
+        Assert.AreEqual(
+            1,
+            effective.Count,
+            "a filtered seed must not reuse clearedActors as qualified progress");
+        Assert.IsFalse(ApClearPolicy.GoalReached(settings, effective, 3, 5));
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(
+            connected: true,
+            safe: true,
+            serverGoalAchieved: false,
+            victorySent: false,
+            settings,
+            effective,
+            qualifiedClears: 3,
+            zoneAccessCopies: 5));
+    }
+}

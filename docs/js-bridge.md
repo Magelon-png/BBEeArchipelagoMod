@@ -66,7 +66,7 @@ UTF-8, computes a SHA-256 and parses an optional `// @version N` marker from the
 | 10 | `bbee_traps.js` | `traps` | Trap room lifecycle and effects. |
 | 11 | `bbee_filler.js` | `filler` | Buffered EP/AP/Repair Kit/Fragmented Mind. |
 | 12 | `bbee_deathlink.js` | `deathlink` | Outgoing death, received-link gate. |
-| 13 | `bbee_clear.js` | `clear` | Run-clear checks and the one-shot goal. |
+| 13 | `bbee_clear.js` | `clear` | Run-clear checks, the run Entropy/run id for the goal filters and the one-shot goal (#83, #149). |
 | 14 | `bbee_adoption.js` | `adoption` | Read-only existing-save snapshot. |
 
 Order is behavioural, not cosmetic:
