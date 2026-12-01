@@ -31,3 +31,7 @@ Player documentation ships with the world: [`docs/en_BlazBlue Entropy Effect.md`
 is the game-info page the web host renders, and it is packaged into `bbee.apworld`
 as `bbee/docs/en_BlazBlue Entropy Effect.md`. The complete copy-paste option file is
 [`docs/bbee-sample.yaml`](docs/bbee-sample.yaml), packaged next to that page.
+
+The world is MIT-licensed: `LICENSE.md` ships as `bbee/LICENSE.md`, and the build fails
+without it. The archive bundles no third-party code; game names and ids reproduced for
+compatibility are not covered by that license.

@@ -152,6 +152,21 @@ class ApworldBuildTest(unittest.TestCase):
         self.assertIn(version.MINIMUM_AP_VERSION, page)
         self.assertIn("github.com/Magelon-png/BBEeArchipelagoMod", page)
 
+    def test_build_includes_the_license(self) -> None:
+        """The MIT notice must travel with the world artifact."""
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            out = Path(temp_dir) / "bbee.apworld"
+            result = self._build(out)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with zipfile.ZipFile(out) as archive:
+                license_text = archive.read("bbee/LICENSE.md").decode("utf-8")
+
+        source = Path(__file__).resolve().parents[1] / "LICENSE.md"
+        self.assertIn("MIT License", license_text)
+        self.assertIn("Permission is hereby granted", license_text)
+        self.assertEqual(license_text.encode("utf-8"), source.read_bytes())
+
     def test_build_includes_the_sample_yaml(self) -> None:
         """Issue #137: the copy-paste sample ships next to the game-info page."""
 

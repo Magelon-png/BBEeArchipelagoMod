@@ -81,6 +81,8 @@ dist/
       js/*.js
     README.md          (release-specific install/verify page)
     CHANGELOG.md
+    LICENSE.md
+    THIRD-PARTY-NOTICES.md
     release-manifest.json
     SHA256SUMS
   BbEeArchipelagoMod-1.4.0.zip
@@ -90,7 +92,8 @@ dist/
 
 Extract the zip, open the `BbEeArchipelagoMod-1.4.0` folder and copy its `BepInEx` folder
 over the game root; `BepInEx/plugins/BbEeArchipelagoMod/` is then created. The wrapper
-also holds the README, changelog, manifest and checksums. The embedded data
+also holds the README, changelog, license, third-party notices, manifest and checksums.
+The embedded data
 (`traps.json`, `ui_strings.json`, `dlc.json`) is inside the DLL.
 
 `release-manifest.json` records:

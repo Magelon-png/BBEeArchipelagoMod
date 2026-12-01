@@ -1,5 +1,5 @@
-// @version 1
-// bbee_bosses.js — V1 boss completion checks (#82).
+// @version 2
+// bbee_bosses.js — V1 boss completion checks (#82) and the #146 sibling credit.
 //
 // A boss is a room, not an enemy. The observer wraps the two documented room-finish
 // seams (`RequestFinishStageData`, `RequestSelectBlessReward`) and, after the call
@@ -10,10 +10,15 @@
 // The armed whitelists come from C# (`bosses.arm`): the three shared zone-5/6 bosses
 // (`bbee_boss_<BossId>`) and the eight zone 1–4 bosses
 // (`bbee_<actorId>_zoneboss_<BossId>`). A zone boss only counts in its own zone. The
-// observer pushes one `Boss` event per location; the 1 Hz `bosses.state` poll runs the
-// same emit function so a missed wrapper or a restored run is recovered. It never changes
-// a return value. The optional `UpdateDungeonBossRecord` wrapper is a logging-only
+// observer pushes one `Boss` event per killed location; the 1 Hz `bosses.state` poll runs
+// the same emit function so a missed wrapper or a restored run is recovered. It never
+// changes a return value. The optional `UpdateDungeonBossRecord` wrapper is a logging-only
 // cross-check.
+//
+// v2 (#146) adds a per-run dedupe and a monotonic kill sequence. The same boss can appear
+// in later runs; the C# watcher turns a repeat kill of an already-collected zone boss in
+// Advanced/Extreme into the sibling check, and the sequence stops a 1 Hz replay of the
+// first kill from being mistaken for a repeat.
 
 "use strict";
 
@@ -34,7 +39,7 @@
         var MAX_COMPLETIONS = 32;
 
         var state = {
-            version: "1",
+            version: "2",
             armed: false,
             shared: {},
             zoneBosses: {},
@@ -50,9 +55,15 @@
             phaseIndex: 0,
             maxPhase: 0,
             modeId: 0,
+            runId: "",
             battleClass: "",
             emitted: {},
             emittedCount: 0,
+            emittedRunSeq: 0,
+            runBosses: {},
+            runSeq: 0,
+            kills: 0,
+            killSeq: 0,
             completed: [],
             lastBoss: null,
             errors: 0,
@@ -248,6 +259,46 @@
 
         // ------------------------------------------------------------ run facts
 
+        function battleClassOf() {
+            try {
+                var BattleJs = battleJsClass();
+                return BattleJs && BattleJs.Instance
+                    ? String(BattleJs.Instance.BattleClassName || "")
+                    : "";
+            } catch (error) {
+                return "";
+            }
+        }
+
+        // A run identity the save keeps across a reload, used for diagnostics. The
+        // dungeon base info seed is absent in some builds (F1 runId:none); the per-run
+        // dedupe therefore uses the run object's sequence, not this value.
+        function runIdOf(run) {
+            try {
+                var baseInfo = run && run.dungeon && run.dungeon.baseInfo;
+                var seed = baseInfo && baseInfo.seed;
+                if (seed === undefined || seed === null) {
+                    return "";
+                }
+                var text = String(seed);
+                return text === "0" ? "" : text;
+            } catch (error) {
+                return "";
+            }
+        }
+
+        // A per-run object sequence. A new run is a new BattleBreedRun instance, so its
+        // map starts empty even when `baseInfo.seed` is unavailable. This is the same
+        // identity the clear watcher uses (#149); the session counter is never reset by
+        // `applyBosses`, so a re-arm mid-run keeps the current run's dedupe.
+        function runSeqOf(run) {
+            if (!run.__bbeeBossesRunSeq) {
+                state.runSeq += 1;
+                run.__bbeeBossesRunSeq = state.runSeq;
+            }
+            return run.__bbeeBossesRunSeq;
+        }
+
         function individualRun() {
             var B = breedRunClass();
             if (!B) {
@@ -259,18 +310,9 @@
                 return null;
             }
 
-            var className = "";
-            try {
-                var BattleJs = battleJsClass();
-                className = BattleJs && BattleJs.Instance
-                    ? String(BattleJs.Instance.BattleClassName || "")
-                    : "";
-            } catch (error) {
-                className = "";
-            }
-
             // Co-op and Team have their own run classes; the individual singleton plus
             // the battle dispatch key exclude them even if a base singleton leaks.
+            var className = battleClassOf();
             if (className && className !== "BattleBreed") {
                 return null;
             }
@@ -289,7 +331,10 @@
                 currentPhase: currentPhase,
                 phaseIndex: phase ? asInt(phase.phaseIndex, currentPhase) : currentPhase,
                 maxPhase: maxPhaseOf(dungeonId),
-                modeId: asInt(run && run.modeId, 0)
+                modeId: asInt(run && run.modeId, 0),
+                runId: runIdOf(run),
+                runSeq: runSeqOf(run),
+                battleClass: battleClassOf()
             };
         }
 
@@ -304,15 +349,8 @@
             state.phaseIndex = facts.phaseIndex;
             state.maxPhase = facts.maxPhase;
             state.modeId = facts.modeId;
-
-            try {
-                var BattleJs = battleJsClass();
-                state.battleClass = BattleJs && BattleJs.Instance
-                    ? String(BattleJs.Instance.BattleClassName || "")
-                    : "";
-            } catch (error) {
-                state.battleClass = "";
-            }
+            state.runId = facts.runId;
+            state.battleClass = facts.battleClass;
         }
 
         // ------------------------------------------------------------ template
@@ -354,15 +392,39 @@
             }
 
             var key = locationKeyOf(facts, roomType, bossId);
-            if (!key || state.emitted[key]) {
+            if (!key) {
                 return false;
             }
 
+            // One emit per (run, location). A new run is a new run object, so its map is
+            // empty even when `dungeon.baseInfo.seed` is unavailable; C# turns a repeat of
+            // an already-collected zone boss into the sibling credit (#146).
+            var runSeq = asInt(facts.runSeq, 0);
+            if (runSeq !== state.emittedRunSeq) {
+                state.emittedRunSeq = runSeq;
+                state.runBosses = {};
+            }
+
+            if (state.runBosses[key]) {
+                return false;
+            }
+
+            state.runBosses[key] = true;
+
+            var repeat = !!state.emitted[key];
             state.emitted[key] = true;
-            state.emittedCount += 1;
+            state.killSeq += 1;
+            state.kills += 1;
+            if (!repeat) {
+                state.emittedCount += 1;
+            }
 
             var completion = {
                 outcome: "completed",
+                seq: state.killSeq,
+                repeat: repeat,
+                runId: facts.runId || "",
+                runSeq: runSeq,
                 actorId: facts.actorId,
                 dungeonId: facts.dungeonId,
                 phaseIndex: facts.phaseIndex,
@@ -372,6 +434,7 @@
                 family: Math.floor(bossId / 100),
                 roomType: roomType,
                 modeId: facts.modeId,
+                battleClass: facts.battleClass,
                 finished: true,
                 source: source || "edge",
                 key: key
@@ -385,7 +448,7 @@
             state.lastBoss = completion;
             state.lastAction = "boss " + bossId + " defeated (actor " + facts.actorId +
                 ", phase " + facts.phaseIndex + ", roomType " + roomType +
-                ", source " + completion.source + ")";
+                ", repeat " + repeat + ", source " + completion.source + ")";
 
             emitEvent(
                 state.lastAction,
@@ -402,6 +465,8 @@
                 " family=" + completion.family +
                 " roomType=" + completion.roomType +
                 " mode=" + completion.modeId +
+                " seq=" + completion.seq +
+                " repeat=" + completion.repeat +
                 " finished=True source=" + completion.source +
                 " key=" + completion.key);
 
@@ -571,6 +636,8 @@
             state.emittedCount = 0;
             state.completed = [];
             state.lastBoss = null;
+            state.runId = "";
+            state.battleClass = "";
 
             var shared = args && Array.isArray(args.shared) ? args.shared : [];
             for (var index = 0; index < shared.length; index++) {
@@ -663,8 +730,11 @@
                 phaseIndex: state.phaseIndex,
                 maxPhase: state.maxPhase,
                 modeId: state.modeId,
+                runId: state.runId,
+                runSeq: state.emittedRunSeq,
                 battleClass: state.battleClass,
                 emitted: state.emittedCount,
+                kills: state.kills,
                 completed: state.completed.slice(0),
                 lastBoss: state.lastBoss,
                 errors: state.errors,

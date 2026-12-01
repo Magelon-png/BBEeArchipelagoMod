@@ -15,8 +15,8 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **3.0.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **3.0.0** (additive `progressive_entropy`, Progressive entropy reduction, optional mode ladder; catalog 4) |
+| Plugin version | **3.2.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
+| World version | **3.2.0** (client-only boss sibling credit since 3.2.0; catalog 4) |
 | `schema_version` | 3 |
 | `catalog_version` | 4 |
 | Minimum Archipelago | **0.6.8** |
@@ -117,7 +117,8 @@ Status legend:
 | Acceptance line | Status | Evidence |
 |---|---|---|
 | Zone checks (6 per character) | PARTIAL | #81 zone 1→2 recorded; zones 3–6 remain the same observer |
-| Zone bosses (8 per character) | PARTIAL | #82 Watcher/Sweeper + per-character dedupe + restore recorded; other six bosses share the policy |
+| Zone bosses (8 per character) | PARTIAL | #82 Watcher/Sweeper + per-character dedupe + restore recorded; other six bosses share the policy; #146 repeat Advanced/Extreme sibling credit has unit/harness coverage, in-game pending |
+| Repeat Advanced/Extreme boss kill credits the missing sibling (#146) | AUTOMATED | Policy matrix (mode/own/sibling/zone/actor/Co-op gates) + JS mock harness; owner in-game pass listed as remaining |
 | Shared bosses (Susanoo, Take-Mikazuchi, Izanami) | PARTIAL | #82 catalog/policy/harness; owner deferred the in-game zone-5/6 rooms |
 | Clear (1 per character) | PASS | #83 (3 distinct clears, one goal) |
 | Mind levels (49) | PASS | #116/#115 (level 1 absent, `2..N` sent once); #77 raw/effective split; #136 world-side six-zone tier pacing (pytest + 100-seed matrix), mod sender unchanged |
@@ -184,6 +185,7 @@ artifact.
 |---|---|---|
 | Zones | Zones 3–6 in-game | Same observer as zones 1–2 (recorded) |
 | Zone bosses | The other six zone bosses, shared zone-5/6 bosses, Co-op exclusion | Same catalog/policy; shared rooms need Advanced/Extreme |
+| #146 sibling credit | In-game Normal no-op, Advanced/Extreme credit, sibling already checked, disconnected repeat | Policy/harness covered; the rule reuses the #82 live event and claim set |
 | Crystals | Full unlock→item→equip loop and crystal-zone gates | Handler/catalog/#117 rules tested; #77 listed the loop |
 | Tactics | `UpdateBlessRecord`, bulk `UnlockBless`, 150+ | Policy/harness covers them |
 | Potentials | The remaining 170 lines / refresh/shop offers | Same catalog/filter; zero and one line recorded |
@@ -223,7 +225,7 @@ that implemented it.
 | Mind crystals (42 items / 39 checks) | #77, #115, #117 | Implemented |
 | Tactics thresholds (10) | #84 | Implemented |
 | Crystal/Mind economy reached in practice | #80 | Implemented (AP/Fragmented Mind fillers) |
-| Zone bosses (136) and shared bosses (3) | #82 | Implemented |
+| Zone bosses (136) and shared bosses (3) | #82, #146 | Implemented |
 | 356 locations / 239 item definitions | #54, #115, #116, #117, #140 | Implemented |
 | Region graph and logic | #52, #38, #44 | Implemented |
 | Normal/Advanced/Extreme available from the start | #87 (heat lock 2.1.0 #108) | Implemented |
@@ -275,6 +277,7 @@ remains the gameplay/options reference shipped inside `bbee.apworld`.
 | Reproducible build instructions | [`tools/release/README.md`](../../tools/release/README.md) |
 | SHA-256 | `SHA256SUMS` (per file and the zip) |
 | Changelog | [`CHANGELOG.md`](../../CHANGELOG.md) |
+| License and notices | [`LICENSE.md`](../../LICENSE.md) + [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) at the artifact root, enforced by `--verify` |
 | No game asset/DLL/game data | Packaging guard + `.gitignore` |
 | Release has no diagnostics | Packaging scan + `DiagnosticsReleaseGuardTests` |
 | CI | `.github/workflows/mod-ci.yml` (contract/JS/release-script gates) and `.github/workflows/mod-release.yml` (tag release) |
@@ -290,6 +293,8 @@ BbEeArchipelagoMod-2.0.0/
     js/*.js
   README.md
   CHANGELOG.md
+  LICENSE.md
+  THIRD-PARTY-NOTICES.md
   release-manifest.json
   SHA256SUMS
 ```

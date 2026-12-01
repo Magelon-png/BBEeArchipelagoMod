@@ -17,6 +17,17 @@ public sealed class ApBossCompletion
     public int BossId { get; init; }
     public int Family { get; init; }
     public int ModeId { get; init; }
+
+    /// <summary>Monotonic kill sequence from the module (#146); 0 on a pre-v2 module.</summary>
+    public int Seq { get; init; }
+
+    /// <summary>True when the module had already emitted this key in an earlier run.</summary>
+    public bool Repeat { get; init; }
+
+    /// <summary>Reload-stable run identity (<c>dungeon.baseInfo.seed</c>); may be empty.</summary>
+    public string RunId { get; init; } = string.Empty;
+
+    public string BattleClass { get; init; } = string.Empty;
     public string StageIdx { get; init; } = string.Empty;
     public string Key { get; init; } = string.Empty;
     public bool Finished { get; init; }
@@ -27,6 +38,7 @@ public sealed class ApBossCompletion
 public sealed class ApBossesSnapshot
 {
     public bool Ok { get; init; }
+    public string Version { get; init; } = string.Empty;
     public bool Armed { get; init; }
     public bool Patched { get; init; }
     public string PatchParts { get; init; } = string.Empty;
@@ -40,9 +52,12 @@ public sealed class ApBossesSnapshot
     public int PhaseIndex { get; init; }
     public int MaxPhase { get; init; }
     public int ModeId { get; init; }
+    public string RunId { get; init; } = string.Empty;
+    public int RunSeq { get; init; }
     public string BattleClass { get; init; } = string.Empty;
 
     public int Emitted { get; init; }
+    public int Kills { get; init; }
     public IReadOnlyList<ApBossCompletion> Completed { get; init; } =
         Array.Empty<ApBossCompletion>();
 
@@ -51,11 +66,13 @@ public sealed class ApBossesSnapshot
     public string LastAction { get; init; } = string.Empty;
 
     public string Describe()
-        => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
+        => $"version={(Version.Length == 0 ? "none" : Version)} " +
+           $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
            $"shared={DescribeIds(SharedBossIds)} zone={DescribeIds(ZoneBossIds)} " +
            $"run=actor:{CurrentActor}/dungeon:{DungeonId}/phase:{CurrentPhase}/idx:{PhaseIndex}/" +
-           $"max:{MaxPhase}/mode:{ModeId} class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
-           $"emitted={Emitted} completed={Completed.Count} " +
+           $"max:{MaxPhase}/mode:{ModeId}/runId:{(RunId.Length == 0 ? "none" : RunId)}/" +
+           $"runSeq:{RunSeq} class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
+           $"emitted={Emitted} kills={Kills} completed={Completed.Count} " +
            $"errors={Errors} lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
 
@@ -111,6 +128,7 @@ public static class ApBossesBridge
         return new ApBossesSnapshot
         {
             Ok = true,
+            Version = GetString(root, "version"),
             Armed = GetBool(root, "armed"),
             Patched = GetBool(root, "patched"),
             PatchParts = GetString(root, "patchParts"),
@@ -122,8 +140,11 @@ public static class ApBossesBridge
             PhaseIndex = GetInt(root, "phaseIndex"),
             MaxPhase = GetInt(root, "maxPhase"),
             ModeId = GetInt(root, "modeId"),
+            RunId = GetString(root, "runId"),
+            RunSeq = GetInt(root, "runSeq"),
             BattleClass = GetString(root, "battleClass"),
             Emitted = GetInt(root, "emitted"),
+            Kills = GetInt(root, "kills"),
             Completed = GetCompletions(root, "completed"),
             Errors = GetInt(root, "errors"),
             LastError = GetString(root, "lastError"),
@@ -264,6 +285,10 @@ public static class ApBossesBridge
                 BossId = GetInt(element, "bossId"),
                 Family = GetInt(element, "family"),
                 ModeId = GetInt(element, "modeId"),
+                Seq = GetInt(element, "seq"),
+                Repeat = GetBool(element, "repeat"),
+                RunId = GetString(element, "runId"),
+                BattleClass = GetString(element, "battleClass"),
                 StageIdx = GetString(element, "stageIdx"),
                 Key = GetString(element, "key"),
                 Finished = GetBool(element, "finished"),

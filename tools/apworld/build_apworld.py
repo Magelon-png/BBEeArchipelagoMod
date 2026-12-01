@@ -166,6 +166,9 @@ def build(out_path: Path) -> tuple[int, int]:
             f"{TOP_LEVEL}/data.py",
             f"{TOP_LEVEL}/archipelago.json",
             f"{TOP_LEVEL}/docs/{GAME_INFO_PAGE.name}",
+            # The world is distributed as an MIT-licensed artifact; the notice must
+            # travel with it (the root LICENSE.md is not part of the archive).
+            f"{TOP_LEVEL}/LICENSE.md",
         }
         missing = required - set(names)
         if missing:
