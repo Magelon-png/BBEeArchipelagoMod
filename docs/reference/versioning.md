@@ -45,11 +45,12 @@ in both directions; "append-only" describes the ids, not the compatibility.
 
 ### Historical correction (2026-12-01)
 
-Before 3.0.0, append-only catalog changes (1.2.0, 2.1.0, 2.2.0) and the unreleased 2.3.0
-work were sometimes described as minor because the old text said "an older client
-connects". That was wrong: the client's exact catalog/schema check blocks the seed in
-both directions. The historical CHANGELOG labels are unchanged, but the corrected rule
-is used from **3.0.0** onward. The unreleased 2.3.0 work is folded into 3.0.0.
+Before 3.0.0, catalog changes and new option values (1.2.0, 2.1.0, 2.2.0) and the
+unreleased 2.3.0 work were sometimes described as minor because the old text said "an
+older client connects". That was wrong: the client's exact catalog/schema check blocks
+the seed in both directions. The historical CHANGELOG labels are unchanged, but the
+corrected rule is used from **3.0.0** onward. The unreleased 2.3.0 work is folded into
+3.0.0.
 
 ### Repository examples
 
