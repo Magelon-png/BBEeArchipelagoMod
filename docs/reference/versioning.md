@@ -36,6 +36,7 @@ and how a client decides whether a seed is playable.
 | 1.2.1 switched the default `accessibility` from `minimal` to `full` | **patch** | No wire, id or catalog change; existing seeds keep their recorded option. |
 | 1.3.0 paced the 49 Mind-level checks by six zone tiers (#136) | **minor** | Only newly generated seeds change; old seeds keep their recorded logic and stay playable, and no id, name or `slot_data` shape changed. |
 | 1.4.0 added the optional `potential_handling` option (#138) | **minor** | Additive and optional: a 1.3.x payload without the field keeps `add_to_pool`, and an older client treats an unknown `options.*` key as a warning while it keeps its default. |
+| 2.0.0 replaced the five zone items with one `Progressive Zone Access` item, gated the clear at four copies (#140) and gated Giant Slayer (#142) | **major** | The item catalog changed and old seeds are refused by the exact catalog/schema check, so `schema_version` and `catalog_version` are both 2 and the migration note is mandatory. |
 | `forced_max` (V1.1 heat lock) as a new `difficulty_model` value and option behaviour | **minor** | Additive option value; an older client sees only the values it knows and `slot_data` stays readable. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 | A `slot_data` shape change, or removing/renaming a location/item id without a retiree | **major** | Old seeds or old clients can no longer be interpreted safely; requires a `schema_version` bump and a migration note. |
@@ -154,7 +155,9 @@ No release without the following bookkeeping:
 1. Decide the bump with section 1.
 2. Update `worlds/bbee/version.py`:
    - `WORLD_VERSION` always;
-   - `SCHEMA_VERSION` only for a major wire-shape change;
+   - `SCHEMA_VERSION` on every major release (its major must never diverge from
+     `WORLD_VERSION`, and a wire-shape change always bumps it) and on an incompatible
+     catalog change like 2.0.0;
    - `CATALOG_VERSION` for a catalog/id change.
 3. Update `worlds/bbee/archipelago.json` (`world_version`, `minimum_ap_version` when the
    AP floor changes).
@@ -200,9 +203,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `1.4.0` |
-| `SCHEMA_VERSION` | `1` |
-| `CATALOG_VERSION` | `1` |
+| `WORLD_VERSION` | `2.0.0` |
+| `SCHEMA_VERSION` | `2` |
+| `CATALOG_VERSION` | `2` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `1.4.0` |
-| Items / locations | `243` / `356` |
+| Plugin version | `2.0.0` |
+| Items / locations | `239` / `356` |

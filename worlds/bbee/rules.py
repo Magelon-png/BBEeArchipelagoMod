@@ -55,25 +55,25 @@ def mind_level_count(state: CollectionState, player: int) -> int:
 
 
 def zone_entry_rule(world: Any, zone: int) -> Rule:
-    zone_access = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
     player = world.player
+    copies = data.zone_access_copies(zone)
     if zone == 6:
         # The 5-crystals/5-levels assumption stops once zone 5 is unlocked.
-        return lambda state: state.has(zone_access, player) and can_use_extreme(
-            world, state
-        )
+        return lambda state: state.has(
+            data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies
+        ) and can_use_extreme(world, state)
 
     # Zones 2..5 assume five crystals and five mind levels per preceding zone.
     required = data.MIND_LEVELS_PER_BAND * (zone - 1)
     if zone == 5:
         return lambda state: (
-            state.has(zone_access, player)
+            state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
             and crystal_count(state, player) >= required
             and mind_level_count(state, player) >= required
             and can_use_advanced(world, state)
         )
     return lambda state: (
-        state.has(zone_access, player)
+        state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
         and crystal_count(state, player) >= required
         and mind_level_count(state, player) >= required
     )
@@ -83,11 +83,12 @@ def mind_tier_rule(world: Any, tier: int) -> Rule:
     """Entrance rule for the 49 mind-level locations (2..50), split by zone tier.
 
     Tier 1 opens with the first-run milestone, because the Mind system opens
-    after the first run. Each later tier requires the matching ``Zone N Access``
-    item, and the region chain makes that requirement contiguous: holding only
-    ``Zone 5 Access`` cannot open tier 5 without zones 2-4. The rule deliberately
-    adds no crystal or effective-level requirement; ``zone_entry_rule`` already
-    owns that pacing, and the zone access items are the tier pacer.
+    after the first run. Each later tier requires ``tier - 1`` copies of the
+    Progressive Zone Access item, and the region chain makes that requirement
+    contiguous: holding two copies cannot open tier 4 without the lower tiers.
+    The rule deliberately adds no crystal or effective-level requirement;
+    ``zone_entry_rule`` already owns that pacing, and the progressive copies are
+    the tier pacer.
 
     ``Progressive Mind Upgrade`` copies cap the *effective* level used by the
     game (attrs, slots, effects); they never gate the raw-level checks.
@@ -95,7 +96,11 @@ def mind_tier_rule(world: Any, tier: int) -> Rule:
 
     if tier == 1:
         return has_item(world, data.POST_FIRST_RUN_EVENT)
-    return has_item(world, data.ZONE_ACCESS_ITEM_BY_ZONE[tier].name)
+    return has_item(
+        world,
+        data.PROGRESSIVE_ZONE_ACCESS_ITEM.name,
+        data.zone_access_copies(tier),
+    )
 
 
 def crystal_band_rule(world: Any, band: int) -> Rule:
@@ -117,18 +122,35 @@ def crystal_location_rule(world: Any, crystal_id: int) -> Rule:
     """Band pacing plus the per-crystal zone gate (issue #117).
 
     The band rule keeps the 5-crystals-per-zone pacing.  A crystal whose in-game
-    unlock needs a zone additionally requires that ``Zone N Access`` item; zone 1
-    is free, and the recorded mode is V1.1 data only (all modes are available
-    from the start in V1).
+    unlock needs a zone additionally requires the matching Progressive Zone
+    Access copy count (#140); zone 1 is free, and the recorded mode is V1.1 data
+    only (all modes are available from the start in V1).
     """
 
     band_rule = crystal_band_rule(world, data.CRYSTAL_BAND_BY_ID[crystal_id])
     zone = data.CRYSTAL_RULE_ZONE.get(crystal_id)
     if zone is None or zone == 1:
         return band_rule
-    access = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
     player = world.player
-    return lambda state: band_rule(state) and state.has(access, player)
+    copies = data.zone_access_copies(zone)
+    return lambda state: band_rule(state) and state.has(
+        data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies
+    )
+
+
+def clear_rule(world: Any) -> Rule:
+    """The run clear needs the zone-5 copy threshold (#140 owner decision).
+
+    Four copies, one more than entering zone 4. A Normal run can still finish
+    zone 4 with three copies in-game, so a player may earn the check "early";
+    the AP goal uses the conservative four-copy requirement.
+    """
+
+    return has_item(
+        world,
+        data.PROGRESSIVE_ZONE_ACCESS_ITEM.name,
+        data.CLEAR_ZONE_ACCESS_COPIES,
+    )
 
 
 def tactics_rule(world: Any) -> Rule:
@@ -204,10 +226,16 @@ def set_all_rules(world: Any) -> None:
 
     Victory is a goal, not a location or a region: it adds no AP location and no
     item.  ``can_reach`` is safe here because this is the completion rule, not an
-    entrance rule (discovery 38 §4.2, discovery 44).
+    entrance rule (discovery 38 §4.2, discovery 44).  Each clear location also
+    carries the four-copy clear rule (#140), so the goal needs four Progressive
+    Zone Access copies even though a Normal run can finish zone 4 with three.
     """
 
     connect_all_regions(world)
+    # Every clear location is gated at the four-copy threshold, so the
+    # 3-distinct-clear goal needs four Progressive Zone Access copies.
+    for location in world.clear_locations:
+        location.access_rule = clear_rule(world)
     world.set_completion_rule(
         lambda state: sum(
             1 for location in world.clear_locations if state.can_reach(location)

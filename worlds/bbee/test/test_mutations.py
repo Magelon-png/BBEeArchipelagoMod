@@ -60,8 +60,14 @@ def _collect(world, state: CollectionState, name: str) -> None:
 
 
 def _collect_zone_access(world, state: CollectionState, *zones: int) -> None:
+    """Ensure the progressive zone chain reaches each requested zone (#140)."""
+
+    name = data.PROGRESSIVE_ZONE_ACCESS_ITEM.name
     for zone in zones:
-        _collect(world, state, data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name)
+        needed = data.zone_access_copies(zone)
+        have = state.count(name, world.player)
+        for _ in range(needed - have):
+            state.collect(world.create_item(name))
 
 
 def _collect_crystals(world, state: CollectionState, count: int) -> None:
@@ -179,6 +185,48 @@ def _shared_boss_locations(world) -> set[str]:
     )
 
 
+def _zone_chain_delta(world, copies: int) -> set[str]:
+    """Locations lost when only ``copies`` progressive zone copies exist (#140).
+
+    The zone-copy count is the contiguous chain, so a low count removes every
+    later zone, mind tier, crystal band, per-crystal gate, shared-boss region and
+    (below zone 4) Post Clear/Tactics with it.
+    """
+
+    lost: set[str] = set()
+    for zone in data.ZONES:
+        if zone > 1 and data.zone_access_copies(zone) > copies:
+            lost |= _zone_locations(world, [zone])
+    for tier in data.ZONES:
+        if tier > 1 and data.zone_access_copies(tier) > copies:
+            lost |= _mind_tier_locations(world, [tier])
+    for band in range(2, LAST_PACED_ZONE + 1):
+        if data.zone_access_copies(band) > copies:
+            lost |= _crystal_locations(world, [band])
+    for crystal_id, zone in data.CRYSTAL_RULE_ZONE.items():
+        if (
+            zone > 1
+            and crystal_id in world.crystal_regions
+            and data.zone_access_copies(zone) > copies
+        ):
+            lost |= _region_locations(world.crystal_regions[crystal_id])
+    if data.zone_access_copies(5) > copies:
+        lost |= _shared_boss_locations(world)
+    elif data.zone_access_copies(6) > copies:
+        lost |= _region_locations(world.extreme_boss_region)
+    if data.CLEAR_ZONE_ACCESS_COPIES > copies:
+        # The clear condition is one copy above zone 4 (#140); when zone 4
+        # itself is locked the clear is already part of that zone's region set.
+        lost |= {
+            data.CLEAR_LOCATION[actor].name for actor in world.entitled_actors
+        }
+    if data.zone_access_copies(4) > copies:
+        lost |= _crystal_locations(
+            world, POST_CLEAR_CRYSTAL_BANDS
+        ) | _tactics_locations(world)
+    return lost
+
+
 def _tactics_locations(world) -> set[str]:
     return _region_locations(world.tactics_region)
 
@@ -233,119 +281,147 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         )
 
     def test_remove_zone_2_access(self) -> None:
-        """Mutates ``data.ZONE_ACCESS_ITEM_BY_ZONE[2]`` (``rules.zone_entry_rule(2)``).
+        """Mutates the first progressive zone copy (#140, ``zone_entry_rule(2)``).
 
         §8.3 row: *Remove any one of Zone 2/3/4 Access -> no clear/zone 4; goal
-        unreachable*.  The zones are a per-actor chain, so Zone 2 Access takes
-        zones 2-6, the zone 4 clear, both shared-boss regions, mind tiers 2-6
-        (levels 10..50, #136), crystal band 2 (which reuses
-        ``zone_entry_rule(2)``) and the post-clear bands plus Tactics, because
-        Post Clear itself sits behind zone 4.
+        unreachable*.  With one progressive family, zero copies remove every
+        zone from 2 up: the zone 4 clear, both shared-boss regions, mind tiers
+        2-6 (levels 10..50, #136), crystal bands 2-5, every per-crystal zone gate
+        and the post-clear bands plus Tactics, because Post Clear itself sits
+        behind zone 4.
         """
 
-        zone = 2
-        name = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
-        row = f"data.ZONE_ACCESS_ITEM_BY_ZONE[{zone}]"
-        state = _mutated_state(self.world, excluded_items=[name])
-        expected = (
-            _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
-            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
-            | _shared_boss_locations(self.world)
-            | _crystal_locations(self.world, {zone})
-            | _zone_gated_crystal_locations(self.world, zone)
-            | _crystal_locations(self.world, POST_CLEAR_CRYSTAL_BANDS)
-            | _tactics_locations(self.world)
+        copies = 0
+        state = _mutated_state(
+            self.world,
+            dropped_copies={
+                data.PROGRESSIVE_ZONE_ACCESS_ITEM.name:
+                    data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies - copies
+            },
         )
-        self.assert_exact_delta(self.world, state, expected, f"remove {row} ({name})")
+        mutation = (
+            f"hold {copies} {data.PROGRESSIVE_ZONE_ACCESS_ITEM.name} copies"
+        )
+        self.assert_exact_delta(
+            self.world, state, _zone_chain_delta(self.world, copies), mutation
+        )
         self.assertFalse(
             self.multiworld.has_beaten_game(state),
-            f"remove {row} ({name}): no clear/zone 4 may leave the 3-clear goal "
-            "unreachable",
+            f"{mutation}: no clear/zone 4 may leave the 3-clear goal unreachable",
         )
 
     def test_remove_zone_3_access(self) -> None:
-        """Mutates ``data.ZONE_ACCESS_ITEM_BY_ZONE[3]`` (``rules.zone_entry_rule(3)``).
+        """Mutates the second progressive zone copy (``zone_entry_rule(3)``).
 
         §8.3 row: *Remove Zone 3 Access only -> Zone 4/5/6 and the goal
-        unreachable*.  Zone 2 stays open; mind tiers 3-6 (levels 18..50) and the
-        crystal band 3 rule depend on this item, while band 2 and mind tier 2
-        (levels 10..17) stay reachable through Zone 2 Access.
+        unreachable*.  Zone 2 stays open through copy 1; mind tier 2 and crystal
+        band 2 stay reachable, while tiers 3-6, bands 3-5, the zone 4 clear and
+        everything above it go with the missing copy.
         """
 
-        zone = 3
-        name = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
-        row = f"data.ZONE_ACCESS_ITEM_BY_ZONE[{zone}]"
-        state = _mutated_state(self.world, excluded_items=[name])
-        expected = (
-            _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
-            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
-            | _shared_boss_locations(self.world)
-            | _crystal_locations(self.world, {zone})
-            | _zone_gated_crystal_locations(self.world, zone)
-            | _crystal_locations(self.world, POST_CLEAR_CRYSTAL_BANDS)
-            | _tactics_locations(self.world)
+        copies = 1
+        state = _mutated_state(
+            self.world,
+            dropped_copies={
+                data.PROGRESSIVE_ZONE_ACCESS_ITEM.name:
+                    data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies - copies
+            },
         )
-        self.assert_exact_delta(self.world, state, expected, f"remove {row} ({name})")
+        mutation = (
+            f"hold {copies} {data.PROGRESSIVE_ZONE_ACCESS_ITEM.name} copies"
+        )
+        self.assert_exact_delta(
+            self.world, state, _zone_chain_delta(self.world, copies), mutation
+        )
         self.assertFalse(
             self.multiworld.has_beaten_game(state),
-            f"remove {row} ({name}): zone 4 is the Normal final, so the goal must be "
-            "unreachable",
+            f"{mutation}: zone 4 is the Normal final, so the goal must be unreachable",
         )
 
     def test_remove_zone_4_access(self) -> None:
-        """Mutates ``data.ZONE_ACCESS_ITEM_BY_ZONE[4]`` (``rules.zone_entry_rule(4)``).
+        """Mutates the third progressive zone copy (``zone_entry_rule(4)``).
 
         §8.3 row: *Remove any one of Zone 2/3/4 Access -> no clear/zone 4; goal
-        unreachable*.  Zone 5/6, Susanoo/Extreme Bosses and mind tiers 4-6
-        (levels 26..50) go with zone 4 because the chain is serial.
+        unreachable*.  Zone 5/6, Susanoo/Extreme Bosses, mind tiers 4-6 (levels
+        26..50), crystal bands 4-5 and the post-clear bands go with zone 4
+        because the chain is serial.
         """
 
-        zone = 4
-        name = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
-        row = f"data.ZONE_ACCESS_ITEM_BY_ZONE[{zone}]"
-        state = _mutated_state(self.world, excluded_items=[name])
-        expected = (
-            _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
-            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
-            | _shared_boss_locations(self.world)
-            | _crystal_locations(self.world, {zone})
-            | _zone_gated_crystal_locations(self.world, zone)
-            | _crystal_locations(self.world, POST_CLEAR_CRYSTAL_BANDS)
-            | _tactics_locations(self.world)
+        copies = 2
+        state = _mutated_state(
+            self.world,
+            dropped_copies={
+                data.PROGRESSIVE_ZONE_ACCESS_ITEM.name:
+                    data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies - copies
+            },
         )
-        self.assert_exact_delta(self.world, state, expected, f"remove {row} ({name})")
+        mutation = (
+            f"hold {copies} {data.PROGRESSIVE_ZONE_ACCESS_ITEM.name} copies"
+        )
+        self.assert_exact_delta(
+            self.world, state, _zone_chain_delta(self.world, copies), mutation
+        )
         self.assertFalse(
             self.multiworld.has_beaten_game(state),
-            f"remove {row} ({name}): the clear lives in the zone 4 region, so the "
-            "goal must be unreachable",
+            f"{mutation}: the clear lives in the zone 4 region, so the goal must be "
+            "unreachable",
         )
 
     def test_remove_zone_5_access(self) -> None:
-        """Mutates ``data.ZONE_ACCESS_ITEM_BY_ZONE[5]`` (``rules.zone_entry_rule(5)``).
+        """Mutates the fourth progressive zone copy (``zone_entry_rule(5)``).
 
         §8.3 row: *Remove Zone 5 Access -> Zone 5/6, Susanoo, Extreme bosses
         unreachable*.  The live graph also loses mind tiers 5-6 (levels 34..50)
-        and crystal band 5, whose rule is ``zone_entry_rule(5)``; Tactics and the
-        post-clear crystal bands stay reachable because zone 4 and Post Clear are
-        below the missing zone.
+        and crystal band 5; with the clear gated at four copies (#140) the
+        three zone-4 clears and the goal are lost too, while Tactics and the
+        post-clear crystal bands stay reachable because zone 4 and Post Clear
+        are below the missing copy.
         """
 
-        zone = 5
-        name = data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name
-        row = f"data.ZONE_ACCESS_ITEM_BY_ZONE[{zone}]"
-        state = _mutated_state(self.world, excluded_items=[name])
-        expected = (
-            _zone_locations(self.world, range(zone, max(data.ZONES) + 1))
-            | _mind_tier_locations(self.world, range(zone, data.MIND_TIER_COUNT + 1))
-            | _shared_boss_locations(self.world)
-            | _crystal_locations(self.world, {zone})
-            | _zone_gated_crystal_locations(self.world, zone)
+        copies = 3
+        state = _mutated_state(
+            self.world,
+            dropped_copies={
+                data.PROGRESSIVE_ZONE_ACCESS_ITEM.name:
+                    data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies - copies
+            },
         )
-        self.assert_exact_delta(self.world, state, expected, f"remove {row} ({name})")
+        mutation = (
+            f"hold {copies} {data.PROGRESSIVE_ZONE_ACCESS_ITEM.name} copies"
+        )
+        self.assert_exact_delta(
+            self.world, state, _zone_chain_delta(self.world, copies), mutation
+        )
+        self.assertFalse(
+            self.multiworld.has_beaten_game(state),
+            f"{mutation}: the clear condition needs four copies, so the goal must be "
+            "unreachable",
+        )
+
+    def test_remove_zone_6_access(self) -> None:
+        """Mutates the fifth progressive zone copy (``zone_entry_rule(6)``).
+
+        Zone 6 and the Extreme Bosses region are the only consequences; Susanoo,
+        the Normal clear and the goal stay reachable.
+        """
+
+        copies = 4
+        state = _mutated_state(
+            self.world,
+            dropped_copies={
+                data.PROGRESSIVE_ZONE_ACCESS_ITEM.name:
+                    data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies - copies
+            },
+        )
+        mutation = (
+            f"hold {copies} {data.PROGRESSIVE_ZONE_ACCESS_ITEM.name} copies"
+        )
+        self.assert_exact_delta(
+            self.world, state, _zone_chain_delta(self.world, copies), mutation
+        )
         self.assertTrue(
             self.multiworld.has_beaten_game(state),
-            f"remove {row} ({name}): the Normal clear is below zone 5 and must keep "
-            "the goal reachable",
+            f"{mutation}: zone 6 is above the Normal clear and must not break the goal",
         )
 
     def test_remove_a_character_item(self) -> None:
@@ -450,6 +526,9 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             self.world,
             dropped_copies={data.MIND_UPGRADE_ITEM.name: copies - below},
         )
+        # Zone 5 needs 20 effective levels, so zones 5-6, the shared bosses and
+        # crystal band 5 are lost.  The Mind tiers read the progressive copies
+        # (all five are pool items), not the zone regions, so they stay open.
         boundary_expected = (
             _zone_locations(self.world, range(LAST_PACED_ZONE, max(data.ZONES) + 1))
             | _shared_boss_locations(self.world)
@@ -585,9 +664,8 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         no character; victory unreachable*.  Both halves are asserted as the V1
         rule allows: the starting character item is an event item (code ``None``)
         that is never placed in the pool, so no character item can appear in
-        sphere 1; and its 6 zones + 8 zone-boss checks + clear become unreachable.
-        Victory itself stays reachable, because the goal is 3 distinct clears
-        (#38/#83) and the other characters still provide them.
+        sphere 1; the actor's own 6 zones + 8 zone-boss checks + clear are lost,
+        while the other characters still provide the 3-distinct-clear goal.
         """
 
         starting = self.world.starting_actor
@@ -622,6 +700,9 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         )
 
         state = _mutated_state(self.world, keep_precollected=False)
+        # The progressive copies are normal pool items (#140), so the other
+        # characters keep the shared zone chain: only the starting actor's own
+        # zones, bosses and clear are lost.
         expected = _zone_locations(self.world, data.ZONES, actors=[starting])
         row = f"data.CHARACTER_ITEM_BY_ACTOR[{starting}] (precollected)"
         self.assert_exact_delta(

@@ -32,6 +32,7 @@ public sealed class ApClearWatcher : WatcherBase
     private string _keyMapSignature = string.Empty;
     private int _sent;
     private int _lastClearedCount = -1;
+    private int _lastZoneCopyCount = -1;
     private bool _goalPending;
     private bool _goalSent;
     private static ApClearWatcher? Sentinel { get; set; }
@@ -57,7 +58,9 @@ public sealed class ApClearWatcher : WatcherBase
         var ledgerActors = ApItemApplier.ClearedActors;
         var goalActors = CountGoalActors(ApClient.Current?.Session.SlotDataModel, ledgerActors);
         var victory = ApItemApplier.VictorySent ? "sent" : watcher?._goalPending == true ? "pending" : "no";
-        return $"{state} sent={Sent} cleared={goalActors}/{ApClearCatalog.GoalCharacterCount} " +
+        var copies = ApItemApplier.ZoneAccess.Count;
+        return $"{state} sent={Sent} cleared={goalActors.Count}/{ApClearCatalog.GoalCharacterCount} " +
+               $"copies={copies}/{ApClearCatalog.RequiredZoneAccessCopies} " +
                $"ledgerClears={ledgerActors.Count} victory={victory}";
     }
 
@@ -74,6 +77,7 @@ public sealed class ApClearWatcher : WatcherBase
         _pendingActors.Clear();
         _sent = 0;
         _lastClearedCount = -1;
+        _lastZoneCopyCount = -1;
         _goalPending = false;
         _goalSent = false;
         LastSnapshot = null;
@@ -339,17 +343,20 @@ public sealed class ApClearWatcher : WatcherBase
         var ledgerActors = ApItemApplier.ClearedActors;
         var actors = CountGoalActors(slotData, ledgerActors);
         var count = actors.Count;
-        if (count != _lastClearedCount)
+        var zoneCopies = ApItemApplier.ZoneAccess.Count;
+        if (count != _lastClearedCount || zoneCopies != _lastZoneCopyCount)
         {
             _lastClearedCount = count;
+            _lastZoneCopyCount = zoneCopies;
             ApLog.Info(
                 LogCategory,
                 $"cleared {count}/{ApClearCatalog.GoalCharacterCount} distinct character(s) " +
-                $"[{string.Join(",", actors)}]" +
+                $"[{string.Join(",", actors)}] " +
+                $"copies={zoneCopies}/{ApClearCatalog.RequiredZoneAccessCopies}" +
                 (ledgerActors.Count != count ? $" (ledger={ledgerActors.Count})" : string.Empty));
         }
 
-        if (!ApClearPolicy.GoalReached(count))
+        if (!ApClearPolicy.GoalReached(count, zoneCopies))
         {
             _goalPending = false;
             return;
@@ -379,7 +386,8 @@ public sealed class ApClearWatcher : WatcherBase
                 GameGate.IsSafeForApState,
                 session.ServerGoalAchieved,
                 ApItemApplier.VictorySent,
-                count))
+                count,
+                zoneCopies))
         {
             return;
         }
@@ -391,7 +399,9 @@ public sealed class ApClearWatcher : WatcherBase
             _goalPending = true;
             ApLog.Info(
                 LogCategory,
-                $"goal pending: {count} distinct clears; sending on the next poll");
+                $"goal pending: {count} distinct clears, " +
+                $"copies={zoneCopies}/{ApClearCatalog.RequiredZoneAccessCopies}; " +
+                "sending on the next poll");
             return;
         }
 

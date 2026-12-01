@@ -5,6 +5,30 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 2.0.0 — 2026-12-01
+
+Ships with AP world **2.0.0**. **Breaking:** `schema_version`/`catalog_version` 2; an
+older mod/seed pair is refused, so update the mod and the apworld together. The save
+ledger still migrates its pre-2.0.0 `zoneAccess` list to the progressive copy count, but
+an old seed's `slot_data` is refused by the version gate.
+
+- The five `Zone N Access` items become one **Progressive Zone Access** item with five
+  copies. Every copy unlocks the next zone in order (copy 1 → zone 2, … copy 5 → zone 6),
+  so the item is a single progressive family instead of five keys that could all arrive
+  at once. The zone chain is no longer registered as early items.
+- The save ledger stores the copy count (`progressiveZoneAccess`) and derives the
+  unlocked zones 2..count+1. A ledger written by an older mod with the per-zone
+  `zoneAccess` list migrates to the contiguous copy count on load; a legacy per-zone
+  receipt maps onto the same count.
+- The zone gate (`js/bbee_zones.js`) receives the derived unlocked-zone set unchanged; a
+  zone whose copy has not arrived still ends the run with the hostile quit.
+- Catalog: 239 items / 356 locations, `catalog_version` 2. A 1.4.x seed is blocked by the
+  exact catalog check, so the item maps never disagree.
+- The clear condition now needs **four Progressive Zone Access copies** (#140). The world
+  gates every clear location at four copies, and the client waits for the fourth copy
+  before sending the goal (a run still ends normally at zone 4 with three). The Giant
+  Slayer Mind Crystal additionally needs one copy (#142).
+
 ## 1.4.0 — 2026-11-30
 
 Ships with AP world **1.4.0**.

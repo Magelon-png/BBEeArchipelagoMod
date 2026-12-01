@@ -13,7 +13,8 @@ public enum ApItemFamily
     MindCrystal,
     Trap,
     Filler,
-    ZoneAccess
+    ZoneAccess,
+    ProgressiveZoneAccess
 }
 
 /// <summary>
@@ -39,6 +40,7 @@ public readonly record struct ApItemKey(
     public const string TrapPrefix = "bbee_item_trap_";
     public const string FillerPrefix = "bbee_item_filler_";
     public const string ZoneAccessPrefix = "bbee_item_zone_access_";
+    public const string ProgressiveZoneAccessKey = "bbee_item_progressive_zone_access";
 
     /// <summary>The four V1 buffered filler kinds (#80).</summary>
     public const string FillerExchangePoints = "ep";
@@ -122,8 +124,16 @@ public readonly record struct ApItemKey(
             return false;
         }
 
+        if (string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.ProgressiveZoneAccess };
+            return true;
+        }
+
         if (TryParseSuffix(key, ZoneAccessPrefix, out var zone) && zone is >= 2 and <= 6)
         {
+            // Pre-2.0.0 keys. The catalog blocks those seeds, but the ledger can
+            // still read an old receipt and map it onto the progressive count.
             parsed = parsed with { Family = ApItemFamily.ZoneAccess, Zone = zone };
             return true;
         }

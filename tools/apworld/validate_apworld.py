@@ -309,15 +309,15 @@ def _validate_slot_data(connected: dict, *, game: str = GAME) -> int:
     missing = required - set(slot_data)
     if missing:
         raise ValidationError(f"slot_data is missing fields: {sorted(missing)}")
-    if slot_data["schema_version"] != 1:
+    if slot_data["schema_version"] != 2:
         raise ValidationError(f"unexpected schema_version {slot_data['schema_version']!r}")
     if slot_data["world_version"] != EXPECTED_WORLD_VERSION:
         raise ValidationError(
             f"unexpected world_version {slot_data['world_version']!r}, "
             f"expected {EXPECTED_WORLD_VERSION!r}"
         )
-    if len(slot_data["item_ids"]) != 243:
-        raise ValidationError(f"item_ids has {len(slot_data['item_ids'])} entries, expected 243")
+    if len(slot_data["item_ids"]) != 239:
+        raise ValidationError(f"item_ids has {len(slot_data['item_ids'])} entries, expected 239")
     if len(slot_data["location_ids"]) != 356:
         raise ValidationError(
             f"location_ids has {len(slot_data['location_ids'])} entries, expected 356"

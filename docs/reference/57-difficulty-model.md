@@ -43,7 +43,7 @@ permissive than the old proxies and cannot strand a location.
 | Model | V1 status | Zones 5/6 rule |
 |---|---|---|
 | `native_heat` | retired — rejected | none (the value is rejected, no rule exists) |
-| `normal` | **shipped** | `Zone Access` item + zone-4 crystal/mind budget; difficulty part always true |
+| `normal` | **shipped** | progressive zone copy + zone-4 crystal/mind budget; difficulty part always true |
 | `forced_max` | V1.1 — rejected in V1 | identical to `normal` in logic; adds mod-side heat forcing |
 
 ## 2. Acceptance mapping
@@ -58,7 +58,7 @@ supersedes or obsoletes it.
 | `native_heat`: zone 5 reachable after the post-first-run proxy, zone 6 after the post-clear proxy | The value does not exist; no rule consults a run/clear milestone for zones 5/6. | **obsolete** |
 | `forced_max`: zones 5/6 and the shared bosses reachable with their access items and no run/clear proxy | Shipped by `normal`: `can_use_advanced`/`can_use_extreme` always return `True`, so `Zone 5/6 Access` + 20 crystals + 4 Progressive Mind Upgrade copies reach zone 5, Susanoo, zone 6 and Extreme Bosses. The zone 5/6 entrance rules evaluate `True` on a state that holds only those items, with both milestone events explicitly uncollected. | **met** (revised equivalent) |
 | `slot_data.options.difficulty_model` published for the mod and Universal Tracker | `slot_data.build_slot_data` publishes `options.difficulty_model: "normal"`; `validate_slot_data` accepts it and rejects `native_heat`/`forced_max`; `restore_slot_data` round-trips it (UT path). | **met** |
-| No difficulty/heat item in V1 | The 243-definition catalog has no item whose name or key contains `heat`, `regulator` or `difficulty`; the V1.1 regulator id `6207001` is unused. | **met** |
+| No difficulty/heat item in V1 | The 239-definition catalog has no item whose name or key contains `heat`, `regulator` or `difficulty`; the V1.1 regulator id `6207001` is unused. | **met** |
 | `accessibility` defaults to `full` | `BBeeAccessibility.default == Accessibility.option_full` (key `full`); the owner switched the default from `minimal` on 2026-11-29. | **met** |
 | The player template explains the model without internal jargon | `TemplateYamlTest` asserts the `difficulty_model` block lists Advanced/Extreme "from the start", never `native_heat`/`forced_max`/heat-budget text, and the whole file contains neither internal `Master` nor `Expert`. | **met** |
 | The model is trackable and the region graph is unchanged by it | One `slot_data` string drives the mod and UT; the graph, ids and goal are identical for every model. | **met** |
@@ -101,14 +101,15 @@ def can_use_extreme(world, state) -> bool:   # V1 normal model: Extreme is alway
     return True
 ```
 
-`zone_entry_rule` still gates zone 5 on `Zone 5 Access` + 20 crystals and 20 effective mind
-levels (4 Progressive Mind Upgrade copies) and zone 6 on `Zone 6 Access`, so the difficulty model
+`zone_entry_rule` still gates zone 5 on the fourth progressive zone copy + 20 crystals and
+20 effective mind levels (4 Progressive Mind Upgrade copies) and zone 6 on the fifth copy,
+so the difficulty model
 is *availability only*; it is not a substitute for the zone-access chain and it never removes a
 gate.
 
 ## 4. No difficulty items in V1, and V1.1 ownership
 
-V1 ships **no** difficulty, heat or regulator item. The catalog stays at 243 definitions / 356
+V1 ships **no** difficulty, heat or regulator item. The catalog stays at 239 definitions / 356
 placed copies (N=17), the `6206000+` zone-access range is untouched, and the ids reserved for the
 optional V1.1 Heat Regulator ladder (`6207001+`) stay unused. `difficulty_model` is a switch in
 `slot_data`, never an item stream, so it cannot be a sphere-shaping input.

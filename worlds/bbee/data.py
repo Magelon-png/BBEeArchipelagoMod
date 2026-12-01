@@ -60,11 +60,31 @@ MIND_TIER_SIZES: tuple[int, ...] = tuple(
 
 # Retired ids and keys are never reused (append-only contract, discovery 23 §10.1
 # and discovery 24 §9).  They are kept here so the catalog tests can assert it.
-RETIRED_ITEM_IDS: frozenset[int] = frozenset({6200018})
+RETIRED_ITEM_IDS: frozenset[int] = frozenset(
+    {
+        6200018,
+        # The five distinct zone keys were replaced by one Progressive Zone
+        # Access item (#140).  Their ids and keys are never reused.
+        6206001,
+        6206002,
+        6206003,
+        6206004,
+        6206005,
+    }
+)
 RETIRED_LOCATION_IDS: frozenset[int] = frozenset(
     {6304001, 6306019, 6306022, 6306033, 6307001}
 )
-RETIRED_ITEM_KEYS: frozenset[str] = frozenset({"bbee_item_bootstrap_character"})
+RETIRED_ITEM_KEYS: frozenset[str] = frozenset(
+    {
+        "bbee_item_bootstrap_character",
+        "bbee_item_zone_access_2",
+        "bbee_item_zone_access_3",
+        "bbee_item_zone_access_4",
+        "bbee_item_zone_access_5",
+        "bbee_item_zone_access_6",
+    }
+)
 RETIRED_LOCATION_KEYS: frozenset[str] = frozenset(
     {
         "bbee_start",
@@ -342,11 +362,7 @@ ITEM_ROWS: tuple[tuple[int, str, str, str, int], ...] = (
     (6205002, 'bbee_item_filler_heal', 'Filler: Repair Kit', 'filler', 27),
     (6205003, 'bbee_item_filler_ap', 'Filler: AP', 'filler', 14),
     (6205004, 'bbee_item_filler_frag', 'Filler: Fragmented Mind', 'filler', 14),
-    (6206001, 'bbee_item_zone_access_2', 'Zone 2 Access', 'progression', 1),
-    (6206002, 'bbee_item_zone_access_3', 'Zone 3 Access', 'progression', 1),
-    (6206003, 'bbee_item_zone_access_4', 'Zone 4 Access', 'progression', 1),
-    (6206004, 'bbee_item_zone_access_5', 'Zone 5 Access', 'progression', 1),
-    (6206005, 'bbee_item_zone_access_6', 'Zone 6 Access', 'progression', 1),
+    (6206006, 'bbee_item_progressive_zone_access', 'Progressive Zone Access', 'progression', 5),
     # END GENERATED ITEM_ROWS
 )
 
@@ -587,6 +603,7 @@ CRYSTAL_RULE_ROWS: tuple[tuple[int, int], ...] = (
     # BEGIN GENERATED CRYSTAL_RULE_ROWS
     (2, 3),
     (3, 1),
+    (4, 2),
     (5, 1),
     (6, 2),
     (8, 3),
@@ -645,9 +662,27 @@ DLC_TAG_BY_ACTOR: dict[int, str] = {
 }
 COLLAB_ACTORS: frozenset[int] = frozenset((103701, 103801))
 
-ZONE_ACCESS_ITEM_BY_ZONE: dict[int, ItemDef] = {
-    zone: ITEM_BY_KEY[f"bbee_item_zone_access_{zone}"] for zone in range(2, 7)
-}
+# The contiguous zone chain is one item family (#140): copy N unlocks zone N+1.
+# The five pre-2.0.0 per-zone items are retired, never reused.
+PROGRESSIVE_ZONE_ACCESS_ITEM: ItemDef = ITEM_BY_KEY[
+    "bbee_item_progressive_zone_access"
+]
+
+
+def zone_access_copies(zone: int) -> int:
+    """Copies of Progressive Zone Access needed to unlock ``zone`` (1 is free)."""
+
+    if zone not in ZONES:
+        raise ValueError(f"zone {zone} is not one of {ZONES}")
+    return zone - 1
+
+
+# The clear check is paced at the zone-5 copy threshold: four copies, one more
+# than entering zone 4 needs (#140 owner decision).  A Normal run can still
+# finish zone 4 with three copies in-game; the AP logic is deliberately stricter
+# for the clear check and the 3-distinct-clear goal.
+CLEAR_ZONE_ACCESS_COPIES = zone_access_copies(5)
+
 
 POTENTIAL_ITEM_BY_KEY: dict[str, ItemDef] = {
     key: ITEM_BY_KEY[key] for _, _, key in POTENTIAL_ROWS
@@ -1160,8 +1195,14 @@ def entitled_actors(dlc_owned: set[str], include_collab_characters: bool) -> lis
 def validate_catalog() -> None:
     """Fail loudly when the committed catalog no longer matches the contract."""
 
-    if len(ITEM_DEFS) != 243:
-        raise CatalogError(f"expected 243 item definitions, got {len(ITEM_DEFS)}")
+    if len(ITEM_DEFS) != 239:
+        raise CatalogError(f"expected 239 item definitions, got {len(ITEM_DEFS)}")
+    if PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies != len(ZONES) - 1:
+        raise CatalogError(
+            "Progressive Zone Access must have one copy per zone beyond zone 1"
+        )
+    if any(key.startswith("bbee_item_zone_access_") for key in ITEM_BY_KEY):
+        raise CatalogError("a per-zone access item is still in the active catalog")
     if len(ITEM_NAME_TO_ID) != len(ITEM_DEFS):
         raise CatalogError("duplicate item names in the catalog")
     if len(ITEM_BY_KEY) != len(ITEM_DEFS):

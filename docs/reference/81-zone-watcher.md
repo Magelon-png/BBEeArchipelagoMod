@@ -23,7 +23,7 @@ object is scrubbed when the next phase opens, so completion must be observed liv
 | `Zones/ApZonesWatcher.cs` | 1 Hz scheduler and the only location sender. Sends on the `Zone` event drain and re-sends the module's completion list as the fallback. |
 | `js/bbee_zones.js` | The game override: observe-only wrappers, the emit function and the `(#78)` access gate. |
 | `Runtime/ApRuntimeHost.cs` | Forwards drained `Zone` events to `ApZonesWatcher.HandleEvent` before the UI consumer. |
-| `Items/ApItemApplier.cs` | `ZoneAccess` exposes the ledger set (used by the gate; the watcher itself does not need it). |
+| `Items/ApItemApplier.cs` | `ZoneAccess` exposes the zones derived from the progressive copy count (used by the gate; the watcher itself does not need it). |
 
 ## Observed seams
 

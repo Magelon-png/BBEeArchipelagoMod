@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
-  "world_version": "1.4.0",
-  "catalog_version": 1,
+  "schema_version": 2,
+  "world_version": "2.0.0",
+  "catalog_version": 2,
   "starting_character": 100101,
   "characters": [
     100201,
@@ -278,11 +278,7 @@
     "6205002": "bbee_item_filler_heal",
     "6205003": "bbee_item_filler_ap",
     "6205004": "bbee_item_filler_frag",
-    "6206001": "bbee_item_zone_access_2",
-    "6206002": "bbee_item_zone_access_3",
-    "6206003": "bbee_item_zone_access_4",
-    "6206004": "bbee_item_zone_access_5",
-    "6206005": "bbee_item_zone_access_6"
+    "6206006": "bbee_item_progressive_zone_access"
   },
   "item_keys": {
     "Character: Ragna the Bloodedge": "bbee_item_character_100101",
@@ -523,11 +519,7 @@
     "Filler: Repair Kit": "bbee_item_filler_heal",
     "Filler: AP": "bbee_item_filler_ap",
     "Filler: Fragmented Mind": "bbee_item_filler_frag",
-    "Zone 2 Access": "bbee_item_zone_access_2",
-    "Zone 3 Access": "bbee_item_zone_access_3",
-    "Zone 4 Access": "bbee_item_zone_access_4",
-    "Zone 5 Access": "bbee_item_zone_access_5",
-    "Zone 6 Access": "bbee_item_zone_access_6"
+    "Progressive Zone Access": "bbee_item_progressive_zone_access"
   },
   "location_ids": {
     "6300001": "bbee_100101_zone_1",
@@ -1251,10 +1243,10 @@
     "Trap: Run Curse": "bbee_item_trap_run"
   },
   "zone_access_items": {
-    "2": "bbee_item_zone_access_2",
-    "3": "bbee_item_zone_access_3",
-    "4": "bbee_item_zone_access_4",
-    "5": "bbee_item_zone_access_5",
-    "6": "bbee_item_zone_access_6"
+    "2": "bbee_item_progressive_zone_access",
+    "3": "bbee_item_progressive_zone_access",
+    "4": "bbee_item_progressive_zone_access",
+    "5": "bbee_item_progressive_zone_access",
+    "6": "bbee_item_progressive_zone_access"
   }
 }

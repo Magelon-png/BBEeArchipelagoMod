@@ -7,8 +7,12 @@
 > Dependencies: #70 (JS runtime), #72 (client/goal/status), #74 (save ledger), #73
 > (`slot_data` location ids), #81/#82 (ordering).
 
-A clear is a **winning individual Breed run whose final phase is resolved**. It queues one
-`bbee_<actorId>_clear` location. After **three distinct characters** have cleared in the
+A clear is a **winning individual Mind Training session whose final phase is resolved**.
+It queues one `bbee_<actorId>_clear` location. The AP clear location also requires
+**four `Progressive Zone Access` copies** (#140 owner decision), even though a Normal run
+can finish zone 4 with three copies in-game; the mod still sends the check when the run
+is won, and `ApClearPolicy.GoalReached`/`ShouldSendGoal` wait for the fourth copy before
+sending the goal. After **three distinct characters** have cleared in the
 same seed+slot, the mod sends exactly one Archipelago `ClientGoal` status update. Deaths,
 manual quits, timeouts, the results screen, Co-op/Team and the #78 forced zone loss never
 produce a clear or a goal.
@@ -111,7 +115,7 @@ acknowledgement; a UI failure cannot prevent the status update.
 
 `clear=…` reports armed/patched parts, live run facts
 (`actor/dungeon/phase/max/mode/finished/dungeonFinished/class`), emitted/completed, the
-ledger `cleared=N/3` count, and `victory=no|pending|sent`. Every queued clear logs
+ledger `cleared=N/3 copies=N/4` count, and `victory=no|pending|sent`. Every queued clear logs
 `clear check queued actor=… location=… key=… source=…`; every distinct count change logs
 `cleared N/3 distinct character(s) [..]`; the goal logs
 `sent goal achieved after N distinct clears`.

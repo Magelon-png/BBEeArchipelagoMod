@@ -43,7 +43,7 @@ complete grant behaviour is documented in
 ### Difficulty model
 
 V1 supports only `normal`: **Normal**, **Advanced** and **Extreme** are available from
-the start, so zones 5 and 6 only need their `Zone 5/6 Access` items. The retired
+the start, so zones 5 and 6 only need their fourth and fifth progressive zone copies. The retired
 `native_heat` model is rejected. `forced_max` is reserved for the V1.1 heat-based
 difficulty lock ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108))
 and is rejected by the V1 world/mod.

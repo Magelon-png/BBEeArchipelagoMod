@@ -34,7 +34,7 @@ changed hash, corrupt ledger, unknown item) remain covered by the pure suite.
 | File | Responsibility |
 |---|---|
 | `Items/ApItemStream.cs` | `ApItemRecord`, the ordered stream (`index 0` replace, contiguous append, gap/overlap), and the FNV-1a 64 prefix hash. Pure. |
-| `Items/ApItemKey.cs` | Canonical `slot_data.item_ids` key parser (`Character`, `Potential`, `MindUpgrade`, `MindCrystal`, `Trap`, `Filler`, `ZoneAccess`). Pure. |
+| `Items/ApItemKey.cs` | Canonical `slot_data.item_ids` key parser (`Character`, `Potential`, `MindUpgrade`, `MindCrystal`, `Trap`, `Filler`, `ProgressiveZoneAccess`; the retired `ZoneAccess` keys are still parsed for a legacy receipt). Pure. |
 | `Items/ApItemLedger.cs` | Schema v1 ledger, identity, desired-state mutation, unmapped record, JSON read/write. Pure. |
 | `Items/ApItemApplyEngine.cs` | Pure cursor/hash gate and ordered tail walk; returns an outcome instead of touching Unity/JS/save. |
 | `Items/ApLedgerStartPolicy.cs` | Pure new-save/adoption/block/wait decision for a missing ledger. |
@@ -64,7 +64,7 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "characters": [100201],
   "potentialLines": [{ "actorId": 100101, "orderId": 5303 }],
   "mindCrystals": [2],
-  "zoneAccess": [2, 3],
+  "progressiveZoneAccess": 2,
   "mindUpgradeCopies": 2,
   "fillerBalances": { "ep": 3, "heal": 1, "ap": 2, "frag": 1 },
   "pendingTraps": [{ "streamIndex": 8, "trapId": "bbee_item_trap_short", "tier": "short", "state": "pending" }],
@@ -75,6 +75,11 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "updatedAt": "2026-11-26T..."
 }
 ```
+
+> A pre-2.0.0 ledger stored `"zoneAccess": [2, 3]` instead. It is read once, the
+> contiguous prefix becomes `progressiveZoneAccess` and the legacy field is not written
+> back (#140). Catalog 2 still blocks the old *seed*; the migration only keeps a save
+> written by the previous mod readable.
 
 Decisions:
 
@@ -158,7 +163,7 @@ The desired state is ledger-owned and idempotent:
 | Potential line | add `(actorId, orderId)` to `potentialLines` |
 | Progressive Mind Upgrade | `mindUpgradeCopies = min(10, copies + 1)`; the 11th is a no-op |
 | Mind crystal | add id to `mindCrystals` |
-| Zone access | add zone 2..6 to `zoneAccess` |
+| Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |
 | Filler | append `{streamIndex, kind, amount}`; kinds `ep`, `heal`, `ap`, `frag`; the four balances are derived from the queue |
 

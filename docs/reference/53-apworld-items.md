@@ -19,7 +19,7 @@ Per seed:
 
 ```
 (N - 1) character items
-+ 5 zone-access items (zones 2..6)
++ 5 copies of Progressive Zone Access (#140)
 + every entitled actor's normal potential lines
 + 10 Progressive Mind Upgrade copies
 + 42 mind crystals
@@ -29,6 +29,10 @@ Per seed:
 `E` is the excluded actors' normal potential-line count. The starting actor's
 character item is precollected (never placed), but all of its potential lines stay in
 the pool because the actor is owned.
+
+All five progressive copies are ordinary pool items; only the first is registered in
+`early_items` (one count). The four later copies are placed by the normal fill and the
+access rules, so the itempool always equals the location count.
 
 ## Budget
 
@@ -61,7 +65,7 @@ Crystal upgrade currency (+2 per receipt).
 
 | Family | Classification |
 |---|---|
-| characters, zone access | `progression` |
+| characters, Progressive Zone Access | `progression` |
 | Progressive Mind Upgrade, mind crystals | `progression | useful` |
 | potential lines | `useful` |
 | traps | `trap` |
@@ -80,7 +84,7 @@ core-driven pool replacements; the four-way split is used for the generated pool
 
 The item tests build N=17/15/13 worlds and assert:
 
-- item count equals the real location count (356/326/296);
+- the item pool equals the real location count (356/326/296);
 - `T + F = 14N − 126 + E` and the default trap/filler splits;
 - excluding an actor removes its character item and potential lines;
 - every pool name is a catalog definition with the catalog id;

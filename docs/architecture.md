@@ -176,7 +176,8 @@ The save-resident ledger (`ModelClientCustomData.customData["bbee_ap"]`, schema 
 
 - identity: seed, team, slot, slot name, starting character;
 - exactly-once state: `lastAppliedIndex`, FNV-1a prefix hash, `unmappedItems`;
-- desired state: characters, potential lines, Mind crystals, zone access, Mind copies;
+- desired state: characters, potential lines, Mind crystals, progressive zone copies, Mind
+  copies;
 - one-shot queues: pending/active traps, buffered fillers;
 - progress: cleared actors, `victorySent`, adoption flag.
 

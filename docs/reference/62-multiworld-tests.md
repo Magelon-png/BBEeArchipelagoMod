@@ -70,7 +70,7 @@ Item links are set before the collection state is created because
 | Test | Options | Assertion |
 |---|---|---|
 | `test_natural_fill_places_items_in_both_directions` | defaults | over seeds 1-5, at least one BBEe item lands in the dummy world **and** at least one dummy item lands in BBEe |
-| `test_non_local_zone_access_is_forced_into_the_other_world` | `non_local_items` = the five Zone Access items | all five are placed in the dummy world and the BBEe all-state still reaches every location and the goal |
+| `test_non_local_progressive_zone_access_is_forced_into_the_other_world` | `non_local_items` = `Progressive Zone Access` | all five copies are placed in the dummy world and the BBEe all-state still reaches every location and the goal |
 | `test_local_character_items_stay_in_their_world` | `local_items` = the 17 Character items | the 16 placed characters are all in BBEe, none in the dummy, and the slot stays completable |
 | `test_ten_seeds_reach_every_location_and_the_goal` | `accessibility: full` | for seeds 1-10: the pool is complete (356 BBEe + 40 dummy), every BBEe location is reachable under `get_all_state()`, `has_beaten_game(state, bbee)` and the dummy goal both hold |
 | `test_cross_game_item_link_is_rejected_by_archipelago` | `item_links` on both games | `set_item_links()` raises `Cannot ItemLink across games` |
@@ -125,7 +125,7 @@ multiworld bands. The reference doc for #44 states the same limitation.
 | Issue text | Test |
 |---|---|
 | at least one BBEe item in the dummy world and one dummy item in BBEe | `test_natural_fill_places_items_in_both_directions` |
-| non-local placement on demand | `test_non_local_zone_access_is_forced_into_the_other_world` |
+| non-local placement on demand | `test_non_local_progressive_zone_access_is_forced_into_the_other_world` |
 | 10 seeds, `full`, every location reachable, `has_beaten_game` under the all-state | `test_ten_seeds_reach_every_location_and_the_goal` |
 | `local_items` keeps items home | `test_local_character_items_stay_in_their_world` |
 | `item_links` behave and the seed stays completable | `test_cross_game_item_link_is_rejected_by_archipelago`, `test_linked_characters_are_shared_and_the_seed_stays_completable` |

@@ -72,8 +72,38 @@ public sealed class ApItemLedger
     [JsonPropertyName("mindCrystals")]
     public List<int> MindCrystals { get; set; } = new();
 
+    /// <summary>
+    /// Progressive Zone Access copies received (#140). The copy count is the
+    /// contiguous zone chain: copy N unlocks zone N+1, so it derives the unlocked
+    /// zones 2..count+1. One item family, at most five copies.
+    /// </summary>
+    [JsonPropertyName("progressiveZoneAccess")]
+    public int ProgressiveZoneAccess { get; set; }
+
+    /// <summary>
+    /// The pre-2.0.0 per-zone set. It is only read to migrate a save that still
+    /// holds it; new saves write <see cref="ProgressiveZoneAccess"/> instead.
+    /// </summary>
     [JsonPropertyName("zoneAccess")]
-    public List<int> ZoneAccess { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? LegacyZoneAccess { get; set; }
+
+    /// <summary>Copies of Progressive Zone Access the catalog defines.</summary>
+    public const int ProgressiveZoneAccessCap = 5;
+
+    /// <summary>The unlocked zones 2..N derived from the copy count (#140).</summary>
+    [JsonIgnore]
+    public IReadOnlyList<int> ZoneAccess
+    {
+        get
+        {
+            var copies = Math.Clamp(ProgressiveZoneAccess, 0, ProgressiveZoneAccessCap);
+            var zones = new int[copies];
+            for (var index = 0; index < copies; index++)
+                zones[index] = index + 2;
+            return zones;
+        }
+    }
 
     [JsonPropertyName("mindUpgradeCopies")]
     public int MindUpgradeCopies { get; set; }
@@ -334,9 +364,20 @@ public sealed class ApItemLedger
                 break;
 
             case ApItemFamily.ZoneAccess:
-                if (key.Zone is < 2 or > 6 || ZoneAccess.Contains(key.Zone))
+                // Pre-2.0.0 receipt: the retired per-zone item maps onto the
+                // progressive copy count (zone N needed N-1 copies).
+                if (key.Zone is < 2 or > 6)
                     return false;
-                ZoneAccess.Add(key.Zone);
+                var required = key.Zone - 1;
+                if (ProgressiveZoneAccess >= required)
+                    return false;
+                ProgressiveZoneAccess = required;
+                break;
+
+            case ApItemFamily.ProgressiveZoneAccess:
+                if (ProgressiveZoneAccess >= ProgressiveZoneAccessCap)
+                    return false;
+                ProgressiveZoneAccess++;
                 break;
 
             case ApItemFamily.Trap:
@@ -453,7 +494,7 @@ public sealed class ApItemLedger
            $"team={Team} slot={Slot} cursor={LastAppliedIndex} hash={AppliedHash} " +
            $"chars={Characters.Count} potentials={PotentialLines.Count} " +
            $"potentialHandling={PotentialHandling} " +
-           $"crystals={MindCrystals.Count} zones={ZoneAccess.Count} " +
+           $"crystals={MindCrystals.Count} progressiveZones={ProgressiveZoneAccess} " +
            $"mindCopies={MindUpgradeCopies} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
            $"fillers={BufferedFillers.Count} " +
@@ -492,7 +533,7 @@ public sealed class ApItemLedger
         Characters ??= new List<int>();
         PotentialLines ??= new List<ApLedgerPotentialLine>();
         MindCrystals ??= new List<int>();
-        ZoneAccess ??= new List<int>();
+        MigrateLegacyZoneAccess();
         FillerBalances ??= new ApLedgerFillerBalances();
         PendingTraps ??= new List<ApLedgerTrap>();
         ActiveTraps ??= new List<ApLedgerTrap>();
@@ -526,6 +567,29 @@ public sealed class ApItemLedger
         RoomCounter = Math.Max(0, RoomCounter);
         FillerBalances.Normalize();
         RecomputeFillerBalances();
+    }
+
+    /// <summary>
+    /// Maps a pre-2.0.0 <c>zoneAccess</c> set onto the progressive copy count
+    /// (#140). The count is the contiguous chain 2,3,4,...; a gap ends the chain
+    /// because the progressive item cannot skip a zone. The legacy field is then
+    /// dropped so the next save writes only <c>progressiveZoneAccess</c>.
+    /// </summary>
+    private void MigrateLegacyZoneAccess()
+    {
+        var legacy = LegacyZoneAccess;
+        if (ProgressiveZoneAccess <= 0 && legacy is { Count: > 0 })
+        {
+            var zones = new HashSet<int>(legacy);
+            var copies = 0;
+            while (zones.Contains(copies + 2))
+                copies++;
+            ProgressiveZoneAccess = Math.Clamp(copies, 0, ProgressiveZoneAccessCap);
+        }
+
+        LegacyZoneAccess = null;
+        ProgressiveZoneAccess = Math.Clamp(
+            ProgressiveZoneAccess, 0, ProgressiveZoneAccessCap);
     }
 
     private bool Validate(out string error)

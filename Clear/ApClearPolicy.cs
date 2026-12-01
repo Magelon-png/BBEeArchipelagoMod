@@ -50,7 +50,9 @@ public static class ApClearPolicy
            && (adopted || IsWinningQuitMode(quitMode))
            && IsResolved(dungeonFinished, currentPhase, maxPhase, phaseFinished);
 
-    public static bool GoalReached(int clearedActors) => clearedActors >= ApClearCatalog.GoalCharacterCount;
+    public static bool GoalReached(int clearedActors, int zoneAccessCopies)
+        => clearedActors >= ApClearCatalog.GoalCharacterCount
+           && zoneAccessCopies >= ApClearCatalog.RequiredZoneAccessCopies;
 
     /// <summary>
     /// The first catalog actor that does not have a clear yet (0 when all are cleared).
@@ -82,12 +84,13 @@ public static class ApClearPolicy
         bool safe,
         bool serverGoalAchieved,
         bool victorySent,
-        int clearedActors)
+        int clearedActors,
+        int zoneAccessCopies)
         => connected
            && safe
            && !serverGoalAchieved
            && !victorySent
-           && GoalReached(clearedActors);
+           && GoalReached(clearedActors, zoneAccessCopies);
 
     /// <summary>The JS arm signature; never the empty string (#76 lesson).</summary>
     public static string PlanSignature(bool enabled)

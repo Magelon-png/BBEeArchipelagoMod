@@ -3,6 +3,51 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 2.0.0 — 2026-12-01
+
+One Progressive Zone Access family instead of five zone keys (#140) and the Giant Slayer
+zone gate (#142). **Breaking:** `schema_version` and `catalog_version` are 2, so a
+1.4.x client or a pre-2.0.0 seed is refused; update the apworld and the mod together.
+
+**Migration note.** The `slot_data` field set and types are unchanged, but the item
+catalog is not: five zone items are retired and one is added. `schema_version` 2 and
+`catalog_version` 2 make the mismatch explicit instead of letting a client half-read an
+old item map. Regenerate the seed with the 2.0.0 world. The retired ids/keys stay in the
+append-only lists and are never reused. A save from an older mod still loads its ledger:
+the pre-2.0.0 `zoneAccess` list is read once as the progressive copy count (it does not
+make an old seed playable; the seed's own `slot_data` is refused first).
+
+* The five `Zone N Access` items are retired and replaced by one
+  `Progressive Zone Access` item with five copies: copy 1 unlocks zone 2, copy 2 zone 3,
+  … copy 5 zone 6. The `zone_access_items` shape stays zones 2..6 → item key (all five
+  map to the progressive item), so the field shape is unchanged; the breaking part is
+  the catalog generation, expressed as `schema_version` 2 and `catalog_version` 2.
+* Only the first copy is handed out early: it is registered once in `early_items`. The
+  other four copies are ordinary pool items, placed by the normal fill and the access
+  rules. The copy count still gates the chain, so no seed can open all five zones at the
+  start; the early pass costs one sphere-1 slot, not five.
+* Rules use the copy count: `zone_entry_rule` needs `zone - 1` copies, the Mind tiers
+  need `tier - 1` copies and the per-crystal zone gates need `zone - 1` copies. The
+  crystal and Mind requirements remain AP access rules; they are not a reason to hand
+  out zone keys early.
+* Catalog: **239 items** (was 243), the five retired ids/keys are in the append-only
+  retiree lists and `catalog_version` is **2**. `item_ids`, `item_keys`,
+  `zone_access_items` and the three `slot_data` fixtures are regenerated; a pre-2.0.0
+  seed is blocked by the exact catalog check instead of being partly readable.
+* **Clear gate (#140, owner decision):** every clear location additionally requires
+  **four** `Progressive Zone Access` copies, one more than entering zone 4. A Normal run
+  still finishes zone 4 with three copies in-game; the AP clear check and the 3-clear
+  goal are conservatively paced at four.
+* **Giant Slayer (#142):** the band-1 Mind Crystal (id 4, row `6203003`) now also needs
+  one Progressive Zone Access copy (zone 2): `Post First Run AND copy count >= 1`. Its
+  item, location id, name, band, priority and quest/location flags are unchanged, and no
+  other crystal rule moves. `CRYSTAL_RULE_ROWS` gains `(4, 2)`; the focused rule test
+  proves it is unreachable with the milestone alone and reachable with one copy, and the
+  0-copy mutation delta grows by that one location.
+* Tests: catalog counts and retirement, the one-item-five-copies contract, the single
+  early copy, copy-count entry rules (zone, Mind tier, crystal), mutation thresholds for
+  0..4 copies, the item/location budget, Universal Tracker and multiworld coverage.
+
 ## 1.4.0 — 2026-11-30
 
 Configurable Potential handling: `add_to_pool` or `auto_grant` (#138).

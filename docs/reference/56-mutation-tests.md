@@ -59,15 +59,15 @@ the deltas pass vacuously.
 
 | discovery 38 §8.3 mutation | Test | Live V1 expected unreachable set | Count at N=17 |
 |---|---|---|---:|
-| Remove any one of Zone 2/3/4 Access | `test_remove_zone_2_access`, `test_remove_zone_3_access`, `test_remove_zone_4_access` | zones `<n>`–6 (zone checks + zone-boss checks + clear), Mind tiers `<n>`–6 (#136), both shared-boss regions, crystal band `<n>`, the post-clear crystal bands, Tactics; goal unreachable | 280 / 221 / 162 |
-| Remove Zone 3 Access only | `test_remove_zone_3_access` | zones 3–6, Mind tiers 3–6, shared bosses, crystal band 3, post-clear bands, Tactics | 221 |
-| Remove Zone 5 Access | `test_remove_zone_5_access` | zones 5–6, Mind tiers 5–6, `Susanoo`, `Extreme Bosses`, crystal band 5 | 59 |
+| Remove any one of Zone 2/3/4 Access | `test_remove_zone_2_access`, `test_remove_zone_3_access`, `test_remove_zone_4_access` | the copy count drops below that zone: zones `<n>`–6 (zone checks + zone-boss checks + clear), Mind tiers `<n>`–6 (#136), both shared-boss regions, crystal bands `<n>`–5, every per-crystal gate for `<n>`–5, the post-clear crystal bands, Tactics; 0 copies also loses Giant Slayer (band 1 + zone 2, #142); goal unreachable | 295 / 231 / 165 |
+| Remove Zone 5 Access | `test_remove_zone_5_access` | zones 5–6, Mind tiers 5–6, `Susanoo`, `Extreme Bosses`, crystal band 5, the 17 clear checks (the clear needs four copies, #140); goal unreachable | 78 |
+| Remove Zone 6 Access | `test_remove_zone_6_access` | zone 6 and `Extreme Bosses` only; the goal stays reachable | 28 |
 | Remove a character item | `test_remove_a_character_item` | that actor's 6 zone checks + 8 zone-boss checks + clear; another actor asserted still fully reachable | 15 |
-| Remove one Progressive Mind Upgrade | `test_remove_one_mind_upgrade_copy` | **empty** delta (the 8.3 expectation predates #77); the same test asserts the real zone-5 boundary: drop to 3 remaining copies (15 < 20 levels) → zones 5–6, shared bosses, crystal band 5 | 0 / 42 |
+| Remove one Progressive Mind Upgrade | `test_remove_one_mind_upgrade_copy` | **empty** delta (the 8.3 expectation predates #77); the same test asserts the real zone-5 boundary: drop to 3 remaining copies (15 < 20 levels) → zones 5–6, shared bosses and crystal band 5 | 0 / 41 |
 | Remove one crystal item | `test_remove_one_crystal_item` | **empty** delta (conservative crystal logic, pitfall 7); the crystal's own location is asserted still reachable | 0 |
 | Remove `post_clear` (simulate no clear) | `test_remove_post_clear_event` | Tactics and the post-clear crystal bands (bands 6–9); `Extreme Bosses` is asserted still reachable | 27 |
 | Switch `difficulty_model` to `native_heat` | `test_normal_model_needs_no_difficulty_gate` | **replaced** — `native_heat` no longer exists (#87); the test asserts the V1 equivalent (see §2) with an exact 38-location reachable set and no milestone event | — |
-| Remove the starting actor's precollected item | `test_remove_starting_character_precollect` | that actor's 6 zone checks + 8 zone-boss checks + clear; the precollect is asserted to be an unplaced `code=None` event item | 15 |
+| Remove the starting actor's precollected item | `test_remove_starting_character_precollect` | that actor's 6 zone checks + 8 zone-boss checks + clear; the other characters keep the shared zone chain (all five progressive copies are pool items) and the goal; the precollect is asserted to be an unplaced `code=None` event item | 15 |
 
 ## 2. The `native_heat` row is obsolete: the V1 replacement
 
@@ -83,7 +83,7 @@ there is no difficulty gate left to mutate.
 
 The replacement test asserts the V1 equivalent of "no difficulty gate":
 
-- collect the five Zone Access items plus the zone-5 pacing counts
+- collect five progressive zone copies plus the zone-5 pacing counts
   (20 crystals, 4 Progressive Mind Upgrade copies = 20 effective levels);
 - do **not** collect `Post First Run` or `Post Clear`;
 - the reachable set must equal exactly the starting actor's 6 zone regions
@@ -124,21 +124,22 @@ unreachable*. That was the original band model
 
 The adopted rule tracks the **raw in-game level** and is paced by the zone
 chain (#136): `rules.mind_tier_rule` gives tier 1 (`Post First Run`) levels 2-9
-and requires `Zone N Access` for tier *N* (10-17 ... 42-50). Copies still only
-cap the *effective* level (`min(copies × 5, 50)`) and are the pacing input of the
-zone entry rules. The all-state holds `data.MIND_UPGRADE_ITEM.max_copies == 10`
-copies; zone 5 needs 20 levels and zone 6 needs none, so one copy fewer (45)
-flips no location. The Mind tiers depend on the Zone Access items, not on copies,
-so they also stay reachable in this mutation.
+and requires *N − 1* progressive zone copies for tier *N* (10-17 ... 42-50).
+Progressive Mind Upgrade copies still only cap the *effective* level
+(`min(copies × 5, 50)`) and are the pacing input of the zone entry rules. The
+all-state holds `data.MIND_UPGRADE_ITEM.max_copies == 10` copies; zone 5 needs
+20 levels and zone 6 needs none, so one copy fewer (45) flips no location. The
+Mind tiers read the progressive copy count, and all five copies are pool items,
+so losing seven Mind Upgrade copies does not touch them.
 
 The real threshold is the zone 5 boundary, and the test asserts it: with 4
 copies (20 levels) zone 5 opens, with 3 copies (15 levels) zones 5–6, both shared
-boss regions and crystal band 5 become unreachable (42 locations). The test
-reports the per-copy delta as empty and the boundary delta as the mutation,
-instead of asserting a `5 × remaining` band that no longer exists. The raw-level
-tier rule is unit-tested by
+boss regions and crystal band 5 become unreachable (41 locations).
+The test reports the per-copy delta as empty and the boundary delta as the
+mutation, instead of asserting a `5 × remaining` band that no longer exists. The
+raw-level tier rule is unit-tested by
 `test_rules.py::ForcedMaxRulesTest::test_mind_tiers_follow_the_zone_chain_not_copies`
-and `test_missing_intermediate_zone_blocks_later_mind_tiers`.
+and `test_one_copy_opens_exactly_one_tier`.
 
 ### 3.3 `post_clear`: Tactics, not Extreme bosses
 
@@ -161,11 +162,12 @@ character; victory unreachable*.
   asserts the code, the classification and the pool contents.
 - **Victory unreachable** is no longer true: the goal is three distinct clears
   (discovery 38 §4.2, implemented in
-  [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83)). Losing the
-  starting actor leaves `N − 1 ≥ 3` clears reachable, so `has_beaten_game`
-  stays `True`. The test asserts the exact 15-location delta, that only the
-  starting actor's clear is lost, and the remaining-clear count; the single-clear
-  reading of the row belongs to the pre-#38 goal model.
+  [#83](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/83)). The five
+  progressive copies are normal pool items (#140), so losing the starting actor
+  only loses that actor's own zones, bosses and clear; the other characters keep
+  the shared chain and still provide the goal. The test asserts the exact
+  15-location delta, that only the starting actor's clear is lost, and that
+  `has_beaten_game` stays `True`.
 
 ## 4. How the exact-delta assertions are built
 
@@ -196,11 +198,13 @@ for item in world.multiworld.itempool:          # every copy except the mutation
 state.sweep_for_advancements()                 # derive the milestone events
 ```
 
-`CollectionState` keeps an event item it collected during a sweep. Removing
-`Zone 2 Access` from a swept all-state would leave a stale `Post Clear` in the
-inventory and make Tactics look unaffected, which is not what "the item was
-never obtainable" means. The rebuild is the faithful mutation; `blocked_events`
-is the same mechanism for "the clear never happened" (`post_clear`).
+`CollectionState` keeps an event item it collected during a sweep. Removing the
+first zone copy from a swept all-state would leave a stale `Post Clear` in the
+inventory and make Tactics look unaffected, which is not what "the copy was
+never obtainable" means. The rebuild is the faithful mutation; `dropped_copies`
+removes the progressive copies above the threshold from the pool walk, and
+`blocked_events` is the same mechanism for "the clear never happened"
+(`post_clear`).
 
 `assert_exact_delta(world, state, expected_lost, mutation)` then compares, in
 both directions:
@@ -211,7 +215,7 @@ reachable_baseline - reachable_after == expected    # exactly what the rule gate
 ```
 
 Every failure message starts with the mutated row (for example
-`remove data.ZONE_ACCESS_ITEM_BY_ZONE[2] (Zone 2 Access): expected exactly 239
+`hold 0 Progressive Zone Access copies: expected exactly 295
 unreachable locations, got 0; ...`) and prints up to five names for each of
 `unexpected_lost`, `missing_lost` and `unexpected_gained`. The comparison uses
 `self.fail` rather than `assertEqual` so unittest's set diff cannot bury the row
@@ -226,5 +230,5 @@ name under every lost location.
 | runs in the documented generation-test command | plain `unittest` members of `worlds/bbee/test`, collected by the `pytest worlds/bbee/test` command in §Commands / [55](55-generation-tests.md) |
 | no game assets required | in-process world generation only; no game directory, DLL, save, or extracted JavaScript |
 
-Test cost: 11 test methods (1 baseline anchor + 10 mutations, 17 collected tests
+Test cost: 12 test methods (1 baseline anchor + 11 mutations, 18 collected tests
 with the inherited generic world tests), about 0.3 s for the file at N=17.

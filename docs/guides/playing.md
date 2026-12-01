@@ -13,7 +13,7 @@ the mod, Universal Tracker and troubleshooting.
 4. Choose `accessibility` (`full` is the default; `minimal` is for short goal-focused
    seeds) and a `starting_character` (or keep `random`).
 5. Generate the seed on <https://archipelago.gg> or a compatible server using the
-   `bbee.apworld` **1.4.0** world.
+   `bbee.apworld` **2.0.0** world.
 
 The sample and the committed template `tools/apworld/templates/bbee.yaml` list the same
 options and declare the same required Archipelago and world versions. The sample is a
@@ -130,7 +130,8 @@ adoption.
 
 - **Characters:** only characters received as items (plus the one starting character)
   can start a run. Natural unlocks and the character-token conversion are blocked.
-- **Zones:** Zone 1 is free; `Zone 2 Access` … `Zone 6 Access` are shared items. Missing
+- **Zones:** Zone 1 is free; the shared `Progressive Zone Access` copies unlock zones
+  2..6 in order (copy 1 → zone 2, … copy 5 → zone 6). Missing
   the next zone's item forces the run to end at the transition with a message. The goal
   path is zones 1–4 on Normal.
 - **Potential:** a received potential line is either offered or granted according to

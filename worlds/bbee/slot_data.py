@@ -86,9 +86,12 @@ def _expected_trap_items() -> dict[str, str]:
 
 
 def _expected_zone_access_items() -> dict[str, str]:
+    # The field shape stays zone 2..6 -> item key (#140); every zone maps to the
+    # one Progressive Zone Access item, so the payload has no schema change.
     return {
-        str(zone): item.key
-        for zone, item in sorted(data.ZONE_ACCESS_ITEM_BY_ZONE.items())
+        str(zone): data.PROGRESSIVE_ZONE_ACCESS_ITEM.key
+        for zone in data.ZONES
+        if zone != 1
     }
 
 

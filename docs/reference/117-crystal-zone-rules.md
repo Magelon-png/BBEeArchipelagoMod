@@ -6,7 +6,8 @@
 > crystal locations) and [#116](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/116)
 > (Mind Upgrade level 1); the mod-side halves ship together with this document's rules
 > (epic #68).
-> Status: **implemented**, `world_version` **1.2.0**.
+> Status: **implemented**, `world_version` **2.0.0** (the zone gate reads the #140
+> Progressive Zone Access copy count since 2.0.0; #142 moved Giant Slayer onto it).
 >
 > Sibling documents: [mind](77-mind.md), [`slot_data`](63-slot-data.md),
 > [options](51-apworld-options.md), [generation tests](55-generation-tests.md).
@@ -68,17 +69,18 @@ quests reach `Reward`.
 ## Per-crystal zone rules (#117)
 
 Every crystal location keeps its 5-crystal band rule (`crystal_band_rule`) and gains an
-`AND Zone N Access` requirement from `CRYSTAL_RULE_ZONE`:
+`AND zone copies` requirement from `CRYSTAL_RULE_ZONE`. Under the #140 model, a recorded
+`rule_zone = N` means `zone - 1` copies of Progressive Zone Access:
 
 | Rule | Crystals | Effective gate |
 |---|---|---|
 | Zone 1 (free) | 3 Violent Impact, 5 Trap Resistance, 28 Compliment of Death | band only (zone 1 is free) |
-| Zone 2 Access | 6 Indestructible, 10 Infiltration | band + `Zone 2 Access` |
-| Zone 3 Access | 16 Defensive Combo, 17 Perseverance, 20 Emotional Value | band + `Zone 3 Access` |
-| Zone 4 Access | 18 The More The Merrier, 21 Respite, 22 Discount | band + `Zone 4 Access` |
-| Zone 5 Access | 25 Take Initiative, 47 Vengeful Wrath, 51 Solo Performance | band + `Zone 5 Access` |
-| Zone 3 Access (owner gate) | 2 Bloodthirst, 8 Blind Rage, 13 Exhilaration, 35 Expanded Foundation, 36-42 the seven Chance Boost crystals | band + `Zone 3 Access` |
-| band only (no zone) | 4, 7, 14, 15, 23, 24*, 33*, 34, 43, 45*, 46, 48, 52-56 | band rule only |
+| Zone 2 (1 copy) | 6 Indestructible, 10 Infiltration, **4 Giant Slayer** (#142) | band + 1 `Progressive Zone Access` |
+| Zone 3 (2 copies) | 16 Defensive Combo, 17 Perseverance, 20 Emotional Value | band + 2 copies |
+| Zone 4 (3 copies) | 18 The More The Merrier, 21 Respite, 22 Discount | band + 3 copies |
+| Zone 5 (4 copies) | 25 Take Initiative, 47 Vengeful Wrath, 51 Solo Performance | band + 4 copies |
+| Zone 3 (2 copies, owner gate) | 2 Bloodthirst, 8 Blind Rage, 13 Exhilaration, 35 Expanded Foundation, 36-42 the seven Chance Boost crystals | band + 2 copies |
+| band only (no zone) | 7, 14, 15, 23, 24*, 33*, 34, 43, 45*, 46, 48, 52-56 | band rule only |
 
 \* quest-granted crystals have no location, so their row only records the item.
 
@@ -90,11 +92,13 @@ Every crystal location keeps its 5-crystal band rule (`crystal_band_rule`) and g
   from the start (#87) — so the mode is recorded in `rule_mode` for V1.1 and ignored by the
   rules.
 - The gates are **item-only**, not the full zone entry: the acceptance requires that a
-  gated crystal is unreachable with only its band crystals and becomes reachable when its
-  `Zone N Access` item is present. Zone 1 entries therefore add nothing.
+  gated crystal is unreachable with only its band crystals and becomes reachable when the
+  matching progressive copies are present. Zone 1 entries therefore add nothing.
+- **Giant Slayer (4)** is the only band-1 crystal with a zone requirement (#142): Post
+  First Run alone is not enough, one progressive copy opens it. `rule_mode` stays empty.
 - Implementation: `rules.crystal_location_rule(world, crystal_id)` combines the band rule
-  with `state.has(zone_access)`; `rules.connect_all_regions` uses it for every crystal
-  region.
+  with `state.has("Progressive Zone Access", zone - 1)`; `rules.connect_all_regions` uses
+  it for every crystal region.
 
 ### Cycle check
 
@@ -105,12 +109,13 @@ generation matrix is the guard. The 6-config acceptance matrix runs with the new
 
 ## Tests
 
-- `test_catalog`: 356 locations, 39 crystal locations, 49 mind levels, 243 items.
-- `test_rules.CrystalZoneRuleTest`: the exact 25-entry rule table, a gated crystal
-  unreachable without its zone item and reachable with it, zone 1 free, and an ungated
-  crystal needing no zone item.
-- `test_mutations`: every zone-access removal now includes the crystals gated on that zone in
-  its exact delta, and the mind-copy/post-clear deltas follow the same shape.
+- `test_catalog`: 356 locations, 39 crystal locations, 49 mind levels, 239 items.
+- `test_rules.CrystalZoneRuleTest`: the exact 26-entry rule table, a gated crystal
+  unreachable without its copies and reachable with them, zone 1 free, and Giant Slayer
+  needing Post First Run + 1 copy.
+- `test_mutations`: every progressive-copy threshold includes the crystals gated on that
+  zone in its exact delta (0 copies also loses Giant Slayer), and the mind-copy/post-clear
+  deltas follow the same shape.
 - `test_locations`, `test_items`, `test_options`, `test_slot_data`, `test_generation`,
   `test_multiworld` and `test_packaging`: the new counts and the 15 N + 101 / 6 N + 55
   formulas.
@@ -124,13 +129,14 @@ generation matrix is the guard. The 6-config acceptance matrix runs with the new
 | #115: no check for crystals 24/33/45; items stay; old seeds unsupported | catalog rows removed, items present, `world_version` 1.2.0 |
 | #116: no level-1 check; levels 2..50; effective cap unchanged | `MIND_LEVEL_LOCATION` 2..50, band 1 = 2..5, cap still 50 |
 | #117: gated crystal unreachable without its `Zone N Access`, reachable with it | `CrystalZoneRuleTest` |
-| #117: Zone 3 Access required for the 11 group-2 crystals and the zone-3 group-1 crystals | rule-table membership test (25 entries) |
+| #117: two progressive copies required for the 11 group-2 crystals and the zone-3 group-1 crystals | rule-table membership test (26 entries since #142) |
 | #117: 0 unreachable locations under `full`, goal beatable in every config | generation matrix |
+| #142: Giant Slayer needs one Progressive Zone Access copy on top of its band | `test_band_one_crystal_can_require_one_copy`, `CRYSTAL_RULE_ZONE[4] == 2` |
 | Crystal items, equipping and the band rule unchanged | 42 crystal items, band test |
 
 ## Versioning and coupling
 
-`world_version` is **1.2.0** (major unchanged). A 1.2.0 seed needs the mod release that
-ships the #115/#116 halves: it validates the 356-location set (49 mind levels, 39 crystal
-locations) and an old seed that still contains the four locations is intentionally
-unsupported (the ids are retired). The heat-based V1.1 work stays in #108.
+`world_version` is **2.0.0** (a major release) after #140/#142. A 2.0.0 seed needs the
+matching mod: it validates the 239-item / 356-location catalog, and a pre-2.0.0 seed is
+blocked by the exact catalog check (the five per-zone ids are retired). The rule change
+itself only affects newly generated seeds. The heat-based V1.1 work stays in #108.

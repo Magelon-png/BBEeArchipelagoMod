@@ -3,7 +3,7 @@
 Archipelago implementation for *BlazBlue Entropy Effect*: a BepInEx 6 IL2CPP client
 mod and a Python Archipelago world for individual **Mind Training** sessions.
 
-V1 (mod and world **1.4.0**) supports:
+V1 (mod and world **2.0.0**) supports:
 
 - one random starting character per slot, all other characters as items;
 - shared Zone 2–6 Access items and a zone-access gate;

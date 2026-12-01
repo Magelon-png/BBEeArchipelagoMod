@@ -179,51 +179,71 @@ public sealed class ApZonePolicyTests
     }
 
     [TestMethod]
-    public void HandlerAcceptsZonesTwoToSixWithoutMutatingTheLedger()
+    public void ProgressiveCopyCountDerivesTheContiguousZoneChain()
     {
-        var handler = new ApZoneAccessItemHandler();
         var ledger = new ApItemLedger();
+        Assert.AreEqual(0, ledger.ZoneAccess.Count, "0 copies unlock no zone above 1");
 
-        foreach (var zone in new[] { 2, 3, 4, 5, 6 })
+        for (var copies = 1; copies <= ApItemLedger.ProgressiveZoneAccessCap; copies++)
         {
-            var result = handler.Apply(Context(6206000L + zone, ledger, zone));
-            Assert.AreEqual(ApItemApplyStatus.Applied, result.Status);
-            Assert.IsFalse(result.Refresh);
+            ledger.ProgressiveZoneAccess = copies;
+            CollectionAssert.AreEqual(
+                Enumerable.Range(2, copies).ToArray(),
+                ledger.ZoneAccess.ToArray(),
+                $"{copies} copies must unlock zones 2..{copies + 1}");
         }
 
-        Assert.AreEqual(0, ledger.ZoneAccess.Count);
+        ledger.ProgressiveZoneAccess = ApItemLedger.ProgressiveZoneAccessCap + 3;
+        Assert.AreEqual(
+            ApItemLedger.ProgressiveZoneAccessCap,
+            ledger.ZoneAccess.Count,
+            "the derived chain clamps to the catalog cap");
     }
 
     [TestMethod]
-    public void HandlerRejectsInvalidZones()
+    public void HandlerAcceptsEveryCatalogCopyCountWithoutMutatingTheLedger()
     {
         var handler = new ApZoneAccessItemHandler();
-        var ledger = new ApItemLedger();
-
-        Assert.AreEqual(
-            ApItemApplyStatus.Reject,
-            handler.Apply(Context(6206001, ledger, 1)).Status);
-        Assert.AreEqual(
-            ApItemApplyStatus.Reject,
-            handler.Apply(Context(6206001, ledger, 7)).Status);
+        for (var copies = 0; copies <= ApItemLedger.ProgressiveZoneAccessCap; copies++)
+        {
+            var ledger = new ApItemLedger { ProgressiveZoneAccess = copies };
+            var result = handler.Apply(ProgressiveContext(ledger));
+            Assert.AreEqual(ApItemApplyStatus.Applied, result.Status);
+            Assert.IsFalse(result.Refresh);
+            Assert.AreEqual(copies, ledger.ProgressiveZoneAccess);
+        }
     }
 
-    private static ApItemContext Context(long itemId, ApItemLedger ledger, int zone)
+    [TestMethod]
+    public void HandlerRejectsACopyCountOutsideTheCatalog()
+    {
+        var handler = new ApZoneAccessItemHandler();
+        var over = new ApItemLedger
+        {
+            ProgressiveZoneAccess = ApItemLedger.ProgressiveZoneAccessCap + 1
+        };
+
+        Assert.AreEqual(
+            ApItemApplyStatus.Reject,
+            handler.Apply(ProgressiveContext(over)).Status);
+    }
+
+    private static ApItemContext ProgressiveContext(ApItemLedger ledger)
     {
         var key = new ApItemKey(
-            $"bbee_item_zone_access_{zone}",
-            ApItemFamily.ZoneAccess,
+            "bbee_item_progressive_zone_access",
+            ApItemFamily.ProgressiveZoneAccess,
             0,
             0,
             0,
-            zone,
+            0,
             string.Empty,
             string.Empty);
         return new ApItemContext(
-            new ApItemRecord(itemId, 1, 1, 0),
+            new ApItemRecord(6206006, 1, 1, 0),
             key,
             0,
             ledger,
-            $"Zone {zone} Access");
+            "Progressive Zone Access");
     }
 }

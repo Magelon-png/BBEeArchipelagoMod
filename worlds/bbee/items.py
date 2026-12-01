@@ -10,7 +10,7 @@ from Options import OptionError
 from . import data
 
 CHARACTER_NAMES = frozenset(item.name for item in data.CHARACTER_ITEM_BY_ACTOR.values())
-ZONE_ACCESS_NAMES = frozenset(item.name for item in data.ZONE_ACCESS_ITEM_BY_ZONE.values())
+ZONE_ACCESS_NAMES = frozenset({data.PROGRESSIVE_ZONE_ACCESS_ITEM.name})
 MIND_GATE_NAMES = frozenset(
     (data.MIND_UPGRADE_ITEM.name, *(item.name for item in data.CRYSTAL_ITEM_BY_ID.values()))
 )
@@ -94,8 +94,12 @@ def create_all_items(world: Any) -> None:
             pool.append(data.CHARACTER_ITEM_BY_ACTOR[actor].name)
         pool.extend(item.name for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor])
 
+    # The first copy is registered in ``early_items``; these five are the whole
+    # family in the normal pool, so the access rules decide the other placements
+    # (#140, owner decision).
     pool.extend(
-        item.name for _, item in sorted(data.ZONE_ACCESS_ITEM_BY_ZONE.items())
+        [data.PROGRESSIVE_ZONE_ACCESS_ITEM.name]
+        * data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies
     )
     pool.extend([data.MIND_UPGRADE_ITEM.name] * data.MIND_UPGRADE_ITEM.max_copies)
     pool.extend(item.name for _, item in sorted(data.CRYSTAL_ITEM_BY_ID.items()))

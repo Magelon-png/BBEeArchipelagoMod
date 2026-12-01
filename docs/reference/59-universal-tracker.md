@@ -36,7 +36,8 @@ generate_early   restore_slot_data(payload) | _apply_yaml_options()
                  _precollect_starting_character()
                  _set_early_items()
 create_regions   entitled actor chain (N characters × 6 zones + shared regions)
-create_items     N−1 characters, 5 zone access, potential lines, 10 mind, 42 crystals,
+create_items     N−1 characters, 5 progressive zone copies, potential lines, 10 mind,
+                 42 crystals,
                  traps/filler
 set_rules        the same #38 rules
 ```
@@ -239,7 +240,7 @@ gap". That described discovery 37's design at the time. Under the revised V1 sco
 (issue [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87),
 [difficulty model](57-difficulty-model.md)) there is **one** difficulty model, `normal`:
 Normal, Advanced and Extreme are available from the start, so zones 5 and 6 need only
-their `Zone 5/6 Access` items and no rule branches on the model. Consequently:
+their fourth and fifth progressive copies and no rule branches on the model. Consequently:
 
 * `slot_data.options.difficulty_model` is restored today and must equal `normal`; the
   retired `native_heat` and the reserved `forced_max` values are **rejected** with

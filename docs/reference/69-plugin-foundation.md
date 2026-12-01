@@ -78,7 +78,7 @@ It builds `Release`, rejects leaked game DLLs and diagnostics types, lays the fi
 for the plugin layout under a versioned release folder, writes `release-manifest.json` and
 `SHA256SUMS`, and
 produces a deterministic zip. The plugin version mirrors the world version from V1
-(`1.4.0`); see [`tools/release/README.md`](../../tools/release/README.md) and
+(`2.0.0`); see [`tools/release/README.md`](../../tools/release/README.md) and
 [`versioning.md`](versioning.md).
 
 ## 3. Config shape
@@ -173,7 +173,7 @@ fail safe.
 Normal lines (abridged):
 
 ```text
-[AP:Core] [T1] loading plugin=1.4.0 schema=1 world=1.4.0 catalog=1
+[AP:Core] [T1] loading plugin=2.0.0 schema=2 world=2.0.0 catalog=2
 [AP:Core] [T1] plugin directory=.../BepInEx/plugins/BbEeArchipelagoMod
 [AP:Core] [T1] enabled=False seed=<unset> ... password=<unset> ...
 [AP:Data] [T1] loaded embedded traps.json sha256=...

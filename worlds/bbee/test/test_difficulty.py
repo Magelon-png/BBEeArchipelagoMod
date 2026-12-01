@@ -36,12 +36,16 @@ def _item(world, name: str):
 
 
 def _collect(world, state: CollectionState, name: str) -> None:
-    state.collect(_item(world, name))
+    state.collect(_item(world, name), prevent_sweep=True)
 
 
 def _collect_zone_access(world, state: CollectionState, *zones: int) -> None:
+    name = data.PROGRESSIVE_ZONE_ACCESS_ITEM.name
     for zone in zones:
-        _collect(world, state, data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name)
+        needed = data.zone_access_copies(zone)
+        have = state.count(name, world.player)
+        for _ in range(needed - have):
+            state.collect(world.create_item(name), prevent_sweep=True)
 
 
 def _collect_crystals(world, state: CollectionState, count: int) -> None:
@@ -49,7 +53,7 @@ def _collect_crystals(world, state: CollectionState, count: int) -> None:
     crystal_names = {item.name for item in data.CRYSTAL_ITEM_BY_ID.values()}
     for item in world.multiworld.itempool:
         if item.name in crystal_names and not state.has(item.name, world.player):
-            state.collect(item)
+            state.collect(item, prevent_sweep=True)
             collected += 1
             if collected >= count:
                 return
@@ -168,7 +172,7 @@ class NoDifficultyItemsTest(unittest.TestCase):
         ]
         self.assertEqual(offenders, [], "V1 must not ship a difficulty/heat item")
         # The frozen V1 pool is unchanged by the difficulty model (no extra slot).
-        self.assertEqual(len(data.ITEM_DEFS), 243)
+        self.assertEqual(len(data.ITEM_DEFS), 239)
 
     def test_the_v11_regulator_id_is_free(self) -> None:
         # 6207001 is reserved for the optional V1.1 Heat Regulator ladder
@@ -222,9 +226,9 @@ class NormalModelReachabilityTest(BBeeTestBase):
         # `prevent_sweep` keeps the milestone event items out of the state, so the
         # entrance rules are evaluated with no run or clear proxy available at all.
         state = _state(self.world)
-        for zone in (2, 3, 4, 5, 6):
+        for _ in range(data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies):
             state.collect(
-                _item(self.world, data.ZONE_ACCESS_ITEM_BY_ZONE[zone].name),
+                self.world.create_item(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name),
                 prevent_sweep=True,
             )
         crystal_names = {item.name for item in data.CRYSTAL_ITEM_BY_ID.values()}

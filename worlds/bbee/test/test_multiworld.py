@@ -350,29 +350,29 @@ class CrossWorldPlacementTest(MultiworldTestCase):
             f"no dummy item reached BBEe over {len(per_seed)} seeds: {per_seed}",
         )
 
-    def test_non_local_zone_access_is_forced_into_the_other_world(self) -> None:
-        """``non_local_items`` places zone access outside BBEe and stays beatable."""
+    def test_non_local_progressive_zone_access_is_forced_into_the_other_world(self) -> None:
+        """``non_local_items`` places the progressive copies outside BBEe and stays beatable."""
 
-        zone_access = {item.name for item in data.ZONE_ACCESS_ITEM_BY_ZONE.values()}
-        multiworld = _generate(1, bbee_options={"non_local_items": sorted(zone_access)})
+        name = data.PROGRESSIVE_ZONE_ACCESS_ITEM.name
+        multiworld = _generate(1, bbee_options={"non_local_items": [name]})
         bbee = _bbee_player(multiworld)
         dummy = _dummy_player(multiworld)
 
         placed = [
             location
             for location in _coded_locations(multiworld)
-            if location.item.name in zone_access and location.item.player == bbee
+            if location.item.name == name and location.item.player == bbee
         ]
         self.assertEqual(
-            sorted(location.item.name for location in placed),
-            sorted(zone_access),
-            "every zone access item must still be placed exactly once",
+            len(placed),
+            data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies,
+            "every progressive zone copy must still be placed exactly once",
         )
         for location in placed:
             self.assertEqual(
                 location.player,
                 dummy,
-                f"{location.item.name} stayed in BBEe at {location.name}",
+                f"{name} stayed in BBEe at {location.name}",
             )
 
         # BBEe collects items placed anywhere, so the goal is still reachable.

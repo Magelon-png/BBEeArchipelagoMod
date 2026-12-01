@@ -216,11 +216,13 @@ def extract_metrics(multiworld, world, config: SimConfig, seed: int, CollectionS
     first_char_zone_sphere = None
     max_char_zone_sphere = None
     empty_sphere_before_goal: int | None = None
-    # Character and zone-access names only.
+    # Character and zone-access names only.  #140 keeps the five progressive
+    # copies in the itempool; only the first is an early item.
     char_zone_names = {
         item.name
         for item in multiworld.itempool
-        if item.name.startswith("Character: ") or item.name.startswith("Zone ")
+        if item.name.startswith("Character: ")
+        or item.name == "Progressive Zone Access"
     }
     # Iterate the raw spheres so a completely empty sphere is still observable.
     # ``get_spheres`` stops at the first empty sphere (it yields the unreachable

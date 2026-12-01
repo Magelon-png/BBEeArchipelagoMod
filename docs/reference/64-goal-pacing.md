@@ -71,6 +71,12 @@ mechanism.
 
 ### 1.3 What already ships, and its hard capacity limit
 
+> **2026-12-01 annotation (#140).** The mechanism analysed in this section was replaced
+> when the five `Zone N Access` items became one `Progressive Zone Access` family: the
+> world now registers only the **first** copy in `early_items`, and the other four copies
+> are normal pool items. The analysis below is kept as the historical input to the #64
+> pacing decision.
+
 `worlds/bbee/world.py` `_set_early_items` registers all five `Zone N Access` items in
 `multiworld.early_items[player]` with count 1. Archipelago's
 `Fill.distribute_early_items` then does the following (0.6.8):
@@ -110,7 +116,7 @@ goal therefore needs, in the state:
 | Family | Pickups |
 |---|---:|
 | Characters (starting one is free) | 2 |
-| `Zone 2`, `Zone 3`, `Zone 4` Access | 3 |
+| `Zone 2`, `Zone 3`, `Zone 4` Access + the fourth copy for the clear (#140) | 4 |
 | Distinct mind crystals | 15 |
 | `Progressive Mind Upgrade` copies | 3 |
 | **Total progression pickups on the goal path** | **23** |

@@ -25,7 +25,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(characterCount, slot.Characters.Count);
         Assert.AreEqual(dlcCount, slot.DlcCharacters.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
-        Assert.AreEqual(243, slot.ItemIds.Count);
+        Assert.AreEqual(239, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
     }
@@ -35,11 +35,11 @@ public sealed class SlotDataTests
     {
         Assert.IsTrue(TestFixtures.TryParseFixture(out var slot, out var error, out var warning), error.ToString());
 
-        Assert.AreEqual(1, slot.SchemaVersion);
-        Assert.AreEqual(1, slot.CatalogVersion);
+        Assert.AreEqual(ApSlotDataContract.SchemaVersion, slot.SchemaVersion);
+        Assert.AreEqual(ApSlotDataContract.CatalogVersion, slot.CatalogVersion);
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
         Assert.IsNull(warning);
-        Assert.AreEqual(243, slot.ItemIds.Count);
+        Assert.AreEqual(239, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
         Assert.AreEqual(16, slot.Characters.Count);
@@ -129,22 +129,18 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
-    public void PreFillerSeedWithoutTheTwoMindCurrenciesIsAccepted()
+    public void SeedMissingAFillerItemIsRejected()
     {
+        // Catalog 2.0.0 made the item catalog exact again: the #140 zone-item
+        // retirement changed catalog_version, so a pre-2.0.0 item set is blocked
+        // instead of silently lacking ids.
         var root = TestFixtures.Slot();
         var itemIds = (JObject)root["item_ids"]!;
         var itemKeys = (JObject)root["item_keys"]!;
         itemIds.Remove("6205003");
-        itemIds.Remove("6205004");
         itemKeys.Remove("Filler: AP");
-        itemKeys.Remove("Filler: Fragmented Mind");
 
-        Assert.IsTrue(
-            TestFixtures.TryParse(
-                root, ApSlotDataContract.InstalledWorldVersion, out var slot, out var error, out _),
-            error.ToString());
-        Assert.AreEqual(241, slot.ItemIds.Count);
-        Assert.IsFalse(slot.TryGetItemKey(6205003, out _));
+        AssertRejected(root, "item_ids");
     }
 
     [TestMethod]
@@ -158,7 +154,7 @@ public sealed class SlotDataTests
         Assert.IsTrue(
             ApSlotData.TryParse(raw, TestFixtures.Dlc, out var slot, out var error, out _),
             error.ToString());
-        Assert.AreEqual(243, slot.ItemIds.Count);
+        Assert.AreEqual(239, slot.ItemIds.Count);
         Assert.IsFalse(slot.DeathLink);
     }
 
@@ -195,7 +191,7 @@ public sealed class SlotDataTests
     public void SchemaVersionMismatchIsRejected()
     {
         var root = TestFixtures.Slot();
-        root["schema_version"] = 2;
+        root["schema_version"] = ApSlotDataContract.SchemaVersion + 1;
         AssertRejected(root, "schema_version");
     }
 
@@ -203,7 +199,7 @@ public sealed class SlotDataTests
     public void CatalogVersionMismatchIsRejected()
     {
         var root = TestFixtures.Slot();
-        root["catalog_version"] = 2;
+        root["catalog_version"] = ApSlotDataContract.CatalogVersion + 1;
         AssertRejected(root, "catalog_version");
     }
 
@@ -503,6 +499,32 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
+    public void ZoneAccessItemsAllMapToTheProgressiveKey()
+    {
+        var root = TestFixtures.Slot();
+        var zones = (JObject)root["zone_access_items"]!;
+
+        Assert.AreEqual(5, zones.Count);
+        foreach (var property in zones.Properties())
+        {
+            Assert.AreEqual(
+                "bbee_item_progressive_zone_access",
+                property.Value.Value<string>(),
+                $"zone {property.Name}");
+        }
+    }
+
+    [TestMethod]
+    public void LegacyPerZoneAccessKeyIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        var zones = (JObject)root["zone_access_items"]!;
+        zones["2"] = "bbee_item_zone_access_2";
+
+        AssertRejected(root, "zone_access_items");
+    }
+
+    [TestMethod]
     public void MissingDeathLinkDefaultsToFalse()
     {
         var root = TestFixtures.Slot();
@@ -530,17 +552,18 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
-    public void OlderSeedWithoutPotentialHandlingKeepsAddToPool()
+    public void PreMajorSeedIsBlockedByTheMajorGate()
     {
-        // A 1.3.x payload predates the option; it must never inherit 1.4's default.
+        // 2.0.0 is a breaking release: a 1.4.x seed is refused before any option
+        // default is applied, whatever fields it is missing.
         var root = TestFixtures.Slot();
-        root["world_version"] = "1.3.0";
+        root["world_version"] = "1.4.0";
         ((JObject)root["options"]!).Remove("potential_handling");
 
-        Assert.IsTrue(
-            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
-            error.ToString());
-        Assert.AreEqual(ApPotentialMode.AddToPool, slot.Options.PotentialHandling);
+        Assert.IsFalse(
+            TestFixtures.TryParse(root, ContractWorld, out _, out var error, out _));
+        Assert.AreEqual("world_version", error.Code);
+        StringAssert.Contains(error.Message, "Major versions must match");
     }
 
     [TestMethod]
@@ -605,7 +628,7 @@ public sealed class SlotDataTests
     {
         var root = TestFixtures.Slot();
         var zones = (JObject)root["zone_access_items"]!;
-        zones["6"] = zones["2"]!.Value<string>();
+        zones["6"] = "bbee_item_mind_crystal_2";
 
         AssertRejected(root, "zone_access_items");
     }

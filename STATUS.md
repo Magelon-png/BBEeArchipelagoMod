@@ -1,8 +1,21 @@
 # STATUS
 
-_Last updated: 2026-12-01 — issue [#138](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/138) (configurable Potential handling, world **1.4.0**, plugin mirror 1.4.0) IMPLEMENTED and in-game validated in three rooms: the `potential_handling` option (`add_to_pool` | `auto_grant`, default `auto_grant`), the optional `options.potential_handling` field, the ledger-persisted mode, the `mode:…|lines:…` plan signature, the `js/bbee_potential.js` v3 grant path and the late-grant trigger refresh. World pytest **243 passed / 7,930 subtests**; mod **353 passed** in Debug and Release; `check_versions.py --check` OK; `node --check` + a Node mock harness PASS. PR [#144](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/144) open against `dev` (closes #138)._
+_Last updated: 2026-12-01 — issues [#140](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/140) and [#142](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/142) (Progressive Zone Access + Giant Slayer gate, world **2.0.0**, plugin mirror 2.0.0, `schema_version` **2**) IMPLEMENTED; a breaking release with a migration note; world- and mod-tested; partial in-game pass (zone gate PASS, full clear deferred). World pytest **251 passed / 8,292 subtests**; mod **360 passed** in Debug and Release; `check_versions.py --check` OK; 610-row generation matrix **hard assertions PASS** (p50=10, max=15); UT **6/6 configs match**; `node --check` on all 15 JS modules PASS; release artifact (dirty-tree test build) built and `--verify` OK._
 
-## Now — issue [#138](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/138) — configurable Potential handling: IMPLEMENTED, in-game matrix PASS; PR [#144](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/144) open.
+## Now — issues [#140](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/140)/[#142](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/142) — Progressive Zone Access and the Giant Slayer gate: IMPLEMENTED; zone-gate runtime pass PASS, full clear deferred.
+
+- **#140 item model:** the five `Zone N Access` items (`6206001..6206005`, keys `bbee_item_zone_access_2..6`) are retired in the append-only lists; one `Progressive Zone Access` item (`6206006`, `max_copies = 5`, `progression`) replaces them. `data.PROGRESSIVE_ZONE_ACCESS_ITEM` + `data.zone_access_copies(zone) -> zone - 1`; catalog **239 items** and `catalog_version` **2**; `schema_version` is also **2** (breaking major, migration note in both CHANGELOGs). A pre-2.0.0 seed is blocked by the version gate.
+- **#140 logic:** `zone_entry_rule` needs `zone - 1` copies, `mind_tier_rule` needs `tier - 1` copies (tier 1 stays `Post First Run`) and `crystal_location_rule` uses `zone - 1` copies. Crystal/Mind requirements remain AP access rules. Only the **first** copy is registered in `early_items` (one count); the other four are ordinary pool items placed by the normal fill and the access rules, so the itempool equals the location count and the early pass cannot hand out more than zone 2. **The clear condition needs four copies** (one above zone 4): every clear location carries the rule in the world, and `ApClearPolicy`/`ApClearWatcher` wait for the fourth copy before sending the goal. A starting-character precollect mutation loses only that actor's 15 checks (the other actors keep the shared chain).
+- **#140 mod:** `ApItemFamily.ProgressiveZoneAccess` + the key parser (the retired per-zone keys still parse for a legacy receipt). `ApItemLedger.ProgressiveZoneAccess` (JSON `progressiveZoneAccess`, 0..5) derives `ZoneAccess` as zones 2..count+1; a pre-2.0.0 `zoneAccess` list migrates once on load and is dropped from the next save; a legacy receipt maps to `zone - 1` copies. `ApZoneAccessItemHandler` validates the count; `ApItemApplier.RemoveZoneForDiagnostics` lowers the count; the zone watcher/JS receive the same derived zone set (comment-only JS change). `ApSlotData` requires the one progressive key for zones 2..6, `ItemCount` 239, no `LegacyItemCount` allowance; the zone toast now says "earn more Progressive Zone Access".
+- **#142 Giant Slayer:** `docs/data/23-mind_crystals.csv` row `6203003` gains `rule_zone = 2`, so crystal 4 needs `Post First Run AND 1 progressive copy` on top of band 1. Item/location id, name, band, priority and flags unchanged; `CRYSTAL_RULE_ROWS` gains `(4, 2)` (26 entries). Focused rule test: unreachable with the milestone alone, reachable with one copy; the 0-copy mutation delta grows by one.
+- **Fixtures/docs:** all three `slot_data` fixtures regenerated (2.0.0 / schema 2 / catalog 2, 239/356); `check_versions.py --write/--check` OK; both CHANGELOGs, 50, 52, 53, 55, 56, 57, 59, 61, 62, 63, 64 annotation, 69, 73, 74, 77, 78, 81, 91, 102, 117, versioning, installation/playing/README, the player page and template/sample `requires.game` updated. `78-zone-access-gate.md` and `117-crystal-zone-rules.md` are the detailed references.
+- **Validation:** `check_versions.py --check` OK; `generate_world_data.py --check` OK; world pytest **251 passed / 8,292 subtests**; `run_generation_tests.py --seeds 100` **610 rows, hard assertions PASS** (0 unreachable under `full`; goal 5/10/15, 5/10/14, 6/10/14, 6/10/15, 5/10/14, 5/10/14; pooled p50=10/p90=13/p95=13/max=15; sphere 1 = 3); `run_ut_tests.py` **6/6 configs match** sphere-by-sphere; `dotnet test` **360 passed** in Debug and Release; Debug/Release rebuilds 0 warnings / 0 errors; `node --check` on all 15 JS scripts PASS; `build_apworld.py` 15 files (`bbee.apworld`, world 2.0.0); release artifact `BbEeArchipelagoMod-2.0.0.zip` built with `--allow-dirty` (HEAD `f6aa3b9`) and `--verify` OK (`sha256 cbbf94f2…`).
+- **Runtime pass (2026-12-01, partial): PASS for the zone gate.** Room `16079933568956431308` (no Naoto; DLC Bullet/Hazama/Rachel, N=16, 341 locations; starting Hibiki), fresh save. `slot_data accepted schema=2 world=2.0.0 catalog=2 ... items=239 locations=356`; drift `server=341 declared=356 absentFromServer=15 unhandled=0` (the 15 Naoto rows, expected). The early copy is on `Hibiki Kohaku — Zone 1`: `zone check queued actor=102901 phase=1 location=6300067 source=finishStage:poll`, item toast `Progressive Zone Access`, `zones armed unlocked=[2]`, `copies=1/4`; zone 2 loaded and its check queued (`location=6300068`); finishing zone 2 with one copy forced the loss: toast `Zone 3 locked - earn more Progressive Zone Access`, `forced=1 lastZone=3 lastFrom=2 lastSource=finishPhase`, no zone 3. The owner defers the full 3-clear/4-copy goal pass to outside this issue.
+- **Defect found and fixed in the pass:** F1 `clear=` printed the list type (`cleared=System.Collections.Generic.List 1[System.Int32]/3`) instead of the count; it now prints `cleared=N/3`. Debug/Release `dotnet test` **360 passed**; the release artifact and the copied Debug DLL were rebuilt (`sha256 cbbf94f2…` / `7e65c58b…`).
+- **Game-side error, not the mod:** one `unhandledRejection TypeError: Cannot read properties of undefined (reading 'Recycling')` from `Data/Js/Core/UIUtil.js::RecycleWindow` via `GuideUI_TipJumpDownImp.cycleCheck` during `SceneTransition`; the stack contains no `bbee_*.js` frame.
+- **Remaining:** owner review; rebuild the artifact from the final clean commit; the full 3-clear/4-copy goal pass and the remaining #140 checks (queued/disconnected copy, legacy-ledger migration) later; commit/PR on request.
+
+## Previously — issue [#138](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/138) — configurable Potential handling: IMPLEMENTED, in-game matrix PASS; PR [#144](https://github.com/Magelon-png/BBEeArchipelagoMod/pull/144) open.
 
 - **World 1.4.0:** `PotentialHandling(Choice)` with `add_to_pool` (0) and `auto_grant` (50), default `auto_grant`; docstring is player-facing only (Potential, Mind Training session). `slot_data.OPTION_FIELDS` publishes `potential_handling`, validates the two values and restores it for UT. `schema_version`/`catalog_version` stay 1; 243 items / 356 locations unchanged. Template and sample declare the option and `requires.game: 1.4.0`; a generation test proves both values produce the same locations, pool, spheres and placements.
 - **Mod contract:** `ApSlotOptions.PotentialHandling`/`IsAutoGrant`; the field is **optional** (missing = `add_to_pool`, so a 1.3.x seed never inherits the new default) and an unknown value blocks. Per the owner decision, unknown `options.*` keys now **warn** instead of blocking, so an older client can connect to a newer additive minor; the warning is combined with the newer-minor warning.
@@ -3271,7 +3284,7 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 | Mod implementation plan (V1) | [#68](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/68) + issues #69–#91 |
 | AP world implementation plan (V1) | [#66](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/66) + issues #50–#65 |
 | V1 item list / pool budget / traps / starting character | `docs/discovery/23-archipelago-items.md` |
-| Item definitions (243) | `docs/data/23-item_catalog.csv` |
+| Item definitions (239) | `docs/data/23-item_catalog.csv` |
 | Potential line items (171) | `docs/data/23-potential_items.csv` |
 | Mind crystals (42) | `docs/data/23-mind_crystals.csv` |
 | Zone 1–4 boss table (8) | `docs/data/24-zone_bosses.csv` |
@@ -3341,8 +3354,8 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
   has no actor column); Normal `1001` has 4 phases, Master `1002` 5, Expert `1003` 6.
 - Boss content is **shared**: the same `BossId`s appear for every character and the game's
   `bossRecordMap`/`killedBosses`/kill tasks are global. Adopted AP model: 3 shared boss
-  locations (`bbee_boss_503301/503601/503401`) + 6 zones + 1 clear per character + 50 mind
-  levels + 10 tactics thresholds + 136 zone-boss checks + 42 crystal unlocks = 360
+  locations (`bbee_boss_503301/503601/503401`) + 6 zones + 1 clear per character + 49 Mind
+  levels (2..50) + 10 tactics thresholds + 136 zone-boss checks + 39 crystal checks = 356
   locations (no bootstrap location: the start character is `slot_data`, not a check). The
   rejected per-character zone-5/6 boss model would be 408
   and requires Expert on all 17. Save records are keyed by the **stage-key string**
@@ -3447,11 +3460,12 @@ relaunch was not explicitly re-tested (autosave rewrote slot 2 after the MVP).
 - `TsDataSaveManager.ManualSave` is an instance method (`Instance.ManualSave()`); a
   server-side character grant needs `ResourceChange.RC.UpdateChanges(list)` for
   `DB.BaseActor`; the mode pedestal needs the `GuideUtils.GetTotalBreedTimes` gate patch.
-- V1 item budget: **360 locations = 360 placed items** (all game checks). The catalog is
-  241 definitions; 16 placed character items + `slot_data.starting_character`, all 171
-  potential lines, plus 5 zone-access, 10 mind copies, 42 crystals, 61 traps and 55 filler. Every
-  item has a numeric AP id (`itemId`, 6200001–6206005; `slot_data.item_ids`) and every location a
-  numeric AP location id (`locationId`, 6300001–6306042; `slot_data.location_ids`). No character
+- V1 item budget (#140): **356 locations = 356 pool items** (all game checks). The catalog
+  is 239 definitions; 16 placed character items + `slot_data.starting_character`, all 171
+  potential lines, one `Progressive Zone Access` item (5 copies, the first one early), 10
+  mind copies, 42 crystals, plus traps/filler. Every item has a numeric
+  AP id (`itemId`, 6200001–6206006; `slot_data.item_ids`) and every location a numeric AP
+  location id (`locationId`, 6300001–6306042; `slot_data.location_ids`). No character
   is pre-collected; the start character is granted at login from `slot_data` and precollected for
   logic only (never placed). Retired: item `6200018`, location `6307001`.
 - The live `ConsciousLevelConf` has **91 rows**; the V1 **50-level** cap is a design cap

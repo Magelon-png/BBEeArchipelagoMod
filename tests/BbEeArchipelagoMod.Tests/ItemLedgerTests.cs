@@ -17,7 +17,7 @@ public sealed class ItemLedgerTests
         ledger.Characters.Add(100201);
         ledger.PotentialLines.Add(new ApLedgerPotentialLine { ActorId = 100101, OrderId = 5303 });
         ledger.MindCrystals.Add(2);
-        ledger.ZoneAccess.Add(2);
+        ledger.ProgressiveZoneAccess = 2;
         ledger.MindUpgradeCopies = 3;
         ledger.PendingTraps.Add(new ApLedgerTrap
         {
@@ -45,7 +45,8 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(100201, parsed.Characters.Single());
         Assert.AreEqual(5303, parsed.PotentialLines.Single().OrderId);
         Assert.AreEqual(2, parsed.MindCrystals.Single());
-        Assert.AreEqual(2, parsed.ZoneAccess.Single());
+        Assert.AreEqual(2, parsed.ProgressiveZoneAccess);
+        CollectionAssert.AreEqual(new[] { 2, 3 }, parsed.ZoneAccess.ToArray());
         Assert.AreEqual(3, parsed.MindUpgradeCopies);
         Assert.AreEqual(2, parsed.FillerBalances.ExchangePoints);
         Assert.AreEqual(1, parsed.FillerBalances.RepairKits);
@@ -229,8 +230,56 @@ public sealed class ItemLedgerTests
         Assert.IsTrue(Apply(ledger, "bbee_item_mind_crystal_2", 4));
         Assert.IsFalse(Apply(ledger, "bbee_item_mind_crystal_2", 5));
 
-        Assert.IsTrue(Apply(ledger, "bbee_item_zone_access_2", 6));
-        Assert.IsFalse(Apply(ledger, "bbee_item_zone_access_2", 7));
+        Assert.IsTrue(Apply(ledger, "bbee_item_progressive_zone_access", 6));
+        Assert.AreEqual(1, ledger.ProgressiveZoneAccess);
+        Assert.IsTrue(Apply(ledger, "bbee_item_progressive_zone_access", 7));
+        Assert.AreEqual(2, ledger.ProgressiveZoneAccess);
+        CollectionAssert.AreEqual(new[] { 2, 3 }, ledger.ZoneAccess.ToArray());
+    }
+
+    [TestMethod]
+    public void ProgressiveZoneAccessStopsAtTheCatalogCap()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+
+        for (var index = 0; index < ApItemLedger.ProgressiveZoneAccessCap; index++)
+            Assert.IsTrue(Apply(ledger, "bbee_item_progressive_zone_access", index));
+
+        Assert.IsFalse(
+            Apply(ledger, "bbee_item_progressive_zone_access", ApItemLedger.ProgressiveZoneAccessCap));
+        Assert.AreEqual(
+            ApItemLedger.ProgressiveZoneAccessCap,
+            ledger.ProgressiveZoneAccess);
+    }
+
+    [TestMethod]
+    public void LegacyPerZoneReceiptMapsOntoTheProgressiveCount()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+
+        Assert.IsTrue(Apply(ledger, "bbee_item_zone_access_4", 0));
+        Assert.AreEqual(3, ledger.ProgressiveZoneAccess, "zone 4 needed 3 copies");
+        Assert.IsFalse(
+            Apply(ledger, "bbee_item_zone_access_2", 1),
+            "an earlier zone must never lower the contiguous count");
+    }
+
+    [TestMethod]
+    public void LegacyZoneAccessSetMigratesToTheProgressiveCountOnLoad()
+    {
+        var json = "{\"schemaVersion\":1,\"seed\":\"seed\",\"team\":0,\"slot\":1," +
+                   "\"slotName\":\"Player\",\"startingCharacter\":100101," +
+                   "\"zoneAccess\":[2,3,4],\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var parsed, out var error), error);
+        Assert.AreEqual(3, parsed.ProgressiveZoneAccess);
+        CollectionAssert.AreEqual(new[] { 2, 3, 4 }, parsed.ZoneAccess.ToArray());
+
+        var serialized = parsed.Serialize();
+        Assert.IsFalse(
+            serialized.Contains("\"zoneAccess\"", StringComparison.Ordinal),
+            "the legacy field must not be written back");
+        Assert.IsTrue(serialized.Contains("\"progressiveZoneAccess\":3", StringComparison.Ordinal));
     }
 
     [TestMethod]

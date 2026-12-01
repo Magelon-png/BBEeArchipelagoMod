@@ -70,11 +70,14 @@ class BbEeWorld(World):
         self._set_early_items()
 
     def _set_early_items(self) -> None:
-        # Zone access is pacing, not a needle-in-a-haystack search: the 5-per-zone
-        # crystal/mind budget is the real gate. Place the five access items early
-        # so a Zone 2 Access cannot land behind Crystal 42 again.
-        for item in data.ZONE_ACCESS_ITEM_BY_ZONE.values():
-            self.multiworld.early_items[self.player][item.name] = 1
+        # #140 owner decision: only the first Progressive Zone Access copy is an
+        # early item. The other four copies are normal pool items, so the access
+        # rules decide where they land; the copy count still gates the zone
+        # chain, and the crystal/Mind counts in ``zone_entry_rule`` are AP access
+        # rules, not a reason to hand out every zone at the start.
+        self.multiworld.early_items[self.player][
+            data.PROGRESSIVE_ZONE_ACCESS_ITEM.name
+        ] = 1
 
     def _apply_yaml_options(self) -> None:
         owned_tags = set(self.options.dlc_owned.value)

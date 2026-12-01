@@ -1,7 +1,7 @@
 itemId,crystalId,priority,scoreL1,scoreL2,scoreL3,effectsL1,effectsL2,effectsL3,type,itemKey,itemName,quest_grant,location,rule_zone,rule_mode
 6203001,2,1,20,30,40,15011321,15011322,15011323,123,bbee_item_mind_crystal_2,Bloodthirst,0,1,3,
 6203002,3,2,20,30,40,15021471,15021472,15021473,133,bbee_item_mind_crystal_3,Violent Impact,0,1,1,Master
-6203003,4,3,20,30,40,15021481,15021482,15021483,138,bbee_item_mind_crystal_4,Giant Slayer,0,1,,
+6203003,4,3,20,30,40,15021481,15021482,15021483,138,bbee_item_mind_crystal_4,Giant Slayer,0,1,2,
 6203004,5,4,20,30,40,15022431,15022432,15022433,133,bbee_item_mind_crystal_5,Trap Resistance,0,1,1,Master
 6203005,6,5,20,30,40,15912511,15912521,15912531,133,bbee_item_mind_crystal_6,Indestructible,0,1,2,Master
 6203006,7,6,20,30,40,15024391,15024392,15024393,137,bbee_item_mind_crystal_7,Strong Momentum,0,1,,
