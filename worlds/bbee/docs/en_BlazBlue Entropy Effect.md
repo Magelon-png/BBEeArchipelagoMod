@@ -424,7 +424,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 3.1.0 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 3.2.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################

@@ -18,15 +18,32 @@ public enum ApBossFamily
     ZoneBoss
 }
 
-/// <summary>One resolved boss room: its family, canonical location key and zone.</summary>
+/// <summary>One resolved boss room: its family, canonical location key, zone and boss.</summary>
 public readonly record struct ApBossResolution(
     ApBossFamily Family,
     string Key,
-    int Zone)
+    int Zone,
+    int BossId,
+    int ActorId)
 {
-    public static ApBossResolution None { get; } = new(ApBossFamily.None, string.Empty, 0);
+    public static ApBossResolution None { get; } =
+        new(ApBossFamily.None, string.Empty, 0, 0, 0);
 
     public bool IsBoss => Family != ApBossFamily.None;
+}
+
+/// <summary>A #146 repeat-kill sibling credit decision.</summary>
+public readonly record struct ApBossSiblingCredit(
+    bool Credit,
+    string Key,
+    int ActorId,
+    int Zone,
+    int FromBossId,
+    int ToBossId,
+    string Source)
+{
+    public static ApBossSiblingCredit None { get; } =
+        new(false, string.Empty, 0, 0, 0, 0, string.Empty);
 }
 
 /// <summary>
@@ -56,6 +73,8 @@ public static class ApBossPolicy
             return new ApBossResolution(
                 ApBossFamily.Shared,
                 ApBossCatalog.SharedLocationKey(bossId),
+                0,
+                bossId,
                 0);
         }
 
@@ -79,7 +98,80 @@ public static class ApBossPolicy
         return new ApBossResolution(
             ApBossFamily.ZoneBoss,
             ApBossCatalog.ZoneBossLocationKey(actorId, bossId),
-            zone);
+            zone,
+            bossId,
+            actorId);
+    }
+
+    /// <summary>EBreedDungeonMode: Normal = 1, Advanced/internal Master = 2, Extreme/internal Expert = 4.</summary>
+    public const int NormalMode = 1;
+    public const int AdvancedMode = 2;
+    public const int ExtremeMode = 4;
+
+    private const string IndividualBattleClass = "BattleBreed";
+
+    /// <summary>
+    /// The #146 mode gate: only an Advanced or Extreme repeat credits the sibling. Normal
+    /// and any unknown mode never do.
+    /// </summary>
+    public static bool IsRepeatCreditMode(int modeId)
+        => modeId is AdvancedMode or ExtremeMode;
+
+    /// <summary>The F1/log source token for a credited sibling.</summary>
+    public static string RepeatCreditSource(int modeId)
+        => modeId == ExtremeMode
+            ? "repeat-extreme"
+            : modeId == AdvancedMode
+                ? "repeat-advanced"
+                : string.Empty;
+
+    /// <summary>
+    /// The individual-run gate. Co-op (<c>BattleCoopBreed</c>) and Team
+    /// (<c>BattleTeamBreed</c>) share the base run class, so the completion carries the live
+    /// dispatch key and this table rejects them. An empty class is accepted for a module
+    /// that predates the field; the JavaScript gate still excludes those runs.
+    /// </summary>
+    public static bool IsIndividualBattle(string battleClass)
+        => string.IsNullOrEmpty(battleClass)
+           || string.Equals(battleClass, IndividualBattleClass, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The #146 completion rule: on a repeat kill of an already-collected zone 1–4 boss in
+    /// Advanced or Extreme, credit the sibling when it is still missing. The defeated
+    /// boss's own check is unchanged; a first-time kill never credits the sibling.
+    /// Shared bosses (zone 5/6) have no sibling and are never credited here.
+    /// </summary>
+    public static ApBossSiblingCredit ResolveSiblingCredit(
+        ApBossResolution resolution,
+        int modeId,
+        string battleClass,
+        bool ownCollected,
+        bool siblingInSeed,
+        bool siblingCollectedOrPending)
+    {
+        if (resolution.Family != ApBossFamily.ZoneBoss)
+            return ApBossSiblingCredit.None;
+
+        if (!IsRepeatCreditMode(modeId) || !IsIndividualBattle(battleClass))
+            return ApBossSiblingCredit.None;
+
+        if (!ownCollected || siblingCollectedOrPending || !siblingInSeed)
+            return ApBossSiblingCredit.None;
+
+        if (!ApBossCatalog.IsValidActor(resolution.ActorId))
+            return ApBossSiblingCredit.None;
+
+        if (!ApBossCatalog.TrySiblingOf(resolution.BossId, out var siblingBossId))
+            return ApBossSiblingCredit.None;
+
+        return new ApBossSiblingCredit(
+            true,
+            ApBossCatalog.ZoneBossLocationKey(resolution.ActorId, siblingBossId),
+            resolution.ActorId,
+            resolution.Zone,
+            resolution.BossId,
+            siblingBossId,
+            RepeatCreditSource(modeId));
     }
 
     /// <summary>

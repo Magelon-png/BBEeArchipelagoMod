@@ -26,9 +26,12 @@ public sealed class ApBossesWatcher : WatcherBase
 
     private string _lastPlanSignature = string.Empty;
     private readonly HashSet<string> _unknownKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _lastSeq = new(StringComparer.Ordinal);
     private Dictionary<string, long>? _keyIds;
     private string _keyMapSignature = string.Empty;
     private int _sent;
+    private int _siblings;
+    private string _lastSibling = string.Empty;
     private static ApBossesWatcher? Sentinel { get; set; }
 
     public ApBossesWatcher()
@@ -41,13 +44,19 @@ public sealed class ApBossesWatcher : WatcherBase
 
     public static int Sent => Sentinel?._sent ?? 0;
 
+    public static int SiblingsSent => Sentinel?._siblings ?? 0;
+
+    public static string LastSibling => Sentinel?._lastSibling ?? string.Empty;
+
     public override IEnumerable<string> HandledLocationKeys => ApBossCatalog.LocationKeys();
 
     public static string Describe()
     {
         var snapshot = LastSnapshot;
         var state = snapshot == null ? "state=unavailable" : snapshot.Describe();
-        return $"{state} sent={Sent}";
+        var lastSibling = LastSibling;
+        return $"{state} sent={Sent} siblings={SiblingsSent} " +
+               $"lastSibling={(lastSibling.Length == 0 ? "none" : lastSibling)}";
     }
 
     protected override void OnSaveLoadedCore(bool isNew)
@@ -56,7 +65,10 @@ public sealed class ApBossesWatcher : WatcherBase
         _keyMapSignature = string.Empty;
         _keyIds = null;
         _unknownKeys.Clear();
+        _lastSeq.Clear();
         _sent = 0;
+        _siblings = 0;
+        _lastSibling = string.Empty;
         LastSnapshot = null;
     }
 
@@ -66,7 +78,10 @@ public sealed class ApBossesWatcher : WatcherBase
         _keyMapSignature = string.Empty;
         _keyIds = null;
         _unknownKeys.Clear();
+        _lastSeq.Clear();
         _sent = 0;
+        _siblings = 0;
+        _lastSibling = string.Empty;
         LastSnapshot = null;
     }
 
@@ -110,6 +125,10 @@ public sealed class ApBossesWatcher : WatcherBase
             BossId = GetInt(root, "bossId"),
             Family = GetInt(root, "family"),
             ModeId = GetInt(root, "modeId"),
+            Seq = GetInt(root, "seq"),
+            Repeat = GetBool(root, "repeat"),
+            RunId = GetString(root, "runId"),
+            BattleClass = GetString(root, "battleClass"),
             StageIdx = GetString(root, "stageIdx"),
             Key = GetString(root, "key"),
             Finished = GetBool(root, "finished"),
@@ -198,7 +217,7 @@ public sealed class ApBossesWatcher : WatcherBase
             completion.RoomType,
             completion.BossId);
 
-        if (!resolution.IsBoss || HasClaimed(resolution.Key))
+        if (!resolution.IsBoss)
             return;
 
         var client = ApClient.Current;
@@ -212,9 +231,40 @@ public sealed class ApBossesWatcher : WatcherBase
         if (!GameGate.IsSafeForApState)
             return;
 
-        if (!TryGetLocationId(session.SlotDataModel, resolution.Key, out var locationId))
+        // The 1 Hz poll re-sends the module's completion list. A sequence number marks a
+        // genuine new kill, so the replay never re-evaluates the #146 sibling rule.
+        if (!IsNewCompletion(completion))
             return;
 
+        if (!TryGetLocationId(session.SlotDataModel, resolution.Key, out var ownLocationId))
+            return;
+
+        var ownCollected = HasClaimed(resolution.Key)
+                           || client.IsLocationChecked(ownLocationId)
+                           || client.IsLocationPending(ownLocationId);
+
+        if (!ownCollected)
+        {
+            SendOwnCheck(completion, resolution, source, client, ownLocationId);
+            return;
+        }
+
+        // #146: a repeat of an already-collected zone boss in Advanced/Extreme credits the
+        // sibling. The module must be v2 (a sequence number) so a poll replay of the kill
+        // that granted the own check can never be mistaken for a repeat.
+        if (completion.Seq <= 0)
+            return;
+
+        SendSiblingCheck(completion, resolution, source, client, session);
+    }
+
+    private void SendOwnCheck(
+        ApBossCompletion completion,
+        ApBossResolution resolution,
+        string source,
+        IApClient client,
+        long locationId)
+    {
         var queued = client.CheckLocation(locationId);
         if (queued)
         {
@@ -234,8 +284,80 @@ public sealed class ApBossesWatcher : WatcherBase
 
         // The client dedupes already-checked and pending ids locally. Once connected,
         // a false answer means "already known", not "retry forever".
-        if (session.IsConnected)
+        if (client.Session.IsConnected)
             TryClaim(resolution.Key);
+    }
+
+    private void SendSiblingCheck(
+        ApBossCompletion completion,
+        ApBossResolution resolution,
+        string source,
+        IApClient client,
+        ISessionInfo session)
+    {
+        if (!ApBossCatalog.TrySiblingOf(completion.BossId, out var siblingBossId))
+            return;
+
+        var siblingKey = ApBossCatalog.ZoneBossLocationKey(completion.ActorId, siblingBossId);
+        if (HasClaimed(siblingKey))
+            return;
+
+        var siblingInSeed = TryGetLocationId(
+            session.SlotDataModel!,
+            siblingKey,
+            out var siblingLocationId);
+
+        var siblingCollectedOrPending = siblingInSeed
+                                        && (client.IsLocationChecked(siblingLocationId)
+                                            || client.IsLocationPending(siblingLocationId));
+
+        var credit = ApBossPolicy.ResolveSiblingCredit(
+            resolution,
+            completion.ModeId,
+            completion.BattleClass,
+            ownCollected: true,
+            siblingInSeed: siblingInSeed,
+            siblingCollectedOrPending: siblingCollectedOrPending);
+
+        if (!credit.Credit)
+            return;
+
+        var queued = client.CheckLocation(siblingLocationId);
+        if (!queued)
+        {
+            if (session.IsConnected)
+                TryClaim(siblingKey);
+            return;
+        }
+
+        TryClaim(siblingKey);
+        _siblings++;
+        _lastSibling = $"actor:{credit.ActorId}/zone:{credit.Zone}/" +
+                       $"from:{credit.FromBossId}/to:{credit.ToBossId}/" +
+                       $"source:{credit.Source}";
+        ApLog.Info(
+            LogCategory,
+            $"boss sibling check queued actor={credit.ActorId} dungeon={completion.DungeonId} " +
+            $"phase={completion.PhaseIndex} zone={credit.Zone} mode={completion.ModeId} " +
+            $"from={credit.FromBossId} to={credit.ToBossId} location={siblingLocationId} " +
+            $"source={credit.Source} key={credit.Key} " +
+            $"trigger={(string.IsNullOrEmpty(source) ? "edge" : source)}");
+    }
+
+    /// <summary>
+    /// True for a new kill sequence. A pre-v2 module has no sequence number and keeps the
+    /// historical claim-set-only dedupe (and never credits a sibling).
+    /// </summary>
+    private bool IsNewCompletion(ApBossCompletion completion)
+    {
+        if (completion.Seq <= 0)
+            return true;
+
+        if (_lastSeq.TryGetValue(completion.Key, out var last) && completion.Seq <= last)
+            return false;
+
+        _lastSeq[completion.Key] = completion.Seq;
+        return true;
     }
 
     private bool TryGetLocationId(ApSlotData slotData, string key, out long locationId)

@@ -18,7 +18,7 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape/compatibility version of `slot_data` (currently `3`; an exact mismatch is blocking) |
-| `world_version` | str | apworld release (`3.1.0`); UT must match it |
+| `world_version` | str | apworld release (`3.2.0`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `4`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
@@ -59,7 +59,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 3,
-  "world_version": "3.1.0",
+  "world_version": "3.2.0",
   "catalog_version": 4,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
@@ -167,6 +167,11 @@ Version rules:
   The world's completion rule follows the selected base condition, while the two
   qualification filters are applied by the mod because the generator cannot see a run's
   mode or Entropy. Fixtures are regenerated for `world_version` and the new fields.
+* **3.2.0** (#146) is a **client-only** release: the boss watcher credits the sibling
+  zone-boss check on a repeat Advanced/Extreme kill. No field, id, catalog, count or
+  world-logic change; `schema_version` stays **3** and `catalog_version` stays **4**. The
+  fixtures are regenerated for `world_version` only so the apworld and the mod stay paired
+  for Universal Tracker.
 
 ## Universal Tracker
 

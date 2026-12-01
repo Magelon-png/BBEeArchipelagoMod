@@ -31,9 +31,13 @@ bbee/
   world.py
   README.md
   CHANGELOG.md
+  LICENSE.md
   docs/
     en_BlazBlue Entropy Effect.md
 ```
+
+The world is MIT-licensed; `worlds/bbee/LICENSE.md` ships as `bbee/LICENSE.md` and the
+build fails without it, because the root `LICENSE.md` is not part of the archive.
 
 The player documentation page is required: the build fails when
 `worlds/bbee/docs/en_BlazBlue Entropy Effect.md` is missing, and the web host reads a
@@ -45,7 +49,7 @@ The manifest is `bbee/archipelago.json`:
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "3.1.0",
+  "world_version": "3.2.0",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -109,6 +113,7 @@ The current release is:
 | 2.2.0 | 2026-12-01 | 10-copy **Progressive entropy reduction** item (`6207001`, useful) lowers the shared Advanced/Extreme Entropy floor 100→0 (90/80/…). Catalog 240 definitions, `catalog_version` 3; 10 trap/filler slots absorbed; no location change. |
 | 3.0.0 | 2026-12-01 | **Breaking.** `schema_version` 3 / `catalog_version` 4. Optional `difficulty_unlocks` mode ladder (#108) plus **Advanced Mode** (`6207002`) and **Normal Mode** (`6207003`), one progression copy each and only pooled when the option is on; configurable regulator floor. Catalog 242 definitions; no location change. 2.x clients are blocked; ship the apworld and mod together. |
 | 3.1.0 | 2026-12-01 | Additive (#149): optional `victory_condition` (`distinct_characters`/`specific_character`/`total_clears`), `goal_character_count`, `goal_specific_character`, `goal_clear_count`, `goal_minimum_difficulty` and `goal_minimum_heat`. `schema_version` 3 / `catalog_version` 4 unchanged; a default seed keeps the 3-distinct goal. The difficulty/Entropy filters are applied by the mod. |
+| 3.2.0 | 2026-12-01 | Client-only (#146): the mod credits the sibling zone-boss check on a repeat Advanced/Extreme kill. World logic, `schema_version` 3 and `catalog_version` 4 unchanged; the bump keeps the apworld and mod paired for Universal Tracker. |
 | 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants the whole received line, `add_to_pool` keeps vanilla one-level-at-a-time selection in potential rooms/offers; no catalog change. |
 
 The bump rules, the single-source generation and the release checklist are in
@@ -132,7 +137,7 @@ Known gaps:
 
 * UT v0.3.8 reports AP 0.6.9; a strict `compatibility: 0` room rejects the 0.6.8/0.6.9
   mix. Pin UT and the server together. The world supports `ut_can_gen_without_yaml`.
-* 3.1.0 supports the same two models (`normal` and `progressive_entropy`), the configurable
+* 3.2.0 supports the same two models (`normal` and `progressive_entropy`), the configurable
   Progressive entropy reduction ladder (progression; default 100→0 by 10, with
   `starting_minimum_entropy`/`progressive_entropy_step`). By default both keep
   Normal, Advanced and Extreme available from the start, and zones 5/6 need only their

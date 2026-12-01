@@ -65,6 +65,7 @@ corrected rule is used from **3.0.0** onward. The unreleased 2.3.0 work is folde
 | 2.2.0 added the 10-copy Heat Regulator | **major (historical label: minor)** | Append-only `useful` item (`6207001`); catalog 240/`catalog_version` 3. The exact catalog check blocks a 2.1.x client, and a 2.2.x client blocks a 2.1.x seed. |
 | 3.0.0 adds the mode ladder, configurable floor and regulator reclassification | **major** | Catalog 242/`catalog_version` 4 and `schema_version` 3. A 2.x client is blocked in both directions; the apworld and mod must ship together. |
 | 3.1.0 adds the optional `victory_condition` options (#149) | **minor** | Additive and optional: schema 3/catalog 4 stay, a payload without the fields keeps the historical 3-distinct goal, and an unknown `options.*` key warns. A non-default goal still needs the 3.1.0 mod, because an older client keeps the default; ship them together. |
+| 3.2.0 adds the repeat Advanced/Extreme boss sibling credit (#146) | **minor** | Client-only gameplay behaviour: schema 3/catalog 4 and the world logic are unchanged. The bump keeps the apworld and mod paired for Universal Tracker's checksum. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 
 ### What is a major change here
@@ -245,9 +246,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `3.1.0` |
+| `WORLD_VERSION` | `3.2.0` |
 | `SCHEMA_VERSION` | `3` |
 | `CATALOG_VERSION` | `4` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `3.1.0` |
+| Plugin version | `3.2.0` |
 | Items / locations | `242` / `356` |

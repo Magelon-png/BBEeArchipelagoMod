@@ -3,6 +3,17 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 3.2.0 — 2026-12-01
+
+Client-only release (#146). The world, its logic, items, locations and `slot_data` are
+unchanged: `schema_version` stays **3** and `catalog_version` stays **4**. The version bump
+keeps the apworld and the mod paired so the Universal Tracker checksum matches.
+
+* The mod credits the sibling zone-boss check when a character repeats an already-collected
+  zone 1–4 boss in Advanced or Extreme. Normal repeats, first kills, an already
+  checked/pending sibling, zone 5/6 shared bosses and Co-op/Team runs do not change.
+* Ship the apworld and the 3.2.0 mod together; a 3.1.x client keeps its old behaviour.
+
 ## 3.1.0 — 2026-12-01
 
 Configurable victory conditions and qualified-clear filters (#149). Additive: `schema_version`

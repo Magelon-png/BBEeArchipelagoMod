@@ -84,6 +84,29 @@ public static class ApBossCatalog
     public static bool TryZoneOfBoss(int bossId, out int zone)
         => ZoneByBoss.TryGetValue(bossId, out zone);
 
+    /// <summary>
+    /// The other zone 1–4 boss of the same zone (#146). A zone has exactly two bosses, so
+    /// a repeat Advanced/Extreme kill of an already-collected one can credit the sibling.
+    /// Shared and unknown ids have no sibling.
+    /// </summary>
+    public static bool TrySiblingOf(int bossId, out int siblingBossId)
+    {
+        siblingBossId = 0;
+        if (!TryZoneOfBoss(bossId, out var zone))
+            return false;
+
+        foreach (var entry in ZoneBossEntries)
+        {
+            if (entry.Zone == zone && entry.BossId != bossId)
+            {
+                siblingBossId = entry.BossId;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static bool IsValidRoomType(int roomType)
         => roomType is BossRoomType or FinalBossRoomType;
 

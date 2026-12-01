@@ -11,6 +11,78 @@ Rules:
 
 ---
 
+## 2026-12-01 — Repeat Advanced/Extreme boss kill credits the sibling (#146, world 3.2.0)
+
+### Why the rule needs a kill sequence and a per-run identity
+
+The owner's rule is "a repeated kill of an already-collected boss in Advanced or Extreme
+credits the sibling". The C# claim set alone cannot express "repeat": after the first kill
+the own key is claimed, so every later sighting of the same completion looks like a repeat.
+The 1 Hz `bosses.state` poll re-sends the module's completion list, which would make the
+kill that *granted* the own check immediately credit the sibling — exactly the first-kill
+case that must stay unchanged. The module therefore emits a monotonic `seq` per kill and
+the watcher remembers the last sequence per key; only a new sequence reaches the sibling
+rule.
+
+The module's own dedupe also had to change: it was per armed session, so the same boss in a
+later run was suppressed and would never reach C#. The first implementation keyed it by
+`dungeon.baseInfo.seed`, which looked like the #149 run id. In-game it turned out that the
+seed is **not available** in this build (F1 `runId:none`), so the map persisted across runs
+and the Advanced repeat never emitted. The dedupe now uses a per-run-object sequence
+(`BattleBreedRun.SilentInstance` is a new object per run, the same identity the clear
+watcher uses); the seed stays diagnostics only. A re-arm inside the same run keeps the
+sequence, so the current room is not re-emitted, while a new run starts with an empty map.
+
+### Why the mode is read from the kill event, not the seed
+
+V1 makes Normal/Advanced/Extreme available from the start, so `difficulty_model` says
+nothing about the run in progress. `dungeon.baseInfo.mode` is baked into the run and is
+carried by the completion (`modeId`), so the rule uses that: Normal (1) is a no-op,
+Advanced (2) and Extreme (4) credit, and an unknown mode never does.
+
+### Why only the sibling, never a broader sweep
+
+Crediting any missing zone boss would turn one advanced kill into two arbitrary checks and
+make progress depend on which bosses the player happens to meet. The rule grants exactly
+the other boss of the same zone — the check that the repeat proves is otherwise unreachable
+for that character. Shared zone-5/6 bosses are actor-independent and have no sibling, so
+they stay on their #82 path. Co-op/Team runs are excluded at the JS gate and re-validated
+in the pure policy with the completion's `battleClass`, keeping the C# side authoritative.
+
+### Why the version is 3.2.0 and not 3.1.1
+
+The behaviour is new (not a bug fix), but it changes no `slot_data` field, catalog id or
+world logic, so the exact schema/catalog gates (3/4) stay. The owner chose the minor bump;
+the apworld is rebuilt only so Universal Tracker's world checksum matches the client. The
+three fixtures were regenerated for `world_version` only.
+
+### Validation
+
+Mod **414 passed** Debug/Release (+6 #146 policy cases); world pytest **332 passed /
+10,181 subtests**; `check_versions.py --check` 3.2.0/schema 3/catalog 4/242; three
+fixtures regenerated; `generate_world_data --check` OK; `node --check` all 15 JS (node:22
+Docker) and a throwaway Node mock harness (same run dedupes, a new run emits `seq=2`/
+`repeat=true`, a new run with no seed emits too, a re-arm does not, co-op excluded, shared
+key, v2 snapshot); `dist/bbee.apworld` 15 files and a real 0.6.8 generator/client
+validation (356 missing locations). The test room is seed
+**`10302059264070591749`** / slot **`BBEEBoss`** on `ws://127.0.0.1:38281`, generated with
+`starting_character: noel` and **all 9 Noel potential lines in `start_inventory`** (they
+are delivered as precollected items at connect, so the sibling test can fight without
+line hunting); the seed contains both Noel zone-1 boss checks (Watcher and Sweeper).
+
+The first in-game pass found the `runId:none` defect described above: the Normal Watcher
+kill sent `bbee_100301_zoneboss_350601`, but the Advanced repeat kill produced no `Boss`
+event, so no sibling. The fix is the per-run-object dedupe; the Debug DLL and
+`bbee_bosses.js` were rebuilt/copied and the room can be reused.
+
+The second in-game pass (after the fix) **PASSed the Advanced repeat credit**:
+`boss sibling check queued actor=100301 dungeon=1002 phase=1 zone=1 mode=2 from=350601
+to=355202 location=6302018 source=repeat-advanced trigger=finishStage`; the server accepted
+the Sweeper location and delivered its item (`6205001 Filler: Exchange Points`, applied at
+index 11). The run still reported `runId:none`, so the per-run-object sequence is what made
+the repeat reach C#. Remaining owner matrix: Normal no-op, Extreme (`repeat-extreme`),
+sibling already checked/pending, disconnected repeat, F1 `siblings=1 lastSibling=…`.
+
 ## 2026-12-01 — Configurable victory conditions and qualified clears (#149, world 3.1.0)
 
 ### Why the world models only the base condition

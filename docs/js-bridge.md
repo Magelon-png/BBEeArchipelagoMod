@@ -340,7 +340,7 @@ Conventions every module follows:
 | `mind` | `bbee_mind.js` | `arm, apply, state, debugGrantCurrency` | `ApMindBridge` (`arm`, `apply`, `state`; `debug*` is diagnostics) | `enabled, copies, crystals[]` | – |
 | `potential` | `bbee_potential.js` | `arm, apply, history, state` | `ApPotentialBridge` (`arm`, `state`, `history`) | `enabled, lines[{actorId, orderId}]` | – |
 | `zones` | `bbee_zones.js` | `arm, apply, state, finishRoom` | `ApZonesBridge` (`arm`, `state`, `finishRoom`) | `enabled, zones[]` | `Zone` |
-| `bosses` | `bbee_bosses.js` | `arm, apply, state` | `ApBossesBridge` (`arm`, `state`) | `enabled, shared[], zoneBosses[{bossId, zone}]` | `Boss` |
+| `bosses` | `bbee_bosses.js` | `arm, apply, state` | `ApBossesBridge` (`arm`, `state`) | `enabled, shared[], zoneBosses[{bossId, zone}]` | `Boss` (`seq`, `repeat`, `runId`, `runSeq`, `battleClass`; #146) |
 | `tactics` | `bbee_tactics.js` | `arm, apply, state` | `ApTacticsBridge` (`arm`, `apply`, `state`) | `enabled, thresholds[]` | – |
 | `traps` | `bbee_traps.js` | `arm, apply, state` | `ApTrapsBridge` (`arm`, `state`) + `ApTrapPolicyBridge` | `enabled, scope, catalog[], pending[], active[], roomCounter, lastRoomKey` | `TrapState` |
 | `filler` | `bbee_filler.js` | `arm, apply, state` | `ApFillerBridge` (`arm`, `apply`, `state`) + `ApFillerPolicy` | `enabled, scope, amounts{ep, ap, frag}, pending[{streamIndex, kind}]` | `FillerState` |

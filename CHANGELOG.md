@@ -5,6 +5,25 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 3.2.0 — 2026-12-01
+
+Ships with AP world **3.2.0**. The world logic is unchanged: `schema_version` stays **3**
+and `catalog_version` stays **4**; the bump carries the client-only behaviour.
+
+Repeat Advanced/Extreme boss kills credit the missing sibling zone-boss check (#146).
+
+- When a character kills a zone 1–4 boss whose own check is already collected and the run
+  is Advanced or Extreme, the mod sends the **sibling** boss check for that zone when it is
+  still missing. Normal mode, first-time kills, an already checked/pending sibling, zone
+  5/6 shared bosses and Co-op/Team runs are unchanged.
+- `bbee_bosses.js` v2 dedupes per run (the reload-stable run id) and gives each kill a
+  monotonic sequence. The C# watcher uses the sequence so the 1 Hz replay of the kill that
+  granted the own check can never be mistaken for a repeat.
+- F1 `bosses=` adds the module version, `kills`, `siblings` and `lastSibling`; a credited
+  sibling logs the actor, zone, source and target. Player-facing names are **Advanced** and
+  **Extreme**.
+- No `slot_data`, catalog, item or location change.
+
 ## 3.1.0 — 2026-12-01
 
 Ships with AP world **3.1.0**. Additive: `schema_version` stays **3**, `catalog_version`

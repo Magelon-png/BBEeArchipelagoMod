@@ -3,7 +3,7 @@
 Archipelago implementation for *BlazBlue Entropy Effect*: a BepInEx 6 IL2CPP client
 mod and a Python Archipelago world for individual **Mind Training** sessions.
 
-The mod and world (**3.1.0**) support:
+The mod and world (**3.2.0**) support:
 
 - one random starting character per slot, all other characters as items;
 - one shared **Progressive Zone Access** item (5 copies) and a zone-access gate;
@@ -11,7 +11,7 @@ The mod and world (**3.1.0**) support:
 - 171 potential lines, 10 Progressive Mind Upgrade copies and 42 Mind crystals;
 - zone, 136 zone-boss, 3 shared-boss, clear, 49 Mind-level, 39 Mind-crystal and
   10 Tactics location families (**356 checks** at 17 characters);
-- a three-distinct-character-clear goal;
+- a configurable victory condition (three distinct character clears by default);
 - traps, four filler items and DeathLink;
 - existing-save adoption, DLC validation and end-to-end versioning.
 
