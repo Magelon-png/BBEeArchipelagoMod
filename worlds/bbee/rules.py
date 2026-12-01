@@ -27,13 +27,20 @@ def character_rule(world: Any, actor: int) -> Rule:
     return has_item(world, data.CHARACTER_ITEM_BY_ACTOR[actor].name)
 
 
+def can_use_normal(world: Any, state: CollectionState) -> bool:
+    if not bool(world.options.difficulty_unlocks.value):
+        return True
+    return state.has(data.NORMAL_MODE_ITEM.name, world.player)
+
+
 def can_use_advanced(world: Any, state: CollectionState) -> bool:
-    # V1 uses the normal availability model: Advanced is always available.
-    return True
+    if not bool(world.options.difficulty_unlocks.value):
+        return True
+    return state.has(data.ADVANCED_MODE_ITEM.name, world.player)
 
 
 def can_use_extreme(world: Any, state: CollectionState) -> bool:
-    # V1 uses the normal availability model: Extreme is always available.
+    # Extreme is the starting difficulty in both models.
     return True
 
 
@@ -66,11 +73,14 @@ def zone_entry_rule(world: Any, zone: int) -> Rule:
     # Zones 2..5 assume five crystals and five mind levels per preceding zone.
     required = data.MIND_LEVELS_PER_BAND * (zone - 1)
     if zone == 5:
+        # The zone chain represents the maximal (Extreme) progression, which is
+        # always available. The Advanced Mode item only gates the Advanced *clear*
+        # (see ``clear_rule``); it must not hide zone-5/6 checks from an Extreme
+        # player who has not unlocked the easier mode.
         return lambda state: (
             state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
             and crystal_count(state, player) >= required
             and mind_level_count(state, player) >= required
-            and can_use_advanced(world, state)
         )
     return lambda state: (
         state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
@@ -144,12 +154,31 @@ def clear_rule(world: Any) -> Rule:
     Four copies, one more than entering zone 4. A Normal run can still finish
     zone 4 with three copies in-game, so a player may earn the check "early";
     the AP goal uses the conservative four-copy requirement.
+
+    With ``difficulty_unlocks`` the clear is an OR over the unlocked modes:
+    Normal Mode + the four-copy clear, Advanced Mode + the zone-5 entry, or the
+    always-available Extreme + the zone-6 entry (five copies). The zone chain itself
+    stays mode-agnostic, because Extreme is always available and reaches zone 6.
     """
 
-    return has_item(
-        world,
+    if not bool(world.options.difficulty_unlocks.value):
+        return has_item(
+            world,
+            data.PROGRESSIVE_ZONE_ACCESS_ITEM.name,
+            data.CLEAR_ZONE_ACCESS_COPIES,
+        )
+
+    player = world.player
+    normal_clear = lambda state: can_use_normal(world, state) and state.has(
         data.PROGRESSIVE_ZONE_ACCESS_ITEM.name,
+        player,
         data.CLEAR_ZONE_ACCESS_COPIES,
+    )
+    zone_five = zone_entry_rule(world, 5)
+    advanced_clear = lambda state: can_use_advanced(world, state) and zone_five(state)
+    extreme_clear = zone_entry_rule(world, 6)
+    return lambda state: (
+        normal_clear(state) or advanced_clear(state) or extreme_clear(state)
     )
 
 

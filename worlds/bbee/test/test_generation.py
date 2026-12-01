@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import itertools
 import unittest
+from collections import Counter
 
 from BaseClasses import CollectionState
 from Fill import distribute_items_restrictive
@@ -15,14 +17,26 @@ from worlds.bbee.world import BbEeWorld
 from .bases import options_for
 
 
-def _generate(seed: int, accessibility: str, potential_handling: str = "auto_grant"):
+def _generate(
+    seed: int,
+    accessibility: str,
+    potential_handling: str = "auto_grant",
+    difficulty_model: str = "normal",
+    difficulty_unlocks: bool = False,
+    dlc_owned: set[str] | None = None,
+):
+    options = options_for(
+        accessibility=accessibility,
+        potential_handling=potential_handling,
+        difficulty_model=difficulty_model,
+        difficulty_unlocks=difficulty_unlocks,
+    )
+    if dlc_owned is not None:
+        options["dlc_owned"] = dlc_owned
     multiworld = setup_multiworld(
         BbEeWorld,
         seed=seed,
-        options=options_for(
-            accessibility=accessibility,
-            potential_handling=potential_handling,
-        ),
+        options=options,
     )
     distribute_items_restrictive(multiworld)
     call_all(multiworld, "post_fill")
@@ -133,6 +147,73 @@ class GenerationSmokeTest(unittest.TestCase):
                 )
                 self.assertEqual(_sphere_sizes(auto), _sphere_sizes(pool))
                 self.assertEqual(_placements(auto), _placements(pool))
+
+    def test_heat_regulator_copies_are_in_the_pool(self) -> None:
+        multiworld = _generate(1, "full")
+        regulators = [
+            item for item in multiworld.itempool if item.name == "Progressive entropy reduction"
+        ]
+        self.assertEqual(len(regulators), 10)
+        self.assertEqual(len(multiworld.itempool), 356)
+
+    def test_difficulty_model_is_logic_neutral(self) -> None:
+        # Issue #126/#108: `progressive_entropy` only changes the client-side Entropy
+        # setup; the locations, item pool, spheres and placements must be identical to
+        # `normal` at every DLC shape (356 / 326 / 296 locations).
+        shapes = (
+            (None, 356),
+            ({"Hazama", "Bullet"}, 326),
+            (set(), 296),
+        )
+        for dlc_owned, expected in shapes:
+            with self.subTest(locations=expected):
+                normal = _generate(
+                    5, "full", difficulty_model="normal", dlc_owned=dlc_owned
+                )
+                progressive = _generate(
+                    5,
+                    "full",
+                    difficulty_model="progressive_entropy",
+                    dlc_owned=dlc_owned,
+                )
+                self.assertEqual(len(normal.itempool), expected)
+                self.assertEqual(len(progressive.itempool), expected)
+                self.assertEqual(
+                    sorted(location.name for location in normal.get_locations(1)),
+                    sorted(location.name for location in progressive.get_locations(1)),
+                )
+                self.assertEqual(
+                    sorted(item.name for item in normal.itempool),
+                    sorted(item.name for item in progressive.itempool),
+                )
+                self.assertEqual(_sphere_sizes(normal), _sphere_sizes(progressive))
+                self.assertEqual(_placements(normal), _placements(progressive))
+
+    def test_mode_ladder_generates_and_reaches_the_goal(self) -> None:
+        for seed, accessibility in itertools.product((1, 2, 3), ("full", "minimal")):
+            with self.subTest(seed=seed, accessibility=accessibility):
+                multiworld = _generate(
+                    seed,
+                    accessibility,
+                    difficulty_model="progressive_entropy",
+                    difficulty_unlocks=True,
+                )
+                counts = Counter(item.name for item in multiworld.itempool)
+                self.assertEqual(counts["Advanced Mode"], 1)
+                self.assertEqual(counts["Normal Mode"], 1)
+                self.assertEqual(len(multiworld.itempool), 356)
+
+                state = CollectionState(multiworld)
+                goal = False
+                for sphere in multiworld.get_spheres():
+                    if not sphere:
+                        break
+                    for location in sphere:
+                        state.collect(location.item, True, location)
+                    if multiworld.has_beaten_game(state):
+                        goal = True
+                        break
+                self.assertTrue(goal, "goal unreachable with the mode ladder")
 
     def test_minimal_seed_reaches_the_goal(self) -> None:
         for seed in range(1, 4):

@@ -98,17 +98,27 @@ default and the read-only menu.
 ## What is deliberately not done
 
 - `heatRecord.currentLevel` is raised, but `selectMap`, `effectMap`, `currentExpertMode`,
-  `conditionReachCount` and `modeMaxHeat` are never written: no punish/effect selection,
-  no enabled Expert buff, no training progress or best-heat record is forced.
-- `CurBattleMode` is never reset: the player's saved mode is kept.
+  `conditionReachCount` and `modeMaxHeat` are never written by **this** availability pass:
+  no punish/effect selection, no enabled Expert buff, no training progress or best-heat
+  record is forced. A `progressive_entropy` seed's preset is a separate, gated 2.1.0 pass
+  ([`108-progressive-entropy.md`](108-progressive-entropy.md)).
+- `CurBattleMode` is never reset by this pass: the player's saved mode is kept. The
+  `progressive_entropy` default-mode seed is also a separate 2.1.0 pass.
 - `HeatMenu`, `HeatNetWorkHandler`, `SaveCurHeat`, `SaveCurExpertHeat` and
   `SwitchBattleModeStatus` are not patched beyond the `InitExpertMode` unlock safety net.
 - The vanilla heat menu remains editable; a saved heat selection from a previous build
   is the player's state, not something this module rewrites.
 
-The 2.1.0 issue owns the progressive entropy heat, the Advanced 50 budget, the Extreme live preset
-(97 in the current build while the cap is 100; never assert 100), the Extreme default and
-the read-only/guarded menu.
+The 2.1.0/2.2.0/2.3.0 releases
+([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
+[#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)) add the
+`progressive_entropy` model on top of this availability contract: the shared **Heat
+Regulator** floor for both Advanced and Extreme (100 at 0 copies, 90, 80, … 0 at 10),
+Extreme as the default, and the read-only/guarded menu. 2.3.0's optional
+`difficulty_unlocks` mode ladder starts on Extreme and adds Advanced/Normal only when
+their items arrive; with the option off (default) this whole section is unchanged. See
+[`108-progressive-entropy.md`](108-progressive-entropy.md). The V1 acceptance below still
+describes the 2.0.0 behaviour, which a `normal` seed keeps.
 
 ## Diagnostics
 
@@ -120,6 +130,8 @@ the read-only/guarded menu.
   `missingDb`;
 * read-only diagnostics: `mode`, `maxPhase`, `heatLevel`/`heatLevelUi`/`heatLevelMax`;
 * expert diagnostics: `expertUnlocked`, `expertTotal`, `expertLocked`;
+* mode-ladder diagnostics: `modeLadder`, `advancedUnlocked`, `normalUnlocked`,
+  `regulators`, `floorTarget`;
 * counters: `modesAdded`, `dbModesAdded`, `expertAdded`, `expertUiChanged`,
   `heatLevelAdded`, `applies`, `saves`, `errors`.
 
@@ -166,8 +178,9 @@ F1/startup print `difficulty=…` through `ApDiagnostics`.
 
 1. **The pedestal reads the DB, not the model.** Updating only
    `baseInfo.availableMode` leaves the chooser locked.
-2. **Do not force a heat preset or mode.** That is #108; doing it in V1 is what caused the
-   terminal preset-stuck regression.
+2. **Do not force a heat preset or mode in this pass.** That is the gated 2.1.0
+   `progressive_entropy` pass; doing it unconditionally here is what caused the terminal
+   preset-stuck regression.
 3. **Only `expertModeUnlock`, `currentLevel` and `IsLock` may be written.** Do not rewrite
    `currentExpertMode`, `selectMap`, `effectMap`, `conditionReachCount`, `modeMaxHeat` or
    the selected heat effects: those are the player's saved choices.

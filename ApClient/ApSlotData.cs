@@ -21,12 +21,12 @@ namespace BbEeArchipelagoMod.Client;
 public static partial class ApSlotDataContract
 {
     public const int ActorCount = 17;
-    public const int ItemCount = 239;
+    public const int ItemCount = 242;
 
     public const int LocationCount = 356;
 
     public const long ItemIdMin = 6200001;
-    public const long ItemIdMax = 6206999;
+    public const long ItemIdMax = 6207999;
     public const long LocationIdMin = 6300001;
     public const long LocationIdMax = 6306999;
 
@@ -135,7 +135,11 @@ public sealed class ApSlotOptions
         IReadOnlyList<string> dlcOwned,
         int trapPercentage,
         bool deathLink,
-        string potentialHandling = ApPotentialMode.AddToPool)
+        string potentialHandling = ApPotentialMode.AddToPool,
+        bool difficultyUnlocks = false,
+        int startingMinimumEntropy = 100,
+        int progressiveEntropyStep = 10,
+        int progressiveEntropyItems = 10)
     {
         Accessibility = accessibility ?? string.Empty;
         DifficultyModel = difficultyModel ?? string.Empty;
@@ -144,6 +148,10 @@ public sealed class ApSlotOptions
         TrapPercentage = trapPercentage;
         DeathLink = deathLink;
         PotentialHandling = ApPotentialMode.Normalize(potentialHandling);
+        DifficultyUnlocks = difficultyUnlocks;
+        StartingMinimumEntropy = startingMinimumEntropy;
+        ProgressiveEntropyStep = progressiveEntropyStep;
+        ProgressiveEntropyItems = progressiveEntropyItems;
     }
 
     public string Accessibility { get; }
@@ -156,11 +164,32 @@ public sealed class ApSlotOptions
     /// <summary>The seed's <c>potential_handling</c> mode (#138).</summary>
     public string PotentialHandling { get; }
 
+    /// <summary>True when Advanced/Normal are item-gated (#108 mode ladder).</summary>
+    public bool DifficultyUnlocks { get; }
+
+    /// <summary>The shared Entropy floor before any regulator copy (0..100).</summary>
+    public int StartingMinimumEntropy { get; }
+
+    /// <summary>How much one regulator copy lowers the floor (5 or 10).</summary>
+    public int ProgressiveEntropyStep { get; }
+
+    /// <summary>How many Progressive entropy reduction items this seed places.</summary>
+    public int ProgressiveEntropyItems { get; }
+
+    public bool IsModeLadder => DifficultyUnlocks;
+
     public bool IsAccessibilityFull
         => string.Equals(Accessibility, "full", StringComparison.Ordinal);
 
     public bool IsNormalDifficulty
         => string.Equals(DifficultyModel, "normal", StringComparison.Ordinal);
+
+    /// <summary>
+    /// True when the seed asks the mod to apply the progressive Entropy setup (#108).
+    /// The logic is identical to <c>normal</c>; only the client behaviour differs.
+    /// </summary>
+    public bool IsProgressiveEntropy
+        => string.Equals(DifficultyModel, "progressive_entropy", StringComparison.Ordinal);
 
     public bool IsAutoGrant
         => ApPotentialMode.IsAutoGrant(PotentialHandling);
@@ -548,10 +577,18 @@ public sealed class ApSlotData
         "trap_percentage"
     };
 
-    private static readonly string[] OptionalOptionFields = { "death_link", "potential_handling" };
+    private static readonly string[] OptionalOptionFields =
+    {
+        "death_link",
+        "potential_handling",
+        "difficulty_unlocks",
+        "starting_minimum_entropy",
+        "progressive_entropy_step",
+        "progressive_entropy_items"
+    };
 
     private static readonly string[] AccessibilityValues = { "full", "minimal" };
-    private static readonly string[] DifficultyModelValues = { "normal" };
+    private static readonly string[] DifficultyModelValues = { "normal", "progressive_entropy" };
 
     private static bool ValidateItemFamilies(
         IReadOnlyDictionary<long, string> itemIds,
@@ -623,6 +660,21 @@ public sealed class ApSlotData
                         return Fail(out error, "item_ids", $"duplicate progressive zone-access key '{key}'.");
                     break;
 
+                case ItemFamily.HeatRegulator:
+                    if (!string.Equals(key, HeatRegulatorKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{HeatRegulatorKey}'.");
+                    break;
+
+                case ItemFamily.AdvancedMode:
+                    if (!string.Equals(key, AdvancedModeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{AdvancedModeKey}'.");
+                    break;
+
+                case ItemFamily.NormalMode:
+                    if (!string.Equals(key, NormalModeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{NormalModeKey}'.");
+                    break;
+
                 default:
                     return Fail(
                         out error,
@@ -638,7 +690,10 @@ public sealed class ApSlotData
             || !RequireCount(counts, ItemFamily.Crystal, 42, "mind crystal", out error)
             || !RequireCount(counts, ItemFamily.Trap, 3, "trap", out error)
             || !RequireCountAny(counts, ItemFamily.Filler, new[] { 2, 4 }, "filler", out error)
-            || !RequireCount(counts, ItemFamily.ZoneAccess, 1, "progressive zone access", out error))
+            || !RequireCount(counts, ItemFamily.ZoneAccess, 1, "progressive zone access", out error)
+            || !RequireCount(counts, ItemFamily.HeatRegulator, 1, "heat regulator", out error)
+            || !RequireCount(counts, ItemFamily.AdvancedMode, 1, "advanced mode", out error)
+            || !RequireCount(counts, ItemFamily.NormalMode, 1, "normal mode", out error))
         {
             return false;
         }
@@ -911,6 +966,59 @@ public sealed class ApSlotData
             }
         }
 
+        var difficultyUnlocks = false;
+        if (root["difficulty_unlocks"] != null)
+        {
+            if (!TryReadBool(
+                    root,
+                    "difficulty_unlocks",
+                    "options.difficulty_unlocks",
+                    out difficultyUnlocks,
+                    out error))
+            {
+                return false;
+            }
+        }
+
+        var startingMinimumEntropy = 100;
+        if (root["starting_minimum_entropy"] != null
+            && !TryReadInt(
+                root,
+                "starting_minimum_entropy",
+                "options.starting_minimum_entropy",
+                out startingMinimumEntropy,
+                out error))
+        {
+            return false;
+        }
+
+        var progressiveEntropyStep = 10;
+        if (root["progressive_entropy_step"] != null
+            && !TryReadInt(
+                root,
+                "progressive_entropy_step",
+                "options.progressive_entropy_step",
+                out progressiveEntropyStep,
+                out error))
+        {
+            return false;
+        }
+
+        var progressiveEntropyItems =
+            startingMinimumEntropy <= 0
+                ? 0
+                : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
+        if (root["progressive_entropy_items"] != null
+            && !TryReadInt(
+                root,
+                "progressive_entropy_items",
+                "options.progressive_entropy_items",
+                out progressiveEntropyItems,
+                out error))
+        {
+            return false;
+        }
+
         var deathLink = topLevelDeathLink ?? false;
         if (root["death_link"] != null)
         {
@@ -936,6 +1044,28 @@ public sealed class ApSlotData
 
         if (trapPercentage is < 0 or > 100)
             return Fail(out error, "options.trap_percentage", "trap_percentage must be 0..100.");
+
+        if (startingMinimumEntropy is < 0 or > 100)
+            return Fail(
+                out error,
+                "options.starting_minimum_entropy",
+                "starting_minimum_entropy must be 0..100.");
+
+        if (progressiveEntropyStep is not (5 or 10))
+            return Fail(
+                out error,
+                "options.progressive_entropy_step",
+                "progressive_entropy_step must be 5 or 10.");
+
+        var expectedEntropyItems =
+            startingMinimumEntropy <= 0
+                ? 0
+                : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
+        if (progressiveEntropyItems != expectedEntropyItems)
+            return Fail(
+                out error,
+                "options.progressive_entropy_items",
+                $"expected {expectedEntropyItems}, got {progressiveEntropyItems}.");
 
         var seenTags = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tag in dlcOwned)
@@ -996,7 +1126,11 @@ public sealed class ApSlotData
             dlcOwned,
             trapPercentage,
             deathLink,
-            potentialHandling);
+            potentialHandling,
+            difficultyUnlocks,
+            startingMinimumEntropy,
+            progressiveEntropyStep,
+            progressiveEntropyItems);
         return true;
     }
 
@@ -1138,6 +1272,9 @@ public sealed class ApSlotData
     private const string TrapPrefix = "bbee_item_trap_";
     private const string FillerPrefix = "bbee_item_filler_";
     private const string ProgressiveZoneAccessKey = "bbee_item_progressive_zone_access";
+    private const string HeatRegulatorKey = "bbee_item_heat_regulator";
+    private const string AdvancedModeKey = "bbee_item_advanced_mode";
+    private const string NormalModeKey = "bbee_item_normal_mode";
     private const string CrystalLocationPrefix = "bbee_mind_crystal_";
 
     private enum ItemFamily
@@ -1149,6 +1286,9 @@ public sealed class ApSlotData
         Trap,
         Filler,
         ZoneAccess,
+        HeatRegulator,
+        AdvancedMode,
+        NormalMode,
         Unknown
     }
 
@@ -1162,6 +1302,9 @@ public sealed class ApSlotData
             >= 6204001 and <= 6204999 => ItemFamily.Trap,
             >= 6205001 and <= 6205999 => ItemFamily.Filler,
             >= 6206001 and <= 6206999 => ItemFamily.ZoneAccess,
+            6207001 => ItemFamily.HeatRegulator,
+            6207002 => ItemFamily.AdvancedMode,
+            6207003 => ItemFamily.NormalMode,
             _ => ItemFamily.Unknown
         };
 

@@ -11,6 +11,227 @@ Rules:
 
 ---
 
+## 2026-12-01 — 2.3.0 optional mode ladder, F2 difficulty rows and the HeatPunishConf log flood (#108)
+
+### Why two one-copy unlock items, not one progressive item
+
+Discovery 20's `mode_ladder` always described Advanced and Normal as separate
+milestones. A single "Progressive Difficulty" item with two copies would make the two
+unlocks interchangeable, which contradicts the game's fixed ladder (Advanced is the gate
+to Normal, never the reverse). Two append-only `progression` definitions —
+`Advanced Mode` (`6207002`) and `Normal Mode` (`6207003`) — keep the order explicit and
+let each item carry the user-facing name. Catalog **242**, `catalog_version` **4**.
+
+### Why the option is gated to `progressive_entropy`
+
+The mode ladder changes the clear rule (a clear on the easiest unlocked mode) and the
+available-mode list. It must not silently turn a `normal` seed into a different game, so
+`difficulty_unlocks` defaults to `off` and the world rejects it with `OptionError` unless
+`difficulty_model: progressive_entropy`. With the option off the items are not added to
+the pool at all, so a 2.2.0-shaped seed keeps exactly its item set.
+
+### Why the clear is an OR and not a harder gate
+
+The player who unlocks Normal must be able to finish the goal on Normal; forcing the
+zone-5/zone-6 entry would defeat the ladder. `clear_rule` therefore accepts
+`Normal Mode + four copies`, `Advanced Mode + the zone-5 entry`, or the always-available
+Extreme + the zone-6 entry. Extreme is never locked, so every location stays reachable
+even before any unlock item arrives.
+
+### Why the F2 rows are client state
+
+The regulator count and the mode flags live in the ledger, not in the server's checked
+set. Exposing them through `ApProgressPolicy` keeps the screen pure and lets the rows
+render from the cached offline snapshot, exactly like the Zone access line.
+
+### Why the HeatPunishConf log flood happened
+
+The preset search probes `HeatPunishConf.Get(id, level, mode)` for many levels that have
+no row. The table's optional last argument is a log level: `0` (default) is
+`console.error`, so every miss printed `表格HeatPunishConf中没有找到对应数据` — 39,604 errors
+in one log. Passing the silent level `3` preserves the lookup result and removes the
+spam. This was a mod-side probe, not a game defect.
+
+### Validation
+
+World pytest **284 passed / 9,391 subtests**; mod **374 passed** Debug and Release;
+`check_versions` and `generate_world_data --check` OK; generation matrix **610 rows,
+hard assertions PASS** (full p50=10/p90=13/p95=13/max=16; minimal same); UT **6/6**;
+`node --check` all 15 JS; Node difficulty harness PASS including the ladder.
+
+The owner test room is seed `02315979243188322378`, slot `BBEELadder`, with
+`difficulty_unlocks: true`; it validated against the running server and the Release
+2.3.0 plugin was copied to the game folder (`BbEeArchipelagoMod.dll` `62a7d63f…`,
+`bbee_difficulty.js` `3458186a…`). The owner found two defects: the item apply engine
+calls the handler **before** the ledger writes the one-shot flag, so the mode unlock
+handler rejected the first `Advanced Mode` receipt; and the native `ModeLocked_*` toasts
+say `Master`/`Expert`. The handler is now a no-op accepted by the ledger, and
+`WindowUtil.QueueMessages` remaps `Master`→Advanced and `Expert`→Extreme. The bootstrap
+readiness pass now asks the difficulty module for the ladder state so it cannot re-add the
+locked modes. The follow-up log (15:27) has no `[Error]` lines, no `HeatPunishConf`
+flood, and no rejection: the unlock items applied at stream indices 0/1 and the
+regulator at index 2; the floor moved to 90 and the preset/guard behaved. A later
+15:56 log granted all 9 Mai potential lines (`granted=lines:9/rows:25`, combos
+`35005,35013,35049,35050,35051`, `record=2/ok`, `errors=0`) and cleared one run; it
+still has no errors. F2 was opened (`chars=9/255 shared=0/101 source=live`).
+
+The owner then asked for the regulator to be `progression` rather than `useful`: done in
+the catalog, `data.py`, `items.py`, tests and docs. It still gates no rule; the
+classification only lets the fill treat the 10 copies as advancement. The existing room
+was generated before the change, so its datapackage keeps `useful` until regenerated.
+
+The last addition makes the ladder configurable: `starting_minimum_entropy` (0..100,
+default 100) is the floor before any copy, and `progressive_entropy_step` (10 default or
+5) is the per-copy reduction. The world derives
+`copies = ceil(starting / step)` (0 when starting is 0) and both the `slot_data` count and
+the JS/F2 floor use it (`max(0, starting − step × copies)`). A `normal` seed ignores both
+settings and keeps the effective 100/10/10 shape. The item definition's max copies is 20
+(100/5), the ledger cap is 20, and the F2 max is the seed's actual count. World tests
+**311 passed / 10,136 subtests**; mod **378 passed**. The new
+`test_progressive_entropy_options.py` covers the option surface, the 9-row effective
+settings matrix, the pool count and `slot_data` validation. A new
+`validate_progressive_entropy_options.py` generated the seven-configuration matrix
+through the real generator and validated every spoiler (10/20/5/10/10/0/10 copies;
+normal 50/5 keeps the effective 10); the JS harness covers 50/5 → floor 40 and
+90/10 → 60.
+`tools/apworld/validate_apworld.py` now derives the
+expected item/location counts from the committed catalogs (it still had the 2.0.0
+`239` hard-coded and rejected the 242-item room).
+
+## 2026-12-01 — 2.2.0 Progressive entropy reduction: the owner wants a real progressive heat item (#108)
+
+### Why a 10-copy floor item, not a mode item
+
+The owner asked for a progressive heat item to grant in the room. Discovery 20 §5
+defines exactly that: one `useful` `bbee_item_heat_regulator` definition, 10 copies,
+id `6207001`, copy *n* lowering the Entropy floor. It is **not** a location gate and not
+the V2 mode ladder.
+
+### Why both Advanced and Extreme share the floor
+
+The owner corrected the discovery on 2026-12-01: the live build lets both modes select
+up to the 100 cap, so the old 50 Advanced budget is retired. The regulator floor is
+`max(0, cap − cap/10·n)` for **both** modes: 0 copies 100, 1 copy 90, … 10 copies 0. The
+preset is composed to the floor with the tail-first exact search; a composition above the
+floor and at/below the cap is preserved.
+
+### Why the pool stays balanced
+
+The 10 regulator copies are added to the logic pool, so the 10 trap/filler slots shrink
+automatically (`remaining` is derived). No trap definition changes, and the placed item
+count still equals the location count (356 at N=17). The catalog grows by one
+**definition** (240, catalog 3); `schema_version` stays 2 because the `slot_data` shape is
+unchanged.
+
+### Why `start_inventory: 1` in the test room
+
+The owner asked to grant a regulator to the current room. The 2.1.0 room cannot accept
+the new id (catalog 2), so a fresh 2.2.0 room was generated with
+`start_inventory: Progressive entropy reduction: 1`; the first login receives one copy and the floor is
+90, while the other 9 copies remain in the pool. This avoids a console command and is
+reproducible.
+
+### Validation
+
+World pytest **260 passed / 8,296 subtests**; mod **364 passed** Debug/Release; generation
+matrix 610 rows **hard assertions PASS** (bands shifted slightly because 10 useful items
+replace trap/filler: full p50=10, p90=12, p95=13, max=16); UT **6/6**; `node --check` all
+15 JS; Node difficulty harness with 0/1/10 regulators PASS; `check_versions.py --check`
+and `build_apworld.py` OK. The room is `86619553775851347329` / `BBEEProgressive` on
+`ws://127.0.0.1:38281`.
+
+---
+
+## 2026-12-01 — Progressive Entropy runtime and the 2.1.0 `progressive_entropy` model (#108 / #126)
+
+### Why the value is world-side only
+
+`progressive_entropy` is a **published switch**, not a new gate. Both values keep
+Normal/Advanced/Extreme available and use the same zone/Mind/crystal rules, so the world
+change is the option value, the key set, the template/sample text and the tests. The
+world must still publish the value because the mod and Universal Tracker decide the
+runtime from `slot_data`; a logic branch in the world would create a second source of
+truth for a client behaviour. The generation equivalence test proves the two values are
+interchangeable at N=17/15/13, so the existing 610-row matrix stands unchanged.
+
+### Why the client allow-list stays exact
+
+An older client blocks an unknown `difficulty_model` value (#128 policy: a new option
+value is a minor, but the client validates the value exactly). The alternative — warn
+and keep the default — would silently leave an older mod on the `normal` behaviour while
+the seed says `progressive_entropy`, which is the one case the option exists to prevent.
+Ship the apworld and the mod together in 2.1.0; the value is additive to the schema and
+does not change `schema_version`/`catalog_version`.
+
+### Why the native menu stays editable
+
+The discovery POC's read-only `HeatMenu.InitHeatMenuReadonlyManual` hides the
+detail/adjust action and binds only the back button (discovery 20 §12.5 finding 3). The
+owner requirement is a **floor**, not a fixed composition: the player may redistribute
+options or make the run harder. The production choice is therefore the editable native
+menu plus save guards, exactly the POC flow. "Read-only/locked" in the issue means the
+save below the floor is refused, not that the widgets are unbound.
+
+### Why the preset is computed from the live tables
+
+The owner correction of 2026-12-01 supersedes the discovery's numbers: the live build
+lets **both Advanced and Extreme** select up to the **100** cap, so both floors are 100.
+The old discovery's 50 Advanced budget and 97/98 "maximum selectable" sum were POC
+values, not the live build. The mod starts every `HeatConf` row at `maxLevel`, then
+reduces the **later** rows (native `HeatConf.sort`/id order) until the total reaches the
+cap; a tail-first DP finds an exact 100 whenever the table allows one, and the code reads
+every `HeatPunishConf.san` instead of hard-coding 132 or 100. A saved selection below the
+100 floor **or above the cap** is replaced; a selection at the cap is preserved.
+
+### Why the DB is rehydrated locally and no second save is posted
+
+`HeatNetWorkHandler.InitHeat` at login already posts one `SaveCurHeat`/
+`SaveCurExpertHeat`; the model it sends is the loaded record. Calling those again after
+the preset would be a second save request. The plugin instead writes the model through
+`SetHeatLevelAndEffectRecord`, rebuilds `DB.Heat.MasterModeHeatDatas`/
+`ExpertModeHeatDatas` in place from the model maps, and calls one `ManualSave` for the
+batch. The HeatMenu and `HeatUtil.GetCurHeatValByRecord` read the DB, so without the
+rehydrate the menu shows a stale preset even though the model is correct.
+
+### Why the preset-stuck defect cannot return
+
+The first #87 implementation forced the state on every tick, replaced the pedestal with
+the read-only menu and reset `DB.Heat.CurBattleMode` from an `applyAll`-style save
+wrapper; that is what left the terminal unable to switch modes/reload/reset. 2.1.0
+applies at login/new save plus an ensure fallback, writes only when the selection is
+below the floor, skips an open menu or a live run, seeds the default mode once per
+session/plan, and rehydrates from the model instead of rewriting it per tick. The
+`HeatMenu.OnBackClick` guard validates the **viewed** mode so a Master -> Expert tab
+switch saves in Expert.
+
+### Why the model is cached per seed
+
+`ApClient` clears the validated `slot_data` on disconnect, but the pedestal guards must
+still work while the client plays offline. `ApDifficultyService` remembers the last
+connected model for its seed (and never reuses it for a different seed). A cold offline
+start has no model, so it does not force anything until the next connection; that is the
+documented limit, not a silent default.
+
+### Why the heat reward is dropped at the source
+
+`ModelExploreDungeon.checkHeatReward` pushes `HeatRewardConf` resources into the run's
+explore data, and `ExploreDungeonBalance` later applies them through
+`ModelPlayer.AddResource`. The #75 firewall already drops Item 4001/4091/4092 there; the
+extra `checkHeatReward` guard drops the same ids at the source and counts them, so the
+audit is visible in F1 instead of being inferred from the absence of a firewall log.
+
+### Validation
+
+`check_versions.py --check` OK; world pytest **257 passed / 8,296 subtests**; the 610-row
+generation matrix is **identical to 2.0.0** (hard assertions PASS, p50=10 / p90=13 /
+p95=13 / max=15); UT **6/6**; `dotnet test` **362 passed** in Debug and Release;
+Debug/Release rebuilds 0 warnings / 0 errors; `node --check` on all 15 JS modules and a
+Node difficulty harness (normal no-op, preset, DB rehydrate, menu/model guards, run skip,
+reward audit) PASS; `build_apworld.py` 15 files. The in-game matrix is the remaining
+owner check (see `docs/reference/108-progressive-entropy.md` §10).
+
+---
+
 ## 2026-12-01 — Heat-lock model renamed to `progressive_entropy` (#108 / #126, docs)
 
 ### Why the name changed now

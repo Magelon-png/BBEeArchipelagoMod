@@ -148,6 +148,7 @@ class ApworldBuildTest(unittest.TestCase):
         self.assertNotIn("Expert", page)
         self.assertNotIn("native_heat", page)
         self.assertNotIn("forced_max", page)
+        self.assertIn("progressive_entropy", page)
         self.assertIn(version.MINIMUM_AP_VERSION, page)
         self.assertIn("github.com/Magelon-png/BBEeArchipelagoMod", page)
 

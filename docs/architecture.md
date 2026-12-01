@@ -1,6 +1,6 @@
 # Plugin architecture
 
-> Scope: the C# BepInEx mod in this repository (V1, plugin `1.4.0`).
+> Scope: the C# BepInEx mod in this repository (2.3.0).
 > Related: [`reference/69-plugin-foundation.md`](reference/69-plugin-foundation.md),
 > [`reference/70-runtime-integration.md`](reference/70-runtime-integration.md),
 > [`reference/72-ap-client.md`](reference/72-ap-client.md),
@@ -381,7 +381,7 @@ and never relabels a cached model as live. Potential history is read-only throug
 | `Fillers/` | Buffered EP/Repair Kit/AP/Fragmented Mind | `ApFillerWatcher` |
 | `DeathLink/` | Per-run send, received-link gate, no echo | `ApDeathLinkWatcher` |
 | `Bootstrap/` | Tutorial skip, open lobby, pedestal, prep guard | `ApBootstrapService` |
-| `Difficulty/` | Normal/Advanced/Extreme availability | `ApDifficultyService` |
+| `Difficulty/` | Normal/Advanced/Extreme availability, Expert buffs, progressive Entropy setup and the Heat Regulator floor | `ApDifficultyService` |
 | `Adoption/` | Consent, snapshot, plan, ledger rebuild, mismatch UX | `ApAdoptionService` |
 | `Dlc/` | DLC table and store entitlement check | `ApDlcEntitlement` |
 | `UI/` | Chip, details, progress, log, chat, login, dialogs, toasts | `ApUiHost`, `ApUiEvents` |

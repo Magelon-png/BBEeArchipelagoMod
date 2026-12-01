@@ -14,6 +14,13 @@
 > and does not change the #38 region graph. The POC also established the final UX and several
 > runtime pitfalls documented in §12.5.
 >
+> **Owner correction (2026-12-01):** the live build's maximum selectable Entropy is the
+> **100** cap for **both Advanced and Extreme**. The 50 Master budget (§5.2) and the
+> 97/98 "maximum selectable" POC sum (§12.5.11) are historical and do not match the
+> current build. 2.1.0 sets both floors to 100 and computes the composition from the
+> live tables. The mode ladder (`Master Mode` / `Normal Mode` items) remains the V2
+> design described in §4.1; it is not part of `progressive_entropy`.
+>
 > **Production note (#87, 2026-11-27):** V1 only makes Normal, Advanced and Extreme
 > available from the start under `difficulty_model: normal` (model +
 > `DB.Heat.AvailableMode`); it does not force heat, the selected mode or a read-only

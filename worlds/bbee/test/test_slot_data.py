@@ -57,7 +57,7 @@ class SlotDataBuildTest(unittest.TestCase):
 
     def test_maps_are_complete_and_reversible(self) -> None:
         _, payload = _build(1, options_for())
-        self.assertEqual(len(payload["item_ids"]), 239)
+        self.assertEqual(len(payload["item_ids"]), 242)
         self.assertEqual(len(payload["location_ids"]), 356)
         self.assertEqual(
             set(payload["item_ids"].values()), {item.key for item in data.ITEM_DEFS}
@@ -66,7 +66,7 @@ class SlotDataBuildTest(unittest.TestCase):
             set(payload["location_ids"].values()),
             {location.key for location in data.LOCATION_DEFS},
         )
-        self.assertEqual(len(set(payload["item_ids"].values())), 239)
+        self.assertEqual(len(set(payload["item_ids"].values())), 242)
         self.assertEqual(len(set(payload["location_ids"].values())), 356)
         self.assertEqual(
             payload["item_keys"],
@@ -80,6 +80,56 @@ class SlotDataBuildTest(unittest.TestCase):
     def test_json_serializable(self) -> None:
         _, payload = _build(1, options_for())
         self.assertEqual(json.loads(json.dumps(payload)), payload)
+
+    def test_progressive_entropy_settings_are_published(self) -> None:
+        _, payload = _build(
+            4,
+            options_for(
+                difficulty_model="progressive_entropy",
+                starting_minimum_entropy=50,
+                progressive_entropy_step=5,
+            ),
+        )
+        slot_data.validate_slot_data(payload)
+        self.assertEqual(payload["options"]["starting_minimum_entropy"], 50)
+        self.assertEqual(payload["options"]["progressive_entropy_step"], 5)
+        self.assertEqual(payload["options"]["progressive_entropy_items"], 10)
+
+    def test_normal_publishes_the_effective_defaults(self) -> None:
+        _, payload = _build(
+            4,
+            options_for(
+                difficulty_model="normal",
+                starting_minimum_entropy=50,
+                progressive_entropy_step=5,
+            ),
+        )
+        slot_data.validate_slot_data(payload)
+        self.assertEqual(payload["options"]["starting_minimum_entropy"], 100)
+        self.assertEqual(payload["options"]["progressive_entropy_step"], 10)
+        self.assertEqual(payload["options"]["progressive_entropy_items"], 10)
+
+    def test_item_count_must_match_the_settings(self) -> None:
+        _, payload = _build(
+            4,
+            options_for(
+                difficulty_model="progressive_entropy",
+                starting_minimum_entropy=50,
+            ),
+        )
+        payload["options"]["progressive_entropy_items"] = 4
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
+
+    def test_progressive_entropy_is_published_and_valid(self) -> None:
+        world, payload = _build(
+            4, options_for(difficulty_model="progressive_entropy")
+        )
+        slot_data.validate_slot_data(payload)
+        self.assertEqual(
+            payload["options"]["difficulty_model"], "progressive_entropy"
+        )
+        self.assertEqual(dict(world.fill_slot_data()), payload)
 
     def test_fresh_build_is_deterministic_for_seed_and_slot(self) -> None:
         _, first = _build(9, options_for())
@@ -145,7 +195,7 @@ class SlotDataSchemaFailureTest(unittest.TestCase):
             lambda payload: payload["options"].__setitem__("difficulty_model", "native_heat")
         )
 
-    def test_forced_max_is_reserved_for_v1_1(self) -> None:
+    def test_forced_max_is_rejected(self) -> None:
         self._assert_invalid(
             lambda payload: payload["options"].__setitem__("difficulty_model", "forced_max")
         )
@@ -210,6 +260,21 @@ class SlotDataRestoreTest(unittest.TestCase):
         self.assertEqual(world.options.trap_percentage.value, 10)
         self.assertEqual(world.options.starting_character.value, source_world.starting_actor)
 
+        self.assertEqual(slot_data.build_slot_data(world), payload)
+
+    def test_restore_reproduces_progressive_entropy(self) -> None:
+        source_world, payload = _build(
+            25, options_for(difficulty_model="progressive_entropy")
+        )
+        multiworld = setup_multiworld(BbEeWorld, steps=(), seed=26, options=options_for())
+        multiworld.re_gen_passthrough = {data.GAME: payload}
+        call_all(multiworld, "generate_early")
+        world = multiworld.worlds[1]
+
+        self.assertEqual(world.starting_actor, source_world.starting_actor)
+        self.assertEqual(
+            world.options.difficulty_model.current_key, "progressive_entropy"
+        )
         self.assertEqual(slot_data.build_slot_data(world), payload)
 
     def test_restore_rejects_a_version_mismatch(self) -> None:

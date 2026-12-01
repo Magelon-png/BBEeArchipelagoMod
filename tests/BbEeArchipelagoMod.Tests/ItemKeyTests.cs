@@ -12,6 +12,9 @@ public sealed class ItemKeyTests
     [DataRow("bbee_item_mind_upgrade", ApItemFamily.MindUpgrade, 0, 0, 0, 0)]
     [DataRow("bbee_item_mind_crystal_2", ApItemFamily.MindCrystal, 0, 0, 2, 0)]
     [DataRow("bbee_item_progressive_zone_access", ApItemFamily.ProgressiveZoneAccess, 0, 0, 0, 0)]
+    [DataRow("bbee_item_heat_regulator", ApItemFamily.HeatRegulator, 0, 0, 0, 0)]
+    [DataRow("bbee_item_advanced_mode", ApItemFamily.AdvancedMode, 0, 0, 0, 0)]
+    [DataRow("bbee_item_normal_mode", ApItemFamily.NormalMode, 0, 0, 0, 0)]
     [DataRow("bbee_item_zone_access_2", ApItemFamily.ZoneAccess, 0, 0, 0, 2)]
     public void CanonicalKeysAreParsed(
         string key,

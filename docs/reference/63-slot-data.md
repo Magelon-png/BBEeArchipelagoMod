@@ -18,27 +18,31 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape version of `slot_data` (currently `2`) |
-| `world_version` | str | apworld release (`2.0.0`); UT must match it |
-| `catalog_version` | int | catalog generation (currently `2`); append-only changes bump it |
+| `world_version` | str | apworld release (`2.3.0`); UT must match it |
+| `catalog_version` | int | catalog generation (currently `4`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
 | `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
-| `options.difficulty_model` | str | `normal` (the only 2.0.0 model); `progressive_entropy` is 2.1.0 (#126) |
+| `options.difficulty_model` | str | `normal` or `progressive_entropy` (2.1.0, #126); both are logic-neutral |
+| `options.difficulty_unlocks` | bool | optional (2.3.0, #108): `true` item-gates Advanced/Normal; missing = `false`; only valid with `progressive_entropy` |
+| `options.starting_minimum_entropy` | int | optional (2.3.0, #108): shared floor before a regulator (0..100); missing = `100`; effective 100 for `normal` |
+| `options.progressive_entropy_step` | int | optional (2.3.0, #108): `5` or `10`; missing = `10`; effective 10 for `normal` |
+| `options.progressive_entropy_items` | int | derived (2.3.0, #108): `ceil(starting / step)` regulator copies; 10 for `normal` |
 | `options.potential_handling` | str | `add_to_pool` or `auto_grant`; optional for a 1.3.x seed (missing = `add_to_pool`); logic-neutral |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
-| `item_ids` | object | numeric AP item id (string) → canonical key, all 239 definitions |
-| `item_keys` | object | AP item name → canonical key, all 239 definitions |
+| `item_ids` | object | numeric AP item id (string) → canonical key, all 242 definitions |
+| `item_keys` | object | AP item name → canonical key, all 242 definitions |
 | `location_ids` | object | numeric AP location id (string) → canonical key, all 356 rows |
 | `location_keys` | object | AP location name → canonical key, all 356 rows |
 | `trap_items` | object | trap AP name → key (3 tiers) |
 | `zone_access_items` | object | zone (`"2".."6"`) → key; every zone maps to the one `bbee_item_progressive_zone_access` key (#140) |
 
-`item_ids` and `location_ids` are **complete and reversible**: 239 unique keys and 356
+`item_ids` and `location_ids` are **complete and reversible**: 242 unique keys and 356
 unique keys, all values present in the catalog. They are published for the whole
 catalog, not filtered to the entitled set, because the mod needs to recognise old or
 foreign ids at connect. `characters` + `starting_character` is exactly the entitled
@@ -49,8 +53,8 @@ Example (abridged):
 ```json
 {
   "schema_version": 2,
-  "world_version": "2.0.0",
-  "catalog_version": 2,
+  "world_version": "2.3.0",
+  "catalog_version": 4,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
   "dlc_characters": [100401, 101401, 102201, 103101],
@@ -58,6 +62,10 @@ Example (abridged):
   "options": {
     "accessibility": "full",
     "difficulty_model": "normal",
+    "difficulty_unlocks": false,
+    "starting_minimum_entropy": 100,
+    "progressive_entropy_step": 10,
+    "progressive_entropy_items": 10,
     "include_collab_characters": true,
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
     "death_link": false,
@@ -125,13 +133,27 @@ Version rules:
   `6306022`, `6306033` / `bbee_mind_crystal_24`, `_33`, `_45` (#115). Catalog 2
   (#140) retired `6206001..6206005` / `bbee_item_zone_access_2..6` in favour of
   `6206006` / `bbee_item_progressive_zone_access`.
+* **2.1.0** (#126) adds `progressive_entropy` as a second `options.difficulty_model`
+  value. No field, id, catalog or count changes; `schema_version` and `catalog_version`
+  stay `2`, and the three fixtures were regenerated for `world_version` only. The client
+  validates the value exactly, so an older client blocks it.
+* **2.2.0** (#108) adds the 10-copy `Progressive entropy reduction` item (`6207001`). The catalog is
+  **240 definitions** and `catalog_version` is **3**; `schema_version` stays **2**. The
+  item is `useful` and the placed pool still equals the location count (the 10 copies
+  absorb 10 trap/filler slots). Fixtures are regenerated at 240 items.
+* **2.3.0** (#108) adds the optional `options.difficulty_unlocks` toggle and two
+  append-only `progression` items, `Advanced Mode` (`6207002`) and `Normal Mode`
+  (`6207003`). The catalog is **242 definitions** and `catalog_version` is **4**;
+  `schema_version` stays **2** because the new option field is additive and optional.
+  The items are only pooled when the option is on. Fixtures are regenerated at 242 items.
 
 ## Universal Tracker
 
 `BbEeWorld.ut_can_gen_without_yaml = True`. On the UT path, `generate_early` reads
 `multiworld.re_gen_passthrough[game]`, validates the payload, then restores every
-logic-affecting option (`accessibility`, `difficulty_model`,
-`include_collab_characters`, `dlc_owned`, `potential_handling`, `trap_percentage`) and the
+logic-affecting option (`accessibility`, `difficulty_model`, `difficulty_unlocks`,
+`starting_minimum_entropy`, `progressive_entropy_step`, `include_collab_characters`,
+`dlc_owned`, `potential_handling`, `trap_percentage`) and the
 per-slot draw.
 `characters` gives the placed character items and `starting_character` is precollected
 as the `code is None` event, so `CollectionState` owns exactly the same character set

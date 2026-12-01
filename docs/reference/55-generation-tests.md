@@ -121,11 +121,78 @@ the current production measurement is below. The script prints the pooled
 `full`/`minimal` goal `p50/p90/p95/max` and the per-config pass rates, so the
 acceptance CSV can be compared with this table after a run.
 
+### 2.3.0 measurement (2026-12-01)
+
+`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 2.3.0 world (optional
+`difficulty_unlocks`, default off; 242-item catalog): 610 rows, 0 generation/fill errors,
+**hard assertions PASS**. Default seeds do not pool the two unlock items, so the logic is
+unchanged; the default 10 `progression` regulators still absorb ten trap/filler slots (a custom count adjusts the split). The separate
+`test_generation.py` mode-ladder smoke test generates three `difficulty_unlocks: true`
+seeds and proves the goal reachable with both items in the pool.
+
+| Configuration | Goal sphere min | median | max |
+|---|---:|---:|---:|
+| n17-full-normal | 6 | 10 | 16 |
+| n17-minimal-normal | 6 | 10 | 16 |
+| n15-full-normal | 6 | 9 | 16 |
+| n15-minimal-normal | 4 | 9 | 15 |
+| n13-full-normal | 6 | 9.5 | 14 |
+| n13-minimal-normal | 6 | 9 | 15 |
+
+Pooled full/minimal goal: **full p50=10, p90=13, p95=13, max=16**; **minimal p50=10,
+p90=13, p95=13, max=16**. `full` has 0 unreachable locations and sphere 1 remains three
+checks. UT is **6/6**.
+
+### Configurable Progressive Entropy matrix (2.3.0)
+
+`tools/apworld/validate_progressive_entropy_options.py` runs the real generator for
+seven configurations and validates each spoiler: the header options, the number of
+`Progressive entropy reduction` placements and the location total.
+
+| Config | Model | Starting | Step | Copies | Spoiler |
+|---|---|---:|---:|---:|---|
+| prog-100-10 | progressive_entropy | 100 | 10 | 10 | PASS |
+| prog-100-5 | progressive_entropy | 100 | 5 | 20 | PASS |
+| prog-50-10 | progressive_entropy | 50 | 10 | 5 | PASS |
+| prog-50-5 | progressive_entropy | 50 | 5 | 10 | PASS |
+| prog-95-10 | progressive_entropy | 95 | 10 | 10 | PASS |
+| prog-0-10 | progressive_entropy | 0 | 10 | 0 | PASS |
+| normal-50-5 | normal | 50 | 5 | 10 (effective 100/10) | PASS |
+
+Every spoiler has 356 real placements; the two `Post First Run`/`Post Clear` event
+rows are excluded from the count. The unit tests in
+[`worlds/bbee/test/test_progressive_entropy_options.py`](../../worlds/bbee/test/test_progressive_entropy_options.py)
+cover the option surface, the effective settings, the pool count and `slot_data`
+validation.
+
+### 2.2.0 measurement (2026-12-01)
+
+`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 2.2.0 world (10-copy
+Progressive entropy reduction): 610 rows, 0 generation/fill errors, **hard assertions PASS**. The ten
+`useful` regulators absorb ten trap/filler slots, so the spheres shift slightly while the
+logic is unchanged.
+
+| Configuration | Goal sphere min | median | max |
+|---|---:|---:|---:|
+| n17-full-normal | 6 | 11 | 14 |
+| n17-minimal-normal | 6 | 11 | 15 |
+| n15-full-normal | 7 | 10 | 16 |
+| n15-minimal-normal | 7 | 10 | 15 |
+| n13-full-normal | 6 | 9 | 14 |
+| n13-minimal-normal | 4 | 9 | 13 |
+
+Pooled full/minimal goal: **full p50=10, p90=12, p95=13, max=16**; **minimal p50=10,
+p90=12, p95=13, max=15**. `full` has 0 unreachable locations; the goal is reachable in
+every seed; sphere 1 remains three checks. The UT run is 6/6.
+
 ### 2.0.0 measurement (2026-12-01)
 
 `python3 tools/apworld/run_generation_tests.py --seeds 100` on the 2.0.0 world (issue
 #140): 610 rows (six base configs × 100 seeds plus two `trap_percentage: 0` spot
 checks × 5 seeds), 0 generation/fill errors, **hard assertions PASS**.
+
+The 2.1.0 run (#126/#108) reproduced this table exactly: `progressive_entropy` is
+logic-neutral, so the locations, item pool, spheres, placements and bands are unchanged.
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|

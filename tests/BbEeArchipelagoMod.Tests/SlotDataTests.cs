@@ -25,7 +25,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(characterCount, slot.Characters.Count);
         Assert.AreEqual(dlcCount, slot.DlcCharacters.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
-        Assert.AreEqual(239, slot.ItemIds.Count);
+        Assert.AreEqual(242, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
     }
@@ -39,7 +39,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(ApSlotDataContract.CatalogVersion, slot.CatalogVersion);
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
         Assert.IsNull(warning);
-        Assert.AreEqual(239, slot.ItemIds.Count);
+        Assert.AreEqual(242, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
         Assert.AreEqual(16, slot.Characters.Count);
@@ -53,6 +53,8 @@ public sealed class SlotDataTests
         Assert.AreEqual(3, slot.TrapItems.Count);
         Assert.IsTrue(slot.TryGetItemKey(6200001, out var ragna));
         Assert.AreEqual("bbee_item_character_100101", ragna);
+        Assert.IsTrue(slot.TryGetItemKey(6207001, out var regulator));
+        Assert.AreEqual("bbee_item_heat_regulator", regulator);
         Assert.IsTrue(slot.TryGetLocationKey(6300001, out var zone));
         Assert.AreEqual("bbee_100101_zone_1", zone);
         Assert.IsFalse(slot.ContainsLocation(9999999));
@@ -154,7 +156,7 @@ public sealed class SlotDataTests
         Assert.IsTrue(
             ApSlotData.TryParse(raw, TestFixtures.Dlc, out var slot, out var error, out _),
             error.ToString());
-        Assert.AreEqual(239, slot.ItemIds.Count);
+        Assert.AreEqual(242, slot.ItemIds.Count);
         Assert.IsFalse(slot.DeathLink);
     }
 
@@ -567,6 +569,94 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
+    public void MissingDifficultyUnlocksDefaultsOff()
+    {
+        var root = TestFixtures.Slot();
+        ((JObject)root["options"]!).Remove("difficulty_unlocks");
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.IsFalse(slot.Options.DifficultyUnlocks);
+        Assert.IsFalse(slot.Options.IsModeLadder);
+    }
+
+    [TestMethod]
+    public void DifficultyUnlocksTrueEnablesTheModeLadder()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["difficulty_unlocks"] = true;
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.IsTrue(slot.Options.DifficultyUnlocks);
+        Assert.IsTrue(slot.Options.IsModeLadder);
+    }
+
+    [TestMethod]
+    public void NonBooleanDifficultyUnlocksIsRejected()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["difficulty_unlocks"] = "yes";
+
+        AssertRejected(root, "options.difficulty_unlocks");
+    }
+
+    [TestMethod]
+    public void ProgressiveEntropySettingsDefaultTo100By10And10Items()
+    {
+        var root = TestFixtures.Slot();
+        var options = (JObject)root["options"]!;
+        options.Remove("starting_minimum_entropy");
+        options.Remove("progressive_entropy_step");
+        options.Remove("progressive_entropy_items");
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(100, slot.Options.StartingMinimumEntropy);
+        Assert.AreEqual(10, slot.Options.ProgressiveEntropyStep);
+        Assert.AreEqual(10, slot.Options.ProgressiveEntropyItems);
+    }
+
+    [TestMethod]
+    public void ProgressiveEntropySettingsParseCustomValues()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["starting_minimum_entropy"] = 50;
+        root["options"]!["progressive_entropy_step"] = 5;
+        root["options"]!["progressive_entropy_items"] = 10;
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            error.ToString());
+        Assert.AreEqual(50, slot.Options.StartingMinimumEntropy);
+        Assert.AreEqual(5, slot.Options.ProgressiveEntropyStep);
+        Assert.AreEqual(10, slot.Options.ProgressiveEntropyItems);
+    }
+
+    [TestMethod]
+    public void ProgressiveEntropyItemCountMustMatch()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["starting_minimum_entropy"] = 50;
+        root["options"]!["progressive_entropy_step"] = 10;
+        root["options"]!["progressive_entropy_items"] = 4;
+
+        AssertRejected(root, "options.progressive_entropy_items");
+    }
+
+    [TestMethod]
+    public void ProgressiveEntropyStepMustBeFiveOrTen()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["progressive_entropy_step"] = 7;
+
+        AssertRejected(root, "options.progressive_entropy_step");
+    }
+
+    [TestMethod]
     public void UnknownPotentialHandlingIsRejected()
     {
         var root = TestFixtures.Slot();
@@ -654,12 +744,25 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
-    public void ForcedMaxDifficultyIsReservedForV11()
+    public void ForcedMaxDifficultyIsRejected()
     {
         var root = TestFixtures.Slot();
         root["options"]!["difficulty_model"] = "forced_max";
 
         AssertRejected(root, "difficulty_model");
+    }
+
+    [TestMethod]
+    public void ProgressiveEntropyDifficultyIsAccepted()
+    {
+        var root = TestFixtures.Slot();
+        root["options"]!["difficulty_model"] = "progressive_entropy";
+
+        Assert.IsTrue(
+            TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+            $"the 2.1.0 difficulty model was rejected: {error}");
+        Assert.IsTrue(slot.Options.IsProgressiveEntropy);
+        Assert.IsFalse(slot.Options.IsNormalDifficulty);
     }
 
     private static void AssertRejected(JObject root, string expectedField)

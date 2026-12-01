@@ -19,6 +19,9 @@ public sealed class ItemLedgerTests
         ledger.MindCrystals.Add(2);
         ledger.ProgressiveZoneAccess = 2;
         ledger.MindUpgradeCopies = 3;
+        ledger.HeatRegulators = 4;
+        ledger.AdvancedModeUnlocked = true;
+        ledger.NormalModeUnlocked = true;
         ledger.PendingTraps.Add(new ApLedgerTrap
         {
             StreamIndex = 4,
@@ -48,10 +51,42 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(2, parsed.ProgressiveZoneAccess);
         CollectionAssert.AreEqual(new[] { 2, 3 }, parsed.ZoneAccess.ToArray());
         Assert.AreEqual(3, parsed.MindUpgradeCopies);
+        Assert.AreEqual(4, parsed.HeatRegulators);
+        Assert.IsTrue(parsed.AdvancedModeUnlocked);
+        Assert.IsTrue(parsed.NormalModeUnlocked);
         Assert.AreEqual(2, parsed.FillerBalances.ExchangePoints);
         Assert.AreEqual(1, parsed.FillerBalances.RepairKits);
         Assert.AreEqual(1, parsed.PendingTraps.Count);
         Assert.AreEqual(3, parsed.BufferedFillers.Count);
+    }
+
+    [TestMethod]
+    public void HeatRegulatorDesiredStateCapsAtTwenty()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_heat_regulator", out var key));
+        for (var index = 0; index < ApItemLedger.HeatRegulatorCap + 2; index++)
+            ledger.ApplyDesiredState(key, index);
+        Assert.AreEqual(ApItemLedger.HeatRegulatorCap, ledger.HeatRegulators);
+    }
+
+    [TestMethod]
+    public void ModeUnlockDesiredStateIsOneShot()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_advanced_mode", out var advanced));
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_normal_mode", out var normal));
+
+        Assert.IsFalse(ledger.AdvancedModeUnlocked);
+        Assert.IsFalse(ledger.NormalModeUnlocked);
+        ledger.ApplyDesiredState(advanced, 1);
+        ledger.ApplyDesiredState(normal, 1);
+        Assert.IsTrue(ledger.AdvancedModeUnlocked);
+        Assert.IsTrue(ledger.NormalModeUnlocked);
+
+        // A second copy is ignored rather than toggling the flag off.
+        ledger.ApplyDesiredState(advanced, 2);
+        Assert.IsTrue(ledger.AdvancedModeUnlocked);
     }
 
     [TestMethod]

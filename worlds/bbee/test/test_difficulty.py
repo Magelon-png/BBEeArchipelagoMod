@@ -1,11 +1,12 @@
-"""Difficulty model option and the V1 ``normal`` availability contract (issue #57).
+"""Difficulty model option and the availability contract (issues #57, #87, #126).
 
 The original #57 acceptance was written for the `native_heat`/`forced_max` models.
-Issue #87 revised the V1 scope: the only shipped model is `normal` (Normal, Advanced
-and Extreme available from the start), `native_heat` is retired and `forced_max`
-moves to V1.1 (mod side: issue #108).  These tests pin the revised scope: one option
-value, its `slot_data` publication, no difficulty items, and zones 5/6 reachable
-without a run/clear proxy.
+Issue #87 revised the V1 scope: `normal` (Normal, Advanced and Extreme available from
+the start), `native_heat` retired and the heat lock moved to 2.1.0. Issue #126 adds the
+2.1.0 `progressive_entropy` value: the same logic as `normal`, plus a mod-side runtime
+setup owned by #108. These tests pin the two values, their `slot_data` publication, the
+still-rejected historical names, no difficulty items, and zones 5/6 reachable without a
+run/clear proxy.
 """
 
 from __future__ import annotations
@@ -78,14 +79,22 @@ def _build_slot_data(seed: int, options: dict[str, object]):
 
 
 class DifficultyModelOptionTest(unittest.TestCase):
-    """The option exposes exactly one V1 value and defaults to it."""
+    """The option exposes both shipped values and defaults to `normal`."""
 
-    def test_normal_is_the_only_choice(self) -> None:
+    def test_both_models_are_choices(self) -> None:
         self.assertEqual(
-            dict(DifficultyModel.options), {"normal": DifficultyModel.option_normal}
+            dict(DifficultyModel.options),
+            {
+                "normal": DifficultyModel.option_normal,
+                "progressive_entropy": DifficultyModel.option_progressive_entropy,
+            },
         )
         self.assertEqual(
-            dict(DifficultyModel.name_lookup), {DifficultyModel.option_normal: "normal"}
+            dict(DifficultyModel.name_lookup),
+            {
+                DifficultyModel.option_normal: "normal",
+                DifficultyModel.option_progressive_entropy: "progressive_entropy",
+            },
         )
 
     def test_default_is_normal(self) -> None:
@@ -98,13 +107,28 @@ class DifficultyModelOptionTest(unittest.TestCase):
             DifficultyModel.from_any(DifficultyModel.option_normal).current_key, "normal"
         )
 
-    def test_random_can_only_resolve_to_normal(self) -> None:
-        # AP's Choice treats "random" as "pick from name_lookup"; with one value it
-        # is still `normal`, so a YAML `random` cannot select a retired model.
-        self.assertEqual(DifficultyModel.from_text("random").current_key, "normal")
+    def test_progressive_entropy_resolves(self) -> None:
+        self.assertEqual(
+            DifficultyModel.from_text("progressive_entropy").current_key,
+            "progressive_entropy",
+        )
+        self.assertEqual(
+            DifficultyModel.from_any(
+                DifficultyModel.option_progressive_entropy
+            ).current_key,
+            "progressive_entropy",
+        )
 
-    def test_retired_and_reserved_values_are_rejected(self) -> None:
-        # `native_heat` is retired (#87) and `forced_max` is V1.1 (#108).
+    def test_random_resolves_to_a_shipped_model(self) -> None:
+        # AP's Choice treats "random" as "pick from name_lookup"; it can only
+        # produce one of the two shipped values.
+        self.assertIn(
+            DifficultyModel.from_text("random").current_key,
+            {"normal", "progressive_entropy"},
+        )
+
+    def test_retired_and_historical_values_are_rejected(self) -> None:
+        # `native_heat` is retired (#87) and `forced_max` never shipped.
         for value in ("native_heat", "forced_max"):
             with self.subTest(value=value):
                 self.assertNotIn(value, DifficultyModel.options)
@@ -115,9 +139,9 @@ class DifficultyModelOptionTest(unittest.TestCase):
                     DifficultyModel.from_any(value)
 
     def test_retired_numeric_values_are_rejected(self) -> None:
-        # A stale YAML could carry the numeric value of a removed choice instead of
-        # its name; only `option_normal` is a valid int.
-        for value in (0, 2, 3):
+        # A stale YAML could carry an old numeric slot instead of a name. 0
+        # (`native_heat`) and 3 are not values; 1 is `normal`, 2 is the new value.
+        for value in (0, 3):
             with self.subTest(value=value):
                 self.assertNotIn(value, DifficultyModel.name_lookup)
                 with self.assertRaises(KeyError):
@@ -125,7 +149,7 @@ class DifficultyModelOptionTest(unittest.TestCase):
 
 
 class DifficultySlotDataTest(unittest.TestCase):
-    """`slot_data` publishes `normal` and the world's validator accepts it."""
+    """`slot_data` publishes both values and the world's validator accepts them."""
 
     def test_default_payload_publishes_normal_and_validates(self) -> None:
         world, payload = _build_slot_data(1, options_for())
@@ -136,10 +160,23 @@ class DifficultySlotDataTest(unittest.TestCase):
         # The wire path publishes the same payload the tests inspect.
         self.assertEqual(dict(world.fill_slot_data()), payload)
 
-    def test_difficulty_keys_are_normal_only(self) -> None:
-        self.assertEqual(slot_data.DIFFICULTY_MODEL_KEYS, frozenset({"normal"}))
+    def test_progressive_entropy_payload_publishes_and_validates(self) -> None:
+        world, payload = _build_slot_data(
+            2, options_for(difficulty_model="progressive_entropy")
+        )
+        self.assertEqual(
+            payload["options"]["difficulty_model"], "progressive_entropy"
+        )
+        slot_data.validate_slot_data(payload)
+        self.assertEqual(dict(world.fill_slot_data()), payload)
 
-    def test_validator_rejects_retired_and_reserved_models(self) -> None:
+    def test_difficulty_keys_are_both_shipped_models(self) -> None:
+        self.assertEqual(
+            slot_data.DIFFICULTY_MODEL_KEYS,
+            frozenset({"normal", "progressive_entropy"}),
+        )
+
+    def test_validator_rejects_retired_and_historical_models(self) -> None:
         _, payload = _build_slot_data(2, options_for())
         for value in ("native_heat", "forced_max"):
             with self.subTest(value=value):
@@ -148,37 +185,79 @@ class DifficultySlotDataTest(unittest.TestCase):
                 with self.assertRaises(slot_data.SlotDataError):
                     slot_data.validate_slot_data(broken)
 
-    def test_restore_path_round_trips_normal(self) -> None:
-        # Universal Tracker restores from slot_data; `normal` must survive the trip.
-        world, payload = _build_slot_data(3, options_for())
-        slot_data.restore_slot_data(world, payload)
-        self.assertEqual(world.options.difficulty_model.current_key, "normal")
+    def test_restore_path_round_trips_both_models(self) -> None:
+        # Universal Tracker restores from slot_data; both values must survive the trip.
+        for value in ("normal", "progressive_entropy"):
+            with self.subTest(value=value):
+                world, payload = _build_slot_data(
+                    3, options_for(difficulty_model=value)
+                )
+                slot_data.restore_slot_data(world, payload)
+                self.assertEqual(world.options.difficulty_model.current_key, value)
 
 
-class NoDifficultyItemsTest(unittest.TestCase):
-    """V1 ships no difficulty/heat item; the V1.1 ladder is not in the pool."""
+class ProgressiveEntropyReductionItemTest(unittest.TestCase):
+    """One 10-copy Progressive entropy reduction item (2.2.0; progression since 2.3.0)."""
 
+    REGULATOR_ID = 6207001
+    REGULATOR_KEY = "bbee_item_heat_regulator"
     FORBIDDEN_FRAGMENTS = ("heat", "regulator", "difficulty")
-    V11_REGULATOR_ID = 6207001
 
-    def test_no_item_definition_mentions_a_difficulty_gate(self) -> None:
+    def test_exactly_one_progressive_entropy_reduction_definition(self) -> None:
+        definitions = [
+            definition
+            for definition in data.ITEM_DEFS
+            if self.REGULATOR_KEY in definition.key
+        ]
+        self.assertEqual(len(definitions), 1)
+        regulator = definitions[0]
+        self.assertEqual(regulator.item_id, self.REGULATOR_ID)
+        self.assertEqual(regulator.name, "Progressive entropy reduction")
+        self.assertEqual(regulator.max_copies, 20)
+        self.assertEqual(regulator.category, "progression")
+
+    def test_no_other_heat_or_difficulty_item(self) -> None:
         offenders = [
             f"{definition.name} ({definition.key})"
             for definition in data.ITEM_DEFS
-            if any(
+            if definition.key != self.REGULATOR_KEY
+            and any(
                 fragment in f"{definition.name} {definition.key}".lower()
                 for fragment in self.FORBIDDEN_FRAGMENTS
             )
         ]
-        self.assertEqual(offenders, [], "V1 must not ship a difficulty/heat item")
-        # The frozen V1 pool is unchanged by the difficulty model (no extra slot).
-        self.assertEqual(len(data.ITEM_DEFS), 239)
+        self.assertEqual(offenders, [], "only the Progressive entropy reduction item may mention heat/difficulty")
 
-    def test_the_v11_regulator_id_is_free(self) -> None:
-        # 6207001 is reserved for the optional V1.1 Heat Regulator ladder
-        # (discovery 20 §5); V1 must neither use nor "retire" it.
-        self.assertNotIn(self.V11_REGULATOR_ID, {item.item_id for item in data.ITEM_DEFS})
-        self.assertNotIn(self.V11_REGULATOR_ID, data.RETIRED_ITEM_IDS)
+    def test_regulator_id_is_not_retired(self) -> None:
+        self.assertNotIn(self.REGULATOR_ID, data.RETIRED_ITEM_IDS)
+        self.assertEqual(data.HEAT_REGULATOR_ITEM.item_id, self.REGULATOR_ID)
+
+    def test_catalog_has_242_definitions(self) -> None:
+        self.assertEqual(len(data.ITEM_DEFS), 242)
+
+
+class ModeUnlockItemsTest(unittest.TestCase):
+    """#108 mode ladder items: append-only progression, one copy each."""
+
+    def test_advanced_mode_definition(self) -> None:
+        definition = data.ADVANCED_MODE_ITEM
+        self.assertEqual(definition.item_id, 6207002)
+        self.assertEqual(definition.key, "bbee_item_advanced_mode")
+        self.assertEqual(definition.name, "Advanced Mode")
+        self.assertEqual(definition.category, "progression")
+        self.assertEqual(definition.max_copies, 1)
+
+    def test_normal_mode_definition(self) -> None:
+        definition = data.NORMAL_MODE_ITEM
+        self.assertEqual(definition.item_id, 6207003)
+        self.assertEqual(definition.key, "bbee_item_normal_mode")
+        self.assertEqual(definition.name, "Normal Mode")
+        self.assertEqual(definition.category, "progression")
+        self.assertEqual(definition.max_copies, 1)
+
+    def test_ids_are_not_retired(self) -> None:
+        self.assertNotIn(6207002, data.RETIRED_ITEM_IDS)
+        self.assertNotIn(6207003, data.RETIRED_ITEM_IDS)
 
 
 class V1DifficultyDefaultsTest(unittest.TestCase):

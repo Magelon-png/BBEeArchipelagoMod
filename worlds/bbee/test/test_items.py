@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import unittest
 from collections import Counter
 
 from BaseClasses import ItemClassification
+from test.general import setup_multiworld
 
 from worlds.bbee import data, items
+from worlds.bbee.world import BbEeWorld
 
 from .bases import BBeeN13TestBase, BBeeN15TestBase, BBeeTestBase, options_for
 
@@ -31,6 +34,9 @@ def _logic_item_names(world) -> list[str]:
     )
     names.extend([data.MIND_UPGRADE_ITEM.name] * data.MIND_UPGRADE_ITEM.max_copies)
     names.extend(item.name for _, item in sorted(data.CRYSTAL_ITEM_BY_ID.items()))
+    names.extend(
+        [data.HEAT_REGULATOR_ITEM.name] * items.heat_regulator_settings(world)[2]
+    )
     return names
 
 
@@ -63,7 +69,7 @@ class BudgetTestMixin:
         # The dynamic-N budget: T + F = 14N - 126 + E.
         self.assertEqual(
             trap_count + filler_count,
-            14 * self.expected_n - 126 + _excluded_potential_lines(self.world),
+            14 * self.expected_n - 136 + _excluded_potential_lines(self.world),
         )
 
         self.assertEqual(
@@ -75,6 +81,7 @@ class BudgetTestMixin:
             data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies,
         )
         self.assertEqual(counts[data.MIND_UPGRADE_ITEM.name], 10)
+        self.assertEqual(counts[data.HEAT_REGULATOR_ITEM.name], 10)
         self.assertEqual(
             sum(counts[item.name] for item in data.CRYSTAL_ITEM_BY_ID.values()), 42
         )
@@ -136,6 +143,10 @@ class BudgetTestMixin:
                     item.classification & ItemClassification.progression, item.name
                 )
                 self.assertTrue(item.classification & ItemClassification.useful, item.name)
+            elif item.name in items.HEAT_REGULATOR_NAMES:
+                self.assertIs(item.classification, ItemClassification.progression, item.name)
+            elif item.name in items.MODE_UNLOCK_NAMES:
+                self.assertIs(item.classification, ItemClassification.progression, item.name)
             elif item.name in items.POTENTIAL_NAMES:
                 self.assertIs(item.classification, ItemClassification.useful, item.name)
             elif item.name in items.TRAP_NAMES:
@@ -152,18 +163,18 @@ class BudgetTestMixin:
 class N17BudgetTest(BudgetTestMixin, BBeeTestBase):
     expected_n = 17
     expected_locations = 356
-    expected_remaining = 112
+    expected_remaining = 102
 
     def test_n17_default_split(self) -> None:
         counts = _counts(self.world)
-        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 56)
-        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 56)
+        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 51)
+        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 51)
 
 
 class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
     expected_n = 15
     expected_locations = 326
-    expected_remaining = 106
+    expected_remaining = 96
 
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
@@ -178,7 +189,7 @@ class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
 class N13BudgetTest(BudgetTestMixin, BBeeN13TestBase):
     expected_n = 13
     expected_locations = 296
-    expected_remaining = 98
+    expected_remaining = 88
 
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
@@ -188,6 +199,35 @@ class N13BudgetTest(BudgetTestMixin, BBeeN13TestBase):
             for potential in data.POTENTIAL_ITEMS_BY_ACTOR[actor]:
                 self.assertEqual(counts[potential.name], 0)
         self.assertEqual(_excluded_potential_lines(self.world), 42)
+
+
+class DifficultyUnlocksItemTest(BBeeTestBase):
+    """#108 mode ladder: the unlock items exist only when the option is on."""
+
+    options = options_for(difficulty_model="progressive_entropy", difficulty_unlocks=True)
+
+    def test_unlock_items_are_progression_and_in_the_pool(self) -> None:
+        for definition in (data.ADVANCED_MODE_ITEM, data.NORMAL_MODE_ITEM):
+            copies = [item for item in _pool(self.world) if item.name == definition.name]
+            self.assertEqual(len(copies), definition.max_copies, definition.name)
+            for item in copies:
+                self.assertIs(item.classification, ItemClassification.progression)
+                self.assertEqual(item.code, data.ITEM_NAME_TO_ID[item.name])
+
+    def test_pool_length_still_matches_the_locations(self) -> None:
+        locations = [
+            location
+            for location in self.multiworld.get_locations(self.player)
+            if location.address is not None
+        ]
+        self.assertEqual(len(_pool(self.world)), len(locations))
+
+
+class ModeUnlockDisabledPoolTest(BBeeTestBase):
+    def test_unlock_items_are_absent_by_default(self) -> None:
+        counts = _counts(self.world)
+        self.assertEqual(counts[data.ADVANCED_MODE_ITEM.name], 0)
+        self.assertEqual(counts[data.NORMAL_MODE_ITEM.name], 0)
 
 
 class ProgressiveZoneAccessItemTest(BBeeTestBase):
@@ -216,13 +256,106 @@ class ProgressiveZoneAccessItemTest(BBeeTestBase):
         )
 
 
+class HeatRegulatorSettingsTest(unittest.TestCase):
+    """The effective starting minimum, step and derived copy count."""
+
+    def _settings(self, **overrides):
+        multiworld = setup_multiworld(
+            BbEeWorld,
+            steps=("generate_early",),
+            seed=1,
+            options=options_for(**overrides),
+        )
+        return items.heat_regulator_settings(multiworld.worlds[1])
+
+    def test_defaults_are_100_by_10_and_ten_copies(self) -> None:
+        self.assertEqual(self._settings(difficulty_model="progressive_entropy"), (100, 10, 10))
+
+    def test_fifty_by_ten_is_five_copies(self) -> None:
+        self.assertEqual(
+            self._settings(
+                difficulty_model="progressive_entropy",
+                starting_minimum_entropy=50,
+                progressive_entropy_step=10,
+            ),
+            (50, 10, 5),
+        )
+
+    def test_fifty_by_five_is_ten_copies(self) -> None:
+        self.assertEqual(
+            self._settings(
+                difficulty_model="progressive_entropy",
+                starting_minimum_entropy=50,
+                progressive_entropy_step=5,
+            ),
+            (50, 5, 10),
+        )
+
+    def test_non_multiple_start_rounds_up(self) -> None:
+        self.assertEqual(
+            self._settings(
+                difficulty_model="progressive_entropy",
+                starting_minimum_entropy=95,
+                progressive_entropy_step=10,
+            )[2],
+            10,
+        )
+
+    def test_zero_start_places_no_copies(self) -> None:
+        self.assertEqual(
+            self._settings(
+                difficulty_model="progressive_entropy",
+                starting_minimum_entropy=0,
+            )[2],
+            0,
+        )
+
+    def test_normal_ignores_the_settings(self) -> None:
+        self.assertEqual(
+            self._settings(
+                difficulty_model="normal",
+                starting_minimum_entropy=50,
+                progressive_entropy_step=5,
+            ),
+            (100, 10, 10),
+        )
+
+
+class HeatRegulatorPoolTest(BBeeTestBase):
+    options = options_for(
+        difficulty_model="progressive_entropy",
+        starting_minimum_entropy=50,
+        progressive_entropy_step=10,
+    )
+
+    def test_five_copies_and_balanced_pool(self) -> None:
+        counts = _counts(self.world)
+        self.assertEqual(counts[data.HEAT_REGULATOR_ITEM.name], 5)
+        locations = [
+            location
+            for location in self.multiworld.get_locations(self.player)
+            if location.address is not None
+        ]
+        self.assertEqual(len(_pool(self.world)), len(locations))
+
+
+class ZeroStartHeatRegulatorPoolTest(BBeeTestBase):
+    options = options_for(
+        difficulty_model="progressive_entropy",
+        starting_minimum_entropy=0,
+    )
+
+    def test_no_copies_are_placed(self) -> None:
+        self.assertEqual(_counts(self.world)[data.HEAT_REGULATOR_ITEM.name], 0)
+
+
 class TrapPercentageBoundsTest(BBeeTestBase):
     options = options_for(trap_percentage=0)
 
     def test_zero_percent_is_all_filler(self) -> None:
         counts = _counts(self.world)
         self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 0)
-        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 112)
+        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 102)
 
 
 class FullTrapPercentageTest(BBeeTestBase):
@@ -230,5 +363,5 @@ class FullTrapPercentageTest(BBeeTestBase):
 
     def test_hundred_percent_is_all_traps(self) -> None:
         counts = _counts(self.world)
-        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 112)
+        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 102)
         self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 0)

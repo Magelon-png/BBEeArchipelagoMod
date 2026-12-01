@@ -114,10 +114,15 @@ game keeps running behind it).
   every zone, every zone boss, the clear and every potential line, with distinct
   checked/pending/missing markers and the history-only mismatch marker.
 - **Shared tab**: one line per family summary followed by every row, then the **Zone
-  access** status, then the goal. The Zone access line is not a location family: it shows
-  the ledger's Progressive Zone Access copies (`copies/max`) and the derived unlocked
-  zones (`2..copies+1`); the line turns green once the clear threshold is met. It is
-  client state, so it also renders from the offline snapshot.
+  access** status, the **Progressive entropy reduction** line, the **unlocked
+  difficulties** line, and the goal. The Zone access line is not a location family: it
+  shows the ledger's Progressive Zone Access copies (`copies/max`) and the derived
+  unlocked zones (`2..copies+1`); the line turns green once the clear threshold is met.
+  The entropy line shows the received regulator count (`copies/max`) and the shared
+  minimum Entropy it allows (`max(0, 100 − 10·copies)`). The difficulties line reflects
+  the mode ladder: all three modes when `difficulty_unlocks` is off, otherwise Extreme
+  plus the received Advanced/Normal unlocks. All four lines are client state, so they
+  also render from the offline snapshot.
 - **Tabs**: click a tab header or press `Tab` (Left/Right arrows also select one).
 - **Scroll**: mouse wheel over the character list scrolls that list, otherwise the
   active pane; Up/Down and PageUp/PageDown scroll the active pane.

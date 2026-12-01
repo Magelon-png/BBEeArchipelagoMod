@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "world_version": "2.0.0",
-  "catalog_version": 2,
+  "world_version": "2.3.0",
+  "catalog_version": 4,
   "starting_character": 100101,
   "characters": [
     100201,
@@ -29,6 +29,10 @@
   "options": {
     "accessibility": "full",
     "difficulty_model": "normal",
+    "difficulty_unlocks": false,
+    "starting_minimum_entropy": 100,
+    "progressive_entropy_step": 10,
+    "progressive_entropy_items": 10,
     "include_collab_characters": true,
     "dlc_owned": [
       "Bullet",
@@ -278,7 +282,10 @@
     "6205002": "bbee_item_filler_heal",
     "6205003": "bbee_item_filler_ap",
     "6205004": "bbee_item_filler_frag",
-    "6206006": "bbee_item_progressive_zone_access"
+    "6206006": "bbee_item_progressive_zone_access",
+    "6207001": "bbee_item_heat_regulator",
+    "6207002": "bbee_item_advanced_mode",
+    "6207003": "bbee_item_normal_mode"
   },
   "item_keys": {
     "Character: Ragna the Bloodedge": "bbee_item_character_100101",
@@ -519,7 +526,10 @@
     "Filler: Repair Kit": "bbee_item_filler_heal",
     "Filler: AP": "bbee_item_filler_ap",
     "Filler: Fragmented Mind": "bbee_item_filler_frag",
-    "Progressive Zone Access": "bbee_item_progressive_zone_access"
+    "Progressive Zone Access": "bbee_item_progressive_zone_access",
+    "Progressive entropy reduction": "bbee_item_heat_regulator",
+    "Advanced Mode": "bbee_item_advanced_mode",
+    "Normal Mode": "bbee_item_normal_mode"
   },
   "location_ids": {
     "6300001": "bbee_100101_zone_1",

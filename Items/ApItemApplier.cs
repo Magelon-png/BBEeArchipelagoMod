@@ -128,6 +128,15 @@ public static class ApItemApplier
     public static IReadOnlyList<int> ZoneAccess
         => _ledger == null ? Array.Empty<int>() : _ledger.ZoneAccess;
 
+    /// <summary>Heat Regulator copies received (#108), 0..10.</summary>
+    public static int HeatRegulators => _ledger?.HeatRegulators ?? 0;
+
+    /// <summary>True when Advanced Mode was received (#108 optional mode ladder).</summary>
+    public static bool AdvancedModeUnlocked => _ledger?.AdvancedModeUnlocked == true;
+
+    /// <summary>True when Normal Mode was received (#108 optional mode ladder).</summary>
+    public static bool NormalModeUnlocked => _ledger?.NormalModeUnlocked == true;
+
     /// <summary>Queued trap receipts (#79); applied by the JS room-finish boundary.</summary>
     public static IReadOnlyList<ApLedgerTrap> PendingTraps
         => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.PendingTraps;
@@ -403,6 +412,7 @@ public static class ApItemApplier
             ? "none"
             : $"c{ledger.Characters.Count} p{ledger.PotentialLines.Count} " +
               $"x{ledger.MindCrystals.Count} z{ledger.ProgressiveZoneAccess} " +
+              $"heat{ledger.HeatRegulators} " +
               $"m{ledger.MindUpgradeCopies} t{ledger.PendingTraps.Count}/{ledger.ActiveTraps.Count} " +
               $"f{ledger.BufferedFillers.Count} u{ledger.UnmappedItems.Count}";
 

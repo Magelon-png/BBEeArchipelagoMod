@@ -38,6 +38,8 @@ and how a client decides whether a seed is playable.
 | 1.4.0 added the optional `potential_handling` option (#138) | **minor** | Additive and optional: a 1.3.x payload without the field keeps `add_to_pool`, and an older client treats an unknown `options.*` key as a warning while it keeps its default. |
 | 2.0.0 replaced the five zone items with one `Progressive Zone Access` item, gated the clear at four copies (#140) and gated Giant Slayer (#142) | **major** | The item catalog changed and old seeds are refused by the exact catalog/schema check, so `schema_version` and `catalog_version` are both 2 and the migration note is mandatory. |
 | `progressive_entropy` (2.1.0 heat lock, formerly drafted as `forced_max`) as a new `difficulty_model` value and option behaviour | **minor** | Additive option value in the world and UT. The mod validates `difficulty_model` with an exact allow-list, so the matching client must accept the value in the same release; an older client blocks a `progressive_entropy` seed. |
+| 2.2.0 added the 10-copy Heat Regulator | **minor** | Append-only `useful` item definition (`6207001`); catalog 240, `catalog_version` 3. No location or rule change; the 10 copies absorb trap/filler slots. The exact catalog check blocks a 2.1.x client. |
+| 2.3.0 added the optional `difficulty_unlocks` mode ladder | **minor** | Two append-only `progression` items (`6207002`/`6207003`), only pooled when the option is on; catalog 242, `catalog_version` 4. The existing regulator is reclassified `useful` → `progression` (no rule gate). The new `starting_minimum_entropy`/`progressive_entropy_step` options make the regulator count dynamic (`ceil(starting/step)`); they are additive and optional. `schema_version` stays 2. The exact catalog check blocks a 2.2.x client; a `normal` seed is unchanged. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 | A `slot_data` shape change, or removing/renaming a location/item id without a retiree | **major** | Old seeds or old clients can no longer be interpreted safely; requires a `schema_version` bump and a migration note. |
 
@@ -203,9 +205,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `2.0.0` |
+| `WORLD_VERSION` | `2.3.0` |
 | `SCHEMA_VERSION` | `2` |
-| `CATALOG_VERSION` | `2` |
+| `CATALOG_VERSION` | `4` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `2.0.0` |
-| Items / locations | `239` / `356` |
+| Plugin version | `2.3.0` |
+| Items / locations | `242` / `356` |

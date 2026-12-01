@@ -5,6 +5,78 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 2.3.0 — 2026-12-01
+
+Ships with AP world **2.3.0**. Optional item-gated difficulty modes (#108 mode ladder).
+
+- New `difficulty_unlocks` option (only with `progressive_entropy`). When on, the client
+  starts with Extreme and adds Advanced/Normal to the available modes only when the
+  `Advanced Mode` / `Normal Mode` items arrive.
+- The ledger stores the one-shot `advancedMode` / `normalMode` unlock flags. The
+  difficulty plan publishes them to the JS, which rewrites the available mode list.
+- The mode unlock handlers accept the first receipt (the apply engine calls the
+  handler before the ledger flag is written) and rely on the ledger for one-shot
+  semantics; a receipt is never rejected for a still-false flag.
+- Player-facing toasts remap the internal mode names: `Master` shows as **Advanced**
+  and `Expert` as **Extreme** (the native `ModeLocked_*` text is remapped too).
+- F2 Shared tab: shows the received Progressive entropy reduction count with the current
+  minimum Entropy, and the currently unlocked difficulties.
+- The Entropy preset search now uses the table's silent lookup level, removing the
+  `HeatPunishConf ... not found` error flood from `LogOutput.log`.
+- `Progressive entropy reduction` is now classified **progression** (owner decision
+  2026-12-01) so the fill treats the copies as advancement; no rule gates on it.
+- New `starting_minimum_entropy` (0..100, default 100) and
+  `progressive_entropy_step` (10 default or 5) options for `progressive_entropy`
+  seeds; the world places `ceil(starting/step)` copies and the JS floor is
+  `max(0, starting − step × copies)`. A `normal` seed keeps the effective 100/10/10
+  shape. The F2 row shows the dynamic copy count and floor.
+- Catalog 242 definitions / 356 locations, `catalog_version` **4**, `schema_version` **2**.
+  A 2.2.x client is blocked by the exact catalog check.
+- Plugin version **2.3.0**.
+
+## 2.2.0 — 2026-12-01
+
+Ships with AP world **2.2.0**. Adds the 10-copy **Progressive entropy reduction** item.
+
+- The ledger stores the received regulator count (`heatRegulators`, 0..10). The item
+  handler validates the count; the difficulty plan publishes it to the JS.
+- The shared Advanced and Extreme Entropy floor is `max(0, cap − cap/10·n)`: 100 at 0
+  copies, 90/80/…/0 as copies arrive. The preset is recomposed to that floor; a player
+  composition above the floor and at/below the 100 cap is preserved. A run keeps its
+  baked Entropy; the new floor applies to the next run.
+- The item is `useful`: no location or goal depends on it.
+- Catalog 240 definitions / 356 locations, `catalog_version` **3**, `schema_version` **2**.
+  A 2.1.x client is blocked by the exact catalog check.
+- Plugin version **2.2.0**.
+
+## 2.1.0 — 2026-12-01
+
+Ships with AP world **2.1.0**. The new `progressive_entropy` difficulty model applies the
+progressive Entropy setup (#108); a `normal` seed keeps the 2.0.0 editable behaviour.
+
+- **Model gate.** The mod reads `slot_data.options.difficulty_model`. Only
+  `progressive_entropy` enables the forcing; `normal` seeds are unchanged. The client
+  now accepts the new value (an older client blocks it).
+- **Login / new save.** The existing 2.0.0 readiness pass still unlocks Normal, Advanced
+  and Extreme, every Expert buff and the heat-training level. For a
+  `progressive_entropy` seed it then raises each heat selection that is below its preset:
+  Advanced and Extreme both use the maximum Entropy composition (all rows at max,
+  reduced to the 100 cap; the discovery's 50 Advanced budget and 97/98 sum are
+  superseded by the owner correction of 2026-12-01). Extreme becomes the selected mode. The
+  DB heat state is rehydrated locally, so no second save request is posted at login.
+- **Pedestal.** The native Entropy menu stays editable, so a composition can be
+  redistributed or made harder. Saving below the preset, or with a mode that is not
+  available, keeps the menu open with a native message; a valid composition closes and
+  persists in the viewed mode. The model write is guarded as a backstop.
+- **Runs.** A run in progress keeps the Entropy and mode it started with; the preset
+  applies to the next run.
+- **Reward audit.** The `AddResource` firewall still drops character currency rewards.
+  Heat rewards that would grant Item 4001/4091/4092 are dropped at the source and
+  counted in F1.
+- **Diagnostics.** `difficulty=` reports the model, forced state, preset/selected sums,
+  cap, menu/run state and the guard counters. No diagnostics code is added to Release.
+- Plugin version **2.1.0**; `schema_version`/`catalog_version` stay **2**.
+
 ## 2.0.0 — 2026-12-01
 
 Ships with AP world **2.0.0**. **Breaking:** `schema_version`/`catalog_version` 2; an

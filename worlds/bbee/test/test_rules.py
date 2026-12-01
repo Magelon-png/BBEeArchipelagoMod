@@ -423,5 +423,32 @@ class NormalAlwaysAvailableTest(BBeeTestBase):
         self.assertTrue(rules.can_use_extreme(self.world, state))
 
 
+class ModeLadderRulesTest(BBeeTestBase):
+    options = options_for(difficulty_model="progressive_entropy", difficulty_unlocks=True)
+
+    def test_mode_availability_follows_the_items(self) -> None:
+        state = _state(self.world)
+        self.assertFalse(rules.can_use_normal(self.world, state))
+        self.assertFalse(rules.can_use_advanced(self.world, state))
+        self.assertTrue(rules.can_use_extreme(self.world, state))
+        _collect(self.world, state, data.ADVANCED_MODE_ITEM.name)
+        self.assertTrue(rules.can_use_advanced(self.world, state))
+
+    def test_extreme_clear_needs_no_unlock_item(self) -> None:
+        # Extreme is always available; five zone copies reach the zone-6 clear.
+        state = _state(self.world)
+        _collect_zone_access(self.world, state, 6)
+        self.assertTrue(rules.clear_rule(self.world)(state))
+
+    def test_normal_clear_needs_the_normal_item_and_four_copies(self) -> None:
+        state = _state(self.world)
+        clear = rules.clear_rule(self.world)
+        self.assertFalse(clear(state))
+        _collect_zone_access(self.world, state, 5)  # four copies
+        self.assertFalse(clear(state), "the Normal Mode item is still missing")
+        _collect(self.world, state, data.NORMAL_MODE_ITEM.name)
+        self.assertTrue(clear(state))
+
+
 if __name__ == "__main__":
     unittest.main()

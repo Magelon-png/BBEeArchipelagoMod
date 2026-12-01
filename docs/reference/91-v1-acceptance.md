@@ -15,14 +15,14 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **2.0.0** (mirrors the world from V1) |
-| World version | **2.0.0** |
+| Plugin version | **2.3.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
+| World version | **2.3.0** (additive `progressive_entropy`, Progressive entropy reduction, optional mode ladder; catalog 4) |
 | `schema_version` | 2 |
-| `catalog_version` | 2 |
+| `catalog_version` | 4 |
 | Minimum Archipelago | **0.6.8** |
 | `Archipelago.MultiClient.Net` | **6.7.1** |
 | Universal Tracker pin | `Tracker_v0.3.8` (AP 0.6.9), commit `d923c759…` |
-| Item definitions | **239** |
+| Item definitions | **242** |
 | Locations at N=17 | **356** (`N=15` 326, `N=13` 296) |
 | Shared locations | **101** (3 bosses + 49 Mind levels + 39 crystals + 10 Tactics) |
 | Per-actor locations | **15** (6 zones + 8 zone bosses + 1 clear) |
@@ -58,8 +58,8 @@ Family breakdown at N=17:
 | Minor release with catalog 1 | **Breaking 2.0.0**: `schema_version`/`catalog_version` 2; a pre-2.0.0 seed is refused (migration note in both CHANGELOGs) | #140 |
 | `/Master/` | **Advanced** in player text | `LEXICON.md` |
 | `/Expert/` | **Extreme** in player text | `LEXICON.md` |
-| Difficulty lock in V1 | V1 only makes all three modes available; the heat lock is 2.1.0 | #87, #108 |
-| `native_heat`/`progressive_entropy` in V1 | `difficulty_model` is `normal`; `progressive_entropy` is 2.1.0 | #57, #126 |
+| Difficulty lock in V1 | V1 only makes all three modes available; the progressive Entropy setup ships in 2.1.0 | #87, #108 |
+| `native_heat`/`progressive_entropy` in V1 | V1 `difficulty_model` is `normal`; `native_heat` stays rejected and `progressive_entropy` ships in 2.1.0 | #57, #126 |
 | 58 traps / 58 filler at N=17 | **56 / 56** (112 remaining slots) | 356-location budget |
 | Any newer minor warns | Only a **newer server minor** warns; older minor/patch connect silently | #128 |
 | Diagnostics in Release | **Compiled out**; no probes, cheat keys or `[Diagnostics]` section | #122 |
@@ -197,7 +197,9 @@ Known V1 limitations (intentional, documented in
 [`docs/guides/playing.md`](../guides/playing.md#7-known-limitations)):
 
 - individual Breed only; Co-op/Team not tracked (#48 is V1.1);
-- no heat-based difficulty lock / progressive entropy (#108 is 2.1.0);
+- no heat-based difficulty lock in V1; the 2.1.0 `progressive_entropy` model adds it
+  ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108), see
+  [`108-progressive-entropy.md`](108-progressive-entropy.md));
 - no in-game Universal Tracker;
 - English-only mod UI (game-provided names follow the game language);
 - PC only;
@@ -249,7 +251,7 @@ The issue asks for the following topics. All are covered:
 | Archipelago setup (host/port/slot/password/seed, YAML options, world version) | [`docs/guides/playing.md`](../guides/playing.md) §1–2; world page |
 | `Ap/<seed>/` save model, backup/restore, local-only data | [`docs/guides/playing.md`](../guides/playing.md) §4; [`reference/71`](71-save-isolation.md) |
 | DLC ownership and `dlc_owned` | [`docs/guides/playing.md`](../guides/playing.md) §1, §5; [`reference/58`](58-dlc-entitlement.md) |
-| Difficulty model (Normal/Advanced/Extreme, no V1 difficulty items) | [`docs/guides/playing.md`](../guides/playing.md) §5, §7; [`reference/87`](87-difficulty-lock.md) |
+| Difficulty model (Normal/Advanced/Extreme; 2.1.0 `progressive_entropy`, 2.2.0 Progressive entropy reduction, 2.3.0 optional `difficulty_unlocks` mode ladder and configurable `starting_minimum_entropy`/`progressive_entropy_step`) | [`docs/guides/playing.md`](../guides/playing.md) §5, §7; [`reference/87`](87-difficulty-lock.md), [`reference/108`](108-progressive-entropy.md) |
 | Traps, filler, DeathLink | [`docs/guides/playing.md`](../guides/playing.md) §5; `reference/79`, `80`, `85` |
 | Universal Tracker pairing / YAML-less | [`docs/guides/playing.md`](../guides/playing.md) §6; [`reference/59`](59-universal-tracker.md) |
 | Known limitations | [`docs/guides/playing.md`](../guides/playing.md) §7 |

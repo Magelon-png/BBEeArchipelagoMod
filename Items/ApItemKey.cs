@@ -14,7 +14,10 @@ public enum ApItemFamily
     Trap,
     Filler,
     ZoneAccess,
-    ProgressiveZoneAccess
+    ProgressiveZoneAccess,
+    HeatRegulator,
+    AdvancedMode,
+    NormalMode
 }
 
 /// <summary>
@@ -41,6 +44,9 @@ public readonly record struct ApItemKey(
     public const string FillerPrefix = "bbee_item_filler_";
     public const string ZoneAccessPrefix = "bbee_item_zone_access_";
     public const string ProgressiveZoneAccessKey = "bbee_item_progressive_zone_access";
+    public const string HeatRegulatorKey = "bbee_item_heat_regulator";
+    public const string AdvancedModeKey = "bbee_item_advanced_mode";
+    public const string NormalModeKey = "bbee_item_normal_mode";
 
     /// <summary>The four V1 buffered filler kinds (#80).</summary>
     public const string FillerExchangePoints = "ep";
@@ -127,6 +133,24 @@ public readonly record struct ApItemKey(
         if (string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
         {
             parsed = parsed with { Family = ApItemFamily.ProgressiveZoneAccess };
+            return true;
+        }
+
+        if (string.Equals(key, HeatRegulatorKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.HeatRegulator };
+            return true;
+        }
+
+        if (string.Equals(key, AdvancedModeKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.AdvancedMode };
+            return true;
+        }
+
+        if (string.Equals(key, NormalModeKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.NormalMode };
             return true;
         }
 

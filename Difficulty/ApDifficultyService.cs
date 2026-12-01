@@ -1,16 +1,18 @@
 using System;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Runtime;
 
 namespace BbEeArchipelagoMod.Difficulty;
 
 /// <summary>
-/// Main-thread owner of the V1 difficulty-availability contract (#87). It pushes the AP
-/// plan into <c>js/bbee_difficulty.js</c> before the first login, polls the mode/expert
+/// Main-thread owner of the difficulty contract. It pushes the AP plan into
+/// <c>js/bbee_difficulty.js</c> before the first login, polls the mode/expert/heat
 /// diagnostics, and runs the post-login ensure pass that covers a late JS install or a
-/// session that connected after the save was loaded. Heat-level and mode forcing remain
-/// V1.1 and are not done here.
+/// session that connected after the save was loaded. The 2.0.0 availability pass is
+/// shared; a <c>progressive_entropy</c> seed additionally forces the heat preset and the
+/// default mode (#108) inside the JS module.
 /// </summary>
 public static class ApDifficultyService
 {
@@ -31,6 +33,16 @@ public static class ApDifficultyService
     private static ApDifficultySnapshot? _snapshot;
     private static ApDifficultyPlan _plan;
 
+    // The validated slot_data is cleared on a disconnect, but the seed's model still
+    // owns the pedestal/save guards while the client plays offline. Keep the last
+    // connected model for its seed; a different seed never reuses it.
+    private static string _lastDifficultyModel = string.Empty;
+    private static string _lastDifficultyModelSeed = string.Empty;
+    private static bool _lastModeLadder;
+    private static int _lastStartingMinimumEntropy = 100;
+    private static int _lastEntropyStep = 10;
+    private static int _lastRegulatorMax = 10;
+
     public static ApDifficultyPlan Plan => _plan;
     public static string LastError => _lastError;
 
@@ -38,7 +50,7 @@ public static class ApDifficultyService
     {
         _initialized = true;
         Reset();
-        ApLog.Info("Difficulty", "difficulty availability service ready (modes + Expert buffs)");
+        ApLog.Info("Difficulty", "difficulty service ready (modes, Expert buffs, progressive Entropy)");
     }
 
     public static void Reset()
@@ -57,6 +69,12 @@ public static class ApDifficultyService
     public static void Shutdown()
     {
         _initialized = false;
+        _lastDifficultyModel = string.Empty;
+        _lastDifficultyModelSeed = string.Empty;
+        _lastModeLadder = false;
+        _lastStartingMinimumEntropy = 100;
+        _lastEntropyStep = 10;
+        _lastRegulatorMax = 10;
         Reset();
     }
 
@@ -165,6 +183,10 @@ public static class ApDifficultyService
             $"{string.Join(",", snapshot.DbAvailableModes)}|{snapshot.MissingModel}|{snapshot.MissingDb}|" +
             $"{snapshot.HeatLevel}|{snapshot.HeatLevelUi}|{snapshot.HeatLevelMax}|{snapshot.HeatLevelAdded}|" +
             $"{snapshot.ExpertUnlocked}|{snapshot.ExpertTotal}|{snapshot.ExpertLocked}|{snapshot.ExpertAdded}|" +
+            $"{snapshot.DifficultyModel}|{snapshot.AllowForced}|{snapshot.Forced}|{snapshot.SelectedMaster}|{snapshot.SelectedExpert}|" +
+            $"{snapshot.HeatRegulators}|{snapshot.FloorTarget}|" +
+            $"{snapshot.ModeLadder}|{snapshot.AdvancedUnlocked}|{snapshot.NormalUnlocked}|" +
+            $"{snapshot.HeatMenuOpen}|{snapshot.DungeonActive}|{snapshot.ModeSeeded}|{snapshot.PresetApplied}|" +
             $"{snapshot.SavePending}|{snapshot.Errors}";
         if (string.Equals(key, _lastEnsureKey, StringComparison.Ordinal)
             && !snapshot.SavePending)
@@ -217,6 +239,13 @@ public static class ApDifficultyService
                 $"expert={outcome.ExpertUnlocked}/{outcome.ExpertTotal} " +
                 $"expertAdded={outcome.ExpertAdded} " +
                 $"heat={outcome.HeatLevel}/{outcome.HeatLevelMax} heatAdded={outcome.HeatLevelAdded} " +
+                $"model={(outcome.Model.Length == 0 ? "<unknown>" : outcome.Model)} " +
+                $"forced={outcome.Forced} preset=master:{outcome.PresetMaster}/expert:{outcome.PresetExpert} " +
+                $"selected=master:{outcome.SelectedMaster}/expert:{outcome.SelectedExpert} " +
+                $"cap={outcome.Cap} menu={outcome.HeatMenuOpen} modeSeeded={outcome.ModeSeeded} " +
+                $"regulators={outcome.HeatRegulators} floor={outcome.FloorTarget} " +
+                $"modeLadder={outcome.ModeLadder} advanced={outcome.AdvancedUnlocked} " +
+                $"normal={outcome.NormalUnlocked} " +
                 $"saved={outcome.Saved}");
         }
     }
@@ -224,20 +253,61 @@ public static class ApDifficultyService
     private static ApDifficultyPlan BuildPlan()
     {
         if (!ApMode.Enabled)
-            return new ApDifficultyPlan(false, string.Empty, -1, -1, string.Empty);
+            return new ApDifficultyPlan(
+                false, string.Empty, -1, -1, string.Empty, string.Empty, false, 0,
+                false, false, false, 100, 10, 10);
 
+        var allowForced = GameGate.IsSafeForApState;
+        var regulators = ApItemApplier.HeatRegulators;
         var session = ApClient.Current?.Session;
         if (session is { IsConnected: true })
         {
+            var options = session.SlotDataModel?.Options;
+            var model = options?.DifficultyModel ?? string.Empty;
+            var advancedUnlocked = ApItemApplier.AdvancedModeUnlocked;
+            var normalUnlocked = ApItemApplier.NormalModeUnlocked;
+            var starting = options?.StartingMinimumEntropy ?? 100;
+            var step = options?.ProgressiveEntropyStep ?? 10;
+            var regulatorMax = options?.ProgressiveEntropyItems ?? 10;
+            if (!string.IsNullOrEmpty(session.Seed))
+            {
+                _lastDifficultyModel = model;
+                _lastDifficultyModelSeed = session.Seed;
+                _lastModeLadder = options?.IsModeLadder == true;
+                _lastStartingMinimumEntropy = starting;
+                _lastEntropyStep = step;
+                _lastRegulatorMax = regulatorMax;
+            }
+
             return new ApDifficultyPlan(
                 true,
                 session.Seed ?? string.Empty,
                 session.Team,
                 session.Slot,
-                session.SlotName ?? string.Empty);
+                session.SlotName ?? string.Empty,
+                model,
+                allowForced,
+                regulators,
+                _lastModeLadder,
+                advancedUnlocked,
+                normalUnlocked,
+                starting,
+                step,
+                regulatorMax);
         }
 
         var seed = ApMode.IsPendingSeed ? string.Empty : ApMode.Seed;
-        return new ApDifficultyPlan(true, seed, -1, -1, string.Empty);
+        var sameSeed = !string.IsNullOrEmpty(seed)
+                       && !string.IsNullOrEmpty(_lastDifficultyModelSeed)
+                       && string.Equals(seed, _lastDifficultyModelSeed, StringComparison.Ordinal);
+        var cached = sameSeed ? _lastDifficultyModel : string.Empty;
+        var cachedLadder = sameSeed && _lastModeLadder;
+        return new ApDifficultyPlan(
+            true, seed, -1, -1, string.Empty, cached, allowForced, regulators,
+            cachedLadder, ApItemApplier.AdvancedModeUnlocked,
+            ApItemApplier.NormalModeUnlocked,
+            sameSeed ? _lastStartingMinimumEntropy : 100,
+            sameSeed ? _lastEntropyStep : 10,
+            sameSeed ? _lastRegulatorMax : 10);
     }
 }

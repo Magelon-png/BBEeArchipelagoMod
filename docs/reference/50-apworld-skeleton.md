@@ -48,7 +48,7 @@ actors.
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "2.0.0",
+  "world_version": "2.3.0",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -67,7 +67,7 @@ from the code.
 
 | Catalog | Rows | Use |
 |---|---:|---|
-| `docs/data/23-item_catalog.csv` | 239 | `item_name_to_id`, definitions, classifications |
+| `docs/data/23-item_catalog.csv` | 242 | `item_name_to_id`, definitions, classifications |
 | `docs/data/23-potential_items.csv` | 171 | per-actor potential item lines |
 | `docs/data/23-mind_crystals.csv` | 42 | crystal item/location pairs |
 | `docs/data/24-location_catalog.csv` | 356 | `location_name_to_id`, families, actor |

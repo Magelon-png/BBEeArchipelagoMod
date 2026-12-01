@@ -11,13 +11,30 @@ public readonly record struct ApDifficultyPlan(
     string Seed,
     int Team,
     int Slot,
-    string SlotName)
+    string SlotName,
+    string DifficultyModel,
+    bool AllowForced,
+    int HeatRegulators,
+    bool ModeLadder,
+    bool AdvancedUnlocked,
+    bool NormalUnlocked,
+    int StartingMinimumEntropy,
+    int EntropyStep,
+    int RegulatorMax)
 {
-    public string Signature => $"{(Enabled ? 1 : 0)}|{Seed}|{Team}|{Slot}|{SlotName}";
+    public string Signature
+        => $"{(Enabled ? 1 : 0)}|{Seed}|{Team}|{Slot}|{SlotName}|{DifficultyModel}|" +
+           $"{(AllowForced ? 1 : 0)}|{HeatRegulators}|{(ModeLadder ? 1 : 0)}|" +
+           $"{(AdvancedUnlocked ? 1 : 0)}|{(NormalUnlocked ? 1 : 0)}|" +
+           $"{StartingMinimumEntropy}|{EntropyStep}|{RegulatorMax}";
 
     public override string ToString()
         => $"enabled={Enabled} seed={(string.IsNullOrEmpty(Seed) ? "<none>" : Seed)} " +
-           $"team={Team} slot={Slot}";
+           $"team={Team} slot={Slot} " +
+           $"model={(string.IsNullOrEmpty(DifficultyModel) ? "<unknown>" : DifficultyModel)} " +
+           $"forcedAllowed={AllowForced} regulators={HeatRegulators} " +
+           $"modeLadder={ModeLadder} advanced={AdvancedUnlocked} normal={NormalUnlocked} " +
+           $"start={StartingMinimumEntropy} step={EntropyStep} max={RegulatorMax}";
 }
 
 /// <summary>One <c>difficulty.ensure</c> answer. The JS module owns the game writes.</summary>
@@ -36,11 +53,26 @@ public readonly record struct ApDifficultyEnsureOutcome(
     int HeatLevelMax,
     int HeatLevelAdded,
     bool SavePending,
-    string Reason)
+    string Reason,
+    bool Forced,
+    string Model,
+    int PresetMaster,
+    int PresetExpert,
+    int SelectedMaster,
+    int SelectedExpert,
+    int Cap,
+    bool HeatMenuOpen,
+    bool ModeSeeded,
+    int HeatRegulators,
+    int FloorTarget,
+    bool ModeLadder,
+    bool AdvancedUnlocked,
+    bool NormalUnlocked)
 {
     public static ApDifficultyEnsureOutcome Failure(string reason)
         => new(false, "unavailable", false, false, string.Empty, 0, 0, 0, 0, 0, 0, 0, 0, false,
-            reason ?? string.Empty);
+            reason ?? string.Empty, false, string.Empty, 0, 0, 0, 0, 0, false, false, 0, 0,
+            false, false, false);
 }
 
 /// <summary>Snapshot of the JS difficulty module, used by diagnostics and F1.</summary>
@@ -73,6 +105,27 @@ public sealed class ApDifficultySnapshot
     public int ExpertLocked { get; init; }
     public int ExpertAdded { get; init; }
     public int ExpertUiChanged { get; init; }
+    public string DifficultyModel { get; init; } = string.Empty;
+    public bool AllowForced { get; init; }
+    public bool Forced { get; init; }
+    public int PresetMaster { get; init; }
+    public int PresetExpert { get; init; }
+    public int SelectedMaster { get; init; }
+    public int SelectedExpert { get; init; }
+    public int Cap { get; init; }
+    public int HeatRegulators { get; init; }
+    public int FloorTarget { get; init; }
+    public bool ModeLadder { get; init; }
+    public bool AdvancedUnlocked { get; init; }
+    public bool NormalUnlocked { get; init; }
+    public bool HeatMenuOpen { get; init; }
+    public bool DungeonActive { get; init; }
+    public bool ModeSeeded { get; init; }
+    public int PresetApplied { get; init; }
+    public int HeatReapplied { get; init; }
+    public int HeatMenuBlocked { get; init; }
+    public int HeatRewardsDropped { get; init; }
+    public int SaveBlocked { get; init; }
     public int Applies { get; init; }
     public int Saves { get; init; }
     public int Errors { get; init; }
@@ -85,6 +138,11 @@ public sealed class ApDifficultySnapshot
            $"{string.Join(",", AvailableModes)}|{string.Join(",", DbAvailableModes)}|" +
            $"{MissingModel}|{MissingDb}|{Mode}|{MaxPhase}|{HeatLevel}|{HeatLevelUi}|{HeatLevelMax}|{HeatLevelAdded}|" +
            $"{ModesAdded}|{DbModesAdded}|{ExpertUnlocked}|{ExpertTotal}|{ExpertLocked}|{ExpertAdded}|{ExpertUiChanged}|" +
+           $"{DifficultyModel}|{AllowForced}|{Forced}|{PresetMaster}|{PresetExpert}|{SelectedMaster}|{SelectedExpert}|{Cap}|" +
+           $"{HeatRegulators}|{FloorTarget}|" +
+           $"{ModeLadder}|{AdvancedUnlocked}|{NormalUnlocked}|" +
+           $"{HeatMenuOpen}|{DungeonActive}|{ModeSeeded}|{PresetApplied}|{HeatReapplied}|{HeatMenuBlocked}|" +
+           $"{HeatRewardsDropped}|{SaveBlocked}|" +
            $"{Applies}|{Saves}|{Errors}|{LastError}|{LastAction}";
 
     public string Describe()
@@ -95,16 +153,24 @@ public sealed class ApDifficultySnapshot
            $"maxPhase={MaxPhase} heat={HeatLevel}/{HeatLevelMax} uiHeat={HeatLevelUi} heatAdded={HeatLevelAdded} " +
            $"added=model:{ModesAdded}/db:{DbModesAdded} " +
            $"expert={ExpertUnlocked}/{ExpertTotal} locked={ExpertLocked} expertAdded={ExpertAdded} expertUi={ExpertUiChanged} " +
+           $"model={(DifficultyModel.Length == 0 ? "<unknown>" : DifficultyModel)} forced={Forced} allowForced={AllowForced} " +
+           $"preset=master:{PresetMaster}/expert:{PresetExpert} selected=master:{SelectedMaster}/expert:{SelectedExpert} cap={Cap} " +
+           $"regulators={HeatRegulators} floor={FloorTarget} " +
+           $"modeLadder={ModeLadder} advanced={AdvancedUnlocked} normal={NormalUnlocked} " +
+           $"menu={HeatMenuOpen} run={DungeonActive} modeSeeded={ModeSeeded} " +
+           $"presets={PresetApplied} reapplied={HeatReapplied} blocked={HeatMenuBlocked}/{SaveBlocked} " +
+           $"heatRewardsDropped={HeatRewardsDropped} " +
            $"applies={Applies} saves={Saves} errors={Errors} " +
            $"lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
 }
 
 /// <summary>
-/// C# wrapper around the <c>difficulty</c> module of <c>js/bbee_difficulty.js</c>
-/// (#87). The module unlocks Normal/Advanced/Extreme and the Expert Mode buffs; heat
-/// level/preset forcing is V1.1. Every call is main-thread only and synchronous through
-/// the #70 JS bridge.
+/// C# wrapper around the <c>difficulty</c> module of <c>js/bbee_difficulty.js</c>.
+/// The module unlocks Normal/Advanced/Extreme, the Expert Mode buffs and the training
+/// level (#87); for a <c>progressive_entropy</c> seed it also applies and guards the
+/// heat preset and the default mode (#108). Every call is main-thread only and
+/// synchronous through the #70 JS bridge.
 /// </summary>
 public static class ApDifficultyBridge
 {
@@ -119,7 +185,16 @@ public static class ApDifficultyBridge
             seed = plan.Seed,
             team = plan.Team,
             slot = plan.Slot,
-            slotName = plan.SlotName
+            slotName = plan.SlotName,
+            model = plan.DifficultyModel,
+            allowForced = plan.AllowForced,
+            regulators = plan.HeatRegulators,
+            modeLadder = plan.ModeLadder,
+            advancedUnlocked = plan.AdvancedUnlocked,
+            normalUnlocked = plan.NormalUnlocked,
+            startingMinimumEntropy = plan.StartingMinimumEntropy,
+            entropyStep = plan.EntropyStep,
+            regulatorMax = plan.RegulatorMax
         });
 
         if (!TryCall("difficulty.arm", args, out var root, out detail))
@@ -164,7 +239,21 @@ public static class ApDifficultyBridge
             GetInt(root, "heatLevelMax"),
             GetInt(root, "heatLevelAdded"),
             GetBool(root, "savePending"),
-            GetString(root, "reason"));
+            GetString(root, "reason"),
+            GetBool(root, "forced"),
+            GetString(root, "model"),
+            GetInt(root, "presetMaster"),
+            GetInt(root, "presetExpert"),
+            GetInt(root, "selectedMaster"),
+            GetInt(root, "selectedExpert"),
+            GetInt(root, "cap"),
+            GetBool(root, "heatMenuOpen"),
+            GetBool(root, "modeSeeded"),
+            GetInt(root, "regulators"),
+            GetInt(root, "floorTarget"),
+            GetBool(root, "modeLadder"),
+            GetBool(root, "advancedUnlocked"),
+            GetBool(root, "normalUnlocked"));
     }
 
     public static ApDifficultySnapshot? Snapshot()
@@ -209,6 +298,27 @@ public static class ApDifficultyBridge
             ExpertLocked = GetInt(root, "expertLocked"),
             ExpertAdded = GetInt(root, "expertAdded"),
             ExpertUiChanged = GetInt(root, "expertUiChanged"),
+            DifficultyModel = GetString(root, "model"),
+            AllowForced = GetBool(root, "allowForced"),
+            Forced = GetBool(root, "forced"),
+            PresetMaster = GetInt(root, "presetMaster"),
+            PresetExpert = GetInt(root, "presetExpert"),
+            SelectedMaster = GetInt(root, "selectedMaster"),
+            SelectedExpert = GetInt(root, "selectedExpert"),
+            Cap = GetInt(root, "cap"),
+            HeatRegulators = GetInt(root, "regulators"),
+            FloorTarget = GetInt(root, "floorTarget"),
+            ModeLadder = GetBool(root, "modeLadder"),
+            AdvancedUnlocked = GetBool(root, "advancedUnlocked"),
+            NormalUnlocked = GetBool(root, "normalUnlocked"),
+            HeatMenuOpen = GetBool(root, "heatMenuOpen"),
+            DungeonActive = GetBool(root, "dungeonActive"),
+            ModeSeeded = GetBool(root, "modeSeeded"),
+            PresetApplied = GetInt(root, "presetApplied"),
+            HeatReapplied = GetInt(root, "heatReapplied"),
+            HeatMenuBlocked = GetInt(root, "heatMenuBlocked"),
+            HeatRewardsDropped = GetInt(root, "heatRewardsDropped"),
+            SaveBlocked = GetInt(root, "saveBlocked"),
             Applies = GetInt(root, "applies"),
             Saves = GetInt(root, "saves"),
             Errors = GetInt(root, "errors"),

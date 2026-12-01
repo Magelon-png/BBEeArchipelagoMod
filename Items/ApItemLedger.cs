@@ -108,6 +108,24 @@ public sealed class ApItemLedger
     [JsonPropertyName("mindUpgradeCopies")]
     public int MindUpgradeCopies { get; set; }
 
+    /// <summary>
+    /// Heat Regulator copies received (#108 owner decision). Copy n lowers the
+    /// shared Advanced/Extreme Entropy floor to max(0, cap - cap/10*n). One
+    /// definition, at most ten copies; the item is useful and never logic.
+    /// </summary>
+    [JsonPropertyName("heatRegulators")]
+    public int HeatRegulators { get; set; }
+
+    public const int HeatRegulatorCap = 20;
+
+    /// <summary>True when the Advanced Mode item was received (#108 mode ladder).</summary>
+    [JsonPropertyName("advancedMode")]
+    public bool AdvancedModeUnlocked { get; set; }
+
+    /// <summary>True when the Normal Mode item was received (#108 mode ladder).</summary>
+    [JsonPropertyName("normalMode")]
+    public bool NormalModeUnlocked { get; set; }
+
     [JsonPropertyName("fillerBalances")]
     public ApLedgerFillerBalances FillerBalances { get; set; } = new();
 
@@ -380,6 +398,24 @@ public sealed class ApItemLedger
                 ProgressiveZoneAccess++;
                 break;
 
+            case ApItemFamily.HeatRegulator:
+                if (HeatRegulators >= HeatRegulatorCap)
+                    return false;
+                HeatRegulators++;
+                break;
+
+            case ApItemFamily.AdvancedMode:
+                if (AdvancedModeUnlocked)
+                    return false;
+                AdvancedModeUnlocked = true;
+                break;
+
+            case ApItemFamily.NormalMode:
+                if (NormalModeUnlocked)
+                    return false;
+                NormalModeUnlocked = true;
+                break;
+
             case ApItemFamily.Trap:
                 if (PendingTraps.Any(trap => trap.StreamIndex == streamIndex))
                     return false;
@@ -495,7 +531,8 @@ public sealed class ApItemLedger
            $"chars={Characters.Count} potentials={PotentialLines.Count} " +
            $"potentialHandling={PotentialHandling} " +
            $"crystals={MindCrystals.Count} progressiveZones={ProgressiveZoneAccess} " +
-           $"mindCopies={MindUpgradeCopies} " +
+           $"mindCopies={MindUpgradeCopies} heatRegulators={HeatRegulators} " +
+           $"advancedMode={AdvancedModeUnlocked} normalMode={NormalModeUnlocked} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
            $"fillers={BufferedFillers.Count} " +
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
@@ -564,6 +601,7 @@ public sealed class ApItemLedger
             unmapped.Normalize();
 
         MindUpgradeCopies = Math.Clamp(MindUpgradeCopies, 0, MindUpgradeCap);
+        HeatRegulators = Math.Clamp(HeatRegulators, 0, HeatRegulatorCap);
         RoomCounter = Math.Max(0, RoomCounter);
         FillerBalances.Normalize();
         RecomputeFillerBalances();

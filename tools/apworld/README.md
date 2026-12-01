@@ -8,6 +8,7 @@ Scripts for the production world in [`worlds/bbee`](../../worlds/bbee):
 | `check_versions.py` | verify/generate the client version contract and check the manifest, CHANGELOG and `slot_data` fixtures |
 | `export_slot_data_fixture.py` | regenerate the checked-in `slot_data` fixtures from the real world |
 | `run_generation_tests.py` | run the 100-seed acceptance matrix through the real AP generator |
+| `validate_progressive_entropy_options.py` | generate the `starting_minimum_entropy`/`progressive_entropy_step` matrix and validate each `spoiler.txt` |
 | `build_apworld.py` | build a deterministic, asset-free `bbee.apworld` (`.apworld` extension enforced) |
 | `generate_test_world.py` | generate a real test world and `multidata.archipelago` from the `.apworld` |
 | `send_deathlink.py` | connect as a second slot and send a real DeathLink `Bounce` to a running room |
@@ -36,6 +37,9 @@ AP_TEST_WORLDS=bbee PYTHONHASHSEED=0 python -m pytest worlds/bbee/test -q
 
 # full acceptance matrix: N=17/15/13 x full/minimal x normal
 python tools/apworld/run_generation_tests.py --seeds 100
+
+# configurable Progressive Entropy ladder: generate and validate spoilers
+python tools/apworld/validate_progressive_entropy_options.py
 
 python tools/apworld/build_apworld.py --out dist/bbee.apworld
 

@@ -163,6 +163,13 @@ public static class ApProgressService
             ZoneAccessCopies = ApItemApplier.ZoneAccess.Count,
             ZoneAccessMaxCopies = ApItemLedger.ProgressiveZoneAccessCap,
             ZoneAccessRequiredCopies = ApClearCatalog.RequiredZoneAccessCopies,
+            HeatRegulatorCopies = ApItemApplier.HeatRegulators,
+            HeatRegulatorMaxCopies = slot?.Options.ProgressiveEntropyItems ?? 10,
+            HeatStartingMinimumEntropy = slot?.Options.StartingMinimumEntropy ?? 100,
+            HeatStep = slot?.Options.ProgressiveEntropyStep ?? 10,
+            ModeLadder = slot?.Options.IsModeLadder == true,
+            AdvancedModeUnlocked = ApItemApplier.AdvancedModeUnlocked,
+            NormalModeUnlocked = ApItemApplier.NormalModeUnlocked,
             Live = live && slot != null,
             CapturedAt = DateTimeOffset.UtcNow
         });

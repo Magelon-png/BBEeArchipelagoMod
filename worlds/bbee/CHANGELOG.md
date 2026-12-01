@@ -3,6 +3,74 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 2.3.0 — 2026-12-01
+
+Optional item-gated difficulty modes (#108 mode ladder).
+
+* New `difficulty_unlocks` toggle (default `false`), valid only with
+  `difficulty_model: progressive_entropy`. When on, the player starts with Extreme only;
+  `Advanced Mode` and `Normal Mode` are progression items and the AP clear can be earned
+  on the easiest unlocked mode.
+* Two new append-only `progression` item definitions: `bbee_item_advanced_mode` /
+  **Advanced Mode** (id **6207002**) and `bbee_item_normal_mode` / **Normal Mode**
+  (id **6207003**), one copy each. They are only added to the pool when the option is on.
+* Catalog: **242 item definitions** (was 240), `catalog_version` **4**. `schema_version`
+  stays **2**; `world_version` is **2.3.0**. `difficulty_unlocks` is an optional additive
+  option field. A 2.2.x client is blocked by the exact catalog check; ship both together.
+* Default seeds (`difficulty_unlocks: false`) keep all three modes available and the
+  2.2.0 logic unchanged. The mode unlock items are absent from the pool in that case.
+* **Progressive entropy reduction is reclassified `useful` → `progression`** (owner
+  decision 2026-12-01). It still gates no location or goal; the classification only
+  makes the fill treat the copies as advancement.
+* **Configurable ladder.** `starting_minimum_entropy` (0..100, default 100) and
+  `progressive_entropy_step` (10 default or 5) set the shared floor
+  `max(0, starting − step × copies)`. The world places
+  `ceil(starting / step)` regulator copies; 0 starting places none. Both options are
+  only applied with `progressive_entropy`; a `normal` seed keeps the effective
+  100/10/10 shape. `slot_data.options` publishes the effective settings and the derived
+  copy count.
+
+## 2.2.0 — 2026-12-01
+
+The 10-copy **Progressive entropy reduction** ladder (#108 owner decision). It lowers the shared
+Advanced/Extreme Entropy floor from the 100 cap to 0.
+
+* One new `useful` item definition: `bbee_item_heat_regulator` / **Progressive entropy reduction**,
+  id **6207001**, **10 copies**. Copy *n* sets the shared Advanced and Extreme floor to
+  `max(0, 100 − 10·n)` (0 copies = 100, 10 copies = 0). It never gates a location and is
+  not in the goal.
+* The 10 copies are added to the logic item pool, so they absorb 10 of the trap/filler
+  slots; the placed item count still equals the location count (356 at N=17). No trap
+  definition changes.
+* Catalog: **240 item definitions** (was 239), `catalog_version` **3**. `schema_version`
+  stays **2**; `world_version` is **2.2.0** (append-only item addition). A 2.1.x client
+  is blocked by the exact catalog check; ship the apworld and the mod together.
+* Tests: item definition/pool count, exactly one Progressive entropy reduction (10 copies, useful), no
+  location depends on it, fixtures regenerated at 240 items.
+
+## 2.1.0 — 2026-12-01
+
+The `progressive_entropy` difficulty model value (#126). The logic is unchanged from
+`normal`; the value tells the mod to apply the progressive Entropy setup (#108).
+
+* `DifficultyModel` gains `option_progressive_entropy = 2` next to `normal = 1`.
+  `slot_data.options.difficulty_model` publishes either value, and the validator accepts
+  both. `native_heat` (retired) and the never-shipped draft name `forced_max` stay
+  rejected, and so do their historical numeric slots (0 and 3).
+* `progressive_entropy` is **logic-neutral**: a seed with the same options produces the
+  same locations (356 at N=17, 326 at N=15, 296 at N=13), the same 239-definition item
+  pool, the same spheres and the same placements as `normal`. Normal, Advanced and
+  Extreme stay available from the start; the progressive zone copies and the
+  crystal/Mind budget are unchanged.
+* The player template and sample list the new value with a player-facing comment. The
+  runtime preset (Advanced 50-Entropy budget, full Extreme preset, Extreme selected
+  first, save guard) is the mod-side #108 change.
+* No item, location, rule or catalog change: 239 definitions / 356 locations at N=17,
+  and `catalog_version` stays **2**. `schema_version` stays **2** as well.
+* `world_version` 2.1.0. The client validates `difficulty_model` exactly, so a 2.0.0
+  client blocks a `progressive_entropy` seed instead of warning; ship the apworld and
+  the mod together.
+
 ## 2.0.0 — 2026-12-01
 
 One Progressive Zone Access family instead of five zone keys (#140) and the Giant Slayer

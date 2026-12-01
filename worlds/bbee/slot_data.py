@@ -27,11 +27,15 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from . import data, version
+from . import data, items, version
 
 OPTION_FIELDS = (
     "accessibility",
     "difficulty_model",
+    "difficulty_unlocks",
+    "starting_minimum_entropy",
+    "progressive_entropy_step",
+    "progressive_entropy_items",
     "include_collab_characters",
     "dlc_owned",
     "death_link",
@@ -40,7 +44,7 @@ OPTION_FIELDS = (
 )
 
 ACCESSIBILITY_KEYS = frozenset({"full", "minimal"})
-DIFFICULTY_MODEL_KEYS = frozenset({"normal"})
+DIFFICULTY_MODEL_KEYS = frozenset({"normal", "progressive_entropy"})
 POTENTIAL_HANDLING_KEYS = frozenset({"add_to_pool", "auto_grant"})
 
 REQUIRED_FIELDS = (
@@ -99,6 +103,7 @@ def build_slot_data(world: Any) -> dict[str, Any]:
     """Build the complete, JSON-serializable slot data for one generated slot."""
 
     options = world.options
+    starting_minimum, entropy_step, regulator_copies = items.heat_regulator_settings(world)
     return {
         "schema_version": version.SCHEMA_VERSION,
         "world_version": version.WORLD_VERSION,
@@ -110,6 +115,10 @@ def build_slot_data(world: Any) -> dict[str, Any]:
         "options": {
             "accessibility": options.accessibility.current_key,
             "difficulty_model": options.difficulty_model.current_key,
+            "difficulty_unlocks": bool(options.difficulty_unlocks.value),
+            "starting_minimum_entropy": starting_minimum,
+            "progressive_entropy_step": entropy_step,
+            "progressive_entropy_items": regulator_copies,
             "include_collab_characters": bool(options.include_collab_characters.value),
             "dlc_owned": sorted(options.dlc_owned.value),
             "death_link": bool(options.death_link.value),
@@ -223,6 +232,34 @@ def validate_slot_data(slot_data: Any) -> None:
     if difficulty not in DIFFICULTY_MODEL_KEYS:
         raise SlotDataError(f"options.difficulty_model: unexpected {difficulty!r}")
 
+    difficulty_unlocks = options["difficulty_unlocks"]
+    _require_exact_type(difficulty_unlocks, bool, "options.difficulty_unlocks")
+
+    starting_minimum = options["starting_minimum_entropy"]
+    _require_exact_type(starting_minimum, int, "options.starting_minimum_entropy")
+    if not 0 <= starting_minimum <= 100:
+        raise SlotDataError(
+            f"options.starting_minimum_entropy: {starting_minimum} is outside 0..100"
+        )
+
+    entropy_step = options["progressive_entropy_step"]
+    _require_exact_type(entropy_step, int, "options.progressive_entropy_step")
+    if entropy_step not in (5, 10):
+        raise SlotDataError(
+            f"options.progressive_entropy_step: unexpected {entropy_step!r}"
+        )
+
+    regulator_copies = options["progressive_entropy_items"]
+    _require_exact_type(regulator_copies, int, "options.progressive_entropy_items")
+    expected_copies = (
+        0 if starting_minimum <= 0 else (starting_minimum + entropy_step - 1) // entropy_step
+    )
+    if regulator_copies != expected_copies:
+        raise SlotDataError(
+            "options.progressive_entropy_items: "
+            f"expected {expected_copies}, got {regulator_copies}"
+        )
+
     potential_handling = options["potential_handling"]
     _require_exact_type(potential_handling, str, "options.potential_handling")
     if potential_handling not in POTENTIAL_HANDLING_KEYS:
@@ -298,6 +335,13 @@ def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
     world.options.difficulty_model.value = type(world.options.difficulty_model).options[
         options["difficulty_model"]
     ]
+    world.options.difficulty_unlocks.value = int(options["difficulty_unlocks"])
+    world.options.starting_minimum_entropy.value = int(
+        options["starting_minimum_entropy"]
+    )
+    world.options.progressive_entropy_step.value = int(
+        options["progressive_entropy_step"]
+    )
     world.options.potential_handling.value = type(
         world.options.potential_handling
     ).options[options["potential_handling"]]

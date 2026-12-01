@@ -14,6 +14,10 @@ ZONE_ACCESS_NAMES = frozenset({data.PROGRESSIVE_ZONE_ACCESS_ITEM.name})
 MIND_GATE_NAMES = frozenset(
     (data.MIND_UPGRADE_ITEM.name, *(item.name for item in data.CRYSTAL_ITEM_BY_ID.values()))
 )
+HEAT_REGULATOR_NAMES = frozenset({data.HEAT_REGULATOR_ITEM.name})
+MODE_UNLOCK_NAMES = frozenset(
+    {data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name}
+)
 POTENTIAL_NAMES = frozenset(
     item.name for items in data.POTENTIAL_ITEMS_BY_ACTOR.values() for item in items
 )
@@ -28,12 +32,18 @@ class BBeeItem(Item):
 def _classification_for(item: data.ItemDef) -> ItemClassification:
     if item.name in CHARACTER_NAMES or item.name in ZONE_ACCESS_NAMES:
         return ItemClassification.progression
+    if item.name in MODE_UNLOCK_NAMES:
+        return ItemClassification.progression
     if item.name in MIND_GATE_NAMES:
         # The catalog calls these ``useful``, but they gate their own locations.
         # CollectionState only collects advancement items and ``full`` only
         # protects them, so the world contract is progression | useful
         # (discovery 38 §5.7.5).
         return ItemClassification.progression | ItemClassification.useful
+    if item.name in HEAT_REGULATOR_NAMES:
+        # The regulator lowers the Entropy floor. It is progression for fill
+        # (owner decision 2026-12-01) but no access rule gated on it.
+        return ItemClassification.progression
     if item.name in POTENTIAL_NAMES:
         return ItemClassification.useful
     if item.name in TRAP_NAMES:
@@ -84,6 +94,26 @@ def _repeat_filler_items(total: int) -> list[str]:
     ]
 
 
+def heat_regulator_settings(world: Any) -> tuple[int, int, int]:
+    """Effective ``(starting minimum, step, copy count)`` for this seed.
+
+    The player options only apply to ``progressive_entropy``. A ``normal`` seed keeps
+    the 2.3.0 effective default so its pool is unchanged. The copy count is
+    ``ceil(starting / step)`` so the floor can reach 0; a starting value of 0 places
+    no copies.
+    """
+
+    if world.options.difficulty_model.current_key != "progressive_entropy":
+        return 100, 10, 10
+
+    starting = max(0, min(100, int(world.options.starting_minimum_entropy.value)))
+    step = int(world.options.progressive_entropy_step.value)
+    if step not in (5, 10):
+        step = 10
+    copies = 0 if starting <= 0 else (starting + step - 1) // step
+    return starting, step, copies
+
+
 def create_all_items(world: Any) -> None:
     """Build the per-seed pool so its length always equals the location count."""
 
@@ -103,6 +133,16 @@ def create_all_items(world: Any) -> None:
     )
     pool.extend([data.MIND_UPGRADE_ITEM.name] * data.MIND_UPGRADE_ITEM.max_copies)
     pool.extend(item.name for _, item in sorted(data.CRYSTAL_ITEM_BY_ID.items()))
+    # The regulator copies lower the shared Advanced/Extreme Entropy floor. The
+    # count is derived from the effective starting minimum and step (default
+    # 100/10 -> 10 copies); they are progression for fill but never gate a
+    # location. Each copy replaces one trap/filler slot.
+    _, _, regulator_copies = heat_regulator_settings(world)
+    pool.extend([data.HEAT_REGULATOR_ITEM.name] * regulator_copies)
+    if bool(world.options.difficulty_unlocks.value):
+        pool.extend(
+            [data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name]
+        )
 
     location_count = sum(
         1

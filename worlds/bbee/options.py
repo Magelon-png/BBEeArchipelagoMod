@@ -18,6 +18,7 @@ from Options import (
     OptionSet,
     PerGameCommonOptions,
     Range,
+    Toggle,
 )
 
 from .data import DLC_TAGS
@@ -59,15 +60,70 @@ class IncludeCollabCharacters(DefaultOnToggle):
 
 
 class DifficultyModel(Choice):
-    """How Advanced and Extreme difficulty are made available.
+    """How Advanced and Extreme difficulty are set up.
 
-    Only ``normal`` is generated: Normal, Advanced and Extreme are available from
-    the start, and no item or check requires you to play a specific difficulty.
+    ``normal``: Normal, Advanced and Extreme are available from the start, and the
+    Entropy menu stays your own choice.
+
+    ``progressive_entropy``: the same three modes are available from the start, and the
+    mod applies the progressive Entropy setup: both Advanced and Extreme share the
+    floor set by ``starting_minimum_entropy`` and lowered by each Progressive entropy
+    reduction copy, Extreme is selected first, and saving the Entropy menu below that
+    floor is refused.
+
+    No item or check requires you to play a specific difficulty either way.
     """
 
     display_name = "Difficulty Model"
     option_normal = 1
+    option_progressive_entropy = 2
     default = option_normal
+
+
+class DifficultyUnlocks(Toggle):
+    """Whether Advanced and Normal are unlocked by items.
+
+    Off (default): Normal, Advanced and Extreme are available from the start, as in
+    the normal difficulty model.
+
+    On: the player starts with Extreme only. Advanced Mode and Normal Mode are
+    progression items in the pool, and the AP clear can be earned on the easiest
+    unlocked mode. Only available with ``difficulty_model: progressive_entropy``.
+    """
+
+    display_name = "Progressive Difficulty Unlocks"
+    default = 0
+
+
+class StartingMinimumEntropy(Range):
+    """The shared Entropy floor before any Progressive entropy reduction copy.
+
+    Only applied with ``difficulty_model: progressive_entropy``; a ``normal`` seed
+    keeps the effective default (100 with a 10-point step).
+
+    ``100`` (default) starts the floor at the live Entropy cap. Each Progressive
+    entropy reduction copy lowers it by ``progressive_entropy_step`` until it reaches
+    0. ``0`` places no copies at all.
+    """
+
+    display_name = "Starting Minimum Entropy"
+    range_start = 0
+    range_end = 100
+    default = 100
+
+
+class ProgressiveEntropyStep(Choice):
+    """How much one Progressive entropy reduction copy lowers the floor.
+
+    Only applied with ``difficulty_model: progressive_entropy``. ``10`` (default)
+    lowers the floor by 10 per copy; ``5`` lowers it by 5, so the world places twice
+    as many copies for the same starting minimum.
+    """
+
+    display_name = "Progressive Entropy Step"
+    option_10 = 10
+    option_5 = 5
+    default = option_10
 
 
 class StartingCharacter(Choice):
@@ -161,6 +217,9 @@ class BBeeOptions(PerGameCommonOptions, DeathLinkMixin):
     dlc_owned: DlcOwned
     include_collab_characters: IncludeCollabCharacters
     difficulty_model: DifficultyModel
+    difficulty_unlocks: DifficultyUnlocks
+    starting_minimum_entropy: StartingMinimumEntropy
+    progressive_entropy_step: ProgressiveEntropyStep
     starting_character: StartingCharacter
     potential_handling: PotentialHandling
     trap_percentage: TrapPercentage
