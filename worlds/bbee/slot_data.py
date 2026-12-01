@@ -35,11 +35,13 @@ OPTION_FIELDS = (
     "include_collab_characters",
     "dlc_owned",
     "death_link",
+    "potential_handling",
     "trap_percentage",
 )
 
 ACCESSIBILITY_KEYS = frozenset({"full", "minimal"})
 DIFFICULTY_MODEL_KEYS = frozenset({"normal"})
+POTENTIAL_HANDLING_KEYS = frozenset({"add_to_pool", "auto_grant"})
 
 REQUIRED_FIELDS = (
     "schema_version",
@@ -108,6 +110,7 @@ def build_slot_data(world: Any) -> dict[str, Any]:
             "include_collab_characters": bool(options.include_collab_characters.value),
             "dlc_owned": sorted(options.dlc_owned.value),
             "death_link": bool(options.death_link.value),
+            "potential_handling": options.potential_handling.current_key,
             "trap_percentage": int(options.trap_percentage.value),
         },
         "item_ids": _expected_item_ids(),
@@ -217,6 +220,13 @@ def validate_slot_data(slot_data: Any) -> None:
     if difficulty not in DIFFICULTY_MODEL_KEYS:
         raise SlotDataError(f"options.difficulty_model: unexpected {difficulty!r}")
 
+    potential_handling = options["potential_handling"]
+    _require_exact_type(potential_handling, str, "options.potential_handling")
+    if potential_handling not in POTENTIAL_HANDLING_KEYS:
+        raise SlotDataError(
+            f"options.potential_handling: unexpected {potential_handling!r}"
+        )
+
     include_collab = options["include_collab_characters"]
     _require_exact_type(include_collab, bool, "options.include_collab_characters")
 
@@ -285,6 +295,9 @@ def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
     world.options.difficulty_model.value = type(world.options.difficulty_model).options[
         options["difficulty_model"]
     ]
+    world.options.potential_handling.value = type(
+        world.options.potential_handling
+    ).options[options["potential_handling"]]
     world.options.include_collab_characters.value = int(options["include_collab_characters"])
     world.options.dlc_owned.value = set(options["dlc_owned"])
     world.options.death_link.value = int(options["death_link"])

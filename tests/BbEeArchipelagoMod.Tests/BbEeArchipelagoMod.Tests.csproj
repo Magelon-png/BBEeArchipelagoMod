@@ -34,6 +34,7 @@
         <Compile Include="../../Mind/ApMindPolicy.cs" Link="Source/ApMindPolicy.cs"/>
         <Compile Include="../../Mind/ApMindCatalog.cs" Link="Source/ApMindCatalog.cs"/>
         <Compile Include="../../Potential/ApPotentialCatalog.cs" Link="Source/ApPotentialCatalog.cs"/>
+        <Compile Include="../../Potential/ApPotentialMode.cs" Link="Source/ApPotentialMode.cs"/>
         <Compile Include="../../Potential/ApPotentialPolicy.cs" Link="Source/ApPotentialPolicy.cs"/>
         <Compile Include="../../Potential/ApPotentialItemHandler.cs" Link="Source/ApPotentialItemHandler.cs"/>
         <Compile Include="../../Zones/ApZoneCatalog.cs" Link="Source/ApZoneCatalog.cs"/>

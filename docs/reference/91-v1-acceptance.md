@@ -15,8 +15,8 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **1.3.0** (mirrors the world from V1) |
-| World version | **1.3.0** |
+| Plugin version | **1.4.0** (mirrors the world from V1) |
+| World version | **1.4.0** |
 | `schema_version` | 1 |
 | `catalog_version` | 1 |
 | Minimum Archipelago | **0.6.8** |
@@ -63,6 +63,7 @@ Family breakdown at N=17:
 | Hints/chat/log | F3 log (four tabs), F4 chat/commands, F11 tabs, F2 progress | #101–#103, #131 |
 | All 49 Mind levels open at the first-run milestone | Six zone tiers: 2-9 with `Post First Run`, then each `Zone N Access` through 42-50 | #136 |
 | Discovery/verification notes in option text | Only player-facing option text; sample YAML shipped in the apworld | #135, #137 |
+| Potential lines are only offered | `potential_handling` defaults to `auto_grant`, which grants received lines; `add_to_pool` keeps the offer pool | #138 |
 
 ## 3. Acceptance matrix
 
@@ -275,7 +276,7 @@ remains the gameplay/options reference shipped inside `bbee.apworld`.
 Artifact layout (copy the `BbEeArchipelagoMod-<version>/BepInEx` folder over the game root):
 
 ```text
-BbEeArchipelagoMod-1.3.0/
+BbEeArchipelagoMod-1.4.0/
   BepInEx/plugins/BbEeArchipelagoMod/
     BbEeArchipelagoMod.dll
     Archipelago.MultiClient.Net.dll

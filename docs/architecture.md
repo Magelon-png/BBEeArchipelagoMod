@@ -1,6 +1,6 @@
 # Plugin architecture
 
-> Scope: the C# BepInEx mod in this repository (V1, plugin `1.3.0`).
+> Scope: the C# BepInEx mod in this repository (V1, plugin `1.4.0`).
 > Related: [`reference/69-plugin-foundation.md`](reference/69-plugin-foundation.md),
 > [`reference/70-runtime-integration.md`](reference/70-runtime-integration.md),
 > [`reference/72-ap-client.md`](reference/72-ap-client.md),
@@ -477,8 +477,8 @@ the game installed (see [`../tools/release/README.md`](../tools/release/README.m
 Release output (`dist/`):
 
 ```text
-BbEeArchipelagoMod-1.3.0.zip
-  BbEeArchipelagoMod-1.3.0/
+BbEeArchipelagoMod-1.4.0.zip
+  BbEeArchipelagoMod-1.4.0/
     BepInEx/plugins/BbEeArchipelagoMod/
       BbEeArchipelagoMod.dll
       Archipelago.MultiClient.Net.dll

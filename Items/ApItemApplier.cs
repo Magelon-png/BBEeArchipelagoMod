@@ -5,6 +5,7 @@ using System.Text.Json;
 using BbEeArchipelagoMod.Adoption;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Fillers;
+using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Runtime;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.Traps;
@@ -93,6 +94,35 @@ public static class ApItemApplier
     /// <summary>AP-granted potential lines (the Breed offer pool; #76).</summary>
     public static IReadOnlyList<ApLedgerPotentialLine> PotentialLines
         => _ledger == null ? Array.Empty<ApLedgerPotentialLine>() : _ledger.PotentialLines;
+
+    /// <summary>The seed's persisted Potential mode (#138); defaults to offers.</summary>
+    public static string PotentialHandling
+        => _ledger?.PotentialHandling ?? ApPotentialMode.AddToPool;
+
+    /// <summary>
+    /// Records the seed's <c>potential_handling</c> mode in the save ledger (#138) so an
+    /// offline restart keeps the behaviour. Returns true when the stored value changed.
+    /// </summary>
+    public static bool RecordPotentialHandling(string? mode)
+    {
+        if (!ApPotentialMode.IsKnown(mode))
+            return false;
+
+        lock (Sync)
+        {
+            if (_ledger == null)
+                return false;
+
+            var normalized = ApPotentialMode.Normalize(mode);
+            if (string.Equals(_ledger.PotentialHandling, normalized, StringComparison.Ordinal))
+                return false;
+
+            _ledger.PotentialHandling = normalized;
+            _ledger.Touch();
+            _dirty = true;
+            return true;
+        }
+    }
 
     /// <summary>AP-granted shared zone-access zones (#78; 2..6, zone 1 is implicit).</summary>
     public static IReadOnlyList<int> ZoneAccess

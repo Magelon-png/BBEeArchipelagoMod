@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BbEeArchipelagoMod.Potential;
 
 namespace BbEeArchipelagoMod.Items;
 
@@ -45,6 +46,14 @@ public sealed class ApItemLedger
     /// <summary>The one-time character grant identity (#75); never an item id.</summary>
     [JsonPropertyName("startingCharacter")]
     public int StartingCharacter { get; set; }
+
+    /// <summary>
+    /// The seed's <c>potential_handling</c> mode (#138). It is persisted so an offline
+    /// restart keeps <c>auto_grant</c> instead of silently falling back to offers. Old
+    /// ledgers default to <c>add_to_pool</c>.
+    /// </summary>
+    [JsonPropertyName("potentialHandling")]
+    public string PotentialHandling { get; set; } = ApPotentialMode.AddToPool;
 
     /// <summary>Number of stream items whose effects are applied in this save.</summary>
     [JsonPropertyName("lastAppliedIndex")]
@@ -443,6 +452,7 @@ public sealed class ApItemLedger
         => $"schema={SchemaVersion} seed={(string.IsNullOrEmpty(Seed) ? "<unset>" : Seed)} " +
            $"team={Team} slot={Slot} cursor={LastAppliedIndex} hash={AppliedHash} " +
            $"chars={Characters.Count} potentials={PotentialLines.Count} " +
+           $"potentialHandling={PotentialHandling} " +
            $"crystals={MindCrystals.Count} zones={ZoneAccess.Count} " +
            $"mindCopies={MindUpgradeCopies} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
@@ -477,6 +487,7 @@ public sealed class ApItemLedger
         Seed ??= string.Empty;
         SlotName ??= string.Empty;
         TrapRoomKey ??= string.Empty;
+        PotentialHandling = ApPotentialMode.Normalize(PotentialHandling);
         AppliedHash = string.IsNullOrEmpty(AppliedHash) ? ApItemHash.EmptyHashText : AppliedHash;
         Characters ??= new List<int>();
         PotentialLines ??= new List<ApLedgerPotentialLine>();
@@ -554,6 +565,12 @@ public sealed class ApItemLedger
         if (StartingCharacter < 0)
         {
             error = "startingCharacter must not be negative";
+            return false;
+        }
+
+        if (!ApPotentialMode.IsKnown(PotentialHandling))
+        {
+            error = $"potentialHandling '{PotentialHandling}' is not a supported mode";
             return false;
         }
 

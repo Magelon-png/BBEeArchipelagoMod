@@ -5,6 +5,22 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 1.4.0 — 2026-11-30
+
+Ships with AP world **1.4.0**.
+
+- New `potential_handling` option. The default `auto_grant` grants every received
+  Potential line to the character starting a Mind Training session, and immediately when
+  the line arrives during a session; no Potential offer appears. `add_to_pool` keeps the
+  current offer-pool behaviour.
+- The seed's mode is stored in the save ledger so offline play keeps it; a 1.3.x seed
+  without the field connects as `add_to_pool`. Unknown `options.*` keys now warn instead
+  of blocking, so an older client can still connect to a newer additive world minor.
+- The grant covers the whole line (`BaseActorPotentialConf` rows for the order) and its
+  hidden Potential combos through the native record path; the order-99 damage line is
+  never granted. Co-op/Team keep `add_to_pool` in V1.
+- No item, location or catalog change (243 items / 356 locations).
+
 ## 1.3.0 — 2026-11-30
 
 Ships with AP world **1.3.0**.

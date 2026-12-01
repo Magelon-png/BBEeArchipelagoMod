@@ -18,7 +18,7 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape version of `slot_data` (currently `1`) |
-| `world_version` | str | apworld release (`1.3.0`); UT must match it |
+| `world_version` | str | apworld release (`1.4.0`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `1`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
@@ -26,6 +26,7 @@ never guesses a number.
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
 | `options.difficulty_model` | str | `normal` (the only V1 model); `forced_max` is V1.1 |
+| `options.potential_handling` | str | `add_to_pool` or `auto_grant`; optional for a 1.3.x seed (missing = `add_to_pool`); logic-neutral |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
@@ -48,7 +49,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 1,
-  "world_version": "1.3.0",
+  "world_version": "1.4.0",
   "catalog_version": 1,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
@@ -60,6 +61,7 @@ Example (abridged):
     "include_collab_characters": true,
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
     "death_link": false,
+    "potential_handling": "auto_grant",
     "trap_percentage": 50
   },
   "item_ids": {
@@ -99,6 +101,11 @@ A mismatch raises `SlotDataError`. The tests mutate every field family (missing,
 mistyped, wrong version, missing map entry, unknown DLC tag, wrong character set) and
 assert the failure.
 
+The **mod** is deliberately more permissive than the world's own validator for one
+additive case (#138): `options.potential_handling` is optional, so a 1.3.x payload
+without it connects as `add_to_pool`, and an unknown `options.*` key warns instead of
+blocking. Unknown values of a known field still block.
+
 Version rules:
 
 * `schema_version` changes only for an incompatible shape change.
@@ -121,7 +128,8 @@ Version rules:
 `BbEeWorld.ut_can_gen_without_yaml = True`. On the UT path, `generate_early` reads
 `multiworld.re_gen_passthrough[game]`, validates the payload, then restores every
 logic-affecting option (`accessibility`, `difficulty_model`,
-`include_collab_characters`, `dlc_owned`, `trap_percentage`) and the per-slot draw.
+`include_collab_characters`, `dlc_owned`, `potential_handling`, `trap_percentage`) and the
+per-slot draw.
 `characters` gives the placed character items and `starting_character` is precollected
 as the `code is None` event, so `CollectionState` owns exactly the same character set
 as the real seed. UT ignores the numeric id maps; it uses the datapackage names.

@@ -45,7 +45,7 @@ The manifest is `bbee/archipelago.json`:
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "1.3.0",
+  "world_version": "1.4.0",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -104,6 +104,7 @@ The current release is:
 | 1.2.0 | 2026-11-29 | Location set drops to 356 at N=17: level 1 and three quest-granted crystal checks retired; crystal zone rules (#117) and the DLC-aware location counts. |
 | 1.2.1 | 2026-11-29 | Default `accessibility` is `full`; no catalog or `slot_data` shape change. |
 | 1.3.0 | 2026-11-30 | Mind levels paced by six zone tiers (#136); player-facing option text and a shipped sample YAML (#135/#137); no catalog or `slot_data` shape change. |
+| 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants received Potential lines, `add_to_pool` keeps the offer pool; no catalog change. |
 
 The bump rules, the single-source generation and the release checklist are in
 [`versioning.md`](versioning.md). `world_version` is bumped on every release;

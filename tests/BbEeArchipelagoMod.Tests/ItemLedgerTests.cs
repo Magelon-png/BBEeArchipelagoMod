@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using BbEeArchipelagoMod.Items;
+using BbEeArchipelagoMod.Potential;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace BbEeArchipelagoMod.Tests;
@@ -12,6 +13,7 @@ public sealed class ItemLedgerTests
     public void NewLedgerRoundTripsWithSchemaOne()
     {
         var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        ledger.PotentialHandling = ApPotentialMode.AutoGrant;
         ledger.Characters.Add(100201);
         ledger.PotentialLines.Add(new ApLedgerPotentialLine { ActorId = 100101, OrderId = 5303 });
         ledger.MindCrystals.Add(2);
@@ -37,6 +39,7 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(1, parsed.Slot);
         Assert.AreEqual("Player", parsed.SlotName);
         Assert.AreEqual(100101, parsed.StartingCharacter);
+        Assert.AreEqual(ApPotentialMode.AutoGrant, parsed.PotentialHandling);
         Assert.AreEqual(6, parsed.LastAppliedIndex);
         Assert.AreEqual(ApItemHash.Format(123), parsed.AppliedHash);
         Assert.AreEqual(100201, parsed.Characters.Single());
@@ -79,6 +82,32 @@ public sealed class ItemLedgerTests
         Assert.IsNotNull(ledger.ClearedActors);
         Assert.AreEqual(0, ledger.ClearedActors.Count);
         Assert.IsFalse(ledger.VictorySent);
+        Assert.AreEqual(ApPotentialMode.AddToPool, ledger.PotentialHandling);
+    }
+
+    [TestMethod]
+    public void LedgerRejectsAnUnknownPotentialHandling()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        var json = ledger.Serialize().Replace(
+            "\"potentialHandling\":\"add_to_pool\"",
+            "\"potentialHandling\":\"automatic\"");
+        StringAssert.Contains(json, "automatic");
+
+        Assert.IsFalse(ApItemLedger.TryParse(json, out _, out var error));
+        StringAssert.Contains(error, "potentialHandling");
+    }
+
+    [TestMethod]
+    public void LedgerTreatsAnEmptyPotentialHandlingAsAddToPool()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        var json = ledger.Serialize().Replace(
+            "\"potentialHandling\":\"add_to_pool\"",
+            "\"potentialHandling\":\"\"");
+
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var parsed, out var error), error);
+        Assert.AreEqual(ApPotentialMode.AddToPool, parsed.PotentialHandling);
     }
 
     [TestMethod]

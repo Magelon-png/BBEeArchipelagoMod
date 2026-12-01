@@ -35,6 +35,7 @@ and how a client decides whether a seed is playable.
 | 1.2.0 removed four location checks (`bbee_start`, Mind level 1, three quest-granted crystals) and added crystal zone rules | **minor** | The ids are retired, never reused, and the remaining ids/keys stay readable; a 1.1 client may miss the new rules but can still load the seed. |
 | 1.2.1 switched the default `accessibility` from `minimal` to `full` | **patch** | No wire, id or catalog change; existing seeds keep their recorded option. |
 | 1.3.0 paced the 49 Mind-level checks by six zone tiers (#136) | **minor** | Only newly generated seeds change; old seeds keep their recorded logic and stay playable, and no id, name or `slot_data` shape changed. |
+| 1.4.0 added the optional `potential_handling` option (#138) | **minor** | Additive and optional: a 1.3.x payload without the field keeps `add_to_pool`, and an older client treats an unknown `options.*` key as a warning while it keeps its default. |
 | `forced_max` (V1.1 heat lock) as a new `difficulty_model` value and option behaviour | **minor** | Additive option value; an older client sees only the values it knows and `slot_data` stays readable. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 | A `slot_data` shape change, or removing/renaming a location/item id without a retiree | **major** | Old seeds or old clients can no longer be interpreted safely; requires a `schema_version` bump and a migration note. |
@@ -128,7 +129,7 @@ is direction-aware:
 | same version | connect normally |
 | patch differs (either direction) | connect normally; debug log only |
 | server minor **older** than the client | connect normally (the client understands older data) |
-| server minor **newer** than the client | connect; show a warning that the seed uses newer world features and the mod should be updated; item flow is not blocked |
+| server minor **newer** than the client | connect; show a warning that the seed uses newer world features and the mod should be updated; item flow is not blocked. Unknown additive `options.*` keys warn and keep the client default. |
 | major differs | **block** the slot with a clear dialog naming both versions; update the mod or use a matching seed |
 | unparsable version | **block** |
 
@@ -199,9 +200,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `1.3.0` |
+| `WORLD_VERSION` | `1.4.0` |
 | `SCHEMA_VERSION` | `1` |
 | `CATALOG_VERSION` | `1` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `1.3.0` |
+| Plugin version | `1.4.0` |
 | Items / locations | `243` / `356` |

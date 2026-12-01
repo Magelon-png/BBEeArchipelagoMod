@@ -60,7 +60,7 @@ public sealed class ApPotentialCatalogTests
         // Regression: an empty enabled set used to collapse to "", matching the
         // watcher's initial signature and skipping potential.arm entirely.
         var signature = ApPotentialPolicy.PlanSignature(true, System.Array.Empty<ApPotentialLine>());
-        Assert.AreEqual("lines:", signature);
+        Assert.AreEqual("mode:add_to_pool|lines:", signature);
         Assert.AreNotEqual(string.Empty, signature);
         Assert.AreEqual("disabled", ApPotentialPolicy.PlanSignature(false, System.Array.Empty<ApPotentialLine>()));
     }
@@ -80,11 +80,61 @@ public sealed class ApPotentialCatalogTests
         };
 
         Assert.AreEqual(
-            "lines:100201:2,100301:19",
+            "mode:add_to_pool|lines:100201:2,100301:19",
             ApPotentialPolicy.PlanSignature(true, lines));
         Assert.AreEqual(
             ApPotentialPolicy.PlanSignature(true, lines),
             ApPotentialPolicy.PlanSignature(true, reversed));
+    }
+
+    [TestMethod]
+    public void PlanSignatureIncludesThePotentialHandlingMode()
+    {
+        var lines = new[] { new ApPotentialLine(100201, 2) };
+
+        Assert.AreEqual(
+            "mode:auto_grant|lines:100201:2",
+            ApPotentialPolicy.PlanSignature(true, lines, ApPotentialMode.AutoGrant));
+        Assert.AreEqual(
+            "mode:add_to_pool|lines:100201:2",
+            ApPotentialPolicy.PlanSignature(true, lines, string.Empty));
+        Assert.AreNotEqual(
+            ApPotentialPolicy.PlanSignature(true, lines, ApPotentialMode.AutoGrant),
+            ApPotentialPolicy.PlanSignature(true, lines, ApPotentialMode.AddToPool));
+    }
+
+    [TestMethod]
+    public void ModeResolutionPrefersTheSeedAndFallsBackToTheLedger()
+    {
+        // Connected seed: the published value wins; a 1.3.x seed without the field
+        // means add_to_pool even when a stale ledger says auto_grant.
+        Assert.AreEqual(
+            ApPotentialMode.AutoGrant,
+            ApPotentialPolicy.ResolveMode(true, "auto_grant", "add_to_pool"));
+        Assert.AreEqual(
+            ApPotentialMode.AddToPool,
+            ApPotentialPolicy.ResolveMode(true, null, "auto_grant"));
+
+        // Offline: the persisted ledger copy keeps the seed's mode.
+        Assert.AreEqual(
+            ApPotentialMode.AutoGrant,
+            ApPotentialPolicy.ResolveMode(false, null, "auto_grant"));
+        Assert.AreEqual(
+            ApPotentialMode.AddToPool,
+            ApPotentialPolicy.ResolveMode(false, null, null));
+    }
+
+    [TestMethod]
+    public void PotentialModeNormalizesAMissingValueToAddToPool()
+    {
+        Assert.AreEqual(ApPotentialMode.AddToPool, ApPotentialMode.Normalize(null));
+        Assert.AreEqual(ApPotentialMode.AddToPool, ApPotentialMode.Normalize(string.Empty));
+        Assert.AreEqual(ApPotentialMode.AutoGrant, ApPotentialMode.Normalize("auto_grant"));
+        Assert.IsTrue(ApPotentialMode.IsKnown("add_to_pool"));
+        Assert.IsTrue(ApPotentialMode.IsKnown("auto_grant"));
+        Assert.IsFalse(ApPotentialMode.IsKnown("automatic"));
+        Assert.IsTrue(ApPotentialMode.IsAutoGrant("auto_grant"));
+        Assert.IsFalse(ApPotentialMode.IsAutoGrant("add_to_pool"));
     }
 
     [TestMethod]

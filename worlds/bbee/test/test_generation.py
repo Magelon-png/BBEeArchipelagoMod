@@ -15,11 +15,14 @@ from worlds.bbee.world import BbEeWorld
 from .bases import options_for
 
 
-def _generate(seed: int, accessibility: str):
+def _generate(seed: int, accessibility: str, potential_handling: str = "auto_grant"):
     multiworld = setup_multiworld(
         BbEeWorld,
         seed=seed,
-        options=options_for(accessibility=accessibility),
+        options=options_for(
+            accessibility=accessibility,
+            potential_handling=potential_handling,
+        ),
     )
     distribute_items_restrictive(multiworld)
     call_all(multiworld, "post_fill")
@@ -109,6 +112,25 @@ class GenerationSmokeTest(unittest.TestCase):
                 second = _generate(seed, "full")
                 self.assertEqual(_sphere_sizes(first), _sphere_sizes(second))
                 self.assertEqual(_placements(first), _placements(second))
+
+    def test_potential_handling_is_logic_neutral(self) -> None:
+        # Issue #138: the mode is a client behaviour, not a logic input. Both values
+        # must produce the same locations, item pool, spheres and placements.
+        for seed in (1, 2, 3):
+            with self.subTest(seed=seed):
+                auto = _generate(seed, "full", "auto_grant")
+                pool = _generate(seed, "full", "add_to_pool")
+
+                self.assertEqual(
+                    sorted(location.name for location in auto.get_locations(1)),
+                    sorted(location.name for location in pool.get_locations(1)),
+                )
+                self.assertEqual(
+                    sorted(item.name for item in auto.itempool),
+                    sorted(item.name for item in pool.itempool),
+                )
+                self.assertEqual(_sphere_sizes(auto), _sphere_sizes(pool))
+                self.assertEqual(_placements(auto), _placements(pool))
 
     def test_minimal_seed_reaches_the_goal(self) -> None:
         for seed in range(1, 4):

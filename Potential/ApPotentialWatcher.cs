@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Runtime;
@@ -49,7 +50,10 @@ public sealed class ApPotentialWatcher : WatcherBase
         if (!ApMode.Enabled)
         {
             LastSnapshot = null;
-            SyncPlan(enabled: false, Array.Empty<ApPotentialLine>());
+            SyncPlan(
+                enabled: false,
+                Array.Empty<ApPotentialLine>(),
+                ApPotentialMode.AddToPool);
             return;
         }
 
@@ -63,19 +67,47 @@ public sealed class ApPotentialWatcher : WatcherBase
             .ThenBy(line => line.OrderId)
             .ToArray();
 
-        if (!SyncPlan(enabled: true, lines))
+        var mode = ResolveMode();
+
+        if (!SyncPlan(enabled: true, lines, mode))
             return;
 
         LastSnapshot = ApPotentialBridge.State();
     }
 
-    private bool SyncPlan(bool enabled, IReadOnlyCollection<ApPotentialLine> lines)
+    /// <summary>
+    /// The connected seed's mode wins; the ledger copy covers an offline restart (#138).
+    /// A 1.3.x seed publishes no field and resolves to <c>add_to_pool</c>.
+    /// </summary>
+    private static string ResolveMode()
     {
-        var signature = ApPotentialPolicy.PlanSignature(enabled, lines);
+        var slot = ApClient.Current?.Session.SlotDataModel;
+        var mode = ApPotentialPolicy.ResolveMode(
+            slot != null,
+            slot?.Options.PotentialHandling,
+            ApItemApplier.PotentialHandling);
+
+        if (slot != null && ApItemApplier.RecordPotentialHandling(mode))
+        {
+            ApLog.Info("Potential", $"potential handling recorded mode={mode}");
+        }
+
+        return mode;
+    }
+
+    private bool SyncPlan(
+        bool enabled,
+        IReadOnlyCollection<ApPotentialLine> lines,
+        string mode)
+    {
+        var signature = ApPotentialPolicy.PlanSignature(enabled, lines, mode);
         if (string.Equals(signature, _lastPlanSignature, StringComparison.Ordinal))
             return enabled;
 
-        if (!ApPotentialBridge.Arm(enabled, enabled ? lines : Array.Empty<ApPotentialLine>()))
+        if (!ApPotentialBridge.Arm(
+                enabled,
+                enabled ? lines : Array.Empty<ApPotentialLine>(),
+                mode))
         {
             ApLog.RateLimited(
                 "potential-arm",
@@ -89,7 +121,7 @@ public sealed class ApPotentialWatcher : WatcherBase
         ApLog.Info(
             "Potential",
             enabled
-                ? $"potential lines armed raw={lines.Count}"
+                ? $"potential lines armed raw={lines.Count} mode={ApPotentialMode.Normalize(mode)}"
                 : "potential lines disarmed (Archipelago inactive)");
         return enabled;
     }

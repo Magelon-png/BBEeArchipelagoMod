@@ -4,7 +4,7 @@
 > Discoveries: [`../discovery/11-potential-selection.md`](../discovery/11-potential-selection.md)
 > §3–§7, §12; [`../discovery/23-archipelago-items.md`](../discovery/23-archipelago-items.md) §4.
 > Follow-up mode: [`../discovery/39-potential-handling.md`](../discovery/39-potential-handling.md)
-> (the planned `potential_handling: auto_grant`).
+> (implemented as `potential_handling: auto_grant` in #138).
 > Dependencies: #74 (ledger/handlers), #70 (JS runtime), #73 (`slot_data` maps), #77 (the
 > same C#-ledger/JS-mutation split for mind crystals).
 
@@ -18,10 +18,11 @@ The vanilla `preLabels` order inside a line is preserved.
 | File | Responsibility |
 |---|---|
 | `Potential/ApPotentialCatalog.cs` | The frozen 171 normal `(actorId, orderId)` pairs from `docs/data/23-potential_items.csv`. Pure; unit-tested. |
-| `Potential/ApPotentialPolicy.cs` | Pure plan signature (`lines:…` / `disabled`). An empty enabled set is a real plan and must still arm the JS module. Unit-tested. |
+| `Potential/ApPotentialMode.cs` | The two `potential_handling` values, their validation/normalization and the slot/ledger resolution helper. Pure; unit-tested. |
+| `Potential/ApPotentialPolicy.cs` | Pure plan signature (`mode:…\|lines:…` / `disabled`). An empty enabled set is a real plan and must still arm the JS module. Unit-tested. |
 | `Potential/ApPotentialItemHandler.cs` | `Potential` family handler. Validates the pair against the catalog and lets #74 advance the ledger; no game mutation and no save write. |
-| `Potential/ApPotentialBridge.cs` | C# wrapper for `potential.arm`, `potential.state` and the read-only `potential.history` (`apply` is a JS alias used by the module API). |
-| `Potential/ApPotentialWatcher.cs` | 1 Hz scheduler: pushes the ledger-owned line set into the JS module and caches the last snapshot for F1. |
+| `Potential/ApPotentialBridge.cs` | C# wrapper for `potential.arm` (mode + lines), `potential.state` and the read-only `potential.history` (`apply` is a JS alias used by the module API). |
+| `Potential/ApPotentialWatcher.cs` | 1 Hz scheduler: resolves the seed/ledger mode, persists it in the ledger, pushes the ledger-owned line set into the JS module and caches the last snapshot for F1. |
 | `js/bbee_potential.js` | The game override: temporary `ActorPotentialPool` swap, damage-filler gate, cross-line `preLabels` closure, Breed-only scoping, diagnostics and the read-only `history` read (#131). |
 | `Items/ApItemApplier.cs` | `PotentialLines` exposes the ledger-owned desired-state set. |
 
@@ -74,6 +75,64 @@ An empty unlocked set makes the sampler return `[]`. The vanilla `CanPotentialRa
 `refreshPotentialReward === false` path then prevents a Skill room/device and the window
 is never built with zero rewards. No layout or UI patch is needed.
 
+## `auto_grant` mode (#138)
+
+`potential_handling` is a seed-wide, logic-neutral option. The world publishes
+`options.potential_handling`; the mod reads it as **optional**, so a 1.3.x seed without
+the field connects as `add_to_pool`. The connected seed wins; the ledger persists the
+resolved value (`potentialHandling`, default `add_to_pool` for old ledgers) so an offline
+restart keeps the mode. `ApPotentialPolicy.ResolveMode` is the pure rule.
+
+In `auto_grant` the mod keeps the same patch set, but the offer allow-list is **empty**:
+`buildFilteredPool` returns `[]` for an individual run, so `CanPotentialRandom` is false
+(no Skill room/device) and a pending Skill reward uses the vanilla `TipPotentialFull`
+coins/refresh fallback. Co-op/Team keep `add_to_pool` in V1; they are detected by the
+`ModelSecondBreedDungeon` class and keep the #76 offers.
+
+The grant is additive and idempotent:
+
+* `js/bbee_potential.js` reconciles the live individual `ModelBreedDungeon` before
+  `CanPotentialRandom` and `refreshPotentialReward` (the first call happens in
+  `BreedDungeonEnter` after the actor exists), on `potential.arm` (a mid-session line),
+  and from the 1 Hz `potential.state` (a restored run). It reads the live
+  `Breed._instance`, never constructs a blank model.
+* For the active `FesActor.id` it walks every received `(actorId, orderId)` line, sorts
+  the `ActorPotentialOrderPool` rows by `rank`, and adds every missing row with
+  `FesActorUtils.AddPotential(actor, new STPotential({ id }))`, followed by
+  `potentialRandomGenerator.UpdatePotential(row)` so the cached generator sees it.
+* `AddPotential` dedupes by id, refuses the damage id, and only fires the
+  `GetAllPotentialInBreed` task when every normal row is owned. The ICEY/Prisoner `init`
+  rows and Hazama `6606` (orders 2 and 3) are therefore never duplicated. Order 99 is
+  never granted or offered.
+* `preLabels` are ignored by the grant: the defining difference from `add_to_pool` is
+  that a received line is granted whole even when its root is not owned. Another
+  character's line is stored and waits for that character's session.
+* `FesActor.potentials` is run state. No save write is needed for ownership; the normal
+  save wrapper records the mutation. After a batch that added rows, the module calls the
+  native `ModelPlayer.UpdatePotentialRecord(ids, actorId)` (owner decision: history and
+  hidden combos are visible mid-run) and `BattleJs.Instance.UIMain.RefreshBlessStatusUI(true)`
+  (owner decision: immediate HUD refresh). It never writes `potentialCombo` or
+  `allHiddenActor` directly.
+* The actor-detail/Potential screen caches `DataActorActions.ObtainedActions` when it is
+  built. The module idempotently wraps `DataActorActions.GetObtainedComboActions` so a
+  cache built before a grant recomputes the active combos from the live `FesActor`
+  (otherwise the hidden effect is drawn as “will obtain” even though the rows are owned).
+  F1 reports `record=<calls>/<lastRecord>` for the native history call.
+* `BattleJs.AddPlayerTriggersFromFesActor` copies every potential trigger into the
+  player's `TriggerMgr`. A grant on a restored run or a mid-session receipt can land
+  after that build. The module wraps the builder to reconcile before it reads
+  `FesActor.potentials`; for a late batch it also removes the existing
+  `PlayerTriggerNodeSource.Potential` nodes and re-runs the native builder, then calls
+  `SkillMgr.MarkSkillChainNeedRebuild` and `RefreshBlessStatusUI(true)` — the same
+  sequence the game's potential test mode uses in `OnPotentialChanged`. F1 reports
+  `triggers=<count>/<lastTrigger>`.
+* Hidden combos are `PotentialComboConf` rows whose `potentials` are all owned. The
+  module reports the active combo ids for diagnostics; the persistent record still goes
+  through `UpdatePotentialRecord`.
+
+The run counters reset on a new `FesActor.uid`. `grantedRows` is cumulative for the run;
+`grantedSkipped` is the number of already-owned rows seen in the last reconcile.
+
 ## Cross-line `preLabels`
 
 `preLabels` is the vanilla in-run prerequisite sequence. Two edge cases are handled in the
@@ -102,8 +161,9 @@ every label, because `Get` logs a game error for the six non-potential `preLabel
 | Order-99 “Potential Unleashed” | Gated by the same line predicate. The 17 damage rows are **not** items in the V1 world, so the vanilla filler does not appear. This supersedes the earlier “unconditional filler” note in discovery 23 §4.5 and follows issue #76’s acceptance (“a run with no unlocked line generates no potential card”). |
 | ICEY `6531` / The Prisoner `6831` `init` rows | **Not gated.** They are the characters’ starting loadout (character identity), not offers. They do not put a card in the window and do not bypass the line filter. |
 | Collection/detail UI | Left untouched for V1; the full tree remains browsable (accepted information leak). |
-| `potentialSelectList` history | Never read as AP ownership and never re-enables a locked row. `UpdatePotentialRecord` and its task/quest side effects are untouched. |
-| Other modes | Dead Cell / Explore / PvP / ICEY keep vanilla pools because the filter is scoped to `ModelBreedDungeon`. Co-op/team Breed uses the same model and therefore inherits the filter. |
+| `potentialSelectList` history | Never read as AP ownership and never re-enables a locked row. `UpdatePotentialRecord` and its task/quest side effects are untouched (`auto_grant` calls the native method after a grant batch, owner decision). |
+| `potential_handling` | Seed-wide. `add_to_pool` is #76; `auto_grant` grants the received set and closes offers. A missing field means `add_to_pool`. |
+| Other modes | Dead Cell / Explore / PvP / ICEY keep vanilla pools because the filter is scoped to `ModelBreedDungeon`. Co-op/team Breed uses the same model and therefore inherits the filter; in `auto_grant` it keeps the `add_to_pool` offers (V1 limit). |
 | Line granularity | One item per normal `(actorId, orderId)` line. Hazama orders 2 and 3 are two items even though they share row `6606`. |
 
 ## Diagnostics
@@ -111,7 +171,10 @@ every label, because `Get` logs a game error for the six non-potential `preLabel
 F1/startup prints `potential=…`:
 
 * `armed`, `patched`, `patchParts` (`generator`, `damage`, `breed`);
+* `mode` (`add_to_pool`/`auto_grant`) and `offerClosed`;
 * `lines=raw:N/effective:M`, `closureExtra` (prerequisite lines added by the closure);
+* `granted=lines:N/rows:N/skipped:N`, `run=<uid>/<actor>`, `combos=[comboIds]` and
+  `lastGrant` (the grant batch, reason and counts);
 * `tables=conf:/orders:/pool:`;
 * the last `actor`, `offer=[potentialIds]`, `orders=[orderIds]`, `filtered` count,
   `damage` id, `leaked`, cumulative `damageBlocks`, `offers`, `empty` and errors;
@@ -144,6 +207,26 @@ The JS module also logs each changed offer:
 - Duplicate line items do not change the set.
 - Dead Cell / Explore / PvP pools are vanilla.
 
+`auto_grant`:
+
+- A new seed starts with the active character owning every row of every received line
+  plus the vanilla `init` row, with no row from an unreceived line and no duplicate id;
+  the offer sampler returns nothing and no Potential room/device is generated.
+- A line received during a session is granted immediately, once; another character’s
+  line waits for that character’s session.
+- A completed `PotentialComboConf` combo is reported in the same run; after the run the
+  native record path contains the combo and `allHiddenActor`. The order-99 damage line is
+  never granted or offered.
+- A hidden effect can require potentials from **several** lines. The grant only covers
+  received lines, so the effect stays inactive until every `PotentialComboConf.potentials`
+  id is received; send the complete combo set before judging it inactive. The 2026-12-01
+  Room A release test activated 20 additional combos once the remaining Noel lines
+  arrived.
+- `add_to_pool` reproduces #76 exactly; a 1.3.x seed without the field uses
+  `add_to_pool`; an unknown value is rejected at connect.
+- Duplicate receipt, reconnect, reload and adoption never grant or count twice; a
+  restored run only tops up newly received lines; Co-op/Team do not auto-grant.
+
 ## Verification
 
 - `dotnet test` **205 passed, 0 failed** (9 new catalog/policy/handler cases).
@@ -165,3 +248,17 @@ The JS module also logs each changed offer:
 - Remaining runtime checks: refresh/shop/rest-room offers, direct reward index,
   cross-line live offer, ICEY/Prisoner `init`, old history, duplicate line, Dead
   Cell/Explore/PvP scoping.
+
+### 1.4.0 / #138 verification
+
+- `dotnet test` **353 passed**; the world suite covers the option default/values,
+  `slot_data` validation/restore and both-values generation equivalence; Debug/Release
+  builds are clean.
+- `node --check js/bbee_potential.js` passes and a Node mock harness covers: the
+  `add_to_pool` regressions (zero/one line, damage gate), whole-line grants, `init`/damage
+  dedupe, a mid-session line, another actor's line, a completed combo plus
+  `UpdatePotentialRecord`/HUD refresh, a restored run top-up, Co-op/Team staying
+  `add_to_pool`, missing tables/not armed and the new-run counter reset.
+- In-game validation is the acceptance list above (session-start grant, mid-session
+  receipt, one completed hidden combo, `add_to_pool` on a second seed, a 1.3.x room, the
+  pending Skill reward fallback).

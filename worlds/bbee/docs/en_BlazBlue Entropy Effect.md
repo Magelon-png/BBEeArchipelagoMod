@@ -149,6 +149,7 @@ not tracked.
 | `include_collab_characters` | `true` | Include the collab characters ICEY and The Prisoner. |
 | `difficulty_model` | `normal` | Normal, Advanced and Extreme are all available from the start. |
 | `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from your entitled set. |
+| `potential_handling` | `auto_grant` | `auto_grant` grants received Potential lines in a Mind Training session; `add_to_pool` offers them instead. |
 | `trap_percentage` | `50` | Percentage of the leftover item slots that become traps; the rest becomes filler. |
 | `death_link` | `false` | Standard Archipelago DeathLink. |
 
@@ -199,6 +200,20 @@ you to: an unowned DLC character and a disabled collab character are never drawn
 character you did not declare in `dlc_owned` (or a collab character with
 `include_collab_characters` off) stops generation with an error naming the missing pack
 instead of silently substituting someone else.
+
+### `potential_handling`
+
+How a received **Potential** line is used in a Mind Training session:
+
+- **`auto_grant`** (default): every received Potential line for the character you play
+  is granted when the session starts, and immediately when the line arrives during a
+  session. You never see a Potential offer; the line is simply yours for that session.
+- **`add_to_pool`**: a received line becomes eligible for the session's Potential offers,
+  and you pick it during the session. This is the original behaviour.
+
+Either way you receive the same Potential items from the multiworld; the option only
+changes whether they are offered or granted. Co-op and Team sessions keep the offer
+behaviour in this version.
 
 ### `trap_percentage`
 
@@ -321,7 +336,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 1.3.0 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 1.4.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################
@@ -365,6 +380,15 @@ BlazBlue Entropy Effect:
     # Naming an ineligible character stops generation with an error instead of
     # substituting another.
     random
+
+  potential_handling:
+    # How received Potential lines are used in a Mind Training session.
+    #
+    # add_to_pool: a received line can be offered during a session.
+    # auto_grant (default): every received line is granted when a session starts,
+    # and as soon as it arrives during one. No Potential offer appears.
+    # Co-op and Team sessions still offer the line.
+    auto_grant
 
   trap_percentage:
     # Share of the remaining item slots that become traps, from 0 to 100.
