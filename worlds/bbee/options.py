@@ -120,10 +120,11 @@ class PotentialHandling(Choice):
     """How received Potential lines are used in a Mind Training session.
 
     ``add_to_pool`` follows vanilla progression: each received Potential line becomes
-    eligible for the session's potential rooms and offers, so the line has to be picked
-    during a session before it is owned. ``auto_grant`` grants every received Potential
-    line for the character when a session starts, and immediately when the line arrives
-    during a session; no Potential rooms or offers appear.
+    eligible for the session's potential rooms and offers. Selecting the line in a
+    potential room, shop or other reward screen grants only one level inside that line;
+    later levels follow the line's normal order. ``auto_grant`` grants the whole line
+    (every level) for the character when a session starts, and immediately when the line
+    arrives during a session; no Potential rooms or offers appear.
 
     The default is ``auto_grant``. Neither value changes which lines you receive.
     Co-op and Team sessions keep the offer behaviour.

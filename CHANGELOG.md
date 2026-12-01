@@ -9,11 +9,12 @@ follow the same version from V1 onward (see
 
 Ships with AP world **1.4.0**.
 
-- New `potential_handling` option. The default `auto_grant` grants every received
+- New `potential_handling` option. The default `auto_grant` grants the whole received
   Potential line to the character starting a Mind Training session, and immediately when
   the line arrives during a session; no Potential rooms or offers appear. `add_to_pool`
-  follows vanilla progression: a received line becomes eligible for the session's
-  potential rooms and offers.
+  follows vanilla progression: a received line can be offered in a potential room, shop
+  or other reward screen, and selecting it grants one level inside the line, not the
+  whole line.
 - The seed's mode is stored in the save ledger so offline play keeps it; a 1.3.x seed
   without the field connects as `add_to_pool`. Unknown `options.*` keys now warn instead
   of blocking, so an older client can still connect to a newer additive world minor.

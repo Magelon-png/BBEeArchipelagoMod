@@ -123,9 +123,10 @@ BlazBlue Entropy Effect:
   potential_handling:
     # How received Potential lines are used in a Mind Training session.
     #
-    # add_to_pool: a received line is offered in a potential room, following
-    # vanilla progression.
-    # auto_grant (default): every received line is granted when a session
+    # add_to_pool: a received line can be offered in a potential room, shop or
+    # other reward screen. Selecting it grants one level inside the line (vanilla
+    # order), not the whole line.
+    # auto_grant (default): the whole line (every level) is granted when a session
     # starts, and as soon as it arrives during one. No Potential rooms or offers appear.
     # Co-op and Team sessions keep the offer behaviour.
     add_to_pool: 0

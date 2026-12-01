@@ -134,7 +134,7 @@ adoption.
   the next zone's item forces the run to end at the transition with a message. The goal
   path is zones 1–4 on Normal.
 - **Potential:** a received potential line is either offered or granted according to
-  `potential_handling` (`auto_grant` is the default; `add_to_pool` keeps the potential rooms where you select the line as a reward).
+  `potential_handling` (`auto_grant` is the default and grants the whole line; `add_to_pool` keeps the potential rooms, where selecting the line grants one level at a time).
   A fresh save with no line offers no potential room and grants nothing.
 - **Mind and crystals:** the raw Mind level drives the level checks; the effective level
   is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. A purchased crystal is not

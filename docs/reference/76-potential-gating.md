@@ -11,8 +11,9 @@
 A character can only be offered a potential whose normal `(actorId, orderId)` line has
 been received as an Archipelago item. The line item does **not** grant a potential: in
 `add_to_pool` it makes the line’s rows eligible for the session’s potential rooms and
-offers, in the current and later runs (vanilla progression). `auto_grant` grants the
-received rows directly instead. The vanilla `preLabels` order inside a line is preserved.
+offers. Selecting an offer grants **one level inside the line**, and the vanilla
+`preLabels` order is preserved. `auto_grant` grants the **whole line** (every row)
+directly instead.
 
 ## Files
 
@@ -83,6 +84,10 @@ is never built with zero rewards. No layout or UI patch is needed.
 the field connects as `add_to_pool`. The connected seed wins; the ledger persists the
 resolved value (`potentialHandling`, default `add_to_pool` for old ledgers) so an offline
 restart keeps the mode. `ApPotentialPolicy.ResolveMode` is the pure rule.
+
+The line-level contrast is important: `add_to_pool` keeps vanilla progression and grants
+**one level per selection** in a potential room, shop, boss reward or other reward
+screen; `auto_grant` is the only mode that grants the **whole line** (every row) at once.
 
 In `auto_grant` the mod keeps the same patch set, but the offer allow-list is **empty**:
 `buildFilteredPool` returns `[]` for an individual run, so `CanPotentialRandom` is false

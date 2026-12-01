@@ -149,7 +149,7 @@ not tracked.
 | `include_collab_characters` | `true` | Include the collab characters ICEY and The Prisoner. |
 | `difficulty_model` | `normal` | Normal, Advanced and Extreme are all available from the start. |
 | `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from your entitled set. |
-| `potential_handling` | `auto_grant` | `auto_grant` grants received Potential lines in a Mind Training session; `add_to_pool` offers them in potential rooms, shops and other reward screens instead. |
+| `potential_handling` | `auto_grant` | `auto_grant` grants the whole received Potential line in a Mind Training session; `add_to_pool` offers it in potential rooms, shops and other reward screens, where selecting it grants one level inside the line. |
 | `trap_percentage` | `50` | Percentage of the leftover item slots that become traps; the rest becomes filler. |
 | `death_link` | `false` | Standard Archipelago DeathLink. |
 
@@ -205,15 +205,16 @@ instead of silently substituting someone else.
 
 How a received **Potential** line is used in a Mind Training session:
 
-- **`auto_grant`** (default): every received Potential line for the character you play
+- **`auto_grant`** (default): the whole received Potential line for the character you play
   is granted when the session starts, and immediately when the line arrives during a
   session. You never see a Potential room or offer; the line is simply yours for that session.
-- **`add_to_pool`**: a received line becomes eligible for the session's Potential rooms and offers,
-  and you pick it during the session. This is the original behaviour.
+- **`add_to_pool`**: a received line becomes eligible for the session's Potential rooms and offers.
+  Selecting it in a potential room, shop or other reward screen grants only one level
+  inside that line; later levels follow the line's normal order. This is the original behaviour.
 
 Either way you receive the same Potential items from the multiworld; the option only
-changes whether the line follows vanilla progression or is granted directly. Co-op and
-Team sessions keep the offer behaviour in this version.
+changes whether the line is granted as a whole or follows vanilla one-level-at-a-time
+progression. Co-op and Team sessions keep the offer behaviour in this version.
 
 ### `trap_percentage`
 
@@ -384,10 +385,11 @@ BlazBlue Entropy Effect:
   potential_handling:
     # How received Potential lines are used in a Mind Training session.
     #
-    # add_to_pool: a received line is proposed in a potential room, following
-    # vanilla progression.
-    # auto_grant (default): every received line is granted when a session starts,
-    # and as soon as it arrives during one. No Potential rooms or offers appear.
+    # add_to_pool: a received line can be offered in a potential room, shop or
+    # other reward screen. Selecting it grants one level inside the line (vanilla
+    # order), not the whole line.
+    # auto_grant (default): the whole line (every level) is granted when a session
+    # starts, and as soon as it arrives during one. No Potential rooms or offers appear.
     # Co-op and Team sessions keep the offer behaviour.
     auto_grant
 
