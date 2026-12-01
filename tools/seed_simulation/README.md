@@ -29,9 +29,10 @@ rules.
 The matrix is `N=17/15/13 × accessibility=full/minimal × difficulty_model=native_heat/forced_max`
 = 12 configs × 100 seeds = **1,200 generations**. The 2026-11-25 run completed **1,200/1,200**
 with no generation or fill errors. The production V1 world now uses
-`difficulty_model: normal` (issue #87); `forced_max` is reserved for V1.1 (#108). This
-reference harness keeps the historical matrix so the measured `native_heat` bands stay
-reproducible.
+`difficulty_model: normal` (issue #87); `progressive_entropy` (formerly drafted as
+`forced_max`) is reserved for 2.1.0 (#108, #126). This reference harness keeps the
+historical matrix — and the historical `native_heat`/`forced_max` config names below — so
+the measured `native_heat` bands stay reproducible.
 
 * N=15 excludes the Rachel and Naoto DLC packs (12 + 10 potential lines); N=13 excludes all
   four PC DLC packs. This matches the #38 §4.5 arithmetic examples.

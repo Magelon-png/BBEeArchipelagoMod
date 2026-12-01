@@ -11,6 +11,41 @@ Rules:
 
 ---
 
+## 2026-12-01 — Heat-lock model renamed to `progressive_entropy` (#108 / #126, docs)
+
+### Why the name changed now
+
+`forced_max` described the *mechanism* (force the maximum heat) rather than the
+player-facing effect, and the cost of changing it grows once the value ships in a seed.
+The owner renamed it to **`progressive_entropy`** before any release emits it: the
+game's own data calls `baseInfo.heat` the "Entropy/heat level" and the Extreme rows
+read "Entropy ≥ 15", so the new name follows the game's vocabulary (see `LEXICON.md`).
+The rename is **name-only**; the 2.1.0 behaviour is unchanged.
+
+### Why the target version is 2.1.0, not V1.1
+
+The project is already on the **2.0.0** catalog (`schema_version`/`catalog_version` 2,
+239 items / 356 locations). `V1.1` was a milestone label from the 1.x era; the next
+release that can add an option value is the **2.1.0** minor (per
+[`docs/reference/versioning.md`](docs/reference/versioning.md)). The two issue bodies now
+use concrete versions instead of the retired `V1.1` label.
+
+### What changed in the repository (docs only)
+
+The current reference and project docs that reserve the model now use
+`progressive_entropy`, with a "formerly drafted as `forced_max`" note where history
+matters: `AGENTS.md`, `docs/V1 milestones.md`, `docs/reference/51`, `52`, `56`, `57`,
+`59`, `61`, `63`, `87`, `91`, `versioning.md`, `tools/seed_simulation/README.md` and
+this memory. Historical discovery documents, old CHANGELOG entries and the historical
+`forced_max` config names in the #44 seed-simulation harness keep the old name because
+they record the design at that time.
+
+The client `ApSlotData.DifficultyModelValues` still accepts only `normal`, so the mod
+must ship the new value in the same 2.1.0 release; an older client blocks a
+`progressive_entropy` seed (documented in `59` and `versioning.md`).
+
+---
+
 ## 2026-12-01 — Progressive Zone Access and the Giant Slayer gate (#140 / #142, world 2.0.0 breaking)
 
 ### Why one progressive family instead of five keys

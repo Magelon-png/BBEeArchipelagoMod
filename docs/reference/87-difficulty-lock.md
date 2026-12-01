@@ -1,7 +1,7 @@
 # Normal/Advanced/Extreme availability from the start (issue #87)
 
 > Issue: [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87).
-> Follow-up: [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108) owns the V1.1
+> Follow-up: [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108) owns the 2.1.0
 > heat-based difficulty lock (max heat, Extreme default, read-only menu).
 > Discovery: [`../discovery/20-difficulty-model.md`](../discovery/20-difficulty-model.md)
 > §2–§4, §6, §9.2, §12.5; [`../discovery/19-unlock-game-features.md`](../discovery/19-unlock-game-features.md)
@@ -12,9 +12,10 @@
 V1 makes the three modes available from the start, unlocks every Expert Mode buff, and
 raises the heat-training level to its maximum, so Advanced and Extreme are fully usable.
 It does **not** force a heat level, a heat preset, the selected mode or a read-only heat
-menu; those are V1.1
+menu; those are 2.1.0
 ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)). The world's V1
-`difficulty_model` is `normal`; `forced_max` is reserved for #108 and is rejected in V1.
+`difficulty_model` is `normal`; `progressive_entropy` (formerly drafted as `forced_max`) is
+reserved for #108/#126 and is rejected in V1.
 The first #87 implementation forced the heat state and reproduced the discovery-phase
 terminal preset-stuck defect, so that scope was removed.
 
@@ -91,8 +92,8 @@ V1 unlocks the training ladder without forcing a heat composition:
 * the higher `HeatConf.unlockLevel` rows and `HeatEffectConf.sanMin` effects become
   selectable, and the player chooses the desired heat in the vanilla menu.
 
-This is progression unlock only, not a heat preset: #108 owns the forced max/default and
-the read-only menu.
+This is progression unlock only, not a heat preset: #108 owns the progressive-entropy
+default and the read-only menu.
 
 ## What is deliberately not done
 
@@ -105,7 +106,7 @@ the read-only menu.
 - The vanilla heat menu remains editable; a saved heat selection from a previous build
   is the player's state, not something this module rewrites.
 
-The V1.1 issue owns the forced max heat, the Advanced 50 budget, the Extreme live preset
+The 2.1.0 issue owns the progressive entropy heat, the Advanced 50 budget, the Extreme live preset
 (97 in the current build while the cap is 100; never assert 100), the Extreme default and
 the read-only/guarded menu.
 

@@ -58,8 +58,8 @@ Family breakdown at N=17:
 | Minor release with catalog 1 | **Breaking 2.0.0**: `schema_version`/`catalog_version` 2; a pre-2.0.0 seed is refused (migration note in both CHANGELOGs) | #140 |
 | `/Master/` | **Advanced** in player text | `LEXICON.md` |
 | `/Expert/` | **Extreme** in player text | `LEXICON.md` |
-| Difficulty lock in V1 | V1 only makes all three modes available; the heat lock is V1.1 | #87, #108 |
-| `native_heat`/`forced_max` in V1 | `difficulty_model` is `normal`; `forced_max` is V1.1 | #57, #126 |
+| Difficulty lock in V1 | V1 only makes all three modes available; the heat lock is 2.1.0 | #87, #108 |
+| `native_heat`/`progressive_entropy` in V1 | `difficulty_model` is `normal`; `progressive_entropy` is 2.1.0 | #57, #126 |
 | 58 traps / 58 filler at N=17 | **56 / 56** (112 remaining slots) | 356-location budget |
 | Any newer minor warns | Only a **newer server minor** warns; older minor/patch connect silently | #128 |
 | Diagnostics in Release | **Compiled out**; no probes, cheat keys or `[Diagnostics]` section | #122 |
@@ -134,7 +134,7 @@ Status legend:
 | Zone-access forced loss at the transition | PASS | #78 (Zone 2 lock toast, `forced=1`, no zone 2) |
 | Restored run in a locked zone ends at stage init | PASS | #78 R2 owner-validated |
 | Zone-1 completion adoption on restore | PASS | #78 R1 owner-validated |
-| Heat menu remains editable / no V1 lock | PASS | #87 (V1 scope); V1.1 #108 |
+| Heat menu remains editable / no V1 lock | PASS | #87 (V1 scope); 2.1.0 #108 |
 | DeathLink send on a real death | PASS | #85/#98 (one send per run, own bounce ignored) |
 | DeathLink receive in a fight / non-fight | PASS | #85 (`kind='fight'`, `kind='non-fight'`) |
 | DeathLink no echo, boss/final-reward boundary, disabled room | PASS | #85/#98 (owner-validated) |
@@ -197,7 +197,7 @@ Known V1 limitations (intentional, documented in
 [`docs/guides/playing.md`](../guides/playing.md#7-known-limitations)):
 
 - individual Breed only; Co-op/Team not tracked (#48 is V1.1);
-- no heat-based difficulty lock / forced max (#108 is V1.1);
+- no heat-based difficulty lock / progressive entropy (#108 is 2.1.0);
 - no in-game Universal Tracker;
 - English-only mod UI (game-provided names follow the game language);
 - PC only;
@@ -224,7 +224,7 @@ that implemented it.
 | Zone bosses (136) and shared bosses (3) | #82 | Implemented |
 | 356 locations / 239 item definitions | #54, #115, #116, #117, #140 | Implemented |
 | Region graph and logic | #52, #38, #44 | Implemented |
-| Normal/Advanced/Extreme available from the start | #87 (heat lock V1.1 #108) | Implemented |
+| Normal/Advanced/Extreme available from the start | #87 (heat lock 2.1.0 #108) | Implemented |
 | Tactic-type checks | Discovery 24 §17 | Documented, not V1 |
 | 3-distinct-clear goal | #83 | Implemented |
 | Randomized item pool | #53, #80 | Implemented |

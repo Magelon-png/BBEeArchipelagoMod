@@ -100,7 +100,7 @@ The current release is:
 | Version | Date | Summary |
 |---|---|---|
 | 1.0.0 | 2026-11-26 | First production world: skeleton, catalog, options, starting character, regions/rules, dynamic-N pool, 360 locations, `slot_data` v1, packaging. |
-| 1.1.0 | 2026-11-27 | `difficulty_model` is `normal` only (#87); `native_heat` retired; `forced_max` reserved for V1.1; `slot_data` rejects both; zone 5/6 difficulty rules simplified. |
+| 1.1.0 | 2026-11-27 | `difficulty_model` is `normal` only (#87); `native_heat` retired; the next-minor value (then named `forced_max`, now `progressive_entropy`) reserved; `slot_data` rejects both; zone 5/6 difficulty rules simplified. |
 | 1.2.0 | 2026-11-29 | Location set drops to 356 at N=17: level 1 and three quest-granted crystal checks retired; crystal zone rules (#117) and the DLC-aware location counts. |
 | 1.2.1 | 2026-11-29 | Default `accessibility` is `full`; no catalog or `slot_data` shape change. |
 | 1.3.0 | 2026-11-30 | Mind levels paced by six zone tiers (#136); player-facing option text and a shipped sample YAML (#135/#137); no catalog or `slot_data` shape change. |
@@ -129,8 +129,9 @@ Known gaps:
 * UT v0.3.8 reports AP 0.6.9; a strict `compatibility: 0` room rejects the 0.6.8/0.6.9
   mix. Pin UT and the server together. The world supports `ut_can_gen_without_yaml`.
 * V1 supports only `normal`: Normal, Advanced and Extreme are available from the
-  start and zones 5/6 need only their fourth/fifth progressive zone copy. The retired `native_heat`
-  milestone model and the V1.1 `forced_max` heat lock are not generated.
+  start and zones 5/6 need only their fourth/fifth progressive zone copy plus the
+  existing crystal/mind budget, with no difficulty gate. The retired `native_heat`
+  milestone model and the 2.1.0 `progressive_entropy` heat lock are not generated.
 * The 3-clear goal is a fixed V1 rule, not an option.
 * Multiworld progression balancing and cross-world logic are not part of the
   generation matrix (the reference #44 run documents the solo baseline).
