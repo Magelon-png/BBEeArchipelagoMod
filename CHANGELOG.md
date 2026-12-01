@@ -28,6 +28,9 @@ an old seed's `slot_data` is refused by the version gate.
   gates every clear location at four copies, and the client waits for the fourth copy
   before sending the goal (a run still ends normally at zone 4 with three). The Giant
   Slayer Mind Crystal additionally needs one copy (#142).
+- The F2 progress screen's Shared tab shows a **Zone access** line: copies
+  received/maximum, the derived unlocked zones and the clear requirement (green once the
+  fourth copy is held).
 
 ## 1.4.0 — 2026-11-30
 

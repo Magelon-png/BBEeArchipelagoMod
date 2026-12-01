@@ -144,6 +144,31 @@ public sealed class ApProgressSection
     public int Total => Entries.Count;
 }
 
+/// <summary>
+/// The shared Progressive Zone Access status (#140). It is an item family, not a
+/// location family: the copy count derives the unlocked zones and the clear requirement.
+/// </summary>
+public sealed class ApZoneAccessProgress
+{
+    public ApZoneAccessProgress(int copies, int maxCopies, int required)
+    {
+        MaxCopies = Math.Max(1, maxCopies);
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+        Required = Math.Clamp(required, 0, MaxCopies);
+
+        var zones = new int[Copies];
+        for (var index = 0; index < Copies; index++)
+            zones[index] = index + 2;
+        UnlockedZones = zones;
+    }
+
+    public int Copies { get; }
+    public int MaxCopies { get; }
+    public int Required { get; }
+    public IReadOnlyList<int> UnlockedZones { get; }
+    public bool ClearReady => Copies >= Required;
+}
+
 /// <summary>The shared goal row: distinct clears and the one-shot victory flag.</summary>
 public sealed class ApGoalProgress
 {
@@ -169,6 +194,7 @@ public sealed class ApProgressModel
         ApProgressSection tactics,
         ApProgressSection sharedBosses,
         ApGoalProgress goal,
+        ApZoneAccessProgress zoneAccess,
         bool live,
         DateTimeOffset capturedAt,
         int unknownKeys)
@@ -179,6 +205,7 @@ public sealed class ApProgressModel
         Tactics = tactics;
         SharedBosses = sharedBosses;
         Goal = goal;
+        ZoneAccess = zoneAccess;
         Live = live;
         CapturedAt = capturedAt;
         UnknownKeys = unknownKeys;
@@ -205,6 +232,9 @@ public sealed class ApProgressModel
     public ApProgressSection SharedBosses { get; }
     public ApGoalProgress Goal { get; }
 
+    /// <summary>Shared Progressive Zone Access copies, unlocked zones and clear requirement (#140).</summary>
+    public ApZoneAccessProgress ZoneAccess { get; }
+
     /// <summary>True when the model comes from the current connection, false for a cached copy.</summary>
     public bool Live { get; }
 
@@ -223,6 +253,7 @@ public sealed class ApProgressModel
                 Tactics,
                 SharedBosses,
                 Goal,
+                ZoneAccess,
                 live,
                 CapturedAt,
                 UnknownKeys);
@@ -276,6 +307,11 @@ public sealed class ApProgressInput
     public IReadOnlyCollection<int> ClearedActors { get; init; } = Array.Empty<int>();
     public bool VictorySent { get; init; }
     public int GoalCharacters { get; init; } = 3;
+
+    /// <summary>Ledger-owned Progressive Zone Access copies (#140).</summary>
+    public int ZoneAccessCopies { get; init; }
+    public int ZoneAccessMaxCopies { get; init; } = 5;
+    public int ZoneAccessRequiredCopies { get; init; } = 4;
     public bool Live { get; init; }
     public DateTimeOffset CapturedAt { get; init; } = DateTimeOffset.UtcNow;
 }
@@ -452,6 +488,10 @@ public static class ApProgressPolicy
                 (input.ClearedActors ?? Array.Empty<int>()).Where(actor => actor > 0).Distinct().Count(),
                 input.GoalCharacters,
                 input.VictorySent),
+            new ApZoneAccessProgress(
+                input.ZoneAccessCopies,
+                input.ZoneAccessMaxCopies,
+                input.ZoneAccessRequiredCopies),
             input.Live,
             input.CapturedAt,
             unknown);

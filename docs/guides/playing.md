@@ -65,7 +65,7 @@ The login screen stays open with the error. Common refusals:
 | Key | Default | What it does |
 |---|---|---|
 | **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
-| **F2** | Progress | Per-character checks, bosses, clears and potentials, plus a Shared tab for Mind, crystals, Tactics, shared bosses and the goal. Works offline with the last snapshot. |
+| **F2** | Progress | Per-character checks, bosses, clears and potentials, plus a Shared tab for Mind, crystals, Tactics, shared bosses, the Progressive Zone Access copies/unlocked zones/clear requirement and the goal. Works offline with the last snapshot. |
 | **F3** | Event log | Received items, sent checks, server events and hints. |
 | **F4** | Chat | Archipelago chat and commands. |
 | **F11** | Log tabs | Cycle the log tabs while the panel is open. |

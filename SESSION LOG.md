@@ -90,7 +90,10 @@ starting Hibiki) validated the gate itself: the early copy arrived from `Hibiki 
 one copy forced the loss with the new `Zone 3 locked - earn more Progressive Zone Access`
 message. The 3-clear/4-copy goal is deferred to a full clear outside this issue. The pass
 also exposed an F1 defect: `clear=` printed the `List<int>` type instead of the clear
-count; it now prints `cleared=N/3`. A game-side `RecycleWindow` rejection in
+count; it now prints `cleared=N/3`. The owner also noticed that the F2 Shared tab did not
+surface the shared zone chain, so it now has a **Zone access** line (copies/max, derived
+unlocked zones, clear requirement) fed from the ledger and included in the offline
+snapshot. A game-side `RecycleWindow` rejection in
 `GuideUI_TipJumpDownImp` appeared during a scene transition with no mod frame in the
 stack, so it is recorded as vanilla, not a mod regression.
 
