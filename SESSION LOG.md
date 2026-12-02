@@ -11,6 +11,77 @@ Rules:
 
 ---
 
+## 2026-12-02 — Extreme boss kills advance Advanced crystal tasks (#152)
+
+### Why the native `TaskUtil.CheckTask` is the seam, not a hand-written progress update
+
+The crystal task is a save object (`consciousInfo.crystalTask`) that the crystal screen,
+`DB.Player.ConsciousTask` and `RedPointData.UpdateConscious` all read. Reimplementing the
+advance would have to copy the native param matching (`defaultParamMatch` requires the
+exact parameter list), the `Finished`/`Reward` skip and the progress clamp. Calling
+`TaskUtil.CheckTask(ETaskScope.Crystal, KillP0ModeP1Boss, 1, "Master", bossId)` with the
+same mode and boss an Advanced kill uses keeps the update exactly as native: the model and
+the DB mirror change through the code that owns them. The `Crystal` scope is deliberate —
+the game's own Advanced call uses `All`, which would also advance any achievement or quest
+task with the same family and params, outside this issue's scope.
+
+### Why the credit runs only on the boss-defeat edge
+
+The 1 Hz `bosses.state` poll re-scans the current phase's rooms, so a run restored with a
+finished boss room looks exactly like a fresh kill. A poll credit would therefore add a
+second step to a multi-step task after every reload. The finish/reward wrappers run once
+per kill, and the per-run boss map (which a re-arm deliberately keeps) covers the reward
+re-scan. The mind module still keeps a `(run, boss)` token as defence in depth; the native
+`Finished` skip covers a replayed call. The cost is documented: a boss killed while AP was
+disconnected mid-run does not get the cross-mode credit, but the native mode credit and
+the AP location path are unaffected.
+
+### Why the frozen list lives in C# and the live list in JS
+
+The override must resolve from the live `ConsciousCrystalConf` because that is the table
+the native task matcher uses; hard-coding 11 boss ids would silently drift on a game
+update. But the owner's acceptance requires confirming the live set against the committed
+`rule_mode = Master` rows. `ApMindCatalog.AdvancedBossTaskCrystalIds` is the frozen CSV
+set, pushed with `mind.arm`; the module logs `advanced boss-kill crystals resolved
+conf= pool= expected= mismatch=` once per signature and F1 prints the same numbers. The
+CSV is also a test fixture, so a catalog edit without a code edit fails `dotnet test`.
+
+### Why one kill can advance several crystals
+
+The 11 rows are separate tasks and several can share a boss id. An Advanced kill advances
+every row whose `params` match `["Master", bossId]`, so the Extreme credit must do the
+same; crediting only one would be a narrower rule than the game. The "no broader sweep"
+requirement is satisfied by the exact same family/mode/boss match.
+
+### Why the trigger ignores the AP boss whitelist
+
+The crystal task is AP-independent save progression. Gating the hand-off on
+`locationKeyOf` would skip a boss that is absent from the seed's location map or is the
+Gearhulk observer key. The hand-off therefore runs after the boss identity resolves but
+before the location-key gate; Co-op/Team are still excluded by the existing `BattleBreed`
+individual-run gate.
+
+### Why 3.2.2 is a patch
+
+Nothing on the wire changes: no id, key, catalog, `slot_data` shape or world logic. The
+owner called it a blind spot in the AP implementation, and the 3.2.1 Gearhulk credit is
+the same client-only shape. The apworld version still moves so the plugin/world mirror and
+the Universal Tracker checksum stay paired.
+
+### Validation
+
+Mod **420 passed** (one new `ApMindPolicyTests` case comparing the CSV `rule_mode`
+rows with the frozen set; the CSV is copied as a test fixture). A throwaway node:22
+harness (22 checks) exercises the two modules together with a native-`CheckTask` mock:
+11-row live resolution, Extreme credit + DB mirror + RedPoint + save, Advanced/Normal
+no-op, other task types untouched, same-run poll/reward replay, a second run completing a
+2-step task, a finished task, Co-op, a poll-restored run and a live/frozen mismatch.
+`node --check` passes for all 15 files; Debug build 0 warnings / 0 errors;
+`check_versions.py --check` 3.2.2/schema 3/catalog 4/242/356; `generate_world_data.py
+--check` OK. The in-game matrix is owner-run.
+
+---
+
 ## 2026-12-02 — Gearhulk zone-3 combined boss credit (#154)
 
 ### Why the identity was pinned offline

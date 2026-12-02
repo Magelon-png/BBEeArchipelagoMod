@@ -1,8 +1,9 @@
-# Boss location watcher (#82), the repeat-kill sibling credit (#146) and the Gearhulk combined credit (#154)
+# Boss location watcher (#82), the repeat-kill sibling credit (#146), the Gearhulk combined credit (#154) and the Extreme → Advanced crystal credit (#152)
 
 > Issue: [#82](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/82),
-> [#146](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/146) and
-> [#154](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/154).
+> [#146](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/146),
+> [#154](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/154) and
+> [#152](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/152).
 > Discoveries: [`../discovery/08-boss-defeat.md`](../discovery/08-boss-defeat.md) §3–§4,
 > §8; [`../discovery/24-archipelago-locations.md`](../discovery/24-archipelago-locations.md)
 > §4, §6, §7 and §16.
@@ -109,6 +110,21 @@ the observer key `bbee_<A>_combined_358101`, the monotonic `seq` and the C# per-
 set plus the AP checked/pending sets. The claim set is what stops a reconnect/restore from
 sending the set twice; a disconnected kill is queued and sent after reconnect.
 
+## Extreme → Advanced crystal credit hand-off (#152)
+
+The same boss-defeat edge also feeds the Mind Crystal task system. When the run mode is
+**Extreme** (internal `Expert`), `bbee_bosses.js` calls
+`mind.creditExtremeBossKill(...)` with the boss id, mode, actor, run facts and source. The
+mind module advances the matching Advanced-mode (`KillP0ModeP1Boss`) crystal task through
+the native `TaskUtil.CheckTask` path; see [`77-mind.md`](77-mind.md). The hand-off runs
+before the AP location-key gate because the crystal task is independent of the seed's boss
+whitelist.
+
+Only the finish edge (`finishStage`/`reward`) is forwarded: the 1 Hz `poll` re-observes a
+restored finished boss room and must not credit a second time. The per-run boss map
+(`runCredits`) is not cleared by a re-arm, and the mind module keeps its own per-kill token
+as defence in depth. Co-op/Team are already excluded by the `BattleBreed` gate.
+
 ## Files
 
 | File | Responsibility |
@@ -117,7 +133,7 @@ sending the set twice; a disconnected kill is queued and sent after reconnect.
 | `Bosses/ApBossPolicy.cs` | Pure resolution table (`Shared`/`ZoneBoss`/`CombinedZoneBoss`/`None`), the #146 sibling and #154 combined credit resolvers, and the stable arm signature. Unit-tested. |
 | `Bosses/ApBossesBridge.cs` | C# wrapper for `bosses.arm` / `bosses.state`; parses the completion list and run facts. |
 | `Bosses/ApBossesWatcher.cs` | 1 Hz scheduler and the only location sender. Sends on the `Boss` event drain and re-sends the module's completion list as the fallback. |
-| `js/bbee_bosses.js` | The game override: observe-only wrappers, `SceneStageBase` resolution, the emit function and the logging-only cross-check. |
+| `js/bbee_bosses.js` | The game override: observe-only wrappers, `SceneStageBase` resolution, the emit function, the logging-only cross-check and the #152 Extreme edge hand-off to the mind module. |
 | `Runtime/ApRuntimeHost.cs` | Forwards drained `Boss` events to `ApBossesWatcher.HandleEvent` before the UI consumer. |
 
 ## Observed seams
@@ -249,6 +265,12 @@ A credited Gearhulk logs one line for the whole set:
   excluded.
 - **#154:** no new location, item or `slot_data` entry; `LocationKeys()` stays 139.
 - **#154:** F1/log names the actor, zone, Gearhulk id and the keys sent.
+- **#152:** an Extreme boss defeat advances the matching Advanced-mode crystal task once;
+  Advanced and Normal kills and other task types are unchanged.
+- **#152:** the 1 Hz poll, a re-arm and a restored run do not re-credit; Co-op/Team are
+  excluded. The crystal is still locked until purchased.
+- **#152:** F1 `mind=` names the live/frozen crystal count and `lastCrossCredit`; the log
+  line names the crystal, boss, run mode and task progress.
 
 ## Verification
 
@@ -264,6 +286,11 @@ A credited Gearhulk logs one line for the whole set:
 - Node mock harness (#154): one Gearhulk completion at zone 3 with the combined key, the
   1 Hz poll and a re-arm do not re-emit, a new run emits again with `seq=2`, a normal
   zone-3 boss keeps its own key, a phase-2 Gearhulk is ignored, and Co-op is excluded.
+- Node mock harness (#152): the 11-row live set, an Extreme edge credits the matching
+  Advanced task and mirrors `DB.Player.ConsciousTask`, Advanced/Normal no-op, other task
+  types untouched, the same run's poll/reward re-scan does not double-count, a new run
+  advances a multi-step task, a finished task is not re-credited, Co-op and a
+  poll-restored run do not credit, and a frozen/live mismatch is reported.
 - In-game pass (2026-11-28): zone-1 Watcher (`bbee_<A>_zoneboss_350601`) and Sweeper
   (`bbee_<A>_zoneboss_355202`) validated; per-character dedupe across characters
   validated; restore adoption of a finished boss room validated once with no duplicate.

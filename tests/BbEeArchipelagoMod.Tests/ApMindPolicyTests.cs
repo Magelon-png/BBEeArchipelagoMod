@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using BbEeArchipelagoMod.Mind;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -134,6 +137,42 @@ public sealed class ApMindPolicyTests
         CollectionAssert.DoesNotContain(ApMindCatalog.LocatedCrystalIds.ToArray(), 24);
         CollectionAssert.DoesNotContain(ApMindCatalog.LocatedCrystalIds.ToArray(), 33);
         CollectionAssert.DoesNotContain(ApMindCatalog.LocatedCrystalIds.ToArray(), 45);
+    }
+
+    [TestMethod]
+    public void AdvancedBossTaskCrystalsMatchTheRuleModeMasterRows()
+    {
+        // #152: the frozen set pushed with mind.arm must stay the CSV's authoritative
+        // `rule_mode = Master` rows. The JS module resolves the same set from the live
+        // ConsciousCrystalConf tables and reports a mismatch in F1.
+        var path = Path.Combine(TestFixtures.Directory, "23-mind_crystals.csv");
+        using var reader = new StreamReader(path);
+        var header = reader.ReadLine()!.Split(',');
+        var idColumn = Array.IndexOf(header, "crystalId");
+        var modeColumn = Array.IndexOf(header, "rule_mode");
+        Assert.IsTrue(idColumn >= 0 && modeColumn >= 0, "the CSV header changed");
+
+        var ids = new List<int>();
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            var columns = line.Split(',');
+            if (columns.Length > modeColumn && columns[modeColumn] == "Master")
+                ids.Add(int.Parse(columns[idColumn]));
+        }
+
+        CollectionAssert.AreEquivalent(
+            ApMindCatalog.AdvancedBossTaskCrystalIds.ToArray(),
+            ids.ToArray());
+        Assert.AreEqual(11, ApMindCatalog.AdvancedBossTaskCrystalIdSet.Count);
+        CollectionAssert.AreEquivalent(
+            new[] { 3, 5, 6, 10, 16, 20, 21, 22, 25, 47, 51 },
+            ApMindCatalog.AdvancedBossTaskCrystalIds.ToArray());
+        foreach (var crystalId in ApMindCatalog.AdvancedBossTaskCrystalIds)
+        {
+            Assert.IsTrue(ApMindCatalog.IsKnownCrystal(crystalId));
+            Assert.IsTrue(ApMindCatalog.HasLocation(crystalId));
+        }
     }
 
     [TestMethod]

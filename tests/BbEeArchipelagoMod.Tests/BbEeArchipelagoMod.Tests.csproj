@@ -76,6 +76,7 @@
     <ItemGroup>
         <None Include="../../Data/dlc.json" Link="Fixtures/dlc.json" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="../../Data/traps.json" Link="Fixtures/traps.json" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="../../docs/data/23-mind_crystals.csv" Link="Fixtures/23-mind_crystals.csv" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="Fixtures/**/*.json" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 

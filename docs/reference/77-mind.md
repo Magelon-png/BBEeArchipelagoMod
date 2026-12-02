@@ -34,12 +34,12 @@ unlocks is still only a game unlock; it does nothing until the AP item arrives.
 | File | Responsibility |
 |---|---|
 | `Mind/ApMindPolicy.cs` | Pure effective-level policy `min(raw, 5 × copies, 50)` plus raw-level milestones 2..50, level keys, crystal keys. Unit-tested. |
-| `Mind/ApMindCatalog.cs` | The frozen 42 PC crystal ids, the 3 quest-granted ids (24/33/45) and the 88 handled location keys (49 levels + 39 crystals). |
+| `Mind/ApMindCatalog.cs` | The frozen 42 PC crystal ids, the 3 quest-granted ids (24/33/45), the 11 Advanced boss-kill ids (#152) and the 88 handled location keys (49 levels + 39 crystals). |
 | `Mind/ApMindItemHandlers.cs` | `MindUpgrade` and `MindCrystal` handlers. They only validate and let #74 advance the ledger; the game mutation is JS. |
 | `Mind/ApMindBridge.cs` | C# wrapper for `mind.arm`, `mind.apply`, `mind.state` and the diagnostics currency grant. |
 | `Mind/ApMindWatcher.cs` | 1 Hz scheduler/location sender: pushes copies/crystals, reads raw level and owned crystals, sends the 49 level and 39 crystal checks. |
 | `Mind/ApMindCurrencyProbe.cs` | Debug-only `Home` currency grant for the runtime test (#122; moved off F2 by #131). |
-| `js/bbee_mind.js` | The game override: effective attributes, crystal slot/effects/score and equip gates, `AP item required to equip` detail text, login sanitize, and diagnostics. |
+| `js/bbee_mind.js` | The game override: effective attributes, crystal slot/effects/score and equip gates, `AP item required to equip` detail text, login sanitize, the #152 Extreme → Advanced boss-kill task credit, and diagnostics. |
 
 ## Effective level
 
@@ -107,7 +107,25 @@ values above 50 are never sent. The watcher logs the raw and effective values to
   `FinishNewbieTutorial`) are set to `Finished` on arm/login and mirrored into
   `DB.Player.ConsciousTask`, so the player only needs the currency for those crystals.
   Combat/economy tasks (`KillP0ModeP1Boss`, `MaxCombo`, shop/flask tasks, etc.) remain
-  the player's in-game actions.
+  the player's in-game actions, with one cross-mode exception below.
+* **Extreme → Advanced boss-kill credit (#152):** 11 pool crystals use the
+  `KillP0ModeP1Boss` task family with the Advanced (internal `Master`) mode parameter:
+  Violent Impact (3), Trap Resistance (5), Indestructible (6), Infiltration (10),
+  Defensive Combo (16), Emotional Value (20), Respite (21), Discount (22), Take
+  Initiative (25), Vengeful Wrath (47) and Solo Performance (51). A boss defeat in an
+  **individual** Mind Training session running on **Extreme** also advances the matching
+  Advanced-mode task through the native `TaskUtil.CheckTask` path (Crystal scope), so the
+  player model and `DB.Player.ConsciousTask` both update and the crystal screen/RedPoint
+  refresh without a relog. The credit is the same scope as an Advanced kill (same task
+  type, mode parameter and boss) and runs once per kill on the boss-defeat edge; the
+  1 Hz poll never credits, so a restored finished boss room cannot double-count. The
+  crystal stays locked until purchased (native currency, AP item and equip gates are
+  unchanged). Normal requirements are never satisfied by an Extreme kill, and Advanced
+  and Normal kills behave exactly as before. `bbee_mind.js` resolves the live set from
+  `ConsciousCrystalConf` and F1 `mind=` reports `advancedBoss=<live>/<frozen>`,
+  `advancedBossMismatch`, `crossCredits` and `lastCrossCredit`; the frozen list in
+  `ApMindCatalog.AdvancedBossTaskCrystalIds` is checked against the CSV by
+  `ApMindPolicyTests`.
 * The PC pool is `Misc.consciousMisc.poolId` (42 crystals). A save crystal outside the
   pool is logged and ignored; it gets no location and cannot be equipped. A pool/conf
   mismatch is logged in F1; the 11 conf-only ids are expected and are not items or

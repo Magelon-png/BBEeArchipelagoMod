@@ -37,6 +37,15 @@ public sealed class ApMindSnapshot
     public int PrecompletedTasks { get; init; }
     public int TaskCoverage { get; init; }
     public int LockedAttempts { get; init; }
+    /// <summary>#152: live Advanced-mode boss-kill crystals resolved from the game tables.</summary>
+    public IReadOnlyList<int> AdvancedBossCrystals { get; init; } = Array.Empty<int>();
+    /// <summary>#152: the frozen `rule_mode = Master` ids pushed by C#.</summary>
+    public int AdvancedBossExpected { get; init; }
+    /// <summary>#152: ids that differ between the live resolution and the frozen list.</summary>
+    public int AdvancedBossMismatch { get; init; }
+    /// <summary>#152: crystals advanced by an Extreme-mode boss defeat.</summary>
+    public int CrossModeCredits { get; init; }
+    public string LastCrossCredit { get; init; } = string.Empty;
     public int Errors { get; init; }
     public string LastError { get; init; } = string.Empty;
     public string LastAction { get; init; } = string.Empty;
@@ -45,6 +54,7 @@ public sealed class ApMindSnapshot
         => $"{Armed}|{Patched}|{LoginSeen}|{Copies}|{RawLevel}|{EffectiveLevel}|" +
            $"{string.Join(",", ApCrystals)}|{CrystalSummary(OwnedCrystals)}|{string.Join(",", EquippedUsable)}|" +
            $"{PoolSignature}|{PoolId}|{ConfRows}|{PoolRows}|{LevelRows}|{LevelRevision}|{CrystalRevision}|{Sanitized}|{PrecompletedTasks}|{TaskCoverage}|{LockedAttempts}|" +
+           $"{string.Join(",", AdvancedBossCrystals)}|{AdvancedBossExpected}|{AdvancedBossMismatch}|{CrossModeCredits}|{LastCrossCredit}|" +
            $"{Errors}|{LastError}|{LastAction}";
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
@@ -55,6 +65,9 @@ public sealed class ApMindSnapshot
            $"tables=conf:{ConfRows}/pool:{PoolRows}/level:{LevelRows} poolId={PoolId} " +
            $"lockBlocks={LockedAttempts} sanitized={Sanitized} storyTasks={PrecompletedTasks} " +
            $"taskCoverage={TaskCoverage} " +
+           $"advancedBoss={AdvancedBossCrystals.Count}/{AdvancedBossExpected} " +
+           $"advancedBossMismatch={AdvancedBossMismatch} crossCredits={CrossModeCredits} " +
+           $"lastCrossCredit={(LastCrossCredit.Length == 0 ? "none" : LastCrossCredit)} " +
            $"errors={Errors} " +
            $"lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
@@ -82,7 +95,8 @@ public static class ApMindBridge
         {
             enabled = enabled,
             copies = copies,
-            crystals = crystals
+            crystals = crystals,
+            advancedBossCrystals = ApMindCatalog.AdvancedBossTaskCrystalIds
         });
 
         return TryCall("mind.arm", args, out var root, out _)
@@ -95,7 +109,8 @@ public static class ApMindBridge
         var args = JsonSerializer.Serialize(new
         {
             copies = copies,
-            crystals = crystals
+            crystals = crystals,
+            advancedBossCrystals = ApMindCatalog.AdvancedBossTaskCrystalIds
         });
 
         return TryCall("mind.apply", args, out var root, out _)
@@ -137,6 +152,11 @@ public static class ApMindBridge
             PrecompletedTasks = GetInt(root, "precompletedTasks"),
             TaskCoverage = GetInt(root, "taskCoverage"),
             LockedAttempts = GetInt(root, "lockedAttempts"),
+            AdvancedBossCrystals = GetIntArray(root, "advancedBossCrystals"),
+            AdvancedBossExpected = GetInt(root, "advancedBossExpected"),
+            AdvancedBossMismatch = GetInt(root, "advancedBossMismatch"),
+            CrossModeCredits = GetInt(root, "crossModeCredits"),
+            LastCrossCredit = GetString(root, "lastCrossCredit"),
             Errors = GetInt(root, "errors"),
             LastError = GetString(root, "lastError"),
             LastAction = GetString(root, "lastAction")

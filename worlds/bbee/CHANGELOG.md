@@ -3,6 +3,20 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 3.2.2 — 2026-12-02
+
+Client-only release (#152). The world, its logic, items, locations and `slot_data` are
+unchanged: `schema_version` stays **3** and `catalog_version` stays **4**. The version bump
+keeps the apworld and the mod paired so the Universal Tracker checksum matches.
+
+* An Extreme boss defeat now advances the matching Advanced-mode Mind Crystal unlock task
+  (the 11 `rule_mode = Master` crystals). The crystal is still locked until purchased; the
+  AP item and equip gates are unchanged.
+* No new location, item or `slot_data` entry; Advanced/Normal kills and crystal acquisition
+  behave exactly as before.
+* Ship the apworld and the 3.2.2 mod together; a 3.2.1 client does not credit the Extreme
+  kill.
+
 ## 3.2.1 — 2026-12-02
 
 Client-only release (#154). The world, its logic, items, locations and `slot_data` are
