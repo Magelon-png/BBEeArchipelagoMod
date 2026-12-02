@@ -10,6 +10,15 @@ namespace BbEeArchipelagoMod.Bosses;
 public readonly record struct ApZoneBossEntry(int BossId, int Zone);
 
 /// <summary>
+/// A combined boss that replaces a zone's two bosses (#154). It has no location of its
+/// own: defeating it credits every boss id in <see cref="CreditBossIds"/>.
+/// </summary>
+public readonly record struct ApCombinedBossEntry(
+    int BossId,
+    int Zone,
+    IReadOnlyList<int> CreditBossIds);
+
+/// <summary>
 /// The frozen V1 boss-location contract (#82). A boss is a room, not an enemy: the room
 /// is <c>Boss = 6</c> or <c>FinalBoss = 21</c>, and the stable identity is the full
 /// <c>SceneStageBase.BossId</c> resolved through <c>RelatedSceneName</c>.
@@ -50,6 +59,24 @@ public static class ApBossCatalog
     public static IReadOnlyList<int> ZoneBossIds { get; } =
         ZoneBossEntries.Select(entry => entry.BossId).OrderBy(id => id).ToArray();
 
+    /// <summary>The Lost Gearhulk (<c>BossId</c> 358101); diagnostics/arming only.</summary>
+    public const int ZoneThreeCombinedBossId = 358101;
+
+    /// <summary>
+    /// The combined boss catalog (#154). A combined boss replaces its zone's two bosses;
+    /// it is deliberately absent from <see cref="ZoneBossEntries"/> so the location
+    /// catalog, <see cref="LocationKeys"/> and the #73 drift report are unchanged.
+    /// </summary>
+    public static readonly IReadOnlyList<ApCombinedBossEntry> CombinedBossEntries = new[]
+    {
+        // The Lost Gearhulk, stage Stage03B/Boss_drillgiant: credits Defiling Eye and
+        // Arakune for the current character.
+        new ApCombinedBossEntry(
+            ZoneThreeCombinedBossId,
+            3,
+            new[] { 351601, 352101 })
+    };
+
     /// <summary>The 17 V1 actors (the same roster as <see cref="ApZoneCatalog"/>).</summary>
     public static IReadOnlyList<int> ActorIds => ApZoneCatalog.ActorIds;
 
@@ -59,6 +86,9 @@ public static class ApBossCatalog
 
     private static readonly IReadOnlyDictionary<int, int> ZoneByBoss =
         ZoneBossEntries.ToDictionary(entry => entry.BossId, entry => entry.Zone);
+
+    private static readonly IReadOnlyDictionary<int, ApCombinedBossEntry> CombinedByBoss =
+        CombinedBossEntries.ToDictionary(entry => entry.BossId);
 
     public static IEnumerable<string> LocationKeys()
     {
@@ -81,8 +111,13 @@ public static class ApBossCatalog
 
     public static bool IsZoneBoss(int bossId) => ZoneBossIdSet.Contains(bossId);
 
+    public static bool IsCombinedBoss(int bossId) => CombinedByBoss.ContainsKey(bossId);
+
     public static bool TryZoneOfBoss(int bossId, out int zone)
         => ZoneByBoss.TryGetValue(bossId, out zone);
+
+    public static bool TryCombinedBossOf(int bossId, out ApCombinedBossEntry entry)
+        => CombinedByBoss.TryGetValue(bossId, out entry);
 
     /// <summary>
     /// The other zone 1–4 boss of the same zone (#146). A zone has exactly two bosses, so

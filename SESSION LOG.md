@@ -11,6 +11,60 @@ Rules:
 
 ---
 
+## 2026-12-02 — Gearhulk zone-3 combined boss credit (#154)
+
+### Why the identity was pinned offline
+
+The issue asks for a live Gearhulk room before coding, but the POC `SceneStageBase` /
+`BreedDungeonRoomConf` dump already contains the exact table rows: `BossId` 358101,
+`Stage03B/Boss_drillgiant`, `Serial` 17, English name `The Lost Gearhulk`, `roomType` 6.
+The phase table confirms the room is phase 3 in both Advanced (`1002`, themes `232,2312`)
+and Extreme (`1003`, themes `236,2316`); Normal has no Gearhulk theme. This is stronger
+than a single live observation for the id and avoids guessing; the in-game pass is still
+the owner's evidence for the event path. The id is distinct, so no `stageIdx` marker is
+needed.
+
+### Why it is a combined entry and not a third zone boss
+
+`ZoneBossEntries` is the location catalog: adding the Gearhulk there would create 17
+`bbee_<actor>_zoneboss_358101` keys that the world never declares and would break the #73
+drift contract. A separate `CombinedBossEntries` list keeps `LocationKeys()` at the frozen
+3 shared + 136 per-character keys and lets the credit list be data, not code. The Gearhulk
+has no own location; its result is the two existing zone-3 keys.
+
+### Why the branch runs before the own-check/#146 path
+
+The Gearhulk is a replacement for Defiling Eye/Arakune, not a repeat of either. If it fell
+through the normal path it would have no own key and could reach the #146 sibling rule,
+sending one extra check. Branching by family before `TryGetLocationId` guarantees one set
+per kill and leaves normal zone-3 bosses and #146 untouched. The v3 module emits a sequence
+number for the combined event, so the 1 Hz replay is consumed once; the per-save claim set
+and the AP checked/pending sets handle re-arm, reconnect and restore.
+
+### Why no Entropy/mode guard
+
+`baseInfo.heat` is tunable and may be absent on a restored run; the boss identity is the
+stable trigger the game already used to spawn the room. Normal cannot spawn the Gearhulk in
+the current tables, but if a future table does, the rule still credits the zone's bosses.
+
+### Why a patch bump
+
+This changes client behaviour but not ids, keys, `slot_data` shape, catalog or world logic.
+The owner chose **3.2.1** (patch) rather than a 3.3.0 minor; the apworld version still moves
+so the plugin/world mirror and the Universal Tracker checksum stay paired.
+
+### Validation
+
+Mod **419 passed** in Debug and Release (5 new combined-boss cases); Debug/Release rebuilds
+0 warnings / 0 errors; `check_versions.py --check` 3.2.1/schema 3/catalog 4/242/356;
+`generate_world_data.py --check` OK; `node --check js/bbee_bosses.js` and a Node mock
+harness PASS (combined event, poll/re-arm dedupe, new run, normal zone-3 boss, wrong phase,
+Co-op). The in-game Gearhulk pass is owner-run. On request the Release DLL and all 15 JS
+files were copied to the game plugin folder (`sha256 d5aa24e6…` / `bbee_bosses.js`
+`cc8fe617…`); restart the game to load them.
+
+---
+
 ## 2026-12-01 — MIT licensing and third-party notices (repository metadata)
 
 ### Why MIT and not 0BSD or Apache-2.0

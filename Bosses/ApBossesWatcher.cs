@@ -32,6 +32,8 @@ public sealed class ApBossesWatcher : WatcherBase
     private int _sent;
     private int _siblings;
     private string _lastSibling = string.Empty;
+    private int _combined;
+    private string _lastCombined = string.Empty;
     private static ApBossesWatcher? Sentinel { get; set; }
 
     public ApBossesWatcher()
@@ -48,6 +50,10 @@ public sealed class ApBossesWatcher : WatcherBase
 
     public static string LastSibling => Sentinel?._lastSibling ?? string.Empty;
 
+    public static int CombinedSent => Sentinel?._combined ?? 0;
+
+    public static string LastCombined => Sentinel?._lastCombined ?? string.Empty;
+
     public override IEnumerable<string> HandledLocationKeys => ApBossCatalog.LocationKeys();
 
     public static string Describe()
@@ -55,8 +61,11 @@ public sealed class ApBossesWatcher : WatcherBase
         var snapshot = LastSnapshot;
         var state = snapshot == null ? "state=unavailable" : snapshot.Describe();
         var lastSibling = LastSibling;
+        var lastCombined = LastCombined;
         return $"{state} sent={Sent} siblings={SiblingsSent} " +
-               $"lastSibling={(lastSibling.Length == 0 ? "none" : lastSibling)}";
+               $"lastSibling={(lastSibling.Length == 0 ? "none" : lastSibling)} " +
+               $"combined={CombinedSent} " +
+               $"lastCombined={(lastCombined.Length == 0 ? "none" : lastCombined)}";
     }
 
     protected override void OnSaveLoadedCore(bool isNew)
@@ -69,6 +78,8 @@ public sealed class ApBossesWatcher : WatcherBase
         _sent = 0;
         _siblings = 0;
         _lastSibling = string.Empty;
+        _combined = 0;
+        _lastCombined = string.Empty;
         LastSnapshot = null;
     }
 
@@ -82,6 +93,8 @@ public sealed class ApBossesWatcher : WatcherBase
         _sent = 0;
         _siblings = 0;
         _lastSibling = string.Empty;
+        _combined = 0;
+        _lastCombined = string.Empty;
         LastSnapshot = null;
     }
 
@@ -183,8 +196,16 @@ public sealed class ApBossesWatcher : WatcherBase
             return enabled;
 
         var armed = enabled
-            ? ApBossesBridge.Arm(true, ApBossCatalog.SharedBossIds, ApBossCatalog.ZoneBossEntries)
-            : ApBossesBridge.Arm(false, Array.Empty<int>(), Array.Empty<ApZoneBossEntry>());
+            ? ApBossesBridge.Arm(
+                true,
+                ApBossCatalog.SharedBossIds,
+                ApBossCatalog.ZoneBossEntries,
+                ApBossCatalog.CombinedBossEntries)
+            : ApBossesBridge.Arm(
+                false,
+                Array.Empty<int>(),
+                Array.Empty<ApZoneBossEntry>(),
+                Array.Empty<ApCombinedBossEntry>());
 
         if (!armed)
         {
@@ -201,7 +222,8 @@ public sealed class ApBossesWatcher : WatcherBase
             LogCategory,
             enabled
                 ? $"bosses armed shared=[{string.Join(",", ApBossCatalog.SharedBossIds)}] " +
-                  $"zoneBosses={ApBossCatalog.ZoneBossIds.Count}"
+                  $"zoneBosses={ApBossCatalog.ZoneBossIds.Count} " +
+                  $"combined={ApBossCatalog.CombinedBossEntries.Count}"
                 : "bosses disarmed (Archipelago inactive)");
         return enabled;
     }
@@ -235,6 +257,19 @@ public sealed class ApBossesWatcher : WatcherBase
         // genuine new kill, so the replay never re-evaluates the #146 sibling rule.
         if (!IsNewCompletion(completion))
             return;
+
+        // #154: the Gearhulk replaces the zone-3 bosses. It has no own location; it credits
+        // both zone-3 keys and never reaches the own-check/#146 path.
+        if (resolution.Family == ApBossFamily.CombinedZoneBoss)
+        {
+            // Only a v3 module emits the combined boss with a sequence number. Requiring it
+            // keeps a 1 Hz replay of one kill from sending the set twice.
+            if (completion.Seq <= 0)
+                return;
+
+            SendCombinedChecks(completion, resolution, source, client, session);
+            return;
+        }
 
         if (!TryGetLocationId(session.SlotDataModel, resolution.Key, out var ownLocationId))
             return;
@@ -342,6 +377,88 @@ public sealed class ApBossesWatcher : WatcherBase
             $"from={credit.FromBossId} to={credit.ToBossId} location={siblingLocationId} " +
             $"source={credit.Source} key={credit.Key} " +
             $"trigger={(string.IsNullOrEmpty(source) ? "edge" : source)}");
+    }
+
+    /// <summary>
+    /// #154: credit every zone-3 boss the Gearhulk replaced for the current character. The
+    /// policy filters to the seed and the AP checked/pending/claimed state, so a re-arm, a
+    /// reconnect or a restored run never sends a key twice.
+    /// </summary>
+    private void SendCombinedChecks(
+        ApBossCompletion completion,
+        ApBossResolution resolution,
+        string source,
+        IApClient client,
+        ISessionInfo session)
+    {
+        var credit = ApBossPolicy.ResolveCombinedCredit(
+            resolution,
+            completion.BattleClass,
+            bossId => IsCreditBossMissing(session, client, resolution.ActorId, bossId));
+
+        if (!credit.Credit)
+            return;
+
+        var sentBossIds = new List<int>(credit.BossIds.Count);
+        var sentKeys = new List<string>(credit.Keys.Count);
+        var sentLocations = new List<long>(credit.Keys.Count);
+
+        for (var index = 0; index < credit.Keys.Count; index++)
+        {
+            var key = credit.Keys[index];
+            if (HasClaimed(key))
+                continue;
+
+            if (!TryGetLocationId(session.SlotDataModel!, key, out var locationId))
+                continue;
+
+            var queued = client.CheckLocation(locationId);
+            if (!queued)
+            {
+                if (session.IsConnected)
+                    TryClaim(key);
+                continue;
+            }
+
+            TryClaim(key);
+            sentBossIds.Add(credit.BossIds[index]);
+            sentKeys.Add(key);
+            sentLocations.Add(locationId);
+        }
+
+        if (sentKeys.Count == 0)
+            return;
+
+        _combined++;
+        _lastCombined =
+            $"actor:{credit.ActorId}/zone:{credit.Zone}/boss:{credit.BossId}/" +
+            $"to:{string.Join(",", sentBossIds)}/source:{credit.Source}";
+
+        ApLog.Info(
+            LogCategory,
+            $"boss combined check queued actor={credit.ActorId} dungeon={completion.DungeonId} " +
+            $"phase={completion.PhaseIndex} zone={credit.Zone} bossId={credit.BossId} " +
+            $"to={string.Join(",", sentBossIds)} " +
+            $"location={string.Join(",", sentLocations)} " +
+            $"keys={string.Join(",", sentKeys)} source={credit.Source} " +
+            $"trigger={(string.IsNullOrEmpty(source) ? "edge" : source)}");
+    }
+
+    private bool IsCreditBossMissing(
+        ISessionInfo session,
+        IApClient client,
+        int actorId,
+        int bossId)
+    {
+        var key = ApBossCatalog.ZoneBossLocationKey(actorId, bossId);
+        if (HasClaimed(key))
+            return false;
+
+        if (!TryGetLocationId(session.SlotDataModel!, key, out var locationId))
+            return false;
+
+        return !client.IsLocationChecked(locationId)
+               && !client.IsLocationPending(locationId);
     }
 
     /// <summary>

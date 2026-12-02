@@ -44,6 +44,7 @@ public sealed class ApBossesSnapshot
     public string PatchParts { get; init; } = string.Empty;
     public IReadOnlyList<int> SharedBossIds { get; init; } = Array.Empty<int>();
     public IReadOnlyList<int> ZoneBossIds { get; init; } = Array.Empty<int>();
+    public IReadOnlyList<int> CombinedBossIds { get; init; } = Array.Empty<int>();
 
     // Live run facts (individual Breed only).
     public int CurrentActor { get; init; }
@@ -69,6 +70,7 @@ public sealed class ApBossesSnapshot
         => $"version={(Version.Length == 0 ? "none" : Version)} " +
            $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
            $"shared={DescribeIds(SharedBossIds)} zone={DescribeIds(ZoneBossIds)} " +
+           $"combinedIds={DescribeIds(CombinedBossIds)} " +
            $"run=actor:{CurrentActor}/dungeon:{DungeonId}/phase:{CurrentPhase}/idx:{PhaseIndex}/" +
            $"max:{MaxPhase}/mode:{ModeId}/runId:{(RunId.Length == 0 ? "none" : RunId)}/" +
            $"runSeq:{RunSeq} class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
@@ -93,7 +95,8 @@ public static class ApBossesBridge
     public static bool Arm(
         bool enabled,
         IReadOnlyCollection<int> sharedBossIds,
-        IReadOnlyCollection<ApZoneBossEntry> zoneBosses)
+        IReadOnlyCollection<ApZoneBossEntry> zoneBosses,
+        IReadOnlyCollection<ApCombinedBossEntry>? combinedBosses = null)
     {
         var shared = (sharedBossIds ?? Array.Empty<int>())
             .Where(id => id > 0)
@@ -108,11 +111,19 @@ public static class ApBossesBridge
             .Select(entry => new { bossId = entry.BossId, zone = entry.Zone })
             .ToArray();
 
+        var combined = (combinedBosses ?? Array.Empty<ApCombinedBossEntry>())
+            .Where(entry => entry.BossId > 0 && entry.Zone > 0)
+            .OrderBy(entry => entry.Zone)
+            .ThenBy(entry => entry.BossId)
+            .Select(entry => new { bossId = entry.BossId, zone = entry.Zone })
+            .ToArray();
+
         var args = JsonSerializer.Serialize(new
         {
             enabled,
             shared,
-            zoneBosses = zone
+            zoneBosses = zone,
+            combined
         });
 
         return TryCall("bosses.arm", args, out var root, out _)
@@ -134,6 +145,7 @@ public static class ApBossesBridge
             PatchParts = GetString(root, "patchParts"),
             SharedBossIds = GetIntArray(root, "shared"),
             ZoneBossIds = GetIntArray(root, "zoneBosses"),
+            CombinedBossIds = GetIntArray(root, "combined"),
             CurrentActor = GetInt(root, "currentActor"),
             DungeonId = GetInt(root, "dungeonId"),
             CurrentPhase = GetInt(root, "currentPhase"),

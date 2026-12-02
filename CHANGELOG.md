@@ -5,6 +5,28 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 3.2.1 — 2026-12-02
+
+Ships with AP world **3.2.1**. The world logic is unchanged: `schema_version` stays **3**
+and `catalog_version` stays **4**; the bump carries the client-only behaviour.
+
+A zone-3 **The Lost Gearhulk** kill credits both zone-3 boss checks (#154).
+
+- The Gearhulk (`BossId` 358101, stage `Stage03B/Boss_drillgiant`) replaces the normal
+  zone-3 boss encounter. When its finished boss room is detected in an individual **Mind
+  Training session** at zone 3, the mod sends **Defiling Eye** and **Arakune** for the
+  current character when they are still missing. If one is already checked, pending or
+  claimed, only the other is sent; both collected is a no-op.
+- There is no mode or Entropy guard: the boss identity is the trigger, so Normal,
+  **Advanced** and **Extreme** all credit the same way. Co-op and Team runs are excluded.
+- `bbee_bosses.js` v3 arms the combined boss and keeps the per-run dedupe and monotonic
+  sequence. One kill sends at most one set across the edge event, the 1 Hz poll, a re-arm,
+  a reconnect and a restored run. A normal zone-3 boss keeps its own check and #146
+  behaviour.
+- F1 `bosses=` adds the `combined` counter and `lastCombined`; a credited kill logs the
+  actor, zone, Gearhulk id and the keys sent. No `slot_data`, catalog, item or location
+  change.
+
 ## 3.2.0 — 2026-12-01
 
 Ships with AP world **3.2.0**. The world logic is unchanged: `schema_version` stays **3**

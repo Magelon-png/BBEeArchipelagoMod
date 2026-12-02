@@ -207,6 +207,7 @@ public sealed class ApBossPolicyTests
         Assert.IsTrue(enabled.Contains("503401", StringComparison.Ordinal));
         Assert.IsTrue(enabled.Contains("503601", StringComparison.Ordinal));
         Assert.IsTrue(enabled.Contains(";zone=", StringComparison.Ordinal));
+        Assert.IsTrue(enabled.Contains(";combined=358101", StringComparison.Ordinal));
         Assert.AreEqual("disabled", ApBossPolicy.PlanSignature(false));
     }
 
@@ -369,6 +370,182 @@ public sealed class ApBossPolicyTests
         Assert.IsTrue(first.Credit);
         Assert.AreEqual(first, second);
         Assert.AreEqual("bbee_100301_zoneboss_353001", first.Key);
+    }
+
+    // ------------------------------------------------------------------ #154 combined boss
+
+    [TestMethod]
+    public void CombinedBossCatalogHasOnlyTheZoneThreeGearhulk()
+    {
+        Assert.AreEqual(1, ApBossCatalog.CombinedBossEntries.Count);
+        Assert.IsTrue(ApBossCatalog.TryCombinedBossOf(358101, out var entry));
+        Assert.AreEqual(ApBossCatalog.ZoneThreeCombinedBossId, entry.BossId);
+        Assert.AreEqual(3, entry.Zone);
+        CollectionAssert.AreEqual(new[] { 351601, 352101 }, entry.CreditBossIds.ToArray());
+
+        // The Gearhulk is not a third zone boss and has no location of its own.
+        Assert.IsFalse(ApBossCatalog.IsZoneBoss(358101));
+        Assert.IsFalse(ApBossCatalog.IsCombinedBoss(351601));
+        Assert.IsFalse(ApBossCatalog.IsKnownLocationKey("bbee_100101_zoneboss_358101"));
+        Assert.AreEqual(3 + (17 * 8), ApBossCatalog.LocationKeys().Count());
+    }
+
+    [TestMethod]
+    public void CombinedBossResolvesOnlyInTheZoneThreeBossRoom()
+    {
+        var gearhulk = ApBossPolicy.Resolve(
+            100101,
+            3,
+            ApBossCatalog.BossRoomType,
+            358101);
+
+        Assert.AreEqual(ApBossFamily.CombinedZoneBoss, gearhulk.Family);
+        Assert.AreEqual(3, gearhulk.Zone);
+        Assert.AreEqual(358101, gearhulk.BossId);
+        Assert.AreEqual(100101, gearhulk.ActorId);
+        Assert.AreEqual(string.Empty, gearhulk.Key);
+        CollectionAssert.AreEqual(
+            new[] { 351601, 352101 },
+            gearhulk.CreditBossIds.ToArray());
+
+        // Wrong phase (the Gearhulk is the zone-3 replacement), room type, actor or id.
+        foreach (var phase in new[] { 0, 1, 2, 4, 5, 6 })
+        {
+            Assert.AreEqual(
+                ApBossFamily.None,
+                ApBossPolicy.Resolve(
+                    100101,
+                    phase,
+                    ApBossCatalog.BossRoomType,
+                    358101).Family);
+        }
+
+        Assert.AreEqual(
+            ApBossFamily.None,
+            ApBossPolicy.Resolve(
+                100101,
+                3,
+                ApBossCatalog.FinalBossRoomType,
+                358101).Family);
+        Assert.AreEqual(
+            ApBossFamily.None,
+            ApBossPolicy.Resolve(100101, 3, 9, 358101).Family);
+        Assert.AreEqual(
+            ApBossFamily.None,
+            ApBossPolicy.Resolve(999999, 3, ApBossCatalog.BossRoomType, 358101).Family);
+
+        // A normal zone-3 boss keeps its own family and key.
+        var defilingEye = ApBossPolicy.Resolve(
+            100101,
+            3,
+            ApBossCatalog.BossRoomType,
+            351601);
+        Assert.AreEqual(ApBossFamily.ZoneBoss, defilingEye.Family);
+        Assert.AreEqual("bbee_100101_zoneboss_351601", defilingEye.Key);
+    }
+
+    [TestMethod]
+    public void CombinedBossCreditsEveryMissingZoneThreeBoss()
+    {
+        var gearhulk = ApBossPolicy.Resolve(
+            100301,
+            3,
+            ApBossCatalog.BossRoomType,
+            358101);
+
+        // Both missing: both keys are sent.
+        var both = ApBossPolicy.ResolveCombinedCredit(
+            gearhulk,
+            "BattleBreed",
+            _ => true);
+        Assert.IsTrue(both.Credit);
+        Assert.AreEqual(100301, both.ActorId);
+        Assert.AreEqual(3, both.Zone);
+        Assert.AreEqual(358101, both.BossId);
+        Assert.AreEqual("gearhulk", both.Source);
+        CollectionAssert.AreEqual(new[] { 351601, 352101 }, both.BossIds.ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "bbee_100301_zoneboss_351601", "bbee_100301_zoneboss_352101" },
+            both.Keys.ToArray());
+
+        // One already collected: only the other is sent.
+        var arakuneOnly = ApBossPolicy.ResolveCombinedCredit(
+            gearhulk,
+            "BattleBreed",
+            bossId => bossId == 352101);
+        Assert.IsTrue(arakuneOnly.Credit);
+        CollectionAssert.AreEqual(new[] { 352101 }, arakuneOnly.BossIds.ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "bbee_100301_zoneboss_352101" },
+            arakuneOnly.Keys.ToArray());
+
+        var defilingEyeOnly = ApBossPolicy.ResolveCombinedCredit(
+            gearhulk,
+            "BattleBreed",
+            bossId => bossId == 351601);
+        CollectionAssert.AreEqual(
+            new[] { "bbee_100301_zoneboss_351601" },
+            defilingEyeOnly.Keys.ToArray());
+
+        // Both collected: nothing is sent.
+        var none = ApBossPolicy.ResolveCombinedCredit(
+            gearhulk,
+            "BattleBreed",
+            _ => false);
+        Assert.IsFalse(none.Credit);
+        Assert.AreEqual(0, none.Keys.Count);
+    }
+
+    [TestMethod]
+    public void CombinedCreditIsIndividualOnlyAndNeverUsesTheSiblingRule()
+    {
+        var gearhulk = ApBossPolicy.Resolve(
+            100101,
+            3,
+            ApBossCatalog.BossRoomType,
+            358101);
+
+        // Co-op and Team are excluded; an empty class is accepted for older payloads.
+        Assert.IsFalse(ApBossPolicy.ResolveCombinedCredit(
+            gearhulk, "BattleCoopBreed", _ => true).Credit);
+        Assert.IsFalse(ApBossPolicy.ResolveCombinedCredit(
+            gearhulk, "BattleTeamBreed", _ => true).Credit);
+        Assert.IsTrue(ApBossPolicy.ResolveCombinedCredit(
+            gearhulk, string.Empty, _ => true).Credit);
+
+        // A non-combined resolution never uses the combined credit.
+        Assert.IsFalse(ApBossPolicy.ResolveCombinedCredit(
+            ApBossPolicy.Resolve(100101, 3, ApBossCatalog.BossRoomType, 351601),
+            "BattleBreed",
+            _ => true).Credit);
+
+        // #146 must not also fire for a combined kill, even in Extreme.
+        Assert.IsFalse(ApBossPolicy.ResolveSiblingCredit(
+            gearhulk,
+            ApBossPolicy.ExtremeMode,
+            "BattleBreed",
+            ownCollected: true,
+            siblingInSeed: true,
+            siblingCollectedOrPending: false).Credit);
+    }
+
+    [TestMethod]
+    public void CombinedCreditIsIdempotentForTheSameState()
+    {
+        var gearhulk = ApBossPolicy.Resolve(
+            100101,
+            3,
+            ApBossCatalog.BossRoomType,
+            358101);
+
+        var first = ApBossPolicy.ResolveCombinedCredit(
+            gearhulk, "BattleBreed", id => id == 351601);
+        var second = ApBossPolicy.ResolveCombinedCredit(
+            gearhulk, "BattleBreed", id => id == 351601);
+
+        Assert.IsTrue(first.Credit);
+        CollectionAssert.AreEqual(first.BossIds.ToArray(), second.BossIds.ToArray());
+        CollectionAssert.AreEqual(first.Keys.ToArray(), second.Keys.ToArray());
     }
 
     private static ApBossSiblingCredit Credit(ApBossResolution resolution, int modeId)

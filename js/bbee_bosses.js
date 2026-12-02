@@ -1,5 +1,6 @@
-// @version 2
-// bbee_bosses.js — V1 boss completion checks (#82) and the #146 sibling credit.
+// @version 3
+// bbee_bosses.js — V1 boss completion checks (#82), the #146 sibling credit and the #154
+// combined zone-3 boss credit.
 //
 // A boss is a room, not an enemy. The observer wraps the two documented room-finish
 // seams (`RequestFinishStageData`, `RequestSelectBlessReward`) and, after the call
@@ -8,8 +9,10 @@
 // through `SceneStageBase.Get` (following `RelatedSceneName`, never parseInt).
 //
 // The armed whitelists come from C# (`bosses.arm`): the three shared zone-5/6 bosses
-// (`bbee_boss_<BossId>`) and the eight zone 1–4 bosses
-// (`bbee_<actorId>_zoneboss_<BossId>`). A zone boss only counts in its own zone. The
+// (`bbee_boss_<BossId>`), the eight zone 1–4 bosses
+// (`bbee_<actorId>_zoneboss_<BossId>`) and the combined bosses. A zone boss only counts in
+// its own zone. A combined boss (the zone-3 Gearhulk) has no location of its own; it emits
+// a `bbee_<actorId>_combined_<BossId>` event and C# credits the zone's two bosses. The
 // observer pushes one `Boss` event per killed location; the 1 Hz `bosses.state` poll runs
 // the same emit function so a missed wrapper or a restored run is recovered. It never
 // changes a return value. The optional `UpdateDungeonBossRecord` wrapper is a logging-only
@@ -19,6 +22,9 @@
 // in later runs; the C# watcher turns a repeat kill of an already-collected zone boss in
 // Advanced/Extreme into the sibling check, and the sequence stops a 1 Hz replay of the
 // first kill from being mistaken for a repeat.
+//
+// v3 (#154) arms the combined zone-3 boss (the Gearhulk) and emits it once per run with the
+// same sequence. C# re-validates the boss identity and queues both zone-3 keys.
 
 "use strict";
 
@@ -39,10 +45,11 @@
         var MAX_COMPLETIONS = 32;
 
         var state = {
-            version: "2",
+            version: "3",
             armed: false,
             shared: {},
             zoneBosses: {},
+            combined: {},
             patched: false,
             patches: {
                 finishStage: false,
@@ -368,6 +375,17 @@
                 return "";
             }
 
+            // A combined boss (zone-3 Gearhulk) emits a per-run/per-actor observer key.
+            // It is not an AP location; C# credits both zone bosses from the boss identity.
+            var combinedZone = state.combined[String(bossId)];
+            if (combinedZone !== undefined && combinedZone !== null) {
+                if (asInt(combinedZone, 0) !== facts.phaseIndex) {
+                    return "";
+                }
+
+                return "bbee_" + facts.actorId + "_combined_" + bossId;
+            }
+
             if (facts.phaseIndex < ZONE_FIRST || facts.phaseIndex > ZONE_LAST) {
                 return "";
             }
@@ -632,6 +650,7 @@
             state.armed = !!(args && args.enabled);
             state.shared = {};
             state.zoneBosses = {};
+            state.combined = {};
             state.emitted = {};
             state.emittedCount = 0;
             state.completed = [];
@@ -661,10 +680,25 @@
                 }
             }
 
+            var combined = args && Array.isArray(args.combined) ? args.combined : [];
+            for (var combinedIndex = 0; combinedIndex < combined.length; combinedIndex++) {
+                var combinedEntry = combined[combinedIndex];
+                if (!combinedEntry) {
+                    continue;
+                }
+
+                var combinedBossId = asInt(combinedEntry.bossId, 0);
+                var combinedZone = asInt(combinedEntry.zone, 0);
+                if (combinedBossId > 0 && combinedZone >= ZONE_FIRST && combinedZone <= ZONE_LAST) {
+                    state.combined[String(combinedBossId)] = combinedZone;
+                }
+            }
+
             var patched = installPatches();
             state.lastAction = state.armed
                 ? "armed shared=" + Object.keys(state.shared).length +
-                  " zoneBosses=" + Object.keys(state.zoneBosses).length
+                  " zoneBosses=" + Object.keys(state.zoneBosses).length +
+                  " combined=" + Object.keys(state.combined).length
                 : "disarmed";
             log("info", state.lastAction);
 
@@ -679,6 +713,11 @@
                     return left - right;
                 }),
                 zoneBosses: Object.keys(state.zoneBosses).map(function (value) {
+                    return asInt(value, 0);
+                }).sort(function (left, right) {
+                    return left - right;
+                }),
+                combined: Object.keys(state.combined).map(function (value) {
                     return asInt(value, 0);
                 }).sort(function (left, right) {
                     return left - right;
@@ -720,6 +759,11 @@
                     return left - right;
                 }),
                 zoneBosses: Object.keys(state.zoneBosses).map(function (value) {
+                    return asInt(value, 0);
+                }).sort(function (left, right) {
+                    return left - right;
+                }),
+                combined: Object.keys(state.combined).map(function (value) {
                     return asInt(value, 0);
                 }).sort(function (left, right) {
                     return left - right;

@@ -1,6 +1,6 @@
 # Plugin architecture
 
-> Scope: the C# BepInEx mod in this repository (3.2.0).
+> Scope: the C# BepInEx mod in this repository (3.2.1).
 > Related: [`reference/69-plugin-foundation.md`](reference/69-plugin-foundation.md),
 > [`reference/70-runtime-integration.md`](reference/70-runtime-integration.md),
 > [`reference/72-ap-client.md`](reference/72-ap-client.md),
@@ -374,7 +374,7 @@ and never relabels a cached model as live. Potential history is read-only throug
 | `Potential/` | Breed potential offer-pool gate and history | `ApPotentialWatcher` |
 | `Mind/` | Raw vs effective Mind level, crystal usability | `ApMindWatcher` |
 | `Zones/` | Zone completion checks and shared zone-access gate | `ApZonesWatcher` |
-| `Bosses/` | 136 zone-boss and 3 shared-boss checks | `ApBossesWatcher` |
+| `Bosses/` | 136 zone-boss and 3 shared-boss checks, plus the combined Gearhulk credit | `ApBossesWatcher` |
 | `Tactics/` | 10 live tactics thresholds | `ApTacticsWatcher` |
 | `Clear/` | Per-character clear checks, the configurable victory condition and the qualified-clear filters (#149) | `ApClearWatcher` |
 | `Traps/` | Trap tier policy, room lifecycle, commit | `ApTrapsWatcher` |
