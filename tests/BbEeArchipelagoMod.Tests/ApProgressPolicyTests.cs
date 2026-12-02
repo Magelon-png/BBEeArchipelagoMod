@@ -49,7 +49,7 @@ public sealed class ApProgressPolicyTests
         Assert.AreEqual(ApProgressStatus.Pending, ragna.Zones.Single(row => row.Key.EndsWith("_zone_2")).Status);
         Assert.AreEqual(ApProgressStatus.Missing, ragna.Zones.Single(row => row.Key.EndsWith("_zone_3")).Status);
         Assert.AreEqual(
-            "Ragna the Bloodedge — Zone 1",
+            "Ragna the Bloodedge - Zone 1",
             ragna.Zones.Single(row => row.Key.EndsWith("_zone_1")).Name);
 
         // Bosses are ordered by zone and then boss id, and carry the seed display name.
@@ -145,7 +145,7 @@ public sealed class ApProgressPolicyTests
         var locationIds = new Dictionary<long, string> { [1] = "bbee_100201_zone_1" };
         var locationKeys = new Dictionary<string, string>
         {
-            ["Jin Kisaragi — Zone 1"] = "bbee_100201_zone_1"
+            ["Jin Kisaragi - Zone 1"] = "bbee_100201_zone_1"
         };
         var itemIds = new Dictionary<long, string>
         {
@@ -158,8 +158,8 @@ public sealed class ApProgressPolicyTests
         {
             ["Character: Ragna the Bloodedge"] = "bbee_item_character_100101",
             ["Character: Jin Kisaragi"] = "bbee_item_character_100201",
-            ["Ragna the Bloodedge — Attack"] = "bbee_item_potential_100101_1",
-            ["Jin Kisaragi — Inferno Divider"] = "bbee_item_potential_100201_2"
+            ["Ragna the Bloodedge - Attack"] = "bbee_item_potential_100101_1",
+            ["Jin Kisaragi - Inferno Divider"] = "bbee_item_potential_100201_2"
         };
 
         var model = ApProgressPolicy.Build(new ApProgressInput
@@ -231,7 +231,31 @@ public sealed class ApProgressPolicyTests
         Assert.AreEqual(1, model.PotentialMismatches);
         Assert.AreEqual(2, ragna.PotentialReceived);
 
-        Assert.AreEqual("Ragna the Bloodedge — Attack", owned.Name);
+        Assert.AreEqual("Ragna the Bloodedge - Attack", owned.Name);
+    }
+
+    [TestMethod]
+    public void ActorNameFallbackSplitsOnTheAsciiSeparator()
+    {
+        // #155: without a Character item name, the display name comes from a zone
+        // location shaped "<Character> - Zone N"; the separator is the spaced ASCII hyphen.
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = new Dictionary<long, string> { [1] = "bbee_100101_zone_1" },
+            LocationKeys = new Dictionary<string, string>
+            {
+                ["Ragna the Bloodedge - Zone 1"] = "bbee_100101_zone_1"
+            },
+            ItemIds = new Dictionary<long, string> { [6201001] = "bbee_item_potential_100101_1" },
+            ItemKeys = new Dictionary<string, string>
+            {
+                ["Ragna the Bloodedge - Attack"] = "bbee_item_potential_100101_1"
+            }
+        });
+
+        var ragna = model.Actors.Single();
+        Assert.AreEqual(Ragna, ragna.ActorId);
+        Assert.AreEqual("Ragna the Bloodedge", ragna.Name);
     }
 
     [TestMethod]
@@ -246,7 +270,7 @@ public sealed class ApProgressPolicyTests
             },
             LocationKeys = new Dictionary<string, string>
             {
-                ["Ragna — Zone 1"] = "bbee_100101_zone_1",
+                ["Ragna - Zone 1"] = "bbee_100101_zone_1",
                 ["Mystery"] = "bbee_unknown_family_1"
             },
             ItemIds = new Dictionary<long, string>
@@ -271,7 +295,7 @@ public sealed class ApProgressPolicyTests
         var model = ApProgressPolicy.Build(new ApProgressInput
         {
             LocationIds = new Dictionary<long, string> { [1] = "bbee_mind_level_2" },
-            LocationKeys = new Dictionary<string, string> { ["Mind Upgrade — Level 2"] = "bbee_mind_level_2" },
+            LocationKeys = new Dictionary<string, string> { ["Mind Upgrade - Level 2"] = "bbee_mind_level_2" },
             IsChecked = id => id == 1,
             IsPending = id => id == 1
         });

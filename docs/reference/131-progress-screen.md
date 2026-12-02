@@ -61,7 +61,7 @@ Rules:
   reconnect. A re-login still replaces the whole set from `Connected.checked_locations`.
 - **Potential lines**: parsed from the seed’s `bbee_item_potential_<actor>_<orderId>`
   item keys. The display name comes from `item_keys` (for example
-  `Ragna the Bloodedge — Attack`); the fallback is `<actorId> — potential <orderId>`.
+  `Ragna the Bloodedge - Attack`); the fallback is `<actorId> - potential <orderId>`.
   `received` = the #74 ledger set; `history` = the save’s ever-obtained list;
   **`mismatch` = history and not received**. Received-but-not-taken is the normal state
   and is never flagged. Received lines that the seed’s pool does not describe are still

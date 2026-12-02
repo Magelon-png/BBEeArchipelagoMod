@@ -11,6 +11,54 @@ Rules:
 
 ---
 
+## 2026-12-02 - ASCII hyphen in item and location names (#155, world 4.0.0)
+
+### Why display names are treated as catalog data
+
+The AP wire moves items and locations by numeric id, so existing saves keep mapping by
+id. What changes is the name surface: the generated datapackage, `slot_data.item_keys`
+and `location_keys`, YAML `start_inventory`/`priority_locations`/`exclude_locations`/
+`start_hints`, `!hint` and text commands. Those are player-authored strings that resolve
+by display name, so a silent rename would make old YAML silently stop working. The
+versioning decision rule classifies any catalog CSV row, including a name, as catalog
+data; that makes this `catalog_version` 5, `schema_version` 4 and `WORLD_VERSION` 4.0.0.
+The exact gates then block a 3.x/4.0.0 mix in both directions, which is the intended
+fail-closed outcome rather than a mixed-name room.
+
+### Why the separator is `" - "` and not a plain hyphen everywhere
+
+The catalogs already contain real-name hyphens (`Zero-gun`, `Λ-No.11-`, `Nan-Fire Bite`).
+Replacing every hyphen or every dash would destroy those names. The only ambiguous
+pattern is the separator, which was always the spaced U+2014; replacing just that
+character leaves real-name hyphens untouched. The mod's actor-name fallback splits on the
+same spaced `" - "` so it cannot cut a real name.
+
+### Why the guards live in two places
+
+The world guard belongs in `data.validate_catalog()` because the world imports that module
+before generation: a bad CSV or a stale `data.py` then fails immediately, not on a live
+seed. The catalog test additionally checks the committed CSV name columns so a future
+`--write` cannot launder a bad name into `data.py`. The mod guard is over the shipped
+fixtures and `ui_strings.json` because those are the name surfaces the client actually
+reads; a test over `data.py` would not catch a fixture regeneration that reintroduced the
+old separator. The two guards intentionally overlap.
+
+### Why the fixtures were regenerated in the 0.6.8 container
+
+The fixture generator needs a real Archipelago checkout. The local 0.6.8 container was
+used to regenerate all three fixtures, and the result was byte-identical to the
+mechanically updated checked-in files. That confirms the only differences are the names
+and the three version strings, with no accidental payload change.
+
+### Validation
+
+Mod **423 passed** in Debug and Release (two fixture/UI guards and one fallback case
+added). World unittest **335 OK** in the AP 0.6.8 container (two catalog name guards
+added; pytest is not installed here). `check_versions.py --write/--check` reports
+4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py --check` is clean; Debug and
+Release rebuilds have 0 warnings / 0 errors. No JS, logic, placement or `slot_data` shape
+change, so the UT and generation matrix were not re-run.
+
 ## 2026-12-02 — Extreme boss kills advance Advanced crystal tasks (#152)
 
 ### Why the native `TaskUtil.CheckTask` is the seam, not a hand-written progress update

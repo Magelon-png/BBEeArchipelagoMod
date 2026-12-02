@@ -49,7 +49,7 @@ The manifest is `bbee/archipelago.json`:
 {
   "game": "BlazBlue Entropy Effect",
   "minimum_ap_version": "0.6.8",
-  "world_version": "3.2.2",
+  "world_version": "4.0.0",
   "compatible_version": 7,
   "authors": ["Magelon-png"]
 }
@@ -116,6 +116,7 @@ The current release is:
 | 3.2.0 | 2026-12-01 | Client-only (#146): the mod credits the sibling zone-boss check on a repeat Advanced/Extreme kill. World logic, `schema_version` 3 and `catalog_version` 4 unchanged; the bump keeps the apworld and mod paired for Universal Tracker. |
 | 3.2.1 | 2026-12-02 | Client-only (#154): a zone-3 **The Lost Gearhulk** kill credits both zone-3 boss checks for the current character. No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
 | 3.2.2 | 2026-12-02 | Client-only (#152): an Extreme boss defeat advances the matching Advanced-mode Mind Crystal unlock task (11 crystals). No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
+| 4.0.0 | 2026-12-02 | **Breaking** (#155): item and location display names use the spaced ASCII hyphen `" - "` instead of the em dash (U+2014). Ids, keys, counts (242/356), logic and placement are unchanged; `schema_version` 4 and `catalog_version` 5. Old em-dash names in YAML/commands stop resolving. |
 | 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants the whole received line, `add_to_pool` keeps vanilla one-level-at-a-time selection in potential rooms/offers; no catalog change. |
 
 The bump rules, the single-source generation and the release checklist are in
@@ -139,7 +140,7 @@ Known gaps:
 
 * UT v0.3.8 reports AP 0.6.9; a strict `compatibility: 0` room rejects the 0.6.8/0.6.9
   mix. Pin UT and the server together. The world supports `ut_can_gen_without_yaml`.
-* 3.2.2 supports the same two models (`normal` and `progressive_entropy`), the configurable
+* 4.0.0 supports the same two models (`normal` and `progressive_entropy`), the configurable
   Progressive entropy reduction ladder (progression; default 100→0 by 10, with
   `starting_minimum_entropy`/`progressive_entropy_step`). By default both keep
   Normal, Advanced and Extreme available from the start, and zones 5/6 need only their

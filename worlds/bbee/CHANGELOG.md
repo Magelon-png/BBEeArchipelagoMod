@@ -3,6 +3,28 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 4.0.0 - 2026-12-02
+
+**Breaking** release (#155). The display names of items and locations change: the
+separator is the spaced ASCII hyphen `" - "` instead of the em dash (U+2014).
+`schema_version` moves to **4** and `catalog_version` to **5**; `WORLD_VERSION` is
+**4.0.0**. Item and location ids and keys are unchanged.
+
+* Every per-actor location and Potential-line item uses `Name - Suffix`:
+  `<Character> - Zone N`, `<Character> - <boss>`, `<Character> - Clear`,
+  `<Character> - <potential>`, `Mind Upgrade - Level N`, `Mind Crystal - <crystal>` and
+  `Tactics Collected - <n>`. Hyphens that are part of a real name (`Zero-gun`,
+  `Λ-No.11-`) are unchanged.
+* 242 item definitions and 356 locations are unchanged, as are the logic, the item pool,
+  the placement and the `slot_data` shape apart from the name strings.
+* **Migration:** rewrite old em-dash names in YAML `start_inventory`,
+  `priority_locations`, `exclude_locations`, `start_hints`, `!hint` and text commands.
+  The old names no longer resolve. Existing saves keep mapping by id. Old spoilers,
+  hints and cached names differ. A 3.x client and a 4.0.0 seed block each other in both
+  directions; ship the apworld and the mod together.
+* `data.validate_catalog()` rejects U+2014 in any item or location name, and the catalog
+  test also checks the committed CSV name columns.
+
 ## 3.2.2 — 2026-12-02
 
 Client-only release (#152). The world, its logic, items, locations and `slot_data` are

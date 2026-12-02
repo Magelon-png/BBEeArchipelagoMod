@@ -5,6 +5,40 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 4.0.0 - 2026-12-02
+
+Ships with AP world **4.0.0**. This is a **breaking** release: the display names of items
+and locations change, and `schema_version` moves to **4** while `catalog_version` moves to
+**5**. The ids and keys are unchanged.
+
+The separator in every per-character location and Potential-line item is now the spaced
+ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014) (#155). For example
+`Ragna the Bloodedge - Zone 1`, `Jin Kisaragi - Attack`, `Mind Upgrade - Level 2`,
+`Mind Crystal - Flow State` and `Tactics Collected - 15`. Hyphens that are part of a real
+name (`Zero-gun`, `Λ-No.11-`) are unchanged.
+
+### Migration from 3.x
+
+- Rewrite every old em-dash name in YAML `start_inventory`, `priority_locations`,
+  `exclude_locations`, `start_hints`, `!hint` and text commands to the new spaced ASCII
+  hyphen form. The old names no longer resolve.
+- Item and location ids and keys are unchanged, so an existing save still maps by id.
+- Old spoilers, hints and cached display names differ; regenerate them if you keep them.
+- A 3.x client cannot play a 4.0.0 seed and a 4.0.0 client cannot play a 3.x seed. Ship
+  the apworld and the mod together.
+
+### Guards
+
+- `worlds/bbee/data.validate_catalog()` rejects an em dash in any item or location name
+  at world import, and the world catalog test checks both `data.py` and the committed CSV
+  name columns.
+- The mod test suite rejects U+2014 in the shipped `slot_data` fixtures (`item_keys` and
+  `location_keys`) and in `Data/ui_strings.json`.
+- The F2 actor-name fallback now splits on the spaced ASCII `" - "`.
+
+No location, item id/key, logic or placement change: 242 item definitions and 356
+locations remain.
+
 ## 3.2.2 — 2026-12-02
 
 Ships with AP world **3.2.2**. The world logic is unchanged: `schema_version` stays **3**

@@ -832,7 +832,7 @@ public static class ApProgressPolicy
                 : string.Empty;
         }
 
-        // A location name such as "Ragna the Bloodedge — Zone 1" is a reliable fallback
+        // A location name such as "Ragna the Bloodedge - Zone 1" is a reliable fallback
         // when the character item name is missing (or the world changes the item name).
         foreach (var pair in locationNamesByKey)
         {
@@ -851,7 +851,7 @@ public static class ApProgressPolicy
             }
 
             var display = pair.Value;
-            var dash = display.IndexOf(" — ", StringComparison.Ordinal);
+            var dash = display.IndexOf(" - ", StringComparison.Ordinal);
             if (dash > 0)
                 names[actorId] = display[..dash];
         }

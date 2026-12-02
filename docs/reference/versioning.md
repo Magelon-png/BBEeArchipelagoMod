@@ -68,6 +68,7 @@ corrected rule is used from **3.0.0** onward. The unreleased 2.3.0 work is folde
 | 3.2.0 adds the repeat Advanced/Extreme boss sibling credit (#146) | **minor** | Client-only gameplay behaviour: schema 3/catalog 4 and the world logic are unchanged. The bump keeps the apworld and mod paired for Universal Tracker's checksum. |
 | 3.2.1 adds the zone-3 Gearhulk combined boss credit (#154) | **patch** | Client-only behaviour with no id, wire-shape, catalog or world-logic change; the world is byte-compatible with 3.2.0. The patch keeps the apworld and mod paired for Universal Tracker's checksum. |
 | 3.2.2 makes an Extreme boss defeat advance the matching Advanced-mode Mind Crystal task (#152) | **patch** | Client-only gameplay behaviour with no id, wire-shape, catalog or world-logic change; the world is byte-compatible with 3.2.1. The patch keeps the apworld and mod paired for Universal Tracker's checksum. |
+| 4.0.0 replaces the em dash in item and location display names with the spaced ASCII hyphen (#155) | **major** | A catalog change: every name row is catalog data, so `catalog_version` 5 and `schema_version` 4. Ids and keys are unchanged, but old YAML names, hints and commands stop resolving and the exact gates block a mixed 3.x/4.0.0 pair. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 
 ### What is a major change here
@@ -248,9 +249,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `3.2.2` |
-| `SCHEMA_VERSION` | `3` |
-| `CATALOG_VERSION` | `4` |
+| `WORLD_VERSION` | `4.0.0` |
+| `SCHEMA_VERSION` | `4` |
+| `CATALOG_VERSION` | `5` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `3.2.2` |
+| Plugin version | `4.0.0` |
 | Items / locations | `242` / `356` |

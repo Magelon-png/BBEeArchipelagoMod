@@ -145,14 +145,14 @@ the number of checks in it.
 
 | Location family | Count | What earns it |
 |---|---:|---|
-| `<character> — Zone 1` … `Zone 6` | 6 per character | Finishing each zone with that character. |
-| `<character> — Zone <n>: <boss>` | 2 per zone, zones 1–4 (8 per character) | Defeating each of the two zone bosses of that zone with that character. |
-| `<character> — Clear` | 1 per character | Finishing a winning run with that character. |
+| `<character> - Zone 1` … `Zone 6` | 6 per character | Finishing each zone with that character. |
+| `<character> - Zone <n>: <boss>` | 2 per zone, zones 1–4 (8 per character) | Defeating each of the two zone bosses of that zone with that character. |
+| `<character> - Clear` | 1 per character | Finishing a winning run with that character. |
 | `Susanoo` | 1 | Defeating Susanoo in a zone 5 boss room, with any character. |
 | `Take-Mikazuchi`, `Izanami` | 2 | Defeating them in a zone 6 boss room, with any character. |
-| `Mind Upgrade — Level 2` … `Level 50` | 49 | Reaching each raw Mind level from 2; level 1 is the save's start value and is not a check. |
-| `Mind Crystal — <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
-| `Tactics Collected — <n>` | 10 | Reaching each tactic threshold. |
+| `Mind Upgrade - Level 2` … `Level 50` | 49 | Reaching each raw Mind level from 2; level 1 is the save's start value and is not a check. |
+| `Mind Crystal - <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
+| `Tactics Collected - <n>` | 10 | Reaching each tactic threshold. |
 
 The three shared bosses only count **once per seed**, whichever character defeats them
 first; the zone bosses count per character.
@@ -424,7 +424,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 3.2.2 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 4.0.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################

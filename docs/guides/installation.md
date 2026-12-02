@@ -12,8 +12,8 @@ explains what the seed randomizes.
 | Game | PC (Steam) *BlazBlue Entropy Effect*; validated on build `1.1.2.147452.0` |
 | Mod loader | **BepInEx 6 IL2CPP** (development build; the mod is built against `6.0.0-be.793`) |
 | Archipelago | **0.6.8** on the server/generator |
-| World | `bbee.apworld` **3.2.2** (installed on the server or used to generate the seed) |
-| Mod | `BbEeArchipelagoMod` **3.2.2** |
+| World | `bbee.apworld` **4.0.0** (installed on the server or used to generate the seed) |
+| Mod | `BbEeArchipelagoMod` **4.0.0** |
 | Optional DLC | Rachel, Hazama, Bullet, Naoto — declare only what you own |
 | Optional collab | ICEY and The Prisoner (included by default) |
 
@@ -69,7 +69,7 @@ BlazBlueEntropyEffect/
 Steps:
 
 1. Close the game.
-2. Download the release archive for **3.2.2**.
+2. Download the release archive for **4.0.0**.
 3. Open the archive and copy the `BbEeArchipelagoMod-<version>/BepInEx` folder over the
    game folder, so that `BepInEx/plugins/BbEeArchipelagoMod/` appears under the game
    folder. Keep the `js/` folder next to the DLL and do not rename the plugin folder.
@@ -92,7 +92,7 @@ Start the game and open `BepInEx/LogOutput.log`. A healthy load contains lines s
 to:
 
 ```text
-[AP:Core] [T1] loading plugin=3.2.2 schema=3 world=3.2.2 catalog=4
+[AP:Core] [T1] loading plugin=4.0.0 schema=4 world=4.0.0 catalog=5
 [AP:Core] [T1] plugin directory=...\BepInEx\plugins\BbEeArchipelagoMod
 [AP:Data] [T1] embedded data files verified
 [AP:JS]   [T1] loaded 15 external script(s) from ...\js

@@ -86,6 +86,35 @@ class CatalogStaticTest(unittest.TestCase):
         self.assertFalse(data.RETIRED_LOCATION_KEYS & set(data.LOCATION_BY_KEY))
 
 
+class CatalogNamePunctuationTest(unittest.TestCase):
+    """#155: item and location names use an ASCII hyphen, never an em dash."""
+
+    def test_catalog_names_have_no_em_dash(self) -> None:
+        for item in data.ITEM_DEFS:
+            self.assertNotIn("\u2014", item.name, f"item {item.key}")
+        for location in data.LOCATION_DEFS:
+            self.assertNotIn("\u2014", location.name, f"location {location.key}")
+
+    def test_committed_csv_name_columns_have_no_em_dash(self) -> None:
+        data_dir = _repo_data_dir()
+        if data_dir is None:
+            self.skipTest("docs/data is not available next to the world")
+
+        cases = (
+            ("23-item_catalog.csv", "itemName"),
+            ("23-potential_items.csv", "itemName"),
+            ("24-location_catalog.csv", "locationName"),
+        )
+        for file_name, column in cases:
+            with self.subTest(file=file_name):
+                rows = _rows(data_dir / file_name)
+                self.assertTrue(rows, f"{file_name} has no rows")
+                for row in rows:
+                    self.assertNotIn(
+                        "\u2014", row[column], f"{file_name} row {row.get('key') or row}"
+                    )
+
+
 class CatalogMatchesCommittedCsvTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

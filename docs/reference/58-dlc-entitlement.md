@@ -86,9 +86,9 @@ Each generated world pins:
    `CHARACTER_ITEM_BY_ACTOR`, `POTENTIAL_ITEMS_BY_ACTOR`, `region_zone_name`) are absent
    from `multiworld.get_locations(1)`, `multiworld.itempool` and
    `multiworld.get_regions(1)`; so are the reserved location ids and item ids. A delimiter
-   aware scan (`"<Actor> —"`, `"<Actor> Zone "`, `"Character: <Actor>"`) catches any
+   aware scan (`"<Actor> -"`, `"<Actor> Zone "`, `"Character: <Actor>"`) catches any
    remaining mention without false-positives on names such as
-   `"Noel Vermillion — Zero-gun: Fenrir/Bullet Rain"`.
+   `"Noel Vermillion - Zero-gun: Fenrir/Bullet Rain"`.
 3. **Counts**: `15N + 101` address-carrying locations, `6N + 55` regions, plus exactly the
    two `address=None` milestone events.
 4. **Draw**: `starting_actor` is in `entitled_actors`, is never an excluded actor and is

@@ -225,7 +225,7 @@ The `mind=` row also reports `questGranted=3 skipped=N`: the three NPC quest-gra
 - A Node mock harness validated effective 3/5/10, raw milestones, missing-item
   description/equip rejection, slot-above-cap rejection, effects/score skipping, the
   currency grant, and the vanilla inert path.
-- The regenerated test room's spoiler lists `Mind Crystal — Bloodthirst`, `… — Respite`,
+- The regenerated test room's spoiler lists `Mind Crystal - Bloodthirst`, `… - Respite`,
   `… — Flow State`, etc.; the AP server data package accepts the real item names
   (`/send BBEETest "Bloodthirst"` resolves to the crystal item).
 - In-game runtime pass: pending; use the checklist above plus the Home currency key.

@@ -181,13 +181,13 @@ def _actor_ids(actor: int) -> tuple[frozenset[int], frozenset[int]]:
 def _mentions_actor(text: str, actor_name: str) -> bool:
     """True when a location/item/region name is dedicated to ``actor_name``.
 
-    The actor name is always a prefix of a per-actor name (``"X — Zone 1"``,
+    The actor name is always a prefix of a per-actor name (``"X - Zone 1"``,
     ``"X Zone 1"``) or follows the ``"Character: "`` prefix, so a plain substring
     search would false-positive on ``"Fenrir/Bullet Rain"``.
     """
     return (
         text == f"Character: {actor_name}"
-        or text.startswith(f"{actor_name} —")
+        or text.startswith(f"{actor_name} -")
         or text.startswith(f"{actor_name} Zone ")
     )
 

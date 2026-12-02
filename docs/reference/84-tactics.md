@@ -13,16 +13,16 @@ per character. V1 exposes ten shared threshold checks, one every 15 tactics up t
 
 | Key | Display name |
 |---|---|
-| `bbee_tactics_15` | Tactics Collected — 15 |
-| `bbee_tactics_30` | Tactics Collected — 30 |
-| `bbee_tactics_45` | Tactics Collected — 45 |
-| `bbee_tactics_60` | Tactics Collected — 60 |
-| `bbee_tactics_75` | Tactics Collected — 75 |
-| `bbee_tactics_90` | Tactics Collected — 90 |
-| `bbee_tactics_105` | Tactics Collected — 105 |
-| `bbee_tactics_120` | Tactics Collected — 120 |
-| `bbee_tactics_135` | Tactics Collected — 135 |
-| `bbee_tactics_150` | Tactics Collected — 150 |
+| `bbee_tactics_15` | Tactics Collected - 15 |
+| `bbee_tactics_30` | Tactics Collected - 30 |
+| `bbee_tactics_45` | Tactics Collected - 45 |
+| `bbee_tactics_60` | Tactics Collected - 60 |
+| `bbee_tactics_75` | Tactics Collected - 75 |
+| `bbee_tactics_90` | Tactics Collected - 90 |
+| `bbee_tactics_105` | Tactics Collected - 105 |
+| `bbee_tactics_120` | Tactics Collected - 120 |
+| `bbee_tactics_135` | Tactics Collected - 135 |
+| `bbee_tactics_150` | Tactics Collected - 150 |
 
 There is no `all` threshold; tactics beyond 150 add no check. The world already owns all ten
 numeric ids and publishes them in `slot_data.location_ids`, so this issue changes no world
@@ -129,6 +129,6 @@ A count change logs
 - No world change: the ten keys and numeric ids are already in the catalog/slot_data.
 - In-game pass (2026-11-28, copied vanilla slot 1 placed in AP temporary slot 4):
   `collected=73 valid=297 crossed=[15,30,45,60]` sent once; the server received
-  `Tactics Collected — 15/30/45/60`; a save reload re-read the count but sent nothing
+  `Tactics Collected - 15/30/45/60`; a save reload re-read the count but sent nothing
   again. The item ledger was in `AdoptionRequired` (#90), as expected for the copied save,
   and did not block the watcher. The wrapper/bulk/150+ paths remain unit/harness coverage.

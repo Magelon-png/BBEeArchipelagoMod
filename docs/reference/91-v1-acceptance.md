@@ -15,10 +15,10 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **3.2.2** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **3.2.2** (client-only boss and crystal credits since 3.2.0; catalog 4) |
-| `schema_version` | 3 |
-| `catalog_version` | 4 |
+| Plugin version | **4.0.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
+| World version | **4.0.0** (client-only boss and crystal credits since 3.2.0; catalog 5) |
+| `schema_version` | 4 |
+| `catalog_version` | 5 |
 | Minimum Archipelago | **0.6.8** |
 | `Archipelago.MultiClient.Net` | **6.7.1** |
 | Universal Tracker pin | `Tracker_v0.3.8` (AP 0.6.9), commit `d923c759…` |

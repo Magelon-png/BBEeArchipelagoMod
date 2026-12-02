@@ -17,9 +17,9 @@ never guesses a number.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | int | shape/compatibility version of `slot_data` (currently `3`; an exact mismatch is blocking) |
-| `world_version` | str | apworld release (`3.2.2`); UT must match it |
-| `catalog_version` | int | catalog generation (currently `4`); append-only changes bump it |
+| `schema_version` | int | shape/compatibility version of `slot_data` (currently `4`; an exact mismatch is blocking) |
+| `world_version` | str | apworld release (`4.0.0`); UT must match it |
+| `catalog_version` | int | catalog generation (currently `5`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
 | `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
@@ -58,9 +58,9 @@ Example (abridged):
 
 ```json
 {
-  "schema_version": 3,
-  "world_version": "3.2.2",
-  "catalog_version": 4,
+  "schema_version": 4,
+  "world_version": "4.0.0",
+  "catalog_version": 5,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
   "dlc_characters": [100401, 101401, 102201, 103101],
@@ -97,7 +97,7 @@ Example (abridged):
     "6300001": "bbee_100101_zone_1",
     "6303001": "bbee_boss_503301"
   },
-  "location_keys": { "Ragna the Bloodedge — Zone 1": "bbee_100101_zone_1" },
+  "location_keys": { "Ragna the Bloodedge - Zone 1": "bbee_100101_zone_1" },
   "trap_items": { "Trap: Short Curse": "bbee_item_trap_short" },
   "zone_access_items": { "2": "bbee_item_progressive_zone_access", "3": "bbee_item_progressive_zone_access" }
 }
@@ -182,6 +182,14 @@ Version rules:
   No field, id, catalog, count or world-logic change; `schema_version` stays **3** and
   `catalog_version` stays **4**. The fixtures are regenerated for `world_version` only so
   the apworld and the mod stay paired for Universal Tracker.
+* **4.0.0** (#155) is a **breaking major**: item and location display names use the
+  spaced ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014). The shape is
+  otherwise unchanged, but `item_keys` and `location_keys` are name-to-key maps, so the
+  names in them change. `schema_version` is **4** and `catalog_version` is **5**; ids,
+  keys, counts (242/356), logic and placement are unchanged. Rewrite old em-dash names in
+  YAML `start_inventory`, `priority_locations`, `exclude_locations`, `start_hints`,
+  `!hint` and text commands; existing saves still map by id. The fixtures are
+  regenerated at 4.0.0 and ship with the mod.
 
 ## Universal Tracker
 
