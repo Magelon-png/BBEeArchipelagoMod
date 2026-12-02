@@ -1,5 +1,6 @@
-// @version 3
-// bbee_mind.js — V1 "Conscious" mind cap and mind-crystal usability (#77).
+// @version 4
+// bbee_mind.js — V1 "Conscious" mind cap and mind-crystal usability (#77), and the
+// Extreme→Advanced boss-kill crystal credit (#152).
 //
 // The item ledger is the authority: Progressive Mind Upgrade copies and the AP mind
 // crystal set are pushed by C# (`mind.apply`). This module only enforces the effective
@@ -11,6 +12,11 @@
 //   * slots that become unusable are cleared at login and whenever the AP set changes.
 // It also exposes raw/effective/owned state for the C# location watcher and a
 // diagnostics-only currency grant used to unlock crystals in a test save.
+//
+// v4 (#152) resolves the pool crystals whose in-game task is `KillP0ModeP1Boss` with the
+// Advanced (internal `Master`) mode parameter, and lets an Extreme (internal `Expert`)
+// boss defeat advance the same task through the native `TaskUtil.CheckTask` path. The
+// crystal stays locked until purchased; this only completes the unlock condition.
 
 "use strict";
 
@@ -43,7 +49,7 @@
         ];
 
         var state = {
-            version: "1",
+            version: "4",
             armed: false,
             patched: false,
             loginSeen: false,
@@ -62,6 +68,16 @@
             poolId: 0,
             namesLogged: false,
             namesNextAt: 0,
+            // #152: the frozen `rule_mode = Master` ids pushed by C#, the live
+            // resolution and the cross-mode credit diagnostics.
+            advancedBossExpected: [],
+            advancedBossIds: [],
+            advancedBossSignature: "",
+            advancedBossLogged: "",
+            advancedBossMismatch: 0,
+            creditedKills: {},
+            crossModeCredits: 0,
+            lastCrossCredit: "",
             errors: 0,
             lastError: "",
             lastAction: "",
@@ -899,6 +915,303 @@
             }
         }
 
+        // ------------------------------------------------------------ #152 cross-mode credit
+
+        function modeNameOf(modeId) {
+            var P = pbdef();
+            if (!P || !P.EBreedDungeonMode)
+                return "";
+            var name = P.EBreedDungeonMode[asInt(modeId, 0)];
+            return name === undefined || name === null ? "" : String(name);
+        }
+
+        function taskUtil() {
+            var module = tryRequire("Server/Module/Task");
+            return module
+                && (module.TaskUtil || (module.default && module.default.TaskUtil))
+                || null;
+        }
+
+        function refreshRedPoint() {
+            try {
+                var module = unwrap(tryRequire("ShareData/RedPointData"));
+                var red = module && (module.RedU || (module.default && module.default.RedU));
+                if (!red || typeof red.UpdateConscious !== "function")
+                    return;
+                var result = red.UpdateConscious();
+                if (result && typeof result.catch === "function") {
+                    result.catch(function (error) {
+                        recordError("mind.redPoint", error);
+                    });
+                }
+            } catch (error) {
+                recordError("mind.redPoint", error);
+            }
+        }
+
+        // The live affected set: pool crystals whose level-1 conf row is the boss-kill
+        // family with the Advanced (internal `Master`) mode parameter. `rule_mode = Master`
+        // in docs/data/23-mind_crystals.csv is the committed authority; C# pushes those 11
+        // ids so a live table change is visible instead of silently changing the rule.
+        function advancedBossRows() {
+            var X = xlsx();
+            var P = pbdef();
+            var empty = {
+                rows: [],
+                poolRows: [],
+                ids: [],
+                signature: "unavailable",
+                mismatch: state.advancedBossExpected.length
+            };
+            if (!P || !P.ETaskType || !P.EBreedDungeonMode
+                || typeof P.ETaskType.KillP0ModeP1Boss !== "number") {
+                return empty;
+            }
+
+            var masterName = modeNameOf(P.EBreedDungeonMode.Master);
+            if (!masterName)
+                return empty;
+
+            var type = P.ETaskType.KillP0ModeP1Boss;
+            var platform = platformValue();
+            var pool = poolIds();
+            var all = X && X.ConsciousCrystalConf && X.ConsciousCrystalConf.All
+                ? X.ConsciousCrystalConf.All
+                : [];
+            var rows = [];
+            var poolRows = [];
+            var ids = [];
+            for (var index = 0; index < all.length; index++) {
+                var row = all[index];
+                if (!row || asInt(row.level, 0) !== 1)
+                    continue;
+                if (asInt(row.platform, -1) !== platform)
+                    continue;
+                if (asInt(row.type, 0) !== type)
+                    continue;
+                var params = row.params || [];
+                if (!params.length || String(params[0]) !== masterName)
+                    continue;
+                rows.push(row);
+                var id = asInt(row.id, 0);
+                if (id > 0 && pool.indexOf(id) >= 0) {
+                    poolRows.push(row);
+                    if (ids.indexOf(id) < 0)
+                        ids.push(id);
+                }
+            }
+
+            var expected = state.advancedBossExpected;
+            var mismatch = 0;
+            for (var expectedIndex = 0; expectedIndex < expected.length; expectedIndex++) {
+                if (ids.indexOf(asInt(expected[expectedIndex], 0)) < 0)
+                    mismatch += 1;
+            }
+            for (var idIndex = 0; idIndex < ids.length; idIndex++) {
+                var matched = false;
+                for (var expectedCheck = 0; expectedCheck < expected.length; expectedCheck++) {
+                    if (asInt(expected[expectedCheck], 0) === ids[idIndex]) {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched)
+                    mismatch += 1;
+            }
+
+            return {
+                rows: rows,
+                poolRows: poolRows,
+                ids: ids,
+                signature: platform + "|" + type + "|" + masterName + "|" + ids.join(","),
+                mismatch: mismatch
+            };
+        }
+
+        function refreshAdvancedBossRows(reason) {
+            var resolved = advancedBossRows();
+            state.advancedBossIds = resolved.ids.slice(0);
+            state.advancedBossSignature = resolved.signature;
+            state.advancedBossMismatch = resolved.mismatch;
+            if (resolved.signature !== state.advancedBossLogged) {
+                state.advancedBossLogged = resolved.signature;
+                log(resolved.mismatch > 0 ? "warn" : "info",
+                    "advanced boss-kill crystals resolved conf=" + resolved.rows.length +
+                    " pool=" + resolved.ids.length +
+                    " expected=" + state.advancedBossExpected.length +
+                    " mismatch=" + resolved.mismatch +
+                    " ids=" + resolved.ids.join(",") +
+                    " reason=" + reason);
+            }
+            return resolved;
+        }
+
+        // The 11 pool crystals use `KillP0ModeP1Boss` with ["Master", bossId] params. The
+        // native Advanced kill calls TaskUtil.CheckTask(All, KillP0ModeP1Boss, 1, "Master",
+        // bossId); the Extreme kill calls it with "Expert" and never reaches those rows.
+        // Calling the same check with the Crystal scope advances exactly the crystal tasks
+        // an Advanced kill would, without touching achievements or quest tasks.
+        function creditExtremeBossKill(args) {
+            if (!state.armed)
+                return { ok: false, credited: false, reason: "Archipelago is inactive" };
+
+            var P = pbdef();
+            if (!P || !P.EBreedDungeonMode || !P.ETaskType || !P.ETaskScope) {
+                return { ok: false, credited: false, reason: "the task tables are unavailable" };
+            }
+
+            var modeId = asInt(args && args.modeId, 0);
+            var expertMode = asInt(P.EBreedDungeonMode.Expert, 4);
+            if (modeId !== expertMode)
+                return { ok: true, credited: false, reason: "not Extreme" };
+
+            var battleClass = args && args.battleClass ? String(args.battleClass) : "";
+            if (battleClass && battleClass !== "BattleBreed")
+                return { ok: true, credited: false, reason: "Co-op/Team" };
+
+            var bossId = asInt(args && args.bossId, 0);
+            if (bossId <= 0)
+                return { ok: false, credited: false, reason: "no boss id" };
+
+            var resolved = refreshAdvancedBossRows("credit");
+            if (resolved.ids.length === 0)
+                return { ok: true, credited: false, reason: "no Advanced boss-kill crystals" };
+
+            var matching = [];
+            for (var rowIndex = 0; rowIndex < resolved.poolRows.length; rowIndex++) {
+                var row = resolved.poolRows[rowIndex];
+                var params = row.params || [];
+                // The native task matcher requires the exact same parameter list:
+                // ["Master", "<bossId>"].
+                if (params.length === 2 && String(params[1]) === String(bossId))
+                    matching.push(row);
+            }
+            if (matching.length === 0)
+                return { ok: true, credited: false, reason: "no matching crystal task" };
+
+            // One credit per kill. The boss module already dedupes per run and never calls
+            // this from the 1 Hz poll; this token is defence in depth for a replay.
+            var runKey = args && args.runId
+                ? "run:" + String(args.runId)
+                : "seq:" + asInt(args && args.runSeq, 0);
+            var token = runKey + ":" + bossId;
+            if (state.creditedKills[token]) {
+                return { ok: true, credited: false, reason: "already credited" };
+            }
+            state.creditedKills[token] = true;
+
+            var mods = modules();
+            var tasks = taskUtil();
+            if (!mods || !tasks || typeof tasks.CheckTask !== "function") {
+                return { ok: false, credited: false, reason: "the native task path is unavailable" };
+            }
+
+            var masterMode = asInt(P.EBreedDungeonMode.Master, 2);
+            var masterName = modeNameOf(masterMode);
+            var before = {};
+            var entries = [];
+            for (var index = 0; index < matching.length; index++) {
+                var crystalId = asInt(matching[index].id, 0);
+                if (crystalId <= 0)
+                    continue;
+                entries.push({
+                    id: crystalId,
+                    maxProgress: asInt(matching[index].maxProgress, 0)
+                });
+                var entry = typeof mods.player.GetCrystalTask === "function"
+                    ? mods.player.GetCrystalTask(crystalId)
+                    : null;
+                var task = entry && entry.task
+                    ? entry.task
+                    : mods.player.consciousInfo
+                        && mods.player.consciousInfo.crystalTask
+                        ? mods.player.consciousInfo.crystalTask[String(crystalId)]
+                        : null;
+                before[crystalId] = task
+                    ? { progress: asInt(task.progress, 0), state: task.state }
+                    : null;
+            }
+
+            try {
+                tasks.CheckTask(
+                    P.ETaskScope.Crystal,
+                    P.ETaskType.KillP0ModeP1Boss,
+                    1,
+                    masterName,
+                    bossId);
+            } catch (error) {
+                recordError("mind.bossCredit", error);
+                return { ok: false, credited: false, reason: errorText(error) };
+            }
+
+            var credited = [];
+            var progress = [];
+            for (var checkIndex = 0; checkIndex < entries.length; checkIndex++) {
+                var current = entries[checkIndex];
+                var rowId = current.id;
+                var afterEntry = typeof mods.player.GetCrystalTask === "function"
+                    ? mods.player.GetCrystalTask(rowId)
+                    : null;
+                var after = afterEntry && afterEntry.task
+                    ? afterEntry.task
+                    : mods.player.consciousInfo
+                        && mods.player.consciousInfo.crystalTask
+                        ? mods.player.consciousInfo.crystalTask[String(rowId)]
+                        : null;
+                if (!after)
+                    continue;
+
+                mirrorTaskDb(mods.db, String(rowId), after);
+                var previous = before[rowId];
+                var changed = !previous
+                    || asInt(after.progress, 0) > previous.progress
+                    || after.state !== previous.state;
+                if (!changed)
+                    continue;
+
+                credited.push(rowId);
+                progress.push(
+                    rowId + "@" + asInt(after.progress, 0) +
+                    "/" + current.maxProgress);
+            }
+
+            if (credited.length === 0) {
+                notifyUi();
+                return { ok: true, credited: false, reason: "already finished" };
+            }
+
+            state.crossModeCredits += credited.length;
+            state.lastCrossCredit =
+                "crystal:" + credited.join(",") +
+                "/boss:" + bossId +
+                "/runMode:" + modeId +
+                "/targetMode:" + masterMode +
+                "/actor:" + asInt(args && args.actorId, 0);
+
+            log("info",
+                "advanced boss-kill credit crystal=" + progress.join(",") +
+                " boss=" + bossId +
+                " runMode=" + modeId +
+                " targetMode=" + masterMode + "(" + masterName + ")" +
+                " actor=" + asInt(args && args.actorId, 0) +
+                " dungeon=" + asInt(args && args.dungeonId, 0) +
+                " phase=" + asInt(args && args.phaseIndex, 0) +
+                " stage=" + String((args && args.stageIdx) || "") +
+                " source=" + String((args && args.source) || "edge"));
+
+            notifyUi();
+            trySave("advanced boss-kill credit");
+            refreshRedPoint();
+
+            return {
+                ok: true,
+                credited: true,
+                crystals: credited.length,
+                ids: credited,
+                describe: state.lastCrossCredit
+            };
+        }
+
         function trySave(source) {
             var DSM = unwrap(tryRequire("Manager/TsDataSaveManager"));
             if (!DSM || DSM.loaded !== true || !DSM.Instance
@@ -1444,12 +1757,28 @@
 
         // ------------------------------------------------------------ public API
 
+        function setAdvancedBossExpected(args) {
+            var expected = args && Array.isArray(args.advancedBossCrystals)
+                ? args.advancedBossCrystals
+                : [];
+            var ids = [];
+            for (var index = 0; index < expected.length; index++) {
+                var id = asInt(expected[index], 0);
+                if (id > 0 && ids.indexOf(id) < 0)
+                    ids.push(id);
+            }
+            if (ids.join(",") !== state.advancedBossExpected.join(","))
+                state.advancedBossLogged = "";
+            state.advancedBossExpected = ids;
+        }
+
         function arm(args) {
             state.armed = !!(args && args.enabled);
             state.copies = Math.max(0, Math.min(MAX_COPIES, asInt(args && args.copies, 0)));
             var crystals = args && Array.isArray(args.crystals) ? args.crystals : [];
             state.crystals = crystals.slice(0);
             state.crystalSet = crystalSetFrom(state.crystals);
+            setAdvancedBossExpected(args);
 
             var patched = installPatches();
             applyState("arm");
@@ -1471,6 +1800,7 @@
             var crystals = args && Array.isArray(args.crystals) ? args.crystals : [];
             state.crystals = crystals.slice(0);
             state.crystalSet = crystalSetFrom(state.crystals);
+            setAdvancedBossExpected(args);
 
             var patched = installPatches();
             applyState("apply");
@@ -1543,6 +1873,11 @@
             if (state.armed)
                 ensureTaskDbCoverage();
 
+            // #152: re-resolve on the 1 Hz poll so a late Xlsx load or a platform change
+            // updates the F1 count without waiting for the next arm.
+            if (state.armed)
+                refreshAdvancedBossRows("snapshot");
+
             var pool = poolState();
             var equipped = equippedSlots();
             var owned = pool.owned;
@@ -1590,6 +1925,11 @@
                 precompletedTasks: state.precompletedTasks,
                 taskCoverage: state.taskCoverage,
                 lockedAttempts: state.lockedAttempts,
+                advancedBossCrystals: state.advancedBossIds.slice(0),
+                advancedBossExpected: state.advancedBossExpected.length,
+                advancedBossMismatch: state.advancedBossMismatch,
+                crossModeCredits: state.crossModeCredits,
+                lastCrossCredit: state.lastCrossCredit,
                 errors: state.errors,
                 lastError: state.lastError,
                 lastAction: state.lastAction
@@ -1747,6 +2087,7 @@
             arm: arm,
             apply: apply,
             state: snapshot,
+            creditExtremeBossKill: creditExtremeBossKill,
             debugGrantCurrency: debugGrantCurrency
         };
     });

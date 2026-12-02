@@ -1,6 +1,6 @@
 # Plugin architecture
 
-> Scope: the C# BepInEx mod in this repository (3.2.1).
+> Scope: the C# BepInEx mod in this repository (3.2.2).
 > Related: [`reference/69-plugin-foundation.md`](reference/69-plugin-foundation.md),
 > [`reference/70-runtime-integration.md`](reference/70-runtime-integration.md),
 > [`reference/72-ap-client.md`](reference/72-ap-client.md),
@@ -372,9 +372,9 @@ and never relabels a cached model as live. Potential history is read-only throug
 | `Items/` | Ledger, pure applier, scheduler, key parser, handlers, repair | `ApItemApplier`, `ApItemApplyEngine` |
 | `Characters/` | Character firewall, starting-character grant, ownership policy | `ApCharacterService` |
 | `Potential/` | Breed potential offer-pool gate and history | `ApPotentialWatcher` |
-| `Mind/` | Raw vs effective Mind level, crystal usability | `ApMindWatcher` |
+| `Mind/` | Raw vs effective Mind level, crystal usability, Extreme → Advanced boss-kill credit (#152) | `ApMindWatcher` |
 | `Zones/` | Zone completion checks and shared zone-access gate | `ApZonesWatcher` |
-| `Bosses/` | 136 zone-boss and 3 shared-boss checks, plus the combined Gearhulk credit | `ApBossesWatcher` |
+| `Bosses/` | 136 zone-boss and 3 shared-boss checks, the combined Gearhulk credit and the #152 mind hand-off | `ApBossesWatcher` |
 | `Tactics/` | 10 live tactics thresholds | `ApTacticsWatcher` |
 | `Clear/` | Per-character clear checks, the configurable victory condition and the qualified-clear filters (#149) | `ApClearWatcher` |
 | `Traps/` | Trap tier policy, room lifecycle, commit | `ApTrapsWatcher` |

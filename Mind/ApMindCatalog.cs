@@ -38,6 +38,22 @@ public static class ApMindCatalog
     public static IReadOnlyList<int> LocatedCrystalIds { get; } =
         CrystalIds.Where(id => !QuestGrantedCrystalIdSet.Contains(id)).ToArray();
 
+    /// <summary>
+    /// The 11 pool crystals whose in-game task is the Advanced-mode (internal `Master`)
+    /// boss-kill family (<c>rule_mode = Master</c> in <c>docs/data/23-mind_crystals.csv</c>,
+    /// #152). The JS module resolves the same set from the live <c>ConsciousCrystalConf</c>
+    /// tables; this frozen list is pushed with <c>mind.arm</c> so a live resolution that no
+    /// longer matches the committed table is visible in F1 instead of silently changing
+    /// what the cross-mode credit does.
+    /// </summary>
+    public static readonly IReadOnlyList<int> AdvancedBossTaskCrystalIds = new[]
+    {
+        3, 5, 6, 10, 16, 20, 21, 22, 25, 47, 51
+    };
+
+    public static IReadOnlySet<int> AdvancedBossTaskCrystalIdSet { get; } =
+        new HashSet<int>(AdvancedBossTaskCrystalIds);
+
     public static IEnumerable<string> LocationKeys()
     {
         // Level 1 is the save's start value and is not a check (#116).

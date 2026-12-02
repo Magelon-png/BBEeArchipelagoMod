@@ -58,7 +58,7 @@ UTF-8, computes a SHA-256 and parses an optional `// @version N` marker from the
 | 2 | `bbee_characters.js` | `characters` | Character ownership firewall, starting-character grant. |
 | 3 | `bbee_bootstrap.js` | `bootstrap` | Tutorial skip, fully-open lobby, pedestal, prep guard. |
 | 4 | `bbee_difficulty.js` | `difficulty` | Normal/Advanced/Extreme availability, Expert buffs, heat level, progressive Entropy preset and guards. |
-| 5 | `bbee_mind.js` | `mind` | Raw vs effective Mind level, crystal usability. |
+| 5 | `bbee_mind.js` | `mind` | Raw vs effective Mind level, crystal usability, Extreme → Advanced boss-kill credit (#152). |
 | 6 | `bbee_potential.js` | `potential` | Breed offer-pool gate, potential history. |
 | 7 | `bbee_zones.js` | `zones` | Zone completion checks and the shared zone-access gate. |
 | 8 | `bbee_bosses.js` | `bosses` | Zone-boss and shared-boss checks. |
@@ -337,10 +337,10 @@ Conventions every module follows:
 | `characters` | `bbee_characters.js` | `arm, state, ensureStarting, grantActor, isOwned, removeActor, grantToken` | `ApCharacterBridge` (all) | `enabled, seed, team, slot, slotName, startingCharacter` | – (policy is synchronous) |
 | `bootstrap` | `bbee_bootstrap.js` | `arm, ensure, state` | `ApBootstrapBridge` (all) | `enabled, seed, team, slot, slotName, startingCharacter` | – |
 | `difficulty` | `bbee_difficulty.js` | `arm, ensure, state` | `ApDifficultyBridge` (all) | `enabled, seed, team, slot, slotName, model, allowForced, regulators, modeLadder, advancedUnlocked, normalUnlocked, startingMinimumEntropy, entropyStep, regulatorMax` | – |
-| `mind` | `bbee_mind.js` | `arm, apply, state, debugGrantCurrency` | `ApMindBridge` (`arm`, `apply`, `state`; `debug*` is diagnostics) | `enabled, copies, crystals[]` | – |
+| `mind` | `bbee_mind.js` | `arm, apply, state, creditExtremeBossKill, debugGrantCurrency` | `ApMindBridge` (`arm`, `apply`, `state`; `debug*` is diagnostics) | `enabled, copies, crystals[], advancedBossCrystals[]` | – (`creditExtremeBossKill` is called by `bosses`, #152) |
 | `potential` | `bbee_potential.js` | `arm, apply, history, state` | `ApPotentialBridge` (`arm`, `state`, `history`) | `enabled, lines[{actorId, orderId}]` | – |
 | `zones` | `bbee_zones.js` | `arm, apply, state, finishRoom` | `ApZonesBridge` (`arm`, `state`, `finishRoom`) | `enabled, zones[]` | `Zone` |
-| `bosses` | `bbee_bosses.js` | `arm, apply, state` | `ApBossesBridge` (`arm`, `state`) | `enabled, shared[], zoneBosses[{bossId, zone}]` | `Boss` (`seq`, `repeat`, `runId`, `runSeq`, `battleClass`; #146) |
+| `bosses` | `bbee_bosses.js` | `arm, apply, state` | `ApBossesBridge` (`arm`, `state`) | `enabled, shared[], zoneBosses[{bossId, zone}], combined[]` | `Boss` (`seq`, `repeat`, `runId`, `runSeq`, `battleClass`; #146); calls `mind.creditExtremeBossKill` on the finish edge (#152) |
 | `tactics` | `bbee_tactics.js` | `arm, apply, state` | `ApTacticsBridge` (`arm`, `apply`, `state`) | `enabled, thresholds[]` | – |
 | `traps` | `bbee_traps.js` | `arm, apply, state` | `ApTrapsBridge` (`arm`, `state`) + `ApTrapPolicyBridge` | `enabled, scope, catalog[], pending[], active[], roomCounter, lastRoomKey` | `TrapState` |
 | `filler` | `bbee_filler.js` | `arm, apply, state` | `ApFillerBridge` (`arm`, `apply`, `state`) + `ApFillerPolicy` | `enabled, scope, amounts{ep, ap, frag}, pending[{streamIndex, kind}]` | `FillerState` |

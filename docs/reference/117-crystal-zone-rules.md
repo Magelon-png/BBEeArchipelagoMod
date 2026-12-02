@@ -39,7 +39,8 @@ save's initial value) and still counts for the effective cap; it is not a milest
 ### Data and code
 
 - `docs/data/23-mind_crystals.csv` gains four columns: `quest_grant` (1 for 24/33/45),
-  `location` (0 for those three), `rule_zone` (see below) and `rule_mode` (V1.1 record).
+  `location` (0 for those three), `rule_zone` (see below) and `rule_mode` (consumed by the
+  client from 3.2.2; see the mode note below).
 - `docs/data/24-location_catalog.csv` loses `6304001` (`bbee_mind_level_1`), `6306019`
   (`bbee_mind_crystal_24`), `6306022` (`bbee_mind_crystal_33`) and `6306033`
   (`bbee_mind_crystal_45`).
@@ -89,9 +90,11 @@ Every crystal location keeps its 5-crystal band rule (`crystal_band_rule`) and g
   so it keeps the band rule until the owner supplies a value (issue #117 "Points to
   confirm").
 - **Mode**: the game task also carries a mode (`Master` for every group-1 boss kill,
-  `Normal` for every phase clear). V1 has no difficulty gate — all three modes are available
-  from the start (#87) — so the mode is recorded in `rule_mode` for V1.1 and ignored by the
-  rules.
+  `Normal` for every phase clear). V1 has no AP difficulty gate — all three modes are
+  available from the start (#87) — so `rule_mode` never adds a logic rule. Since 3.2.2
+  the **client** consumes `rule_mode` for the 11 `Master` boss-kill crystals: an Extreme
+  kill also advances the matching Advanced-mode task (#152, see
+  [`77-mind.md`](77-mind.md)). The zone/band rules themselves still ignore the column.
 - The gates are **item-only**, not the full zone entry: the acceptance requires that a
   gated crystal is unreachable with only its band crystals and becomes reachable when the
   matching progressive copies are present. Zone 1 entries therefore add nothing.

@@ -1,6 +1,6 @@
-// @version 3
-// bbee_bosses.js — V1 boss completion checks (#82), the #146 sibling credit and the #154
-// combined zone-3 boss credit.
+// @version 4
+// bbee_bosses.js — V1 boss completion checks (#82), the #146 sibling credit, the #154
+// combined zone-3 boss credit and the #152 Extreme→Advanced crystal credit.
 //
 // A boss is a room, not an enemy. The observer wraps the two documented room-finish
 // seams (`RequestFinishStageData`, `RequestSelectBlessReward`) and, after the call
@@ -25,6 +25,11 @@
 //
 // v3 (#154) arms the combined zone-3 boss (the Gearhulk) and emits it once per run with the
 // same sequence. C# re-validates the boss identity and queues both zone-3 keys.
+//
+// v4 (#152) hands every Extreme (internal `Expert`) boss defeat observed on the finish edge
+// to the mind module, which advances the matching Advanced-mode (internal `Master`) crystal
+// task through the native TaskUtil path. The 1 Hz poll is excluded so a restored finished
+// boss room cannot credit twice; the per-run boss dedupe is kept for the edge calls.
 
 "use strict";
 
@@ -43,9 +48,10 @@
         var ZONE_FIRST = 1;
         var ZONE_LAST = 4;
         var MAX_COMPLETIONS = 32;
+        var MODE_EXPERT = 4;
 
         var state = {
-            version: "3",
+            version: "4",
             armed: false,
             shared: {},
             zoneBosses: {},
@@ -68,6 +74,10 @@
             emittedCount: 0,
             emittedRunSeq: 0,
             runBosses: {},
+            creditRunSeq: 0,
+            runCredits: {},
+            mindCredits: 0,
+            lastMindCredit: "",
             runSeq: 0,
             kills: 0,
             killSeq: 0,
@@ -398,6 +408,64 @@
             return "bbee_" + facts.actorId + "_zoneboss_" + bossId;
         }
 
+        // #152: an Extreme boss defeat also advances the matching Advanced-mode crystal
+        // task. The mind module owns the live table resolution and the native
+        // TaskUtil.CheckTask call; this module only forwards the boss, mode and run facts.
+        // Only the finish edge is used: the 1 Hz poll re-observes a restored finished boss
+        // room, which must not credit a second time.
+        function creditMind(facts, bossId, stageIdx, roomType, source) {
+            if (!state.armed || !facts || facts.modeId !== MODE_EXPERT) {
+                return;
+            }
+
+            if (source === "poll") {
+                return;
+            }
+
+            var runSeq = asInt(facts.runSeq, 0);
+            if (runSeq !== state.creditRunSeq) {
+                state.creditRunSeq = runSeq;
+                state.runCredits = {};
+            }
+
+            if (state.runCredits[String(bossId)]) {
+                return;
+            }
+            state.runCredits[String(bossId)] = true;
+
+            var mind = typeof ap.getModule === "function" ? ap.getModule("mind") : null;
+            if (!mind || typeof mind.creditExtremeBossKill !== "function") {
+                return;
+            }
+
+            var result = null;
+            try {
+                result = mind.creditExtremeBossKill({
+                    bossId: bossId,
+                    modeId: facts.modeId,
+                    actorId: facts.actorId,
+                    dungeonId: facts.dungeonId,
+                    phaseIndex: facts.phaseIndex,
+                    runId: facts.runId,
+                    runSeq: runSeq,
+                    stageIdx: stageIdx,
+                    roomType: roomType,
+                    battleClass: facts.battleClass,
+                    source: source || "edge"
+                });
+            } catch (error) {
+                recordError("bosses.mindCredit", error);
+                return;
+            }
+
+            if (!result || !result.credited) {
+                return;
+            }
+
+            state.mindCredits += result.crystals > 0 ? result.crystals : 1;
+            state.lastMindCredit = String(result.describe || "");
+        }
+
         function emitBoss(facts, room, roomType, source) {
             var stageIdx = room && room.stageIdx != null ? String(room.stageIdx) : "";
             if (!stageIdx) {
@@ -408,6 +476,10 @@
             if (bossId <= 0) {
                 return false;
             }
+
+            // The crystal credit is independent of the AP boss whitelist (it mirrors the
+            // native game task), so it runs before the location key gate.
+            creditMind(facts, bossId, stageIdx, roomType, source);
 
             var key = locationKeyOf(facts, roomType, bossId);
             if (!key) {
@@ -779,6 +851,8 @@
                 battleClass: state.battleClass,
                 emitted: state.emittedCount,
                 kills: state.kills,
+                mindCredits: state.mindCredits,
+                lastMindCredit: state.lastMindCredit,
                 completed: state.completed.slice(0),
                 lastBoss: state.lastBoss,
                 errors: state.errors,

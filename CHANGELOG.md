@@ -5,6 +5,34 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 3.2.2 — 2026-12-02
+
+Ships with AP world **3.2.2**. The world logic is unchanged: `schema_version` stays **3**
+and `catalog_version` stays **4**; the bump carries the client-only behaviour.
+
+An **Extreme** boss defeat now advances the matching **Advanced** Mind Crystal unlock task
+(#152).
+
+- The 11 pool crystals whose in-game task is the Advanced-mode boss-kill family (`rule_mode
+  = Master` in `docs/data/23-mind_crystals.csv`) now accept an Extreme kill of the same
+  boss: **Violent Impact**, **Trap Resistance**, **Indestructible**, **Infiltration**,
+  **Defensive Combo**, **Emotional Value**, **Respite**, **Discount**, **Take Initiative**,
+  **Vengeful Wrath** and **Solo Performance**.
+- The credit runs only for an individual **Mind Training session** on Extreme, through the
+  native `TaskUtil.CheckTask` path with the Crystal scope, so the player model and
+  `DB.Player.ConsciousTask` both update and the crystal screen/RedPoint refresh without a
+  relog. Advanced and Normal kills behave exactly as before; a Normal-mode requirement is
+  never satisfied by an Extreme kill.
+- The crystal stays **locked until purchased**: this only completes the unlock condition.
+  The native currency cost, the AP crystal item and the equip gate are unchanged.
+- One kill credits at most once. The credit runs on the boss-defeat edge only (never the
+  1 Hz poll) and reuses the #146 per-run boss dedupe, so a re-arm, a reload or a replayed
+  event cannot over-count.
+- `js/bbee_mind.js` v4 resolves the live set from `ConsciousCrystalConf` and F1 `mind=`
+  reports `advancedBoss=<live>/<frozen>`, `advancedBossMismatch`, `crossCredits` and
+  `lastCrossCredit`; `js/bbee_bosses.js` v4 forwards the Extreme boss defeat.
+- No `slot_data`, catalog, item, location or world-logic change.
+
 ## 3.2.1 — 2026-12-02
 
 Ships with AP world **3.2.1**. The world logic is unchanged: `schema_version` stays **3**

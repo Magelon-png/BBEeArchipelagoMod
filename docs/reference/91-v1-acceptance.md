@@ -15,8 +15,8 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **3.2.1** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **3.2.1** (client-only boss credits since 3.2.0/3.2.1; catalog 4) |
+| Plugin version | **3.2.2** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
+| World version | **3.2.2** (client-only boss and crystal credits since 3.2.0; catalog 4) |
 | `schema_version` | 3 |
 | `catalog_version` | 4 |
 | Minimum Archipelago | **0.6.8** |
@@ -122,7 +122,7 @@ Status legend:
 | Shared bosses (Susanoo, Take-Mikazuchi, Izanami) | PARTIAL | #82 catalog/policy/harness; owner deferred the in-game zone-5/6 rooms |
 | Clear (1 per character) | PASS | #83 (3 distinct clears, one goal) |
 | Mind levels (49) | PASS | #116/#115 (level 1 absent, `2..N` sent once); #77 raw/effective split; #136 world-side six-zone tier pacing (pytest + 100-seed matrix), mod sender unchanged |
-| Mind crystals (39) | PARTIAL | #115 (quest-granted skipped), #117 (zone rules), #77 (equip gate); full in-game crystal pass listed as remaining |
+| Mind crystals (39) | PARTIAL | #115 (quest-granted skipped), #117 (zone rules), #77 (equip gate), #152 (Extreme → Advanced boss-kill credit); full in-game crystal pass listed as remaining |
 | Tactics thresholds (10) | PARTIAL | #84 (15/30/45/60 recorded, reload dedupe); higher thresholds share the same policy |
 | Check queued while disconnected is sent on reconnect | PASS | #72 (3 queued checks sent), #83 (disconnected goal test) |
 | Pending vs checked distinction | PASS | #131 (progress screen, `IsLocationPending`) |
