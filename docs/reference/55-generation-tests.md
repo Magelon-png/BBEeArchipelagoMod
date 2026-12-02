@@ -55,6 +55,10 @@ failing row named.
 | 8 | regenerating the first seed of a config produces identical graph metrics | first seed of every config |
 | 9 | the `trap_percentage=0` / `death_link=false` variants satisfy 1–7 | `n17-full-normal-trap0`, `n17-minimal-normal-trap0`, `min(seeds, 5)` rows each |
 
+Since 4.0.0 (#153) the matrix also runs `n1/n3/n5-<accessibility>-random` with
+`character_selection: random` and the matching `character_count`/`goal_character_count`,
+so the subtree shapes `15N + 101` are exercised for N=1/3/5 as well as 13/15/17.
+
 Under `minimal`, Archipelago intentionally stops protecting advancement items
 once the goal is reachable, so unreachable locations and unreachable progression
 items are expected there. That is AP semantics, not a graph error; assertions 6

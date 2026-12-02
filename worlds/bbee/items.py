@@ -119,7 +119,7 @@ def create_all_items(world: Any) -> None:
 
     pool: list[str] = []
 
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         if actor != world.starting_actor:
             pool.append(data.CHARACTER_ITEM_BY_ACTOR[actor].name)
         pool.extend(item.name for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor])
@@ -153,7 +153,7 @@ def create_all_items(world: Any) -> None:
     if remaining < 0:
         raise OptionError(
             f"The logic item pool ({len(pool)}) is larger than the location count "
-            f"({location_count}) for N={len(world.entitled_actors)}."
+            f"({location_count}) for N={len(world.included_actors)}."
         )
 
     trap_percentage = int(world.options.trap_percentage.value)

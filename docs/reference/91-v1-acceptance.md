@@ -16,17 +16,18 @@
 | Item | Value |
 |---|---|
 | Plugin version | **4.0.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **4.0.0** (client-only boss and crystal credits since 3.2.0; catalog 5) |
+| World version | **4.0.0** (4.0.0 adds ASCII-hyphen names and character selection; catalog 5) |
 | `schema_version` | 4 |
 | `catalog_version` | 5 |
 | Minimum Archipelago | **0.6.8** |
 | `Archipelago.MultiClient.Net` | **6.7.1** |
 | Universal Tracker pin | `Tracker_v0.3.8` (AP 0.6.9), commit `d923c759…` |
 | Item definitions | **242** |
-| Locations at N=17 | **356** (`N=15` 326, `N=13` 296) |
+| Locations at N=17 | **356** (`N=15` 326, `N=13` 296); a 4.0.0 subset keeps `15N + 101` |
 | Shared locations | **101** (3 bosses + 49 Mind levels + 39 crystals + 10 Tactics) |
 | Per-actor locations | **15** (6 zones + 8 zone bosses + 1 clear) |
 | Goal | 3 distinct character clears, each clear gated at **4** `Progressive Zone Access` copies |
+| Character selection | `all` by default; `random`/`manual` narrow the eligible set, starting character included |
 | Default accessibility | `full` |
 | Save namespace | `Ap/<server seed>/` |
 

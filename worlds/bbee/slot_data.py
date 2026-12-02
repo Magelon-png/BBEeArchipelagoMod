@@ -28,6 +28,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from . import data, items, version
+from .options import CHARACTER_OPTION_VALUES
 
 OPTION_FIELDS = (
     "accessibility",
@@ -37,6 +38,9 @@ OPTION_FIELDS = (
     "progressive_entropy_step",
     "progressive_entropy_items",
     "include_collab_characters",
+    "character_selection",
+    "character_count",
+    "character_list",
     "dlc_owned",
     "death_link",
     "potential_handling",
@@ -56,6 +60,7 @@ VICTORY_CONDITION_KEYS = frozenset(
     {"distinct_characters", "specific_character", "total_clears"}
 )
 GOAL_DIFFICULTY_KEYS = frozenset({"any", "normal", "advanced", "extreme"})
+CHARACTER_SELECTION_KEYS = frozenset({"all", "random", "manual"})
 
 REQUIRED_FIELDS = (
     "schema_version",
@@ -130,6 +135,9 @@ def build_slot_data(world: Any) -> dict[str, Any]:
             "progressive_entropy_step": entropy_step,
             "progressive_entropy_items": regulator_copies,
             "include_collab_characters": bool(options.include_collab_characters.value),
+            "character_selection": options.character_selection.current_key,
+            "character_count": int(options.character_count.value),
+            "character_list": sorted(options.character_list.value),
             "dlc_owned": sorted(options.dlc_owned.value),
             "death_link": bool(options.death_link.value),
             "potential_handling": options.potential_handling.current_key,
@@ -307,7 +315,74 @@ def validate_slot_data(slot_data: Any) -> None:
     if not 0 <= trap_percentage <= 100:
         raise SlotDataError("options.trap_percentage: expected 0..100")
 
-    entitled = data.entitled_actors(set(dlc_owned), include_collab)
+    eligible = data.entitled_actors(set(dlc_owned), include_collab)
+    included = sorted([starting, *characters])
+    outside = sorted(set(included) - set(eligible))
+    if outside:
+        raise SlotDataError(
+            "characters/starting_character: "
+            f"{outside} are not eligible from dlc_owned/include_collab_characters "
+            f"(eligible: {eligible})"
+        )
+
+    selection = options["character_selection"]
+    _require_exact_type(selection, str, "options.character_selection")
+    if selection not in CHARACTER_SELECTION_KEYS:
+        raise SlotDataError(
+            f"options.character_selection: unexpected {selection!r}"
+        )
+
+    character_count = options["character_count"]
+    _require_exact_type(character_count, int, "options.character_count")
+    if not 1 <= character_count <= 17:
+        raise SlotDataError(
+            f"options.character_count: {character_count} is outside 1..17"
+        )
+
+    character_list = options["character_list"]
+    if not isinstance(character_list, list):
+        raise SlotDataError("options.character_list: expected a list")
+    for key in character_list:
+        if not isinstance(key, str):
+            raise SlotDataError("options.character_list: expected string keys")
+        if key not in CHARACTER_OPTION_VALUES:
+            raise SlotDataError(
+                f"options.character_list: unknown character key {key!r}"
+            )
+    if len(character_list) != len(set(character_list)):
+        raise SlotDataError("options.character_list: duplicate characters")
+
+    if selection == "all":
+        if included != eligible:
+            raise SlotDataError(
+                "characters/starting_character: character_selection 'all' must "
+                "include every eligible actor"
+            )
+        if character_list:
+            raise SlotDataError(
+                "options.character_list: must be empty with character_selection 'all'"
+            )
+    elif selection == "random":
+        if len(included) != character_count:
+            raise SlotDataError(
+                "options.character_count: "
+                f"expected {len(included)} included actors, got {character_count}"
+            )
+        if character_list:
+            raise SlotDataError(
+                "options.character_list: must be empty with character_selection 'random'"
+            )
+    else:  # manual
+        if not character_list:
+            raise SlotDataError(
+                "options.character_list: must name at least one character in 'manual' mode"
+            )
+        listed = sorted(CHARACTER_OPTION_VALUES[key] for key in character_list)
+        if listed != included:
+            raise SlotDataError(
+                "options.character_list: does not match characters/starting_character "
+                f"({listed} != {included})"
+            )
 
     victory_condition = options["victory_condition"]
     _require_exact_type(victory_condition, str, "options.victory_condition")
@@ -325,11 +400,11 @@ def validate_slot_data(slot_data: Any) -> None:
         )
     if (
         victory_condition == "distinct_characters"
-        and goal_character_count > len(entitled)
+        and goal_character_count > len(included)
     ):
         raise SlotDataError(
             "options.goal_character_count: "
-            f"{goal_character_count} exceeds the {len(entitled)} entitled characters"
+            f"{goal_character_count} exceeds the {len(included)} included characters"
         )
 
     goal_specific_character = options["goal_specific_character"]
@@ -337,10 +412,10 @@ def validate_slot_data(slot_data: Any) -> None:
         goal_specific_character, int, "options.goal_specific_character"
     )
     if victory_condition == "specific_character":
-        if goal_specific_character not in entitled:
+        if goal_specific_character not in included:
             raise SlotDataError(
                 "options.goal_specific_character: "
-                f"{goal_specific_character} is not an entitled character"
+                f"{goal_specific_character} is not an included character"
             )
     elif goal_specific_character != 0:
         raise SlotDataError(
@@ -372,13 +447,7 @@ def validate_slot_data(slot_data: Any) -> None:
             f"options.goal_minimum_heat: {goal_minimum_heat} is outside 0..100"
         )
 
-    if sorted([starting, *characters]) != entitled:
-        raise SlotDataError(
-            "characters/starting_character: do not match the entitled actor set "
-            f"({sorted([starting, *characters])} != {entitled})"
-        )
-
-    expected_dlc = sorted(actor for actor in entitled if actor in data.DLC_ACTORS)
+    expected_dlc = sorted(actor for actor in included if actor in data.DLC_ACTORS)
     if sorted(dlc_characters) != expected_dlc:
         raise SlotDataError(
             f"dlc_characters: expected {expected_dlc}, got {sorted(dlc_characters)}"
@@ -437,6 +506,11 @@ def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
     world.goal_actor = int(options["goal_specific_character"])
     world.options.goal_specific_character.value = world.goal_actor
     world.options.include_collab_characters.value = int(options["include_collab_characters"])
+    world.options.character_selection.value = type(
+        world.options.character_selection
+    ).options[options["character_selection"]]
+    world.options.character_count.value = int(options["character_count"])
+    world.options.character_list.value = set(options["character_list"])
     world.options.dlc_owned.value = set(options["dlc_owned"])
     world.options.death_link.value = int(options["death_link"])
     world.options.trap_percentage.value = int(options["trap_percentage"])
@@ -445,4 +519,8 @@ def restore_slot_data(world: Any, slot_data: Mapping[str, Any]) -> None:
     world.options.starting_character.value = world.starting_actor
     world.placed_characters = list(slot_data["characters"])
     world.dlc_characters = list(slot_data["dlc_characters"])
-    world.entitled_actors = sorted([world.starting_actor, *world.placed_characters])
+    world.included_actors = sorted([world.starting_actor, *world.placed_characters])
+    world.eligible_actors = data.entitled_actors(
+        set(options["dlc_owned"]),
+        bool(options["include_collab_characters"]),
+    )

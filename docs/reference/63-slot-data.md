@@ -21,8 +21,8 @@ never guesses a number.
 | `world_version` | str | apworld release (`4.0.0`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `5`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
-| `characters` | int[] | the **N−1 placed** character item actors; sorted |
-| `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
+| `characters` | int[] | the **included subset minus the starting character** (placed character items); sorted |
+| `dlc_characters` | int[] | DLC actors within the included subset; sorted |
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
 | `options.difficulty_model` | str | `normal` or `progressive_entropy` (2.1.0, #126); both are logic-neutral |
@@ -32,11 +32,14 @@ never guesses a number.
 | `options.progressive_entropy_items` | int | derived (3.0.0, #108): `ceil(starting / step)` regulator copies; 10 for `normal` |
 | `options.potential_handling` | str | `add_to_pool` or `auto_grant`; optional for a 1.3.x seed (missing = `add_to_pool`); logic-neutral |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
+| `options.character_selection` | str | 4.0.0 (#153): `all` (missing default), `random` or `manual` |
+| `options.character_count` | int | 4.0.0 (#153): 1..17, default `17`; used by `random`, ignored by `all`/`manual` |
+| `options.character_list` | str[] | 4.0.0 (#153): normalized lowercase keys for `manual`, otherwise empty |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
 | `options.victory_condition` | str | optional (3.1.0, #149): `distinct_characters` (missing default), `specific_character` or `total_clears` |
-| `options.goal_character_count` | int | optional (3.1.0, #149): 1..17, default `3`; at most the entitled actor count |
+| `options.goal_character_count` | int | optional (3.1.0, #149): 1..17, default `3`; at most the included actor count |
 | `options.goal_specific_character` | int | optional (3.1.0, #149): the **resolved** goal actor for `specific_character`, else `0` |
 | `options.goal_clear_count` | int | optional (3.1.0, #149): 1..99, default `3`; repeats count in the mod |
 | `options.goal_minimum_difficulty` | str | optional (3.1.0, #149): `any` (missing default), `normal`, `advanced` or `extreme`; client-side filter |
@@ -50,9 +53,9 @@ never guesses a number.
 
 `item_ids` and `location_ids` are **complete and reversible**: 242 unique keys and 356
 unique keys, all values present in the catalog. They are published for the whole
-catalog, not filtered to the entitled set, because the mod needs to recognise old or
-foreign ids at connect. `characters` + `starting_character` is exactly the entitled
-set; `dlc_characters` is its DLC subset.
+catalog, not filtered to the included set, because the mod needs to recognise old or
+foreign ids at connect. `characters` + `starting_character` is the seed's **included**
+set, a subset of the options-eligible set; `dlc_characters` is its DLC subset.
 
 Example (abridged):
 
@@ -62,8 +65,8 @@ Example (abridged):
   "world_version": "4.0.0",
   "catalog_version": 5,
   "starting_character": 100101,
-  "characters": [100201, 100301, 100401, "..."],
-  "dlc_characters": [100401, 101401, 102201, 103101],
+  "characters": [100201, 100301, 100401, 100501],
+  "dlc_characters": [100401],
   "death_link": false,
   "options": {
     "accessibility": "full",
@@ -73,6 +76,9 @@ Example (abridged):
     "progressive_entropy_step": 10,
     "progressive_entropy_items": 10,
     "include_collab_characters": true,
+    "character_selection": "random",
+    "character_count": 5,
+    "character_list": [],
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
     "death_link": false,
     "potential_handling": "auto_grant",
@@ -111,8 +117,11 @@ Example (abridged):
 * every field has its exact type (`bool` is not accepted for an int);
 * `schema_version`, `world_version` and `catalog_version` equal the installed world;
 * `starting_character` is a known actor and is not in `characters`;
-* `characters` + `starting_character` equal the entitled set computed from `options`;
-* `dlc_characters` equals the DLC subset of that set;
+* `characters` + `starting_character` is a subset of the eligible set computed from
+  `options`, with no ineligible actor;
+* the selection fields agree with that subset: `all` is the whole eligible set, `random`
+  has exactly `character_count` members, `manual` lists exactly its members;
+* `dlc_characters` equals the DLC subset of the included set;
 * `item_ids` / `item_keys` / `location_ids` / `location_keys` / `trap_items` /
   `zone_access_items` match the catalog exactly;
 * the payload survives a JSON round trip unchanged.
@@ -182,14 +191,16 @@ Version rules:
   No field, id, catalog, count or world-logic change; `schema_version` stays **3** and
   `catalog_version` stays **4**. The fixtures are regenerated for `world_version` only so
   the apworld and the mod stay paired for Universal Tracker.
-* **4.0.0** (#155) is a **breaking major**: item and location display names use the
-  spaced ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014). The shape is
-  otherwise unchanged, but `item_keys` and `location_keys` are name-to-key maps, so the
-  names in them change. `schema_version` is **4** and `catalog_version` is **5**; ids,
-  keys, counts (242/356), logic and placement are unchanged. Rewrite old em-dash names in
-  YAML `start_inventory`, `priority_locations`, `exclude_locations`, `start_hints`,
-  `!hint` and text commands; existing saves still map by id. The fixtures are
-  regenerated at 4.0.0 and ship with the mod.
+* **4.0.0** is a **breaking major** with two changes. (#155) item and location display
+  names use the spaced ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014);
+  `item_keys` and `location_keys` are name-to-key maps, so the names in them change.
+  Rewrite old em-dash names in YAML `start_inventory`, `priority_locations`,
+  `exclude_locations`, `start_hints`, `!hint` and text commands. (#153) the three
+  `character_selection`/`character_count`/`character_list` fields are published and
+  `characters` is now the included subset minus the starting character, not every
+  eligible actor. `schema_version` is **4** and `catalog_version` is **5**; ids, keys,
+  the full 242/356 maps, logic and placement are otherwise unchanged. Existing saves
+  still map by id. The fixtures are regenerated at 4.0.0 and ship with the mod.
 
 ## Universal Tracker
 
@@ -200,7 +211,8 @@ logic-affecting option (`accessibility`, `difficulty_model`, `difficulty_unlocks
 `dlc_owned`, `potential_handling`, `trap_percentage`, `victory_condition`,
 `goal_character_count`, `goal_specific_character`, `goal_clear_count`,
 `goal_minimum_difficulty`, `goal_minimum_heat`) and the per-slot draw.
-`characters` gives the placed character items and `starting_character` is precollected
+`characters` gives the placed character items, the three selection fields are restored
+verbatim (UT must never re-draw), and `starting_character` is precollected
 as the `code is None` event, so `CollectionState` owns exactly the same character set
 as the real seed. UT ignores the numeric id maps; it uses the datapackage names.
 

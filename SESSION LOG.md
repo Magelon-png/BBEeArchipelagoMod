@@ -11,6 +11,64 @@ Rules:
 
 ---
 
+## 2026-12-02 - Configurable character selection (#153, world 4.0.0)
+
+### Why eligibility and the seed roster are two different sets
+
+Before this change `entitled_actors` meant both "the actors the DLC/collab options allow"
+and "the actors this seed contains". Those answers are now different: a player can own
+Rachel but choose a three-character manual seed without her. Keeping one field would make
+every downstream module guess which meaning it needs, and the slot_data validator would
+keep equating "eligible" with "included". The split is explicit: `eligible_actors` comes
+from `data.entitled_actors`, `included_actors` is the resolved seed set, and
+`placed_characters` is `included_actors - starting_actor`. This mechanical rename is what
+lets the client accept a subset without weakening the DLC firewall.
+
+### Why `all` remains the default
+
+A random draw that defaults to 17 would usually equal `all`, but a player with fewer packs
+would get a different seed by doing nothing. The owner wants "do not touch the option" to
+keep the previous behaviour, so `character_selection: all` is the default and the
+`character_count` default is 17 (so an explicit `random` with every pack owned is also the
+same set). The count is ignored by `all` and `manual`; only `random` reads it.
+
+### Why the selection is drawn in `generate_early`
+
+The included set must exist before `create_regions`, `create_items` and `set_rules`, and
+the starting and goal draws must come from that set, not from eligibility. Drawing with
+`world.random` in `generate_early` keeps the seed deterministic and lets Universal Tracker
+restore the resolved result from `slot_data` instead of re-drawing it (UT does not know the
+server seed). `CharacterSelection` cannot use a literal `option_random` because AP reserves
+that Choice sentinel, so the value is added after class creation and `from_text`/`from_any`
+map the YAML text before the base Choice resolver sees it.
+
+### Why manual duplicates are detected before OptionSet collapses them
+
+`OptionSet` stores a set, so duplicates normally disappear silently. The `CharacterList`
+wrapper records the raw list length and sets `duplicate_keys`, which `generate_early`
+checks. Display names are normalized to the same lowercase keys as `starting_character`,
+so there is one naming scheme without losing the option-key contract.
+
+### Why a subset is still schema-breaking even though ids are stable
+
+`characters` used to be the full eligible set minus the starting character; now it is a
+subset. A 3.2.x client enforces the old exact-equality rule, so it rejects these seeds.
+That is a `slot_data` semantics change, hence `schema_version` 4 and the 4.0.0 major. The
+catalog maps stay the full 242/356 because they are catalog contracts, not per-seed lists;
+trimming them would break the mod's drift/adoption paths. The fixtures are regenerated for
+the new options and the mod's parser treats the three fields as optional-with-historical-
+default, but the schema gate is what actually blocks a mixed pair.
+
+### Validation
+
+Mod **433 passed** in Debug and Release (subset accept/reject matrix, selection semantics,
+goal bounds, Describe counts, F2 excluded-actor rows). World unittest **363 OK** in the AP
+0.6.8 container (random/manual modes, every error path, N=1/3/5/13/17 counts, slot_data
+subset round trip; pytest is not installed here). `check_versions.py --check` is
+4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py --check` is clean; Debug/Release
+builds have 0 warnings / 0 errors. The generation/UT matrix scripts gained N=1/3/5 random
+configs but were not run end-to-end on this machine.
+
 ## 2026-12-02 - ASCII hyphen in item and location names (#155, world 4.0.0)
 
 ### Why display names are treated as catalog data

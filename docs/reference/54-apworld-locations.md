@@ -26,7 +26,8 @@
 
 At N=17 this is **356** locations: 102 zones, 136 zone-boss checks, 17 clears, 3 shared
 bosses, 49 mind levels, 10 tactics thresholds and 39 crystal unlocks. The counts are
-`15N + 101`.
+`15N + 101`. Since 4.0.0 (#153) `N` is the seed's included-character count;
+`character_selection: all` keeps the previous N.
 
 ## Region assignment
 
@@ -52,9 +53,9 @@ Extreme unlock rule (see [regions/rules](52-apworld-regions.md)).
 
 The location tests build N=17/15/13 worlds and assert:
 
-- the created real-location names equal the catalog rows for the entitled actors plus
+- the created real-location names equal the catalog rows for the included actors plus
   the shared families;
-- each entitled actor has exactly 15 locations;
+- each included actor has exactly 15 locations;
 - every zone/boss/clear/mind/crystal/tactics location is in the documented region;
 - the shared bosses are in `Susanoo`/`Extreme Bosses`;
 - event locations have address `None`, are absent from the pool and are not counted as

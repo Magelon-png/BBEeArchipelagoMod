@@ -62,6 +62,32 @@ public static partial class ApSlotDataContract
     public const int CollabActorIcey = 103701;
     public const int CollabActorPrisoner = 103801;
 
+    /// <summary>
+    /// Lowercase <c>character_list</c> key to actor id. It is the same naming
+    /// scheme as <c>starting_character</c> and <c>goal_specific_character</c>.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> CharacterOptionActors =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["ragna"] = 100101,
+            ["jin"] = 100201,
+            ["noel"] = 100301,
+            ["rachel"] = 100401,
+            ["taokaka"] = 100501,
+            ["hakumen"] = 101101,
+            ["hazama"] = 101401,
+            ["platinum"] = 101801,
+            ["bullet"] = 102201,
+            ["kokonoe"] = 102501,
+            ["lambda"] = 102801,
+            ["hibiki"] = 102901,
+            ["naoto"] = 103101,
+            ["es"] = 103401,
+            ["mai"] = 103501,
+            ["icey"] = 103701,
+            ["prisoner"] = 103801
+        };
+
     public static readonly ApWorldVersion InstalledWorldVersion =
         ApWorldVersion.ParseContract(WorldVersion);
 }
@@ -137,6 +163,10 @@ public sealed class ApSlotOptions
     public const string GoalDifficultyAdvanced = "advanced";
     public const string GoalDifficultyExtreme = "extreme";
 
+    public const string CharacterSelectionAll = "all";
+    public const string CharacterSelectionRandom = "random";
+    public const string CharacterSelectionManual = "manual";
+
     public ApSlotOptions(
         string accessibility,
         string difficultyModel,
@@ -154,7 +184,10 @@ public sealed class ApSlotOptions
         int goalSpecificCharacter = 0,
         int goalClearCount = 3,
         string goalMinimumDifficulty = GoalDifficultyAny,
-        int goalMinimumHeat = 0)
+        int goalMinimumHeat = 0,
+        string characterSelection = CharacterSelectionAll,
+        int characterCount = 17,
+        IReadOnlyList<string>? characterList = null)
     {
         Accessibility = accessibility ?? string.Empty;
         DifficultyModel = difficultyModel ?? string.Empty;
@@ -177,6 +210,11 @@ public sealed class ApSlotOptions
             ? goalMinimumDifficulty
             : GoalDifficultyAny;
         GoalMinimumHeat = Math.Clamp(goalMinimumHeat, 0, 100);
+        CharacterSelection = IsKnownCharacterSelection(characterSelection)
+            ? characterSelection
+            : CharacterSelectionAll;
+        CharacterCount = Math.Clamp(characterCount, 1, 17);
+        CharacterList = characterList ?? Array.Empty<string>();
     }
 
     public string Accessibility { get; }
@@ -218,6 +256,20 @@ public sealed class ApSlotOptions
 
     /// <summary>The minimum run Entropy total (0..100) that counts.</summary>
     public int GoalMinimumHeat { get; }
+
+    /// <summary>How the seed picked its included characters (#153).</summary>
+    public string CharacterSelection { get; }
+
+    /// <summary>The requested random-selection size; ignored by all/manual.</summary>
+    public int CharacterCount { get; }
+
+    /// <summary>The normalized lowercase manual selection keys, sorted by the world.</summary>
+    public IReadOnlyList<string> CharacterList { get; }
+
+    public static bool IsKnownCharacterSelection(string? value)
+        => value is CharacterSelectionAll
+            or CharacterSelectionRandom
+            or CharacterSelectionManual;
 
     public static bool IsKnownGoalCondition(string? value)
         => value is GoalConditionDistinctCharacters
@@ -270,7 +322,8 @@ public sealed class ApSlotData
         IReadOnlyDictionary<string, string> locationKeys,
         IReadOnlyDictionary<string, string> trapItems,
         IReadOnlyDictionary<int, string> zoneAccessItems,
-        IReadOnlySet<int> knownActors)
+        IReadOnlySet<int> knownActors,
+        int eligibleCharacters)
     {
         SchemaVersion = schemaVersion;
         WorldVersion = worldVersion;
@@ -287,6 +340,7 @@ public sealed class ApSlotData
         TrapItems = trapItems;
         ZoneAccessItems = zoneAccessItems;
         KnownActors = knownActors;
+        EligibleCharacters = eligibleCharacters;
     }
 
     public int SchemaVersion { get; }
@@ -305,6 +359,9 @@ public sealed class ApSlotData
     public IReadOnlyDictionary<int, string> ZoneAccessItems { get; }
     public IReadOnlySet<int> KnownActors { get; }
 
+    /// <summary>The number of characters the options entitle (before the seed subset).</summary>
+    public int EligibleCharacters { get; }
+
     public bool TryGetItemKey(long itemId, out string key)
         => ItemIds.TryGetValue(itemId, out key!);
 
@@ -314,12 +371,17 @@ public sealed class ApSlotData
     public bool ContainsLocation(long locationId) => LocationIds.ContainsKey(locationId);
 
     public string Describe()
-        => $"schema={SchemaVersion} world={WorldVersion} catalog={CatalogVersion} " +
-           $"starting={StartingCharacter} characters={Characters.Count} " +
-           $"dlc={DlcCharacters.Count} deathLink={DeathLink} " +
-           $"potentialHandling={Options.PotentialHandling} " +
-           $"goal={Options.VictoryCondition} " +
-           $"items={ItemIds.Count} locations={LocationIds.Count}";
+    {
+        var included = Characters.Count + 1;
+        return $"schema={SchemaVersion} world={WorldVersion} catalog={CatalogVersion} " +
+               $"starting={StartingCharacter} characters={Characters.Count} " +
+               $"dlc={DlcCharacters.Count} deathLink={DeathLink} " +
+               $"selection={Options.CharacterSelection} eligible={EligibleCharacters} " +
+               $"included={included} excluded={EligibleCharacters - included} " +
+               $"potentialHandling={Options.PotentialHandling} " +
+               $"goal={Options.VictoryCondition} " +
+               $"items={ItemIds.Count} locations={LocationIds.Count}";
+    }
 
     public static bool TryParse(
         IReadOnlyDictionary<string, object>? raw,
@@ -499,8 +561,8 @@ public sealed class ApSlotData
                 "starting_character must not appear in characters.");
         }
 
-        var entitled = new HashSet<int>(characters) { starting };
-        foreach (var actor in entitled)
+        var included = new HashSet<int>(characters) { starting };
+        foreach (var actor in included)
         {
             if (!knownActors.Contains(actor))
             {
@@ -514,10 +576,12 @@ public sealed class ApSlotData
         if (!ValidateOptions(
                 root["options"],
                 starting,
-                entitled,
+                included,
+                knownActors,
                 dlc,
                 deathLink,
                 out var options,
+                out var eligibleCharacters,
                 out var optionsWarning,
                 out error))
         {
@@ -531,7 +595,7 @@ public sealed class ApSlotData
                 : warning + " " + optionsWarning;
         }
 
-        if (!ValidateDlcEntitlement(starting, entitled, dlcCharacters, options, dlc, out error))
+        if (!ValidateDlcEntitlement(starting, included, dlcCharacters, options, dlc, out error))
             return false;
 
         if (!TryReadTrapItems(root["trap_items"], itemIds, out var trapItems, out error)
@@ -555,7 +619,8 @@ public sealed class ApSlotData
             locationKeys,
             trapItems,
             zoneAccess,
-            knownActors);
+            knownActors,
+            eligibleCharacters);
 
         return true;
     }
@@ -645,7 +710,10 @@ public sealed class ApSlotData
         "goal_specific_character",
         "goal_clear_count",
         "goal_minimum_difficulty",
-        "goal_minimum_heat"
+        "goal_minimum_heat",
+        "character_selection",
+        "character_count",
+        "character_list"
     };
 
     private static readonly string[] AccessibilityValues = { "full", "minimal" };
@@ -956,14 +1024,17 @@ public sealed class ApSlotData
     private static bool ValidateOptions(
         JToken? token,
         int starting,
-        IReadOnlySet<int> entitled,
+        IReadOnlySet<int> included,
+        IReadOnlySet<int> allActors,
         ApDlcCatalog dlc,
         bool? topLevelDeathLink,
         out ApSlotOptions options,
+        out int eligibleCharacters,
         out string optionsWarning,
         out ApSlotDataError error)
     {
         options = null!;
+        eligibleCharacters = 0;
         optionsWarning = string.Empty;
         error = default;
 
@@ -1001,6 +1072,41 @@ public sealed class ApSlotData
             || !TryReadBool(root, "include_collab_characters", "options.include_collab_characters", out var includeCollab, out error)
             || !TryReadStringArray(root["dlc_owned"], "options.dlc_owned", out var dlcOwned, out error)
             || !TryReadInt(root, "trap_percentage", "options.trap_percentage", out var trapPercentage, out error))
+        {
+            return false;
+        }
+
+        var characterSelection = ApSlotOptions.CharacterSelectionAll;
+        if (root["character_selection"] != null
+            && !TryReadString(
+                root,
+                "character_selection",
+                "options.character_selection",
+                out characterSelection,
+                out error))
+        {
+            return false;
+        }
+
+        var characterCount = 17;
+        if (root["character_count"] != null
+            && !TryReadInt(
+                root,
+                "character_count",
+                "options.character_count",
+                out characterCount,
+                out error))
+        {
+            return false;
+        }
+
+        var characterList = new List<string>();
+        if (root["character_list"] != null
+            && !TryReadStringArray(
+                root["character_list"],
+                "options.character_list",
+                out characterList,
+                out error))
         {
             return false;
         }
@@ -1200,6 +1306,34 @@ public sealed class ApSlotData
                 "options.progressive_entropy_items",
                 $"expected {expectedEntropyItems}, got {progressiveEntropyItems}.");
 
+        if (!ApSlotOptions.IsKnownCharacterSelection(characterSelection))
+            return Fail(
+                out error,
+                "options.character_selection",
+                $"unexpected character_selection '{characterSelection}'.");
+
+        if (characterCount is < 1 or > 17)
+            return Fail(
+                out error,
+                "options.character_count",
+                "character_count must be 1..17.");
+
+        var seenCharacters = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var key in characterList)
+        {
+            if (!ApSlotDataContract.CharacterOptionActors.ContainsKey(key))
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    $"unknown character key '{key}'.");
+
+            if (!seenCharacters.Add(key))
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    $"duplicate character key '{key}'.");
+        }
+
         if (!ApSlotOptions.IsKnownGoalCondition(victoryCondition))
         {
             return Fail(
@@ -1220,12 +1354,12 @@ public sealed class ApSlotData
                 victoryCondition,
                 ApSlotOptions.GoalConditionDistinctCharacters,
                 StringComparison.Ordinal)
-            && goalCharacterCount > entitled.Count)
+            && goalCharacterCount > included.Count)
         {
             return Fail(
                 out error,
                 "options.goal_character_count",
-                $"{goalCharacterCount} exceeds the {entitled.Count} entitled characters.");
+                $"{goalCharacterCount} exceeds the {included.Count} included characters.");
         }
 
         if (string.Equals(
@@ -1233,12 +1367,12 @@ public sealed class ApSlotData
                 ApSlotOptions.GoalConditionSpecificCharacter,
                 StringComparison.Ordinal))
         {
-            if (!entitled.Contains(goalSpecificCharacter))
+            if (!included.Contains(goalSpecificCharacter))
             {
                 return Fail(
                     out error,
                     "options.goal_specific_character",
-                    $"{goalSpecificCharacter} is not an entitled character.");
+                    $"{goalSpecificCharacter} is not an included character.");
             }
         }
         else if (goalSpecificCharacter != 0)
@@ -1283,37 +1417,86 @@ public sealed class ApSlotData
                 return Fail(out error, "options.dlc_owned", $"duplicate DLC tag '{tag}'.");
         }
 
-        // The world's entitled set is all actors except unowned DLC and, when the
-        // collab option is off, ICEY/The Prisoner.
-        var expectedCount = ApSlotDataContract.ActorCount
-                            - (dlc.Actors.Count - dlcOwned.Count)
-                            - (includeCollab ? 0 : 2);
+        // Eligibility comes from the full catalog plus the options; the seed's
+        // characters are a subset of it (#153).
+        var eligible = new HashSet<int>(allActors);
+        foreach (var pack in dlc.Packs)
+        {
+            if (!dlcOwned.Contains(pack.Tag, StringComparer.Ordinal))
+                eligible.Remove(pack.ActorId);
+        }
+        if (!includeCollab)
+        {
+            eligible.Remove(ApSlotDataContract.CollabActorIcey);
+            eligible.Remove(ApSlotDataContract.CollabActorPrisoner);
+        }
+        eligibleCharacters = eligible.Count;
 
-        if (entitled.Count != expectedCount)
+        if (!eligible.Contains(starting))
         {
             return Fail(
                 out error,
-                "characters",
-                $"starting_character + characters has {entitled.Count} actors, but the options " +
-                $"describe {expectedCount} entitled actors.");
+                "starting_character",
+                $"starting_character {starting} is not eligible from options.dlc_owned " +
+                "and options.include_collab_characters.");
         }
 
-        var collabPresent = entitled.Contains(ApSlotDataContract.CollabActorIcey)
-                           || entitled.Contains(ApSlotDataContract.CollabActorPrisoner);
-        if (includeCollab && !collabPresent)
+        var outside = included.Where(actor => !eligible.Contains(actor)).OrderBy(actor => actor).ToArray();
+        if (outside.Length > 0)
         {
             return Fail(
                 out error,
                 "characters",
-                "include_collab_characters is true but the entitled set has no collab actor.");
+                $"{string.Join(", ", outside)} is not eligible from options.dlc_owned " +
+                "and options.include_collab_characters.");
         }
 
-        if (!includeCollab && collabPresent)
+        if (characterSelection == ApSlotOptions.CharacterSelectionAll)
         {
-            return Fail(
-                out error,
-                "characters",
-                "include_collab_characters is false but the entitled set contains a collab actor.");
+            if (!new HashSet<int>(included).SetEquals(eligible))
+                return Fail(
+                    out error,
+                    "characters",
+                    "character_selection 'all' must include every eligible actor.");
+
+            if (characterList.Count > 0)
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list must be empty with character_selection 'all'.");
+        }
+        else if (characterSelection == ApSlotOptions.CharacterSelectionRandom)
+        {
+            if (included.Count != characterCount)
+                return Fail(
+                    out error,
+                    "options.character_count",
+                    $"expected {included.Count} included actors, got {characterCount}.");
+
+            if (characterList.Count > 0)
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list must be empty with character_selection 'random'.");
+        }
+        else
+        {
+            if (characterList.Count == 0)
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list must name at least one character in 'manual' mode.");
+
+            var listed = characterList
+                .Select(key => ApSlotDataContract.CharacterOptionActors[key])
+                .OrderBy(actor => actor)
+                .ToArray();
+            var inSeed = included.OrderBy(actor => actor).ToArray();
+            if (!listed.SequenceEqual(inSeed))
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list does not match characters/starting_character.");
         }
 
         if (dlc.TryGetByActor(starting, out _)
@@ -1342,13 +1525,16 @@ public sealed class ApSlotData
             goalSpecificCharacter,
             goalClearCount,
             goalMinimumDifficulty,
-            goalMinimumHeat);
+            goalMinimumHeat,
+            characterSelection,
+            characterCount,
+            characterList);
         return true;
     }
 
     private static bool ValidateDlcEntitlement(
         int starting,
-        IReadOnlySet<int> entitled,
+        IReadOnlySet<int> included,
         IReadOnlyList<int> dlcCharacters,
         ApSlotOptions options,
         ApDlcCatalog dlc,
@@ -1365,7 +1551,7 @@ public sealed class ApSlotData
             if (!seen.Add(actor))
                 return Fail(out error, "dlc_characters", $"duplicate DLC actor {actor}.");
 
-            if (!entitled.Contains(actor))
+            if (!included.Contains(actor))
                 return Fail(out error, "dlc_characters", $"DLC actor {actor} is not in characters/starting_character.");
         }
 
@@ -1376,12 +1562,22 @@ public sealed class ApSlotData
                 declaredActors.Add(pack.ActorId);
         }
 
-        if (!declaredActors.SetEquals(seen))
+        if (!seen.IsSubsetOf(declaredActors))
         {
             return Fail(
                 out error,
                 "dlc_characters",
-                "dlc_characters does not match the DLC actors declared in options.dlc_owned.");
+                "dlc_characters contains an actor that is not declared in options.dlc_owned.");
+        }
+
+        var includedDlc = new HashSet<int>(
+            included.Where(actor => dlc.TryGetByActor(actor, out _)));
+        if (!includedDlc.SetEquals(seen))
+        {
+            return Fail(
+                out error,
+                "dlc_characters",
+                "dlc_characters does not match the DLC actors in characters/starting_character.");
         }
 
         if (dlc.TryGetByActor(starting, out var startingPack)

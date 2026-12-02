@@ -20,7 +20,7 @@ Per seed:
 ```
 (N - 1) character items
 + 5 copies of Progressive Zone Access (#140)
-+ every entitled actor's normal potential lines
++ every included actor's normal potential lines
 + 10 Progressive Mind Upgrade copies
 + 42 mind crystals
 + ceil(starting_minimum_entropy / progressive_entropy_step) regulator copies (#108)
@@ -32,9 +32,11 @@ The regulator count is 10 for the default 100/10 (and for a `normal` seed, which
 the settings) and 20 for 100/5; `starting_minimum_entropy: 0` places none. The 3.0.0
 option is documented in [`51-apworld-options.md`](51-apworld-options.md).
 
-`E` is the excluded actors' normal potential-line count. The starting actor's
+`E` is the excluded or unselected actors' normal potential-line count. Since 4.0.0
+(#153) `N` is the seed's `included_actors` count, not the options-eligible count; the
+default `character_selection: all` keeps the previous composition. The starting actor's
 character item is precollected (never placed), but all of its potential lines stay in
-the pool because the actor is owned.
+the pool because the actor is included.
 
 All five progressive copies are ordinary pool items; only the first is registered in
 `early_items` (one count). The four later copies are placed by the normal fill and the

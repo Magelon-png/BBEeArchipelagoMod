@@ -152,7 +152,7 @@ def _definition(multiworld) -> dict[str, object]:
     world = multiworld.worlds[1]
     return {
         "starting_actor": world.starting_actor,
-        "entitled_actors": list(world.entitled_actors),
+        "included_actors": list(world.included_actors),
         "placed_characters": list(world.placed_characters),
         "dlc_characters": list(world.dlc_characters),
         "region_names": sorted(region.name for region in multiworld.get_regions(1)),
@@ -167,6 +167,9 @@ def _definition(multiworld) -> dict[str, object]:
             "difficulty_model": world.options.difficulty_model.current_key,
             "dlc_owned": sorted(world.options.dlc_owned.value),
             "include_collab_characters": int(world.options.include_collab_characters.value),
+            "character_selection": world.options.character_selection.current_key,
+            "character_count": int(world.options.character_count.value),
+            "character_list": sorted(world.options.character_list.value),
             "trap_percentage": int(world.options.trap_percentage.value),
             "starting_character": int(world.options.starting_character.value),
         },
@@ -176,7 +179,7 @@ def _definition(multiworld) -> dict[str, object]:
 class PassthroughEquivalenceTest(unittest.TestCase):
     """A YAML-less regeneration must equal the real generation."""
 
-    def test_starting_character_and_entitled_actors_match(self) -> None:
+    def test_starting_character_and_included_actors_match(self) -> None:
         for n, _ in ENTITLEMENT_SHAPES:
             for accessibility in ACCESSIBILITY_MODES:
                 for seed in SEEDS:
@@ -187,7 +190,7 @@ class PassthroughEquivalenceTest(unittest.TestCase):
                             regenerated.starting_actor, source.starting_actor
                         )
                         self.assertEqual(
-                            regenerated.entitled_actors, source.entitled_actors
+                            regenerated.included_actors, source.included_actors
                         )
                         self.assertEqual(
                             regenerated.placed_characters, source.placed_characters
@@ -195,7 +198,7 @@ class PassthroughEquivalenceTest(unittest.TestCase):
                         self.assertEqual(
                             regenerated.dlc_characters, source.dlc_characters
                         )
-                        self.assertEqual(len(regenerated.entitled_actors), n)
+                        self.assertEqual(len(regenerated.included_actors), n)
 
     def test_passthrough_restores_options_ignoring_the_yaml_defaults(self) -> None:
         # The passthrough worlds are built with an empty option dict (empty
@@ -215,6 +218,18 @@ class PassthroughEquivalenceTest(unittest.TestCase):
                         self.assertEqual(
                             int(world.options.trap_percentage.value),
                             payload["options"]["trap_percentage"],
+                        )
+                        self.assertEqual(
+                            world.options.character_selection.current_key,
+                            payload["options"]["character_selection"],
+                        )
+                        self.assertEqual(
+                            int(world.options.character_count.value),
+                            payload["options"]["character_count"],
+                        )
+                        self.assertEqual(
+                            sorted(world.options.character_list.value),
+                            payload["options"]["character_list"],
                         )
                         self.assertEqual(
                             int(world.options.starting_character.value),

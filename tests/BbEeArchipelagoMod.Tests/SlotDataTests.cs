@@ -18,7 +18,7 @@ public sealed class SlotDataTests
     [DataRow("slot_data.json", 16, 4)]
     [DataRow("slot_data-n16.json", 15, 3)]
     [DataRow("slot_data-n13.json", 12, 0)]
-    public void EveryEntitledShapeParses(string file, int characterCount, int dlcCount)
+    public void EveryShippedShapeParses(string file, int characterCount, int dlcCount)
     {
         var slot = TestFixtures.ParseFixture(file);
 

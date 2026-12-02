@@ -7,15 +7,32 @@ follow the same version from V1 onward (see
 
 ## 4.0.0 - 2026-12-02
 
-Ships with AP world **4.0.0**. This is a **breaking** release: the display names of items
-and locations change, and `schema_version` moves to **4** while `catalog_version` moves to
-**5**. The ids and keys are unchanged.
+Ships with AP world **4.0.0**. This is a **breaking** release with two changes:
+`schema_version` moves to **4** and `catalog_version` to **5**. The ids and keys are
+unchanged.
 
-The separator in every per-character location and Potential-line item is now the spaced
-ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014) (#155). For example
-`Ragna the Bloodedge - Zone 1`, `Jin Kisaragi - Attack`, `Mind Upgrade - Level 2`,
-`Mind Crystal - Flow State` and `Tactics Collected - 15`. Hyphens that are part of a real
-name (`Zero-gun`, `Λ-No.11-`) are unchanged.
+**ASCII hyphen in names (#155).** The separator in every per-character location and
+Potential-line item is now the spaced ASCII hyphen (`Name - Suffix`) instead of the em
+dash (U+2014). For example `Ragna the Bloodedge - Zone 1`, `Jin Kisaragi - Attack`,
+`Mind Upgrade - Level 2`, `Mind Crystal - Flow State` and `Tactics Collected - 15`.
+Hyphens that are part of a real name (`Zero-gun`, `Λ-No.11-`) are unchanged.
+
+**Configurable character selection (#153).** New `character_selection` (`all`/`random`/
+`manual`), `character_count` (1..17, default 17) and `character_list` (lowercase
+character keys) options choose how many and which eligible characters a seed includes.
+`all` is the default and reproduces 3.x exactly. `random` draws the requested count with
+the seed's RNG; `manual` uses the list. An unowned DLC or disabled collab character is
+never eligible. The starting and goal characters are resolved from the included set, and
+`goal_character_count`/`goal_specific_character` are bounded by it.
+
+- `slot_data.characters` is now the **included subset minus the starting character**;
+  `dlc_characters` is the DLC subset of that included set. The three new option fields
+  are published, and `item_ids`/`location_ids` stay the full 242/356 catalog maps.
+- The mod accepts the subset, keeps the goal bounds against it, reports
+  `selection=... eligible=... included=... excluded=...` in the slot-data log, and F2
+  marks an eligible-but-excluded actor as "not in this seed" with no Potential rows.
+- Excluded characters contribute no region, zone/boss/clear location, character item or
+  Potential line. A default `all` seed is unchanged: 242 definitions and 356 locations.
 
 ### Migration from 3.x
 
@@ -24,6 +41,9 @@ name (`Zero-gun`, `Λ-No.11-`) are unchanged.
   hyphen form. The old names no longer resolve.
 - Item and location ids and keys are unchanged, so an existing save still maps by id.
 - Old spoilers, hints and cached display names differ; regenerate them if you keep them.
+- A 4.0.0 subset seed intentionally has fewer than every eligible character. The item and
+  location maps still list the full 242/356 catalog, so use `characters` plus
+  `starting_character` to know the seed's roster.
 - A 3.x client cannot play a 4.0.0 seed and a 4.0.0 client cannot play a 3.x seed. Ship
   the apworld and the mod together.
 
@@ -36,8 +56,8 @@ name (`Zero-gun`, `Λ-No.11-`) are unchanged.
   `location_keys`) and in `Data/ui_strings.json`.
 - The F2 actor-name fallback now splits on the spaced ASCII `" - "`.
 
-No location, item id/key, logic or placement change: 242 item definitions and 356
-locations remain.
+No item or location id/key change: 242 item definitions and 356 catalog locations
+remain, and a default `all` seed keeps today's placement and logic.
 
 ## 3.2.2 — 2026-12-02
 

@@ -86,6 +86,31 @@ BlazBlue Entropy Effect:
     'false': 0
     'true': 50
 
+  character_selection:
+    # How the seed chooses the characters it includes.
+    #
+    # all (default): every eligible character is included.
+    # random: character_count eligible characters are drawn with the seed.
+    # manual: character_list names the included characters.
+    #
+    # A character you do not own can never be included.
+    all: 50
+    random: 0
+    manual: 0
+
+  character_count:
+    # How many characters a random selection includes, starting character included.
+    # all uses every eligible character and manual uses the list length.
+    # The default 17 makes a random draw with every pack owned the same set as all.
+    17: 50
+    1: 0
+
+  character_list:
+    # The characters included by a manual selection, using the same lowercase names as
+    # starting_character (ragna, noel, icey, ...). Every entry must be eligible from
+    # dlc_owned and include_collab_characters. An empty list is invalid in manual mode.
+    []
+
   difficulty_model:
     # Difficulty setup.
     #
@@ -126,12 +151,13 @@ BlazBlue Entropy Effect:
   starting_character:
     # The character your slot starts with, or random.
     #
-    # random draws from the characters your options entitle you to: a DLC
-    # character only when its pack is listed in dlc_owned, and ICEY or The
-    # Prisoner only when include_collab_characters is on.
+    # random draws from the characters the seed includes: a DLC character
+    # only when its pack is listed in dlc_owned, ICEY or The Prisoner only when
+    # include_collab_characters is on, and only characters kept by
+    # character_selection.
     #
-    # Naming an ineligible character stops generation with an error instead of
-    # substituting another.
+    # Naming an ineligible or excluded character stops generation with an error
+    # instead of substituting another.
     ragna: 0
     jin: 0
     noel: 0
@@ -189,8 +215,8 @@ BlazBlue Entropy Effect:
   goal_specific_character:
     # The character to clear for specific_character, or random.
     #
-    # random draws from the characters your options entitle you to, and the
-    # resolved character is shown in game.
+    # random draws from the characters the seed includes, and the resolved
+    # character is shown in game. A named character must be included.
     ragna: 0
     jin: 0
     noel: 0

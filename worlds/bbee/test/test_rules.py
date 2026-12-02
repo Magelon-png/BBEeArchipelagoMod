@@ -92,7 +92,7 @@ class ForcedMaxRulesTest(BBeeTestBase):
         starting = data.region_zone_name(self.world.starting_actor, 1)
         self.assertTrue(_region_reachable(self.world, state, starting))
         other = next(
-            actor for actor in self.world.entitled_actors if actor != self.world.starting_actor
+            actor for actor in self.world.included_actors if actor != self.world.starting_actor
         )
         self.assertFalse(
             _region_reachable(self.world, state, data.region_zone_name(other, 1))
@@ -201,7 +201,7 @@ class ForcedMaxRulesTest(BBeeTestBase):
         state = _state(self.world)
         actors = [
             self.world.starting_actor,
-            *[a for a in self.world.entitled_actors if a != self.world.starting_actor][:2],
+            *[a for a in self.world.included_actors if a != self.world.starting_actor][:2],
         ]
         self.assertFalse(self.world.multiworld.has_beaten_game(state))
         _collect_zone_access(self.world, state, 2, 3, 4)

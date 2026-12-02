@@ -151,6 +151,9 @@ public static class ApProgressService
             LocationKeys = slot?.LocationKeys,
             ItemIds = slot?.ItemIds,
             ItemKeys = slot?.ItemKeys,
+            IncludedCharacters = slot == null
+                ? null
+                : new[] { slot.StartingCharacter }.Concat(slot.Characters).ToArray(),
             IsChecked = client.IsLocationChecked,
             IsPending = client.IsLocationPending,
             ReceivedPotentials = ApItemApplier.PotentialLines

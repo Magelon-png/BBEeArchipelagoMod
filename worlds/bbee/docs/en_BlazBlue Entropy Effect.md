@@ -69,7 +69,7 @@ requirement to finish.
 ### Characters and zones
 
 - **Zone 1 is always open.** Starting a run with a character only needs that character.
-- Your slot grants **one starting character** at login. Every other entitled character is a
+- Your slot grants **one starting character** at login. Every other included character is a
   normal item: `Character: <name>`. You cannot start a run with a character you have not
   received.
 - The zone chain is **shared by every character** and is earned in order with one item
@@ -157,9 +157,27 @@ the number of checks in it.
 The three shared bosses only count **once per seed**, whichever character defeats them
 first; the zone bosses count per character.
 
-With 17 entitled characters a slot has **356 checks**; 15 characters give 326 and 13 give
-296. Checks are earned in **individual** Mind Training sessions: Co-op and Team runs are
-not tracked.
+### How many characters?
+
+By default a seed includes **every character your options entitle**: your DLC packs plus
+the collab characters when they are enabled. The `character_selection` option can narrow
+that:
+
+- **`all`** (default): every eligible character is included.
+- **`random`**: exactly `character_count` eligible characters are drawn when the seed is
+  generated. The same seed always draws the same set.
+- **`manual`**: `character_list` names the included characters, using the same lowercase
+  names as `starting_character` (`ragna`, `noel`, `icey`, ...). The list is authoritative
+  and `character_count` is ignored.
+
+A character you do not own can never be included. The starting character and the victory
+goal are chosen from the included set. Excluded characters have no zones, bosses, clear
+checks, character item or Potential lines in that seed.
+
+A subset seed has fewer checks: exactly **15 per included character plus 101 shared
+checks**. With 17 included characters a slot has **356 checks**; 15 give 326, 13 give 296.
+Checks are earned in **individual** Mind Training sessions: Co-op and Team runs are not
+tracked.
 
 ## Options
 
@@ -168,16 +186,19 @@ not tracked.
 | `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the victory goal. |
 | `dlc_owned` | `[]` | The PC DLC character packs you own: `Rachel`, `Hazama`, `Bullet`, `Naoto`. |
 | `include_collab_characters` | `true` | Include the collab characters ICEY and The Prisoner. |
+| `character_selection` | `all` | How included characters are chosen: `all`, `random` or `manual`. |
+| `character_count` | `17` | How many characters `random` includes, starting character included. |
+| `character_list` | `[]` | The included characters for `manual`; lowercase keys shared with `starting_character`. |
 | `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive entropy reduction, Extreme selected first, save guard). |
 | `difficulty_unlocks` | `false` | When `true` (only with `progressive_entropy`), Advanced and Normal start locked behind the Advanced Mode / Normal Mode items. |
 | `starting_minimum_entropy` | `100` | Shared Advanced/Extreme floor before any Progressive entropy reduction copy (0..100); only applied with `progressive_entropy`. `0` places no copies. |
 | `progressive_entropy_step` | `10` | How much one Progressive entropy reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The world places `ceil(starting/step)` copies. |
-| `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from your entitled set. |
+| `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from the included set. A named character must be included. |
 | `potential_handling` | `auto_grant` | `auto_grant` grants the whole received Potential line in a Mind Training session; `add_to_pool` offers it in potential rooms, shops and other reward screens, where selecting it grants one level inside the line. |
 | `trap_percentage` | `50` | Percentage of the leftover item slots that become traps; the rest becomes filler. |
 | `victory_condition` | `distinct_characters` | How the seed is won: `distinct_characters`, `specific_character` or `total_clears`. |
-| `goal_character_count` | `3` | How many different characters must clear for `distinct_characters`; cannot exceed your entitled roster. |
-| `goal_specific_character` | `random` | The character to clear for `specific_character`, or `random` for an entitled draw. The resolved character is shown in game. |
+| `goal_character_count` | `3` | How many different characters must clear for `distinct_characters`; cannot exceed the included roster. |
+| `goal_specific_character` | `random` | The character to clear for `specific_character`, or `random` for an included draw. The resolved character is shown in game. |
 | `goal_clear_count` | `3` | How many clears `total_clears` needs; repeating the same character counts (1..99). |
 | `goal_minimum_difficulty` | `any` | The lowest run difficulty that counts: `any`, `normal`, `advanced` or `extreme`. |
 | `goal_minimum_heat` | `0` | The lowest run Entropy that counts (0..100). A below-value clear still sends its check. |
@@ -299,7 +320,7 @@ silently lowering it.
 The two other values:
 
 - **`specific_character`**: one clear with the character named in `goal_specific_character`.
-  `random` (the default there) draws from your entitled characters when the seed is
+  `random` (the default there) draws from the included characters when the seed is
   generated, and the in-game goal row names the character you need. Naming an unowned DLC
   pack or a collab character you disabled stops generation with an error.
 - **`total_clears`**: `goal_clear_count` clears with no character requirement, so you can
@@ -342,7 +363,7 @@ characters, their zone checks, their zone-boss checks and their clear check. Pla
 DLC gives a 13-character slot (dropping the collab characters too gives 11).
 
 **Can my starting character be a DLC character I do not own?**
-No. `random` only draws from your entitled set, and naming an unowned character stops
+No. `random` only draws from the included set, and naming an unowned or excluded character stops
 generation with an error.
 
 **What difficulty should I play?**
@@ -500,7 +521,7 @@ BlazBlue Entropy Effect:
     #
     # distinct_characters: clear with a number of different characters.
     # specific_character: one clear with the character named below, or a random
-    # entitled character. The resolved character is shown in game.
+    # included character. The resolved character is shown in game.
     # total_clears: a number of clears with no character requirement; repeating
     # the same character counts.
     #

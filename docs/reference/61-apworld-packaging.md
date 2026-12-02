@@ -116,7 +116,7 @@ The current release is:
 | 3.2.0 | 2026-12-01 | Client-only (#146): the mod credits the sibling zone-boss check on a repeat Advanced/Extreme kill. World logic, `schema_version` 3 and `catalog_version` 4 unchanged; the bump keeps the apworld and mod paired for Universal Tracker. |
 | 3.2.1 | 2026-12-02 | Client-only (#154): a zone-3 **The Lost Gearhulk** kill credits both zone-3 boss checks for the current character. No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
 | 3.2.2 | 2026-12-02 | Client-only (#152): an Extreme boss defeat advances the matching Advanced-mode Mind Crystal unlock task (11 crystals). No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
-| 4.0.0 | 2026-12-02 | **Breaking** (#155): item and location display names use the spaced ASCII hyphen `" - "` instead of the em dash (U+2014). Ids, keys, counts (242/356), logic and placement are unchanged; `schema_version` 4 and `catalog_version` 5. Old em-dash names in YAML/commands stop resolving. |
+| 4.0.0 | 2026-12-02 | **Breaking** (#155/#153): item and location display names use the spaced ASCII hyphen `" - "` instead of the em dash (U+2014), and `character_selection`/`character_count`/`character_list` can narrow a seed to an eligible-character subset (`characters` is now that subset minus the starting character). Ids, keys and the full 242/356 maps are unchanged; `schema_version` 4 and `catalog_version` 5. Old em-dash names stop resolving. |
 | 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants the whole received line, `add_to_pool` keeps vanilla one-level-at-a-time selection in potential rooms/offers; no catalog change. |
 
 The bump rules, the single-source generation and the release checklist are in
@@ -148,8 +148,10 @@ Known gaps:
   difficulty gate. The optional `difficulty_unlocks` ladder (3.0.0) starts on Extreme and
   pools the two unlock items. The retired `native_heat` milestone model and the
   never-shipped `forced_max` name are
-  not generated; the regulator does not gate any location.
-* The 3-clear goal is a fixed V1 rule, not an option.
+  not generated; the regulator does not gate any location. The 4.0.0
+  `character_selection` options narrow the eligible roster to a deterministic subset;
+  `all` is the default and keeps the previous seed.
+* The default goal is three distinct clears; 3.1.0 makes the goal configurable per slot.
 * Multiworld progression balancing and cross-world logic are not part of the
   generation matrix (the reference #44 run documents the solo baseline).
 

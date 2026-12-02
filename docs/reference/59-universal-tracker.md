@@ -35,7 +35,7 @@ item pool and rule set are built after the restore:
 generate_early   restore_slot_data(payload) | _apply_yaml_options()
                  _precollect_starting_character()
                  _set_early_items()
-create_regions   entitled actor chain (N characters × 6 zones + shared regions)
+create_regions   included actor chain (N characters × 6 zones + shared regions)
 create_items     N−1 characters, 5 progressive zone copies, potential lines, 10 mind,
                  42 crystals,
                  traps/filler
@@ -50,10 +50,11 @@ set_rules        the same #38 rules
 | `difficulty_model` | `options.difficulty_model` | 2.1.0: both values use the same zone 5/6 rules, so the graph is unchanged; the value still has to be restored because it drives the client-side setup and a future model must not silently fall back. The 2.2.0 Heat Regulator is an item, not a `slot_data` field. | No (logic-neutral in 2.1.0) |
 | `difficulty_unlocks` | `options.difficulty_unlocks` | 3.0.0: optional (missing = `false`); restored because it changes `can_use_normal`/`can_use_advanced`, the pool and the clear rule. | Yes (when on) |
 | `starting_minimum_entropy` / `progressive_entropy_step` | the two options plus the derived `progressive_entropy_items` | 3.0.0: restored so UT regenerates the same regulator count; a `normal` seed publishes the effective 100/10/10. | Yes (pool) |
-| `include_collab_characters`, `dlc_owned` | `options.*` | decide the entitled actor set, therefore N and the whole region/location/item set (N=17/15/13/11). | **Yes** |
+| `include_collab_characters`, `dlc_owned` | `options.*` | decide the eligible actor set; the selection options then narrow it to the included set and therefore N and the whole region/location/item set (N=17/15/13/11 by default, any subset with 4.0.0). | **Yes** |
+| `character_selection`, `character_count`, `character_list` | `options.*` | 4.0.0 (#153): restore the resolved subset; UT must never re-draw it. | **Yes** |
 | `starting_character` | `starting_character` | picks which character's zone 1 is precollected and which actor is *not* placed; changes sphere 1 and the pool. | **Yes** |
-| `characters` | `characters` | the N−1 placed character items (`entitled − starting`). | **Yes** |
-| `dlc_characters` | `dlc_characters` | mirrors the entitled DLC actors; used by the mod and by the equivalence test. | Derived |
+| `characters` | `characters` | the N−1 placed character items (`included − starting`). | **Yes** |
+| `dlc_characters` | `dlc_characters` | mirrors the DLC actors in the included set; used by the mod and by the equivalence test. | Derived |
 | `trap_percentage`, `death_link` | `options.*` / `death_link` | trap/filler split and the DeathLink flag. Neither gates a location, but restoring them keeps the pool identical so a sphere-by-sphere comparison is possible. | No |
 | `potential_handling` | `options.potential_handling` | client-only offer/grant mode; no item, location or rule. Restored so a future value cannot silently fall back. | No |
 | `schema_version`, `world_version`, `catalog_version` | top level | compatibility gate: a mismatch raises `SlotDataError`. | No (gate) |
@@ -95,7 +96,7 @@ sequence. For N=17/15/13 × `full`/`minimal` × seeds 1/2 it asserts:
 
 | Assertion | Proves |
 |---|---|
-| `starting_actor`, `entitled_actors`, `placed_characters`, `dlc_characters` equal | the draw and the entitlement set were restored |
+| `starting_actor`, `included_actors`, `placed_characters`, `dlc_characters` equal | the draw and the included set were restored |
 | each option equals the seed's value while the YAML was empty | no logic-affecting option falls back to a default |
 | identical sphere sizes and identical ordered `(sphere, location, item)` mapping | the region graph, pool, rules and fill are identical |
 | identical definition when UT uses a **different** seed | nothing logic-affecting depends on the seed UT does not know |

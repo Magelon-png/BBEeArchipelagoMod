@@ -110,16 +110,16 @@ class EntitledDrawTest(unittest.TestCase):
             with self.subTest(n=expected_n):
                 for seed in range(1, 101):
                     world = _world(seed, options_for(dlc_owned=owned))
-                    self.assertEqual(len(world.entitled_actors), expected_n)
-                    self.assertIn(world.starting_actor, world.entitled_actors)
+                    self.assertEqual(len(world.included_actors), expected_n)
+                    self.assertIn(world.starting_actor, world.included_actors)
                     self.assertNotIn(world.starting_actor, unowned)
                     self.assertNotIn(world.starting_actor, world.placed_characters)
 
     def test_collab_toggle(self) -> None:
         world = _world(1, options_for(include_collab_characters=False))
-        self.assertEqual(len(world.entitled_actors), 15)
-        self.assertFalse(world.entitled_actors and any(
-            actor in data.COLLAB_ACTORS for actor in world.entitled_actors
+        self.assertEqual(len(world.included_actors), 15)
+        self.assertFalse(world.included_actors and any(
+            actor in data.COLLAB_ACTORS for actor in world.included_actors
         ))
 
 
@@ -236,9 +236,9 @@ class DlcEntitlementMatrixTest(unittest.TestCase):
 
         # 11 always-entitled actors + the owned packs + the two collab characters.
         expected_n = 11 + len(owned) + (2 if include_collab else 0)
-        self.assertEqual(len(world.entitled_actors), expected_n)
+        self.assertEqual(len(world.included_actors), expected_n)
         self.assertEqual(
-            sorted(world.entitled_actors), sorted(data.ACTOR_SET - excluded)
+            sorted(world.included_actors), sorted(data.ACTOR_SET - excluded)
         )
 
         locations = list(multiworld.get_locations(1))
@@ -291,12 +291,12 @@ class DlcEntitlementMatrixTest(unittest.TestCase):
         self.assertEqual(mentions, [])
 
         # The draw never lands on an excluded actor and never double-places it.
-        self.assertIn(world.starting_actor, world.entitled_actors)
+        self.assertIn(world.starting_actor, world.included_actors)
         self.assertNotIn(world.starting_actor, excluded)
         self.assertNotIn(world.starting_actor, world.placed_characters)
         self.assertEqual(
             sorted([world.starting_actor, *world.placed_characters]),
-            sorted(world.entitled_actors),
+            sorted(world.included_actors),
         )
 
         # slot_data must describe this exact entitled set (63-slot-data.md).
@@ -305,16 +305,16 @@ class DlcEntitlementMatrixTest(unittest.TestCase):
         self.assertEqual(payload["starting_character"], world.starting_actor)
         self.assertEqual(
             payload["characters"],
-            sorted(actor for actor in world.entitled_actors if actor != world.starting_actor),
+            sorted(actor for actor in world.included_actors if actor != world.starting_actor),
         )
         self.assertEqual(len(payload["characters"]), expected_n - 1)
         self.assertEqual(
             sorted([payload["starting_character"], *payload["characters"]]),
-            sorted(world.entitled_actors),
+            sorted(world.included_actors),
         )
         self.assertEqual(
             payload["dlc_characters"],
-            sorted(data.DLC_ACTORS & set(world.entitled_actors)),
+            sorted(data.DLC_ACTORS & set(world.included_actors)),
         )
         self.assertEqual(
             payload["dlc_characters"],

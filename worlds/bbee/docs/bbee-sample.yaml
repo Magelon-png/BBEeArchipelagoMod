@@ -41,6 +41,27 @@ BlazBlue Entropy Effect:
     # Turning this off removes both characters and their checks from the seed.
     true
 
+  character_selection:
+    # How the seed chooses the characters it includes.
+    #
+    # all: every eligible character is included.
+    # random: character_count eligible characters are drawn with the seed.
+    # manual: character_list names the included characters.
+    #
+    # A character you do not own can never be included.
+    all
+
+  character_count:
+    # How many characters a random selection includes, starting character included.
+    # all uses every eligible character and manual uses the list length.
+    17
+
+  character_list:
+    # The characters included by a manual selection, using the same lowercase names as
+    # starting_character (ragna, noel, icey, ...). Empty unless character_selection is
+    # manual.
+    []
+
   difficulty_model:
     # Difficulty setup.
     #
@@ -66,12 +87,13 @@ BlazBlue Entropy Effect:
   starting_character:
     # The character your slot starts with, or random.
     #
-    # random draws from the characters your options entitle you to: a DLC
-    # character only when its pack is listed in dlc_owned, and ICEY or The
-    # Prisoner only when include_collab_characters is on.
+    # random draws from the characters the seed includes: a DLC character
+    # only when its pack is listed in dlc_owned, ICEY or The Prisoner only when
+    # include_collab_characters is on, and only characters kept by
+    # character_selection.
     #
-    # Naming an ineligible character stops generation with an error instead of
-    # substituting another.
+    # Naming an ineligible or excluded character stops generation with an error
+    # instead of substituting another.
     random
 
   potential_handling:

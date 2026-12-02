@@ -187,11 +187,11 @@ def tactics_rule(world: Any) -> Rule:
 
 
 def connect_all_regions(world: Any) -> None:
-    """Connect the region graph; one chain per entitled actor."""
+    """Connect the region graph; one chain per included actor."""
 
     menu = world.get_region("Menu")
 
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         zone_one = world.zone_regions[(actor, 1)]
         menu.connect(
             zone_one,

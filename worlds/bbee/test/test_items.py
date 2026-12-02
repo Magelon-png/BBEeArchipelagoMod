@@ -24,7 +24,7 @@ def _counts(world) -> Counter[str]:
 
 def _logic_item_names(world) -> list[str]:
     names: list[str] = []
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         if actor != world.starting_actor:
             names.append(data.CHARACTER_ITEM_BY_ACTOR[actor].name)
         names.extend(item.name for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor])
@@ -42,7 +42,7 @@ def _logic_item_names(world) -> list[str]:
 
 def _excluded_potential_lines(world) -> int:
     return 171 - sum(
-        len(data.POTENTIAL_ITEMS_BY_ACTOR[actor]) for actor in world.entitled_actors
+        len(data.POTENTIAL_ITEMS_BY_ACTOR[actor]) for actor in world.included_actors
     )
 
 
@@ -52,7 +52,7 @@ class BudgetTestMixin:
     expected_remaining: int
 
     def test_counts_and_budget(self) -> None:
-        self.assertEqual(len(self.world.entitled_actors), self.expected_n)
+        self.assertEqual(len(self.world.included_actors), self.expected_n)
         locations = [
             location
             for location in self.multiworld.get_locations(self.player)
@@ -88,10 +88,10 @@ class BudgetTestMixin:
         self.assertEqual(
             sum(
                 counts[item.name]
-                for actor in self.world.entitled_actors
+                for actor in self.world.included_actors
                 for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor]
             ),
-            sum(len(data.POTENTIAL_ITEMS_BY_ACTOR[a]) for a in self.world.entitled_actors),
+            sum(len(data.POTENTIAL_ITEMS_BY_ACTOR[a]) for a in self.world.included_actors),
         )
 
         self.assertEqual(
@@ -179,7 +179,7 @@ class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
         for actor in (100401, 103101):
-            self.assertNotIn(actor, self.world.entitled_actors)
+            self.assertNotIn(actor, self.world.included_actors)
             self.assertEqual(counts[data.CHARACTER_ITEM_BY_ACTOR[actor].name], 0)
             for potential in data.POTENTIAL_ITEMS_BY_ACTOR[actor]:
                 self.assertEqual(counts[potential.name], 0)
@@ -194,7 +194,7 @@ class N13BudgetTest(BudgetTestMixin, BBeeN13TestBase):
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
         for actor in data.DLC_ACTORS:
-            self.assertNotIn(actor, self.world.entitled_actors)
+            self.assertNotIn(actor, self.world.included_actors)
             self.assertEqual(counts[data.CHARACTER_ITEM_BY_ACTOR[actor].name], 0)
             for potential in data.POTENTIAL_ITEMS_BY_ACTOR[actor]:
                 self.assertEqual(counts[potential.name], 0)

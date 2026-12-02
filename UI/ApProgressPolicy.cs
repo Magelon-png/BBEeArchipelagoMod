@@ -397,6 +397,12 @@ public sealed class ApProgressInput
 
     public bool VictorySent { get; init; }
 
+    /// <summary>
+    /// The seed's included characters (#153). When set, an excluded actor keeps its
+    /// "not in this seed" row but contributes no location or Potential rows.
+    /// </summary>
+    public IReadOnlyCollection<int>? IncludedCharacters { get; init; }
+
     /// <summary>The selected victory condition and its parameters (#149).</summary>
     public ApGoalCondition GoalCondition { get; init; } = ApGoalCondition.DistinctCharacters;
     public int GoalCharacterCount { get; init; } = 3;
@@ -447,6 +453,9 @@ public static class ApProgressPolicy
 
         var checkedFn = input.IsChecked ?? (_ => false);
         var pendingFn = input.IsPending ?? (_ => false);
+        var included = input.IncludedCharacters == null
+            ? null
+            : new HashSet<int>(input.IncludedCharacters);
 
         // The slot maps are display -> key. `Reverse` builds key -> display for the
         // rows, while the scans below iterate the canonical keys (ItemIds when present).
@@ -497,6 +506,9 @@ public static class ApProgressPolicy
 
                 if (TryParseActorKey(key, out var actorId, out var family))
                 {
+                    if (included != null && !included.Contains(actorId))
+                        continue;
+
                     var entry = new ApProgressEntry(key, name, pair.Key, status);
                     switch (family)
                     {
@@ -523,7 +535,7 @@ public static class ApProgressPolicy
             .Where(line => line.ActorId > 0 && line.OrderId > 0));
 
         var history = BuildHistory(input.HistoryPotentials);
-        var potentialNames = PotentialNames(itemKeys, itemByKey);
+        var potentialNames = PotentialNames(itemKeys, itemByKey, included);
         var actorNames = ActorNames(itemKeys, itemByKey, locationByKey);
         var actors = new List<ApActorProgress>();
 
@@ -782,7 +794,8 @@ public static class ApProgressPolicy
 
     private static Dictionary<int, Dictionary<int, string>> PotentialNames(
         IReadOnlyCollection<string> itemKeys,
-        IReadOnlyDictionary<string, string> namesByKey)
+        IReadOnlyDictionary<string, string> namesByKey,
+        IReadOnlySet<int>? included)
     {
         var actors = new Dictionary<int, Dictionary<int, string>>();
 
@@ -799,6 +812,9 @@ public static class ApProgressPolicy
             {
                 continue;
             }
+
+            if (included != null && !included.Contains(actorId))
+                continue;
 
             if (!actors.TryGetValue(actorId, out var orders))
             {

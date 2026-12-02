@@ -34,7 +34,7 @@ class SlotDataBuildTest(unittest.TestCase):
             with self.subTest(n=expected_n):
                 world, payload = _build(3, options_for(dlc_owned=owned))
                 slot_data.validate_slot_data(payload)
-                self.assertEqual(len(world.entitled_actors), expected_n)
+                self.assertEqual(len(world.included_actors), expected_n)
                 self.assertEqual(payload["schema_version"], version.SCHEMA_VERSION)
                 self.assertEqual(payload["world_version"], version.WORLD_VERSION)
                 self.assertEqual(payload["catalog_version"], version.CATALOG_VERSION)
@@ -43,11 +43,11 @@ class SlotDataBuildTest(unittest.TestCase):
                 self.assertNotIn(payload["starting_character"], payload["characters"])
                 self.assertEqual(
                     payload["dlc_characters"],
-                    sorted(a for a in world.entitled_actors if a in data.DLC_ACTORS),
+                    sorted(a for a in world.included_actors if a in data.DLC_ACTORS),
                 )
                 self.assertEqual(
                     sorted([payload["starting_character"], *payload["characters"]]),
-                    sorted(world.entitled_actors),
+                    sorted(world.included_actors),
                 )
                 self.assertIsInstance(payload["death_link"], bool)
                 self.assertEqual(payload["death_link"], payload["options"]["death_link"])
@@ -230,6 +230,124 @@ class SlotDataSchemaFailureTest(unittest.TestCase):
         )
 
 
+class SlotDataSubsetTest(unittest.TestCase):
+    def test_random_subset_is_published_and_valid(self) -> None:
+        world, payload = _build(
+            41,
+            options_for(
+                character_selection="random",
+                character_count=5,
+                goal_character_count=3,
+            ),
+        )
+        slot_data.validate_slot_data(payload)
+        included = sorted([payload["starting_character"], *payload["characters"]])
+        self.assertEqual(included, sorted(world.included_actors))
+        self.assertEqual(len(included), 5)
+        self.assertTrue(set(included) <= set(world.eligible_actors))
+        self.assertEqual(payload["options"]["character_selection"], "random")
+        self.assertEqual(payload["options"]["character_count"], 5)
+        self.assertEqual(payload["options"]["character_list"], [])
+        self.assertEqual(len(payload["item_ids"]), 242)
+        self.assertEqual(len(payload["location_ids"]), 356)
+
+    def test_manual_subset_publishes_the_resolved_list(self) -> None:
+        world, payload = _build(
+            42,
+            options_for(
+                character_selection="manual",
+                character_list={"ragna", "noel", "icey"},
+            ),
+        )
+        slot_data.validate_slot_data(payload)
+        included = sorted([payload["starting_character"], *payload["characters"]])
+        self.assertEqual(included, sorted(world.included_actors))
+        self.assertEqual(
+            payload["options"]["character_list"], ["icey", "noel", "ragna"]
+        )
+        self.assertEqual(
+            payload["dlc_characters"],
+            sorted(actor for actor in included if actor in data.DLC_ACTORS),
+        )
+
+    def test_all_must_include_every_eligible_actor(self) -> None:
+        _, payload = _build(
+            43, options_for(character_selection="random", character_count=3)
+        )
+        payload["options"]["character_selection"] = "all"
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
+
+    def test_random_count_must_match_the_included_set(self) -> None:
+        _, payload = _build(
+            44, options_for(character_selection="random", character_count=5)
+        )
+        payload["options"]["character_count"] = 4
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
+
+    def test_manual_list_must_match_the_included_set(self) -> None:
+        _, payload = _build(
+            45,
+            options_for(
+                character_selection="manual",
+                character_list={"ragna", "noel", "icey"},
+            ),
+        )
+        payload["options"]["character_list"] = ["ragna", "noel"]
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
+
+    def test_goal_count_is_bounded_by_the_included_set(self) -> None:
+        _, payload = _build(
+            46,
+            options_for(
+                character_selection="random",
+                character_count=5,
+                goal_character_count=3,
+            ),
+        )
+        payload["options"]["goal_character_count"] = 6
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
+
+    def test_goal_specific_character_must_be_included(self) -> None:
+        _, payload = _build(
+            47,
+            options_for(
+                character_selection="manual",
+                character_list={"ragna", "noel"},
+                goal_character_count=2,
+                victory_condition="specific_character",
+                goal_specific_character=100101,
+            ),
+        )
+        payload["options"]["goal_specific_character"] = 100201
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
+
+    def test_restore_reproduces_a_subset_without_redrawing(self) -> None:
+        source, payload = _build(
+            48,
+            options_for(
+                character_selection="manual",
+                character_list={"ragna", "noel", "icey"},
+            ),
+        )
+        multiworld = setup_multiworld(BbEeWorld, steps=(), seed=99, options=options_for())
+        multiworld.re_gen_passthrough = {data.GAME: payload}
+        call_all(multiworld, "generate_early")
+        world = multiworld.worlds[1]
+
+        self.assertEqual(world.included_actors, source.included_actors)
+        self.assertEqual(world.placed_characters, source.placed_characters)
+        self.assertEqual(world.options.character_selection.current_key, "manual")
+        self.assertEqual(
+            sorted(world.options.character_list.value), ["icey", "noel", "ragna"]
+        )
+        self.assertEqual(slot_data.build_slot_data(world), payload)
+
+
 class SlotDataRestoreTest(unittest.TestCase):
     def test_restore_reproduces_options_and_draw(self) -> None:
         source_world, payload = _build(
@@ -249,7 +367,7 @@ class SlotDataRestoreTest(unittest.TestCase):
         world = multiworld.worlds[1]
 
         self.assertEqual(world.starting_actor, source_world.starting_actor)
-        self.assertEqual(world.entitled_actors, source_world.entitled_actors)
+        self.assertEqual(world.included_actors, source_world.included_actors)
         self.assertEqual(world.placed_characters, source_world.placed_characters)
         self.assertEqual(world.dlc_characters, source_world.dlc_characters)
         self.assertEqual(world.options.accessibility.current_key, "minimal")

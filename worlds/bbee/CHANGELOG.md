@@ -5,23 +5,45 @@
 
 ## 4.0.0 - 2026-12-02
 
-**Breaking** release (#155). The display names of items and locations change: the
-separator is the spaced ASCII hyphen `" - "` instead of the em dash (U+2014).
-`schema_version` moves to **4** and `catalog_version` to **5**; `WORLD_VERSION` is
-**4.0.0**. Item and location ids and keys are unchanged.
+**Breaking** release with two changes (#155, #153). `schema_version` moves to **4** and
+`catalog_version` to **5**; `WORLD_VERSION` is **4.0.0**. Item and location ids and keys
+are unchanged.
+
+**Configurable character selection (#153).** New `character_selection`
+(`all`/`random`/`manual`), `character_count` (1..17, default 17) and `character_list`
+(lowercase character keys) choose how many and which eligible characters a seed includes.
+`all` is the default and reproduces 3.x exactly. `random` draws the requested count with
+the seed's RNG; `manual` uses the list. Eligibility is unchanged: an unowned DLC or
+disabled collab character can never be included. The starting and goal characters are
+resolved from the included set, and the goal count/specific character are bounded by it.
+
+* `slot_data.characters` is now the **included subset minus the starting character**;
+  `dlc_characters` is the DLC subset of that included set. The three new option fields
+  are published, and UT restores them instead of re-drawing. `item_ids`/`location_ids`
+  stay the full 242/356 catalog maps.
+* Excluded characters contribute no region, zone/boss/clear location, character item or
+  Potential line. A subset seed has `15N + 101` locations for its own N; N=1/3/5/13/17
+  keep the pool/location balance.
+* An over-large `character_count`, an empty/duplicate/unknown/ineligible
+  `character_list`, a named starting or goal character outside the included set, and a
+  `goal_character_count` above N all stop generation with `OptionError`.
+
+**ASCII hyphen in item and location names (#155).**
 
 * Every per-actor location and Potential-line item uses `Name - Suffix`:
   `<Character> - Zone N`, `<Character> - <boss>`, `<Character> - Clear`,
   `<Character> - <potential>`, `Mind Upgrade - Level N`, `Mind Crystal - <crystal>` and
   `Tactics Collected - <n>`. Hyphens that are part of a real name (`Zero-gun`,
   `Λ-No.11-`) are unchanged.
-* 242 item definitions and 356 locations are unchanged, as are the logic, the item pool,
-  the placement and the `slot_data` shape apart from the name strings.
+* 242 item definitions and 356 catalog locations are unchanged. A default `all` seed
+  keeps the previous logic, item pool and placement; a subset seed ships fewer locations
+  by design.
 * **Migration:** rewrite old em-dash names in YAML `start_inventory`,
   `priority_locations`, `exclude_locations`, `start_hints`, `!hint` and text commands.
   The old names no longer resolve. Existing saves keep mapping by id. Old spoilers,
-  hints and cached names differ. A 3.x client and a 4.0.0 seed block each other in both
-  directions; ship the apworld and the mod together.
+  hints and cached names differ. `characters` now describes only the included subset;
+  use `starting_character` plus `characters` for the roster. A 3.x client and a 4.0.0
+  seed block each other in both directions; ship the apworld and the mod together.
 * `data.validate_catalog()` rejects U+2014 in any item or location name, and the catalog
   test also checks the committed CSV name columns.
 
