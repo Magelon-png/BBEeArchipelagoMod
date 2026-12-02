@@ -15,8 +15,8 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **3.2.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **3.2.0** (client-only boss sibling credit since 3.2.0; catalog 4) |
+| Plugin version | **3.2.1** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
+| World version | **3.2.1** (client-only boss credits since 3.2.0/3.2.1; catalog 4) |
 | `schema_version` | 3 |
 | `catalog_version` | 4 |
 | Minimum Archipelago | **0.6.8** |
@@ -186,6 +186,7 @@ artifact.
 | Zones | Zones 3–6 in-game | Same observer as zones 1–2 (recorded) |
 | Zone bosses | The other six zone bosses, shared zone-5/6 bosses, Co-op exclusion | Same catalog/policy; shared rooms need Advanced/Extreme |
 | #146 sibling credit | In-game Normal no-op, Advanced/Extreme credit, sibling already checked, disconnected repeat | Policy/harness covered; the rule reuses the #82 live event and claim set |
+| #154 Gearhulk credit | In-game high-Entropy Gearhulk kill (both/one/both collected) and Co-op exclusion | Policy/harness covered; the rule reuses the #82 live event and claim set |
 | Crystals | Full unlock→item→equip loop and crystal-zone gates | Handler/catalog/#117 rules tested; #77 listed the loop |
 | Tactics | `UpdateBlessRecord`, bulk `UnlockBless`, 150+ | Policy/harness covers them |
 | Potentials | The remaining 170 lines / refresh/shop offers | Same catalog/filter; zero and one line recorded |
@@ -225,7 +226,7 @@ that implemented it.
 | Mind crystals (42 items / 39 checks) | #77, #115, #117 | Implemented |
 | Tactics thresholds (10) | #84 | Implemented |
 | Crystal/Mind economy reached in practice | #80 | Implemented (AP/Fragmented Mind fillers) |
-| Zone bosses (136) and shared bosses (3) | #82, #146 | Implemented |
+| Zone bosses (136) and shared bosses (3) | #82, #146, #154 | Implemented |
 | 356 locations / 239 item definitions | #54, #115, #116, #117, #140 | Implemented |
 | Region graph and logic | #52, #38, #44 | Implemented |
 | Normal/Advanced/Extreme available from the start | #87 (heat lock 2.1.0 #108) | Implemented |

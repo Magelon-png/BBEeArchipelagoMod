@@ -18,7 +18,7 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape/compatibility version of `slot_data` (currently `3`; an exact mismatch is blocking) |
-| `world_version` | str | apworld release (`3.2.0`); UT must match it |
+| `world_version` | str | apworld release (`3.2.1`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `4`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **N−1 placed** character item actors; sorted |
@@ -59,7 +59,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 3,
-  "world_version": "3.2.0",
+  "world_version": "3.2.1",
   "catalog_version": 4,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, "..."],
@@ -172,6 +172,11 @@ Version rules:
   world-logic change; `schema_version` stays **3** and `catalog_version` stays **4**. The
   fixtures are regenerated for `world_version` only so the apworld and the mod stay paired
   for Universal Tracker.
+* **3.2.1** (#154) is a **client-only** release: a zone-3 **The Lost Gearhulk** kill
+  credits both zone-3 boss checks for the current character. No field, id, catalog, count
+  or world-logic change; `schema_version` stays **3** and `catalog_version` stays **4**.
+  The fixtures are regenerated for `world_version` only so the apworld and the mod stay
+  paired for Universal Tracker.
 
 ## Universal Tracker
 

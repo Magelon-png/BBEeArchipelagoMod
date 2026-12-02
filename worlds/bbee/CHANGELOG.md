@@ -3,6 +3,18 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 3.2.1 — 2026-12-02
+
+Client-only release (#154). The world, its logic, items, locations and `slot_data` are
+unchanged: `schema_version` stays **3** and `catalog_version` stays **4**. The version bump
+keeps the apworld and the mod paired so the Universal Tracker checksum matches.
+
+* A zone-3 **The Lost Gearhulk** kill now credits both zone-3 boss locations for the current
+  character (**Defiling Eye** and **Arakune**) when they are still missing.
+* No new location, item or `slot_data` entry; normal zone-3 boss kills, the #146 repeat
+  sibling credit, shared zone-5/6 bosses and Co-op/Team runs are unchanged.
+* Ship the apworld and the 3.2.1 mod together; a 3.2.0 client does not credit the Gearhulk.
+
 ## 3.2.0 — 2026-12-01
 
 Client-only release (#146). The world, its logic, items, locations and `slot_data` are
