@@ -12,6 +12,7 @@ from worlds.bbee.options import CHARACTER_OPTION_VALUES
 from worlds.bbee.world import BbEeWorld
 
 from .bases import ALL_DLC, options_for
+from .test_options import _actor_ids, _actor_names, _mentions_actor
 
 STEPS = ("generate_early", "create_regions", "create_items", "set_rules")
 
@@ -209,6 +210,114 @@ class SelectionModeTest(unittest.TestCase):
                 goal_specific_character="random",
             ).worlds[1]
             self.assertIn(world.goal_actor, world.included_actors)
+
+
+class SelectionExclusionTest(unittest.TestCase):
+    """#153: every removal source must leave no trace of the actor.
+
+    ``character_selection`` is combined with the DLC/collab filters here so a
+    future refactor cannot satisfy the count arithmetic while still creating one
+    excluded actor's region, location or item.
+    """
+
+    def _assert_no_contribution(self, multiworld, world, excluded) -> None:
+        locations = _real_locations(multiworld)
+        location_names = {location.name for location in locations}
+        location_ids = {
+            location.address for location in locations if location.address is not None
+        }
+        item_names = [item.name for item in _pool(multiworld)]
+        item_name_set = set(item_names)
+        pool_ids = {item.code for item in _pool(multiworld) if item.code is not None}
+        region_names = {region.name for region in multiworld.get_regions(1)}
+
+        for actor in sorted(excluded):
+            name = data.ACTOR_NAMES[actor]
+            with self.subTest(excluded_actor=name):
+                catalog_names = _actor_names(actor)
+                excluded_location_ids, excluded_item_ids = _actor_ids(actor)
+                self.assertEqual(
+                    sorted(catalog_names & location_names),
+                    [],
+                    f"{name} still owns locations",
+                )
+                self.assertEqual(
+                    sorted(catalog_names & item_name_set),
+                    [],
+                    f"{name} still owns items",
+                )
+                self.assertEqual(
+                    sorted(catalog_names & region_names),
+                    [],
+                    f"{name} still owns regions",
+                )
+                self.assertEqual(excluded_location_ids & location_ids, frozenset())
+                self.assertEqual(excluded_item_ids & pool_ids, frozenset())
+
+        # No remaining name in the seed may reference an excluded actor at all.
+        mentions = sorted(
+            f"{data.ACTOR_NAMES[actor]}: {text}"
+            for text in (*location_names, *item_names, *region_names)
+            for actor in sorted(excluded)
+            if _mentions_actor(text, data.ACTOR_NAMES[actor])
+        )
+        self.assertEqual(mentions, [])
+
+    def test_manual_exclusion_removes_every_trace(self) -> None:
+        multiworld = _generate(
+            101,
+            character_selection="manual",
+            character_list=["ragna", "noel", "icey"],
+        )
+        world = multiworld.worlds[1]
+        excluded = set(world.eligible_actors) - set(world.included_actors)
+        self.assertEqual(len(excluded), 14)
+        self._assert_no_contribution(multiworld, world, excluded)
+
+    def test_random_exclusion_removes_every_trace(self) -> None:
+        multiworld = _generate(
+            102,
+            character_selection="random",
+            character_count=5,
+            goal_character_count=3,
+        )
+        world = multiworld.worlds[1]
+        excluded = set(world.eligible_actors) - set(world.included_actors)
+        self.assertEqual(len(excluded), 12)
+        self._assert_no_contribution(multiworld, world, excluded)
+
+    def test_manual_and_dlc_filter_compose(self) -> None:
+        multiworld = _generate(
+            103,
+            dlc_owned={"Hazama", "Bullet"},
+            character_selection="manual",
+            character_list=["jin", "noel"],
+            goal_character_count=2,
+        )
+        world = multiworld.worlds[1]
+        self.assertEqual(len(world.eligible_actors), 15)
+        self.assertEqual(len(world.included_actors), 2)
+        self._assert_no_contribution(
+            multiworld,
+            world,
+            set(world.eligible_actors) - set(world.included_actors),
+        )
+
+    def test_manual_and_dlc_and_collab_filters_compose(self) -> None:
+        multiworld = _generate(
+            104,
+            dlc_owned={"Hazama", "Bullet"},
+            include_collab_characters=False,
+            character_selection="manual",
+            character_list=["ragna", "noel"],
+            goal_character_count=2,
+        )
+        world = multiworld.worlds[1]
+        self.assertEqual(len(world.eligible_actors), 13)
+        self.assertEqual(len(world.included_actors), 2)
+        removed = set(data.ACTOR_SET) - set(world.included_actors)
+        self.assertEqual(len(removed), 15)
+        self._assert_no_contribution(multiworld, world, removed)
 
 
 class SubsetCountTest(unittest.TestCase):

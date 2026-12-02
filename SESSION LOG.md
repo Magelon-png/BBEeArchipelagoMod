@@ -62,7 +62,7 @@ default, but the schema gate is what actually blocks a mixed pair.
 ### Validation
 
 Mod **433 passed** in Debug and Release (subset accept/reject matrix, selection semantics,
-goal bounds, Describe counts, F2 excluded-actor rows). World unittest **363 OK** in the AP
+goal bounds, Describe counts, F2 excluded-actor rows). World unittest **367 OK** in the AP
 0.6.8 container (random/manual modes, every error path, N=1/3/5/13/17 counts, slot_data
 subset round trip; pytest is not installed here). `check_versions.py --check` is
 4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py --check` is clean; Debug/Release
