@@ -83,13 +83,6 @@ summaries).
 - The plugin's C# code shouldn't contain any inline javascript. If you need to write javascript to override game code, write it in a separate file that will be published with the mod dlls. The content of the JS file can be loaded by C# at runtime.
 - Any version bump must follow `docs/reference/versioning.md`. Update the world source (`worlds/bbee/version.py`, `archipelago.json`, `CHANGELOG.md`), regenerate the client contract with `tools/apworld/check_versions.py --write`, regenerate the `slot_data` fixtures when the catalog/options changed, bump the plugin version when the client changed, and update the reference tables in the same change. Do not hand-edit `ApClient/Generated/ApClientVersions.g.cs`.
 
-## Text punctuation
-
-- Never use the em dash character (U+2014) in this repository. Use an ASCII hyphen
-  `-`. For item and location names, the separator is `" - "` (`Name - Suffix`). This
-  applies to code, comments, docs, player-facing text and commit messages. The AP world
-  and mod test suites guard item/location names against U+2014.
-
 ## Development directives
 
 - When you need the user to test the plugin, provide the user with instructions. Ask the user if they want the mod copied in the plugin folder before testing. Never launch the game by yourself.
