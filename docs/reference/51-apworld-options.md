@@ -64,9 +64,9 @@ rejected.
   [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)): the shared
   Advanced/Extreme floor is the 100 cap at 0 **Progressive entropy reduction** copies and drops by one
   step per copy (90, 80, … 0 at 10; #108 2.2.0), the preset is composed to that floor,
-  Extreme is selected first, and saving the native Entropy menu below the floor is
-  refused. The player can still redistribute the options or make the run harder up to
-  the cap.
+  a new save starts on Extreme while an existing save keeps its saved unlocked mode
+  (3.2.3, #158), and saving the native Entropy menu below the floor is refused. The
+  player can still redistribute the options or make the run harder up to the cap.
 
 The two values produce the same locations and logic; the Progressive entropy reduction is `progression` and
 never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) and

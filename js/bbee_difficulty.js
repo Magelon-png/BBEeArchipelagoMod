@@ -1,6 +1,6 @@
-// @version 4
+// @version 5
 // bbee_difficulty.js — Normal/Advanced/Extreme availability, Expert buff unlock and the
-// progressive Entropy setup (#87, #108).
+// progressive Entropy setup (#87, #108, #158).
 //
 // Installed after bbee_bootstrap.js in the same Puerts environment. It owns the
 // difficulty contract:
@@ -12,9 +12,10 @@
 //     `DB.Heat.ExpertModeHeatDatas.ExpertBuffList` `IsLock` flags) and raise the
 //     heat-training level;
 //   * for a `progressive_entropy` seed only, apply the progressive Entropy preset at
-//     login/new save (Advanced 50-Entropy budget, Extreme full live preset), select
-//     Extreme by default, rehydrate `DB.Heat` locally and guard the native heat menu
-//     and model writes so a save below the preset is refused;
+//     login/new save, keep the player's saved unlocked mode (Extreme is the default
+//     only for a new save or when no valid mode exists), rehydrate `DB.Heat` locally
+//     and guard the native heat menu and model writes so a save below the preset is
+//     refused;
 //   * drop Item 4001/4091/4092 heat rewards at the source (the #75 AddResource firewall
 //     remains the authoritative guard);
 //   * expose the mode/expert/heat state for diagnostics.
@@ -38,7 +39,7 @@
 
     ap.register("difficulty", function (runtime) {
         var state = {
-            version: "4",
+            version: "5",
             armed: false,
             forced: false,
             allowForced: false,
@@ -71,6 +72,9 @@
             selectedExpert: 0,
             cap: 0,
             modeSeededKey: "",
+            modeDecision: -1,
+            modeSource: "",
+            modeWrites: 0,
             presetApplied: 0,
             heatReapplied: 0,
             heatMenuBlocked: 0,
@@ -812,44 +816,111 @@
             }
         }
 
-        function seedDefaultMode(mods) {
+        function playerMode(mods) {
+            try {
+                return mods && mods.player && typeof mods.player.GetDungeonMode === "function"
+                    ? asInt(mods.player.GetDungeonMode(), -1)
+                    : -1;
+            } catch (error) {
+                recordDiagnosticError(error);
+                return -1;
+            }
+        }
+
+        function dbBattleMode(mods) {
+            try {
+                var value = mods && mods.db && mods.db.Heat && mods.db.Heat.CurBattleMode
+                    ? mods.db.Heat.CurBattleMode.Value
+                    : null;
+                return value === null || value === undefined ? -1 : asInt(value, -1);
+            } catch (error) {
+                recordDiagnosticError(error);
+                return -1;
+            }
+        }
+
+        // #158: C# decides whether this session keeps the saved mode or seeds Extreme
+        // (new save, invalid/locked mode) and passes that decision with
+        // `difficulty.ensure`. The JS validates it against the live unlocked set and
+        // writes the model/DB exactly once per session. It must never decide "Extreme"
+        // on its own at login, otherwise a deliberate Advanced/Normal choice is lost.
+        function applyModeDecision(mods, decision) {
+            var outcome = { decided: false, changed: false, mode: -1, source: "" };
             if (!state.forced) {
-                return false;
+                return outcome;
             }
             if (dungeonActive() || heatMenuOpen()) {
                 state.lastForcedSkip = dungeonActive() ? "run-active" : "menu-open";
-                return false;
-            }
-
-            var expert = extremeMode();
-            if (expert < 0) {
-                return false;
+                return outcome;
             }
 
             var key = state.sessionKey + "|" + state.model;
             if (key === state.modeSeededKey) {
-                return false;
+                outcome.mode = state.modeDecision;
+                outcome.source = state.modeSource;
+                return outcome;
             }
 
-            try {
-                if (typeof mods.player.SetDungeonMode === "function") {
-                    mods.player.SetDungeonMode(expert);
-                }
-                if (mods.db.Heat && mods.db.Heat.CurBattleMode) {
-                    mods.db.Heat.CurBattleMode.Value = expert;
-                }
-                state.modeSeededKey = key;
-                return true;
-            } catch (error) {
-                recordError("difficulty.defaultMode", error);
-                return false;
+            var wanted = decision ? asInt(decision.mode, -1) : -1;
+            if (wanted <= 0) {
+                return outcome;
             }
+
+            var allowed = unlockedModes();
+            var source = decision && typeof decision.source === "string"
+                ? decision.source
+                : "plan";
+            if (allowed.indexOf(wanted) < 0) {
+                // A locked/invalid plan must never be selected. Extreme is the ladder's
+                // permanent mode, so it is the only safe fallback.
+                wanted = extremeMode();
+                source = "fallback";
+            }
+            if (wanted <= 0 || allowed.indexOf(wanted) < 0) {
+                return outcome;
+            }
+
+            var wrotePlayer = false;
+            try {
+                if (playerMode(mods) !== wanted) {
+                    if (typeof mods.player.SetDungeonMode !== "function") {
+                        return outcome;
+                    }
+                    mods.player.SetDungeonMode(wanted);
+                    wrotePlayer = true;
+                }
+                if (dbBattleMode(mods) !== wanted && mods.db.Heat && mods.db.Heat.CurBattleMode) {
+                    mods.db.Heat.CurBattleMode.Value = wanted;
+                }
+            } catch (error) {
+                recordError("difficulty.modeDecision", error);
+                return outcome;
+            }
+
+            state.modeSeededKey = key;
+            state.modeDecision = wanted;
+            state.modeSource = source;
+            if (wrotePlayer) {
+                state.modeWrites += 1;
+            }
+
+            outcome.decided = true;
+            outcome.changed = wrotePlayer;
+            outcome.mode = wanted;
+            outcome.source = source;
+            log("info", "mode " + (source === "saved" ? "restored" : "seeded")
+                + " mode=" + modeName(wanted) + " source=" + source
+                + " wrote=" + (wrotePlayer ? "model" : "none"));
+            return outcome;
         }
 
-        function applyForced(mods, source) {
+        function applyForced(mods, source, requestedMode) {
             var outcome = {
                 presetChanged: false,
                 modeSeeded: false,
+                modeChanged: false,
+                modeDecision: state.modeDecision,
+                modeSource: state.modeSource,
                 presetMaster: state.presetMaster,
                 presetExpert: state.presetExpert,
                 selectedMaster: state.selectedMaster,
@@ -880,8 +951,18 @@
             outcome.regulators = heatRegulatorCount();
             outcome.floorTarget = floorTarget;
 
-            // The default mode is a login/new-save write, not a per-tick override.
-            outcome.modeSeeded = seedDefaultMode(mods);
+            // The mode decision comes from the C# policy with `difficulty.ensure`:
+            // keep the saved mode, or seed Extreme for a new/invalid save. It is a
+            // per-session write, never a per-tick override.
+            var modeDecision = applyModeDecision(mods, requestedMode);
+            outcome.modeSeeded = modeDecision.decided;
+            outcome.modeChanged = modeDecision.changed;
+            if (modeDecision.mode > 0) {
+                outcome.modeDecision = modeDecision.mode;
+            }
+            if (modeDecision.source.length > 0) {
+                outcome.modeSource = modeDecision.source;
+            }
 
             if (dungeonActive() || heatMenuOpen()) {
                 // A live run keeps its baked heat/mode and the player is editing the
@@ -1351,6 +1432,8 @@
                 state.savePending = false;
                 state.busy = false;
                 state.modeSeededKey = "";
+                state.modeDecision = -1;
+                state.modeSource = "";
                 state.lastForcedSkip = "";
                 state.lastDecision = null;
             } catch (error) {
@@ -1358,7 +1441,7 @@
             }
         }
 
-        function applyModes(source) {
+        function applyModes(source, requestedMode) {
             if (!state.armed) {
                 return { applied: false, decision: "disabled", reason: "Archipelago is inactive" };
             }
@@ -1392,9 +1475,9 @@
                 }
                 var expert = ensureExpertBuffs(mods);
                 var heat = ensureHeatLevel(mods);
-                var forced = applyForced(mods, source);
+                var forced = applyForced(mods, source, requestedMode);
                 var changed = modelAdded > 0 || dbAdded > 0 || expert.modelAdded > 0
-                    || heat.added > 0 || forced.presetChanged || forced.modeSeeded;
+                    || heat.added > 0 || forced.presetChanged || forced.modeChanged;
                 var uiChanged = expert.uiChanged > 0;
 
                 state.modesAdded += modelAdded;
@@ -1424,7 +1507,9 @@
                         + " floor=" + forced.floorTarget
                         + " regulators=" + forced.regulators
                         + " selected=" + forced.selectedMaster + "/" + forced.selectedExpert
-                        + " modeSeeded=" + forced.modeSeeded;
+                        + " modeSeeded=" + forced.modeSeeded
+                        + " modeChoice=" + forced.modeDecision
+                        + " modeSource=" + (forced.modeSource.length > 0 ? forced.modeSource : "none");
                     log("info", "difficulty ensured source=" + source + " " + state.lastAction);
                     if (changed) {
                         trySave(source);
@@ -1460,6 +1545,8 @@
                     floorTarget: forced.floorTarget,
                     heatMenuOpen: heatMenuOpen(),
                     modeSeeded: forced.modeSeeded,
+                    modeDecision: forced.modeDecision,
+                    modeSource: forced.modeSource,
                     saved: !state.savePending,
                     reason: changed
                         ? "Normal/Advanced/Extreme, the Expert buffs, the heat training level and the progressive Entropy setup were added"
@@ -1850,7 +1937,7 @@
             };
         }
 
-        function ensure() {
+        function ensure(args) {
             syncSession();
 
             if (!state.armed) {
@@ -1887,7 +1974,15 @@
 
             state.busy = true;
             try {
-                var outcome = applyModes("ensure");
+                var requestedMode = args && asInt(args.mode, -1) > 0
+                    ? {
+                        mode: asInt(args.mode, -1),
+                        source: typeof args.modeSource === "string"
+                            ? args.modeSource
+                            : "plan"
+                    }
+                    : null;
+                var outcome = applyModes("ensure", requestedMode);
                 var saved = false;
                 if (state.savePending) {
                     saved = trySave("ensure");
@@ -1915,6 +2010,10 @@
                     cap: outcome.cap || 0,
                     heatMenuOpen: !!outcome.heatMenuOpen,
                     modeSeeded: !!outcome.modeSeeded,
+                    modeDecision: outcome.modeDecision > 0
+                        ? outcome.modeDecision
+                        : state.modeDecision,
+                    modeSource: outcome.modeSource || state.modeSource,
                     regulators: outcome.regulators || 0,
                     floorTarget: outcome.floorTarget || 0,
                     modeLadder: state.modeLadder,
@@ -1995,6 +2094,9 @@
             var current = binding && binding.Heat && binding.Heat.CurBattleMode
                 ? binding.Heat.CurBattleMode.Value
                 : null;
+            var modeContext = { player: playerInstance(), db: binding };
+            var savedMode = playerMode(modeContext);
+            var dbMode = dbBattleMode(modeContext);
 
             var expertTotal = 0;
             var expertUnlocked = 0;
@@ -2076,6 +2178,10 @@
                 missingModel: missing(model, wanted).length,
                 missingDb: missing(mirrored, wanted).length,
                 mode: current === null || current === undefined ? "" : modeName(current),
+                playerMode: savedMode,
+                dbMode: dbMode,
+                unlockedModes: wanted.slice(0),
+                extremeMode: extremeMode(),
                 maxPhase: current === null || current === undefined ? 0 : maxPhaseFor(current),
                 heatLevel: heatLevel(),
                 heatLevelUi: heatLevelUi(),
@@ -2115,6 +2221,9 @@
                 heatMenuOpen: heatMenuOpen(),
                 dungeonActive: dungeonActive(),
                 modeSeeded: state.modeSeededKey.length > 0,
+                modeDecision: state.modeDecision,
+                modeSource: state.modeSource,
+                modeWrites: state.modeWrites,
                 presetApplied: state.presetApplied,
                 heatReapplied: state.heatReapplied,
                 heatMenuBlocked: state.heatMenuBlocked,
