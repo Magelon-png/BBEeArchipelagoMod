@@ -54,7 +54,8 @@ complete grant behaviour is documented in
 
 The option creator groups the custom options into four sections. The standard AP options
 (`accessibility`, `death_link`, `progression_balancing` and the item/location options)
-stay in AP's own common sections.
+stay in AP's own common sections. The groups live on `BbEeWebWorld.option_groups` and are
+exposed through `BbEeWorld.web`, which is the metadata the WebHost option creator reads.
 
 | Group | Options |
 |---|---|

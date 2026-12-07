@@ -26,7 +26,7 @@ from worlds.bbee.options import (
     TrapPercentage,
     VictoryCondition,
 )
-from worlds.bbee.world import BbEeWorld
+from worlds.bbee.world import BbEeWebWorld, BbEeWorld
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPTIONS_DOC = REPO_ROOT / "docs" / "reference" / "51-apworld-options.md"
@@ -61,39 +61,49 @@ DEPENDENCIES = (
 
 
 class OptionGroupsTest(unittest.TestCase):
-    def test_group_metadata_is_a_list_of_option_groups(self) -> None:
-        self.assertIsInstance(BbEeWorld.option_groups, list)
-        self.assertTrue(BbEeWorld.option_groups)
-        for group in BbEeWorld.option_groups:
+    def test_group_metadata_is_on_the_web_world(self) -> None:
+        self.assertIsInstance(BbEeWorld.web, BbEeWebWorld)
+        self.assertNotIn("option_groups", BbEeWorld.__dict__)
+        self.assertIsInstance(BbEeWorld.web.option_groups, list)
+        self.assertTrue(BbEeWorld.web.option_groups)
+        for group in BbEeWorld.web.option_groups:
             self.assertIsInstance(group, OptionGroup)
             self.assertTrue(group.name)
             self.assertTrue(group.options, f"group {group.name!r} is empty")
 
     def test_group_names_are_unique_and_not_prebuilt(self) -> None:
-        names = [group.name for group in BbEeWorld.option_groups]
+        names = [group.name for group in BbEeWorld.web.option_groups]
         self.assertEqual(len(names), len(set(names)))
         self.assertNotIn("Game Options", names)
-        self.assertNotIn("Item & Location Options", names)
+        # The WebWorldRegister appends the standard item/location group.
+        self.assertIn("Item & Location Options", names)
 
     def test_every_custom_option_is_grouped_exactly_once(self) -> None:
-        grouped = [
-            option
-            for group in BbEeWorld.option_groups
-            for option in group.options
+        custom_groups = [
+            group
+            for group in BbEeWorld.web.option_groups
+            if group.name != "Item & Location Options"
         ]
+        grouped = [option for group in custom_groups for option in group.options]
         self.assertEqual(len(grouped), len(set(grouped)), "an option is in two groups")
         self.assertEqual(set(grouped), CUSTOM_OPTIONS)
 
     def test_groups_reference_real_option_classes(self) -> None:
         known = set(BBeeOptions.type_hints.values())
-        for group in BbEeWorld.option_groups:
+        custom_groups = [
+            group
+            for group in BbEeWorld.web.option_groups
+            if group.name != "Item & Location Options"
+        ]
+        for group in custom_groups:
             for option in group.options:
                 self.assertIn(option, known, f"{option} is not a BBeeOptions field")
 
     def test_standard_options_stay_in_the_common_sections(self) -> None:
         grouped = {
             option
-            for group in BbEeWorld.option_groups
+            for group in BbEeWorld.web.option_groups
+            if group.name != "Item & Location Options"
             for option in group.options
         }
         for option in (BBeeAccessibility, DeathLink, ProgressionBalancing):

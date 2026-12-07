@@ -7,7 +7,7 @@ from typing import Any
 
 from BaseClasses import ItemClassification, Region
 from Options import OptionError, OptionGroup
-from worlds.AutoWorld import World
+from worlds.AutoWorld import WebWorld, World
 
 from . import data, items, locations, regions, rules, slot_data
 from .options import (
@@ -30,20 +30,8 @@ from .options import (
 )
 
 
-class BbEeWorld(World):
-    """BlazBlue Entropy Effect — Breed runs as an Archipelago game.
-
-    The logic is a linear six-zone chain per entitled character.  The starting
-    character is drawn per slot from the entitled actor set and precollected as
-    an event item (code ``None``) for logic only; the mod grants it from
-    ``slot_data.starting_character``.  The victory condition is the selected
-    ``victory_condition`` (#149); the default is three distinct character clears.
-    """
-
-    game = data.GAME
-
-    options_dataclass = BBeeOptions
-    options: BBeeOptions
+class BbEeWebWorld(WebWorld):
+    """WebHost metadata for the option creator."""
 
     option_groups = [
         OptionGroup(
@@ -75,6 +63,24 @@ class BbEeWorld(World):
             [PotentialHandling, TrapPercentage],
         ),
     ]
+
+
+class BbEeWorld(World):
+    """BlazBlue Entropy Effect — Breed runs as an Archipelago game.
+
+    The logic is a linear six-zone chain per entitled character.  The starting
+    character is drawn per slot from the entitled actor set and precollected as
+    an event item (code ``None``) for logic only; the mod grants it from
+    ``slot_data.starting_character``.  The victory condition is the selected
+    ``victory_condition`` (#149); the default is three distinct character clears.
+    """
+
+    game = data.GAME
+
+    options_dataclass = BBeeOptions
+    options: BBeeOptions
+
+    web = BbEeWebWorld()
 
     item_name_to_id = data.ITEM_NAME_TO_ID
     location_name_to_id = data.LOCATION_NAME_TO_ID
