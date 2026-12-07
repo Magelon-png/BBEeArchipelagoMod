@@ -125,6 +125,36 @@ the current production measurement is below. The script prints the pooled
 `full`/`minimal` goal `p50/p90/p95/max` and the per-config pass rates, so the
 acceptance CSV can be compared with this table after a run.
 
+### 4.0.0 measurement (2026-12-07)
+
+`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 4.0.0 world
+(#153 character subsets, #170 normal-mode regulators removed): **1210 rows**, 0
+generation/fill errors, **hard assertions PASS**, 0 unreachable under `full`, and
+`item_count == location_count` in every row. The matrix includes the N=17/15/13 normal
+seeds, the N=1/3/5 random-subset seeds, and the `trap_percentage=0` spot checks.
+
+A `normal` seed now places 0 regulators, so ten formerly-progression slots are traps or
+filler; that is why the goal spheres moved slightly earlier than 3.0.0 (p50 10 → 8). A
+`progressive_entropy` seed still places the derived regulator count.
+
+| Configuration | Goal sphere min | median | max |
+|---|---:|---:|---:|
+| n17-full-normal | 5 | 10 | 15 |
+| n17-minimal-normal | 5 | 10 | 14 |
+| n15-full-normal | 6 | 10 | 14 |
+| n15-minimal-normal | 6 | 10 | 15 |
+| n13-full-normal | 5 | 10 | 14 |
+| n13-minimal-normal | 5 | 10 | 14 |
+| n1-full-random | 3 | 5 | 8 |
+| n1-minimal-random | 3 | 5 | 8 |
+| n3-full-random | 3 | 7 | 11 |
+| n3-minimal-random | 3 | 7 | 11 |
+| n5-full-random | 4 | 7 | 10 |
+| n5-minimal-random | 4 | 7 | 11 |
+
+Pooled full/minimal goal: **full p50=8, p90=12, p95=13, max=15**; **minimal p50=8, p90=12,
+p95=12, max=15**. The `trap_percentage=0` N=17 rows are 5/5 each with goal median 10.
+
 ### 3.0.0 measurement (2026-12-01)
 
 `python3 tools/apworld/run_generation_tests.py --seeds 100` on the 3.0.0 world (optional
@@ -133,6 +163,10 @@ acceptance CSV can be compared with this table after a run.
 unchanged; the default 10 `progression` regulators still absorb ten trap/filler slots (a custom count adjusts the split). The separate
 `test_generation.py` mode-ladder smoke test generates three `difficulty_unlocks: true`
 seeds and proves the goal reachable with both items in the pool.
+
+> **4.0.0 (#170):** a `normal` seed now places **0** regulators, so the ten slots become
+> traps/filler. See the 4.0.0 measurement above for the current bands; the table below is
+> the historical 3.0.0 measurement.
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
@@ -161,7 +195,7 @@ seven configurations and validates each spoiler: the header options, the number 
 | prog-50-5 | progressive_entropy | 50 | 5 | 10 | PASS |
 | prog-95-10 | progressive_entropy | 95 | 10 | 10 | PASS |
 | prog-0-10 | progressive_entropy | 0 | 10 | 0 | PASS |
-| normal-50-5 | normal | 50 | 5 | 10 (effective 100/10) | PASS |
+| normal-50-5 | normal | 50 | 5 | 0 (effective 100/10) | PASS |
 
 Every spoiler has 356 real placements; the two `Post First Run`/`Post Clear` event
 rows are excluded from the count. The unit tests in

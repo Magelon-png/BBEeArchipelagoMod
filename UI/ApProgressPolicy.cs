@@ -172,7 +172,9 @@ public sealed class ApZoneAccessProgress
 
 /// <summary>
 /// The shared Progressive entropy reduction ladder (#108): received copies and the
-/// minimum Entropy floor they allow (1 copy = 90, … 10 copies = 0).
+/// minimum Entropy floor they allow (1 copy = 90, … 10 copies = 0). A `normal` seed
+/// has no AP Entropy floor (#170), so <see cref="Applies"/> is false and the screen
+/// omits the line.
 /// </summary>
 public sealed class ApHeatRegulatorProgress
 {
@@ -180,14 +182,19 @@ public sealed class ApHeatRegulatorProgress
         int copies,
         int maxCopies,
         int startingMinimumEntropy,
-        int step)
+        int step,
+        bool applies)
     {
+        Applies = applies;
         MaxCopies = Math.Max(0, maxCopies);
         Copies = Math.Clamp(copies, 0, MaxCopies);
         StartingMinimumEntropy = Math.Clamp(startingMinimumEntropy, 0, 100);
         Step = step == 5 ? 5 : 10;
-        Floor = Math.Max(0, StartingMinimumEntropy - Step * Copies);
+        Floor = applies ? Math.Max(0, StartingMinimumEntropy - Step * Copies) : 0;
     }
+
+    /// <summary>True only for a `progressive_entropy` seed.</summary>
+    public bool Applies { get; }
 
     public int Copies { get; }
     public int MaxCopies { get; }
@@ -398,8 +405,10 @@ public sealed class ApProgressInput
     public bool VictorySent { get; init; }
 
     /// <summary>
-    /// The seed's included characters (#153). When set, an excluded actor keeps its
-    /// "not in this seed" row but contributes no location or Potential rows.
+    /// The seed's included characters (#153): <c>starting_character</c> plus
+    /// <c>characters</c>. When set, actors outside it are not built at all (#171), so
+    /// they never appear in the list, detail pane or totals. When null (no slot_data
+    /// yet), the local-ledger fallback still names an actor from a received line.
     /// </summary>
     public IReadOnlyCollection<int>? IncludedCharacters { get; init; }
 
@@ -421,6 +430,12 @@ public sealed class ApProgressInput
     public int HeatRegulatorMaxCopies { get; init; } = 10;
     public int HeatStartingMinimumEntropy { get; init; } = 100;
     public int HeatStep { get; init; } = 10;
+
+    /// <summary>
+    /// True when the seed applies the progressive Entropy floor (#108). A `normal`
+    /// seed has no AP minimum Entropy, so the progress line is omitted (#170).
+    /// </summary>
+    public bool ProgressiveEntropy { get; init; }
 
     /// <summary>True when the seed item-gates Advanced/Normal (#108 mode ladder).</summary>
     public bool ModeLadder { get; init; }
@@ -541,6 +556,12 @@ public static class ApProgressPolicy
 
         foreach (var actorId in KnownActors(itemKeys, received, actorZones, actorBosses, actorClears))
         {
+            // #171: a subset seed must not render the eligible-but-excluded actors. The
+            // full catalog item/item-key maps still contain them, so filter the actor set;
+            // a received line for an excluded actor is not ownership in this seed.
+            if (included != null && !included.Contains(actorId))
+                continue;
+
             var zones = actorZones.TryGetValue(actorId, out var zoneRows)
                 ? zoneRows.OrderBy(row => ZoneSuffix(row.Key)).ToList()
                 : new List<ApProgressEntry>();
@@ -581,10 +602,11 @@ public static class ApProgressPolicy
             }
 
             var ordered = lines.OrderBy(row => row.OrderId).ToList();
+            var inSeed = included == null ? zones.Count > 0 : included.Contains(actorId);
             actors.Add(new ApActorProgress(
                 actorId,
                 actorNames.TryGetValue(actorId, out var actorName) ? actorName : string.Empty,
-                zones.Count > 0,
+                inSeed,
                 zones,
                 bosses,
                 clear,
@@ -638,7 +660,8 @@ public static class ApProgressPolicy
                 input.HeatRegulatorCopies,
                 input.HeatRegulatorMaxCopies,
                 input.HeatStartingMinimumEntropy,
-                input.HeatStep),
+                input.HeatStep,
+                input.ProgressiveEntropy),
             new ApDifficultyProgress(
                 input.ModeLadder,
                 input.NormalModeUnlocked,

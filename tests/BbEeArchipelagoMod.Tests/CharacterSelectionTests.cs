@@ -174,7 +174,7 @@ public sealed class CharacterSelectionTests
     }
 
     [TestMethod]
-    public void ProgressScreenMarksExcludedActorsAsNotInTheSeed()
+    public void ProgressScreenListsOnlyIncludedActors()
     {
         var root = SubsetRoot(
             new[] { 100101, 100301, 103701 },
@@ -193,17 +193,16 @@ public sealed class CharacterSelectionTests
             Live = true
         });
 
+        Assert.AreEqual(3, model.Actors.Count, "only the included characters are listed");
         var ragna = model.Actors.Single(actor => actor.ActorId == 100101);
         Assert.IsTrue(ragna.InSeed);
         Assert.AreEqual(6, ragna.Zones.Count);
 
-        var jin = model.Actors.Single(actor => actor.ActorId == 100201);
-        Assert.IsFalse(jin.InSeed, "Jin is eligible but excluded from this seed.");
-        Assert.AreEqual(0, jin.Zones.Count);
-        Assert.AreEqual(0, jin.ZoneBosses.Count);
-        Assert.IsNull(jin.Clear);
-        Assert.AreEqual(0, jin.PotentialTotal);
-        Assert.AreEqual(0, jin.LocationTotal);
+        Assert.IsFalse(
+            model.Actors.Any(actor => actor.ActorId == 100201),
+            "Jin is eligible but excluded from this seed (#171).");
+        Assert.IsFalse(model.Actors.Any(actor => actor.ActorId == 103401));
+        Assert.IsFalse(model.Actors.Any(actor => actor.ActorId == 103501));
     }
 
     private static JObject SubsetRoot(

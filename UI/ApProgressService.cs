@@ -177,6 +177,7 @@ public static class ApProgressService
             HeatRegulatorMaxCopies = slot?.Options.ProgressiveEntropyItems ?? 10,
             HeatStartingMinimumEntropy = slot?.Options.StartingMinimumEntropy ?? 100,
             HeatStep = slot?.Options.ProgressiveEntropyStep ?? 10,
+            ProgressiveEntropy = slot?.Options.IsProgressiveEntropy == true,
             ModeLadder = slot?.Options.IsModeLadder == true,
             AdvancedModeUnlocked = ApItemApplier.AdvancedModeUnlocked,
             NormalModeUnlocked = ApItemApplier.NormalModeUnlocked,

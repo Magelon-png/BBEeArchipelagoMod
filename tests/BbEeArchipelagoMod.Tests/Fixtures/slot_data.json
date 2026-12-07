@@ -34,7 +34,7 @@
     "difficulty_unlocks": false,
     "starting_minimum_entropy": 100,
     "progressive_entropy_step": 10,
-    "progressive_entropy_items": 10,
+    "progressive_entropy_items": 0,
     "include_collab_characters": true,
     "character_selection": "all",
     "character_count": 17,

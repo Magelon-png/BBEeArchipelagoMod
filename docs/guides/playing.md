@@ -65,7 +65,7 @@ The login screen stays open with the error. Common refusals:
 | Key | Default | What it does |
 |---|---|---|
 | **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
-| **F2** | Progress | Per-character checks, bosses, clears and potentials, plus a Shared tab for Mind, crystals, Tactics, shared bosses, the Progressive Zone Access copies and unlocked zones, and the goal. Works offline with the last snapshot. |
+| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials, plus a Shared tab for Mind, crystals, Tactics, shared bosses, the Progressive Zone Access copies and unlocked zones, and the goal. Works offline with the last snapshot. |
 | **F3** | Event log | Received items, sent checks, server events and hints. |
 | **F4** | Chat | Archipelago chat and commands. |
 | **F11** | Log tabs | Cycle the log tabs while the panel is open. |
@@ -160,12 +160,14 @@ adoption.
   on later launches, and refuses saving below the floor;
   you can still make the run harder up to the cap. `starting_minimum_entropy` (0..100)
   and `progressive_entropy_step` (10 or 5) set the floor and the per-copy reduction; the
-  world places `ceil(starting/step)` copies. A run keeps the Entropy and mode it started
-  with; a new regulator applies to the next run. If the seed sets
+  world places `ceil(starting/step)` copies. A `normal` seed ignores both settings and
+  places no regulator copies (#170). A run keeps the Entropy and mode it started with; a
+  new regulator applies to the next run. If the seed sets
   `difficulty_unlocks: true`, you start on **Extreme only** and the **Advanced Mode** and
   **Normal Mode** items unlock the two easier difficulties; the goal can be cleared on the
-  easiest unlocked mode. The F2 Shared tab shows the regulator count, the minimum Entropy
-  and the unlocked difficulties.
+  easiest unlocked mode. For a `progressive_entropy` seed the F2 Shared tab shows the
+  regulator count, the minimum Entropy and the unlocked difficulties; a `normal` seed
+  has no AP Entropy floor, so the regulator line is omitted (#170).
 - **Traps:** the game's own negative effects for a short, zone or run duration. They
   never remove a check.
 - **Filler:** Exchange Points, Repair Kit, AP and Fragmented Mind. EP and Repair Kit are

@@ -47,6 +47,12 @@ resolved from the included set, and the goal count/specific character are bounde
 * `data.validate_catalog()` rejects U+2014 in any item or location name, and the catalog
   test also checks the committed CSV name columns.
 
+**Normal seeds place no Progressive entropy reduction copies (#170).** A `normal` seed
+publishes the effective `starting_minimum_entropy: 100` / `progressive_entropy_step: 10`
+but `progressive_entropy_items: 0`, so the ten freed slots become traps/filler. The item
+definition, id and key are unchanged; a `progressive_entropy` seed keeps the derived
+count. `validate_slot_data` accepts the legacy normal payload with `10` during restore.
+
 ## 3.2.3 — 2026-12-05
 
 Client-only release (#158). The world, its logic, items, locations and `slot_data` are

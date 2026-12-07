@@ -10,8 +10,8 @@ extracts the spoiler and checks:
 * the number of ``Progressive entropy reduction`` placements equals
   ``ceil(starting / step)`` (0 when starting is 0);
 * the placement count equals the spoiler's ``Location Count``;
-* a ``normal`` seed keeps the effective 100/10/10 shape (10 copies) even when the
-  YAML requests a different ladder.
+* a ``normal`` seed keeps the effective 100/10 defaults but places **0** copies,
+  even when the YAML requests a different ladder (#170).
 
 Usage (from the repository root, with an AP 0.6.8 checkout)::
 
@@ -57,7 +57,7 @@ CASES = (
     Case("prog-50-5", "progressive_entropy", 50, 5, 10),
     Case("prog-95-10", "progressive_entropy", 95, 10, 10),
     Case("prog-0-10", "progressive_entropy", 0, 10, 0),
-    Case("normal-50-5", "normal", 50, 5, 10),
+    Case("normal-50-5", "normal", 50, 5, 0),
 )
 
 

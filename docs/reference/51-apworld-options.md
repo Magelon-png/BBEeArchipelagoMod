@@ -105,8 +105,10 @@ rejected.
   (3.2.3, #158), and saving the native Entropy menu below the floor is refused. The
   player can still redistribute the options or make the run harder up to the cap.
 
-The two values produce the same locations and logic; the Progressive entropy reduction is `progression` and
-never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
+The two values produce the same locations and access rules; only the regulator pool (and
+therefore the trap/filler split) differs, because a `normal` seed places no regulator
+copies (#170). The Progressive entropy reduction is `progression` and never gates a
+location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
 [`108-progressive-entropy.md`](108-progressive-entropy.md).
 
 ### Progressive Entropy settings
@@ -116,8 +118,8 @@ never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) a
 for `progressive_entropy` seeds. The floor is `max(0, starting − step × copies)`, and the
 world places `ceil(starting / step)` **Progressive entropy reduction** copies (0 copies
 when `starting_minimum_entropy` is 0). The default 100/10 preserves the 3.0.0 behaviour
-(10 copies, 100 → 0). A `normal` seed ignores both options and keeps the effective
-100/10/10 shape.
+(10 copies, 100 → 0). A `normal` seed ignores both options, publishes the effective
+100/10 defaults, and places **0** copies (#170); those ten slots become traps/filler.
 
 ### Difficulty unlocks
 

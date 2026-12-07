@@ -97,14 +97,15 @@ def _repeat_filler_items(total: int) -> list[str]:
 def heat_regulator_settings(world: Any) -> tuple[int, int, int]:
     """Effective ``(starting minimum, step, copy count)`` for this seed.
 
-    The player options only apply to ``progressive_entropy``. A ``normal`` seed keeps
-    the 2.3.0 effective default so its pool is unchanged. The copy count is
-    ``ceil(starting / step)`` so the floor can reach 0; a starting value of 0 places
-    no copies.
+    The player options only apply to ``progressive_entropy``. A ``normal`` seed
+    publishes the effective 100/10 defaults for diagnostics but places **no**
+    regulator copies: the item only affects the progressive Entropy floor (#170).
+    The copy count is ``ceil(starting / step)`` so the floor can reach 0; a starting
+    value of 0 places no copies.
     """
 
     if world.options.difficulty_model.current_key != "progressive_entropy":
-        return 100, 10, 10
+        return 100, 10, 0
 
     starting = max(0, min(100, int(world.options.starting_minimum_entropy.value)))
     step = int(world.options.progressive_entropy_step.value)
@@ -136,7 +137,8 @@ def create_all_items(world: Any) -> None:
     # The regulator copies lower the shared Advanced/Extreme Entropy floor. The
     # count is derived from the effective starting minimum and step (default
     # 100/10 -> 10 copies); they are progression for fill but never gate a
-    # location. Each copy replaces one trap/filler slot.
+    # location. Each copy replaces one trap/filler slot. A ``normal`` seed places
+    # no copies at all (#170), so those slots stay traps/filler.
     _, _, regulator_copies = heat_regulator_settings(world)
     pool.extend([data.HEAT_REGULATOR_ITEM.name] * regulator_copies)
     if bool(world.options.difficulty_unlocks.value):

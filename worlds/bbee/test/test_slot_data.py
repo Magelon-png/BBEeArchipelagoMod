@@ -107,7 +107,7 @@ class SlotDataBuildTest(unittest.TestCase):
         slot_data.validate_slot_data(payload)
         self.assertEqual(payload["options"]["starting_minimum_entropy"], 100)
         self.assertEqual(payload["options"]["progressive_entropy_step"], 10)
-        self.assertEqual(payload["options"]["progressive_entropy_items"], 10)
+        self.assertEqual(payload["options"]["progressive_entropy_items"], 0)
 
     def test_item_count_must_match_the_settings(self) -> None:
         _, payload = _build(

@@ -128,7 +128,7 @@ before the game allows it.
 | `Progressive Mind Upgrade` (10 copies) | progression + useful | +5 effective Mind levels per copy, up to 50. |
 | Mind crystals (42) | progression + useful | The crystal unlock itself; also the budget for deep zones. |
 | `Potential` (one set per character) | useful | Extra move/upgrade choices for that character; never required for the goal. |
-| `Progressive entropy reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. Never required for a check. |
+| `Progressive entropy reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. A `normal` seed places 0 copies. Never required for a check. |
 | `Advanced Mode` (option on) | progression | Unlocks Advanced when `difficulty_unlocks` is on. |
 | `Normal Mode` (option on) | progression | Unlocks Normal when `difficulty_unlocks` is on. |
 | `Trap: Short Curse`, `Trap: Zone Curse`, `Trap: Run Curse` | trap | See [What do traps do?](#what-do-traps-do) |
@@ -271,14 +271,15 @@ Optional, default `false`, and only valid with `progressive_entropy`.
 
 ### `starting_minimum_entropy` and `progressive_entropy_step`
 
-Only applied with `progressive_entropy`; a `normal` seed keeps the effective 100/10/10
-shape.
+Only applied with `progressive_entropy`; a `normal` seed publishes the effective 100/10
+values but places 0 copies.
 
 - **`starting_minimum_entropy`** (`0..100`, default `100`): the shared Advanced/Extreme
   floor before any Progressive entropy reduction copy. `0` places no copies.
 - **`progressive_entropy_step`** (`10` default or `5`): how much one copy lowers the
   floor. The world places `ceil(starting / step)` copies; `100/10` is 10 copies,
-  `100/5` is 20, `50/10` is 5.
+  `100/5` is 20, `50/10` is 5. A `normal` seed ignores both settings and places no
+  copies (#170).
 
 ### `starting_character`
 

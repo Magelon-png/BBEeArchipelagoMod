@@ -604,7 +604,7 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
-    public void ProgressiveEntropySettingsDefaultTo100By10And10Items()
+    public void ProgressiveEntropySettingsDefaultTo100By10AndZeroItemsForNormal()
     {
         var root = TestFixtures.Slot();
         var options = (JObject)root["options"]!;
@@ -617,13 +617,14 @@ public sealed class SlotDataTests
             error.ToString());
         Assert.AreEqual(100, slot.Options.StartingMinimumEntropy);
         Assert.AreEqual(10, slot.Options.ProgressiveEntropyStep);
-        Assert.AreEqual(10, slot.Options.ProgressiveEntropyItems);
+        Assert.AreEqual(0, slot.Options.ProgressiveEntropyItems, "#170: normal places no regulator.");
     }
 
     [TestMethod]
     public void ProgressiveEntropySettingsParseCustomValues()
     {
         var root = TestFixtures.Slot();
+        root["options"]!["difficulty_model"] = "progressive_entropy";
         root["options"]!["starting_minimum_entropy"] = 50;
         root["options"]!["progressive_entropy_step"] = 5;
         root["options"]!["progressive_entropy_items"] = 10;
@@ -637,9 +638,32 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
+    public void NormalEntropyItemCountAcceptsZeroAndTheLegacyTen()
+    {
+        foreach (var count in new[] { 0, 10 })
+        {
+            var root = TestFixtures.Slot();
+            root["options"]!["progressive_entropy_items"] = count;
+
+            Assert.IsTrue(
+                TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+                error.ToString());
+            Assert.AreEqual(
+                0,
+                slot.Options.ProgressiveEntropyItems,
+                "#170: a normal seed never applies a regulator, even in a legacy payload.");
+        }
+
+        var invalid = TestFixtures.Slot();
+        invalid["options"]!["progressive_entropy_items"] = 4;
+        AssertRejected(invalid, "options.progressive_entropy_items");
+    }
+
+    [TestMethod]
     public void ProgressiveEntropyItemCountMustMatch()
     {
         var root = TestFixtures.Slot();
+        root["options"]!["difficulty_model"] = "progressive_entropy";
         root["options"]!["starting_minimum_entropy"] = 50;
         root["options"]!["progressive_entropy_step"] = 10;
         root["options"]!["progressive_entropy_items"] = 4;
@@ -879,6 +903,7 @@ public sealed class SlotDataTests
     {
         var root = TestFixtures.Slot();
         root["options"]!["difficulty_model"] = "progressive_entropy";
+        root["options"]!["progressive_entropy_items"] = 10;
 
         Assert.IsTrue(
             TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),

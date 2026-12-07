@@ -11,6 +11,61 @@ Rules:
 
 ---
 
+## 2026-12-07 — 4.0.0 Phase 1: normal-mode regulators and F2 included actors (#170, #171)
+
+### Why #170 publishes 0 instead of omitting the field
+
+A `normal` seed never applies the Entropy floor, so its ten regulator copies were dead
+progression items that also displaced ten traps/filler. The issue offered two paths:
+omit the field for normal (backwards compatible with a pre-fix client) or publish `0`.
+The release is already a breaking major (`schema_version` 4, `catalog_version` 5), so
+there is no released 4.0.0 client to protect, and an explicit `0` keeps the contract
+simple for the world validator, `ApSlotData`, F2 and the diagnostics. The client still
+accepts the legacy normal `10` and normalizes it to 0; a progressive seed keeps the
+derived count and rejects a wrong one. The budget formula is now
+`T + F = 14N - 126 + E` for normal (10 more traps/filler than 3.0.0), while a
+progressive seed subtracts its regulator copies. The 100-seed matrix confirms the extra
+non-gating slots move the goal spheres earlier rather than breaking reachability.
+
+### Why #171 cannot infer inclusion from the item maps
+
+`item_ids`/`item_keys` intentionally stay the full 242-definition catalog so ids and keys
+never change per seed. That means a character and its Potential keys are present even
+when `character_selection` excluded the actor. The only authoritative included set is
+`starting_character + characters` (#153), so the policy filters the actor list before it
+builds rows; filtering the Potential names alone still left empty "not in this seed"
+rows and inflated the actor totals. The no-`slot_data` path keeps the local-ledger
+fallback (a received line can still name an actor) because there is no seed truth to
+filter by yet. The dim/marker row and its UI string are gone; a subset seed now lists N
+rows and a full seed still lists 17.
+
+### Why the normal F2 line is omitted
+
+The first in-game Phase 1 pass found the Shared tab still printing
+`Progressive entropy reduction: 0/0 copies - minimum Entropy 100` on a `normal` seed.
+The line was built unconditionally from `ApHeatRegulatorProgress`, which always
+computed a floor, so a normal seed inherited the progressive model's vocabulary even
+though it has no AP Entropy floor. The model now carries `ProgressiveEntropy`, taken
+from `slot_data.options.difficulty_model`; `ApHeatRegulatorProgress.Applies` is false
+for `normal`, its `Floor` is 0, and the screen skips the line. A progressive seed keeps
+the line and the copy/floor math. Hiding it (rather than rewording it) is the honest
+state: the normal seed really has no AP minimum Entropy to report.
+
+### Validation
+
+Debug/Release `dotnet test` **469 passed** (+3: subset F2, full F2, normal 0/legacy 10;
++1: normal has no Entropy floor); world unittest **381 OK** in the AP 0.6.8 container;
+JS harness **17 passed**;
+`check_versions.py --check` 4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py
+--check` OK; `run_generation_tests.py --seeds 100` **1210 rows, hard assertions PASS**
+(full p50=8/p90=12/p95=13/max=15, 0 unreachable under `full`);
+`validate_progressive_entropy_options.py` **7/7 PASS** (the normal case now expects 0
+copies); `build_apworld.py` 16 files. The three fixtures were updated to
+`progressive_entropy_items: 0`; the release pass still regenerates them from the real
+generator together with the remaining 4.0.0 catalog work.
+
+---
+
 ## 2026-12-07 — `goal_minimum_heat` read the wrong Entropy object (#174, #149 in-game pass)
 
 ### Why the clear log said `heat=0` on an 11-Entropy run

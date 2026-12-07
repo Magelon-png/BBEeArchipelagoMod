@@ -7,9 +7,8 @@ follow the same version from V1 onward (see
 
 ## 4.0.0 - 2026-12-02
 
-Ships with AP world **4.0.0**. This is a **breaking** release with two changes:
-`schema_version` moves to **4** and `catalog_version` to **5**. The ids and keys are
-unchanged.
+Ships with AP world **4.0.0**. This is a **breaking** release: `schema_version` moves to
+**4** and `catalog_version` to **5**. The ids and keys are unchanged.
 
 **ASCII hyphen in names (#155).** The separator in every per-character location and
 Potential-line item is now the spaced ASCII hyphen (`Name - Suffix`) instead of the em
@@ -30,9 +29,19 @@ never eligible. The starting and goal characters are resolved from the included 
   are published, and `item_ids`/`location_ids` stay the full 242/356 catalog maps.
 - The mod accepts the subset, keeps the goal bounds against it, reports
   `selection=... eligible=... included=... excluded=...` in the slot-data log, and F2
-  marks an eligible-but-excluded actor as "not in this seed" with no Potential rows.
+  lists only the included characters (#171). Excluded characters are absent from the
+  list, detail pane and totals; the temporary "not in this seed" row is removed.
 - Excluded characters contribute no region, zone/boss/clear location, character item or
   Potential line. A default `all` seed is unchanged: 242 definitions and 356 locations.
+
+**Normal seeds place no Progressive entropy reduction copies (#170).** The item only
+affects the `progressive_entropy` Entropy floor, so a `normal` seed now publishes
+`options.progressive_entropy_items: 0` and the ten freed slots become traps/filler. A
+legacy normal payload that still says `10` is accepted and normalized to 0. The item
+definition, id and key are unchanged; a `progressive_entropy` seed keeps the derived
+count (10 for 100/10, 20 for 100/5, 5 for 50/10, 0 for a 0 starting minimum). F2 also
+omits the Progressive entropy reduction line for a normal seed, because there is no AP
+minimum Entropy (#170).
 
 ### Migration from 3.x
 

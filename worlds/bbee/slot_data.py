@@ -275,14 +275,25 @@ def validate_slot_data(slot_data: Any) -> None:
 
     regulator_copies = options["progressive_entropy_items"]
     _require_exact_type(regulator_copies, int, "options.progressive_entropy_items")
-    expected_copies = (
-        0 if starting_minimum <= 0 else (starting_minimum + entropy_step - 1) // entropy_step
-    )
-    if regulator_copies != expected_copies:
-        raise SlotDataError(
-            "options.progressive_entropy_items: "
-            f"expected {expected_copies}, got {regulator_copies}"
+    if difficulty == "normal":
+        # #170: a normal seed places no regulator copies. 4.0.0 seeds publish 0;
+        # accept the legacy pre-#170 normal payload (10) so an older generated seed
+        # still validates and Universal Tracker still restores it.
+        if regulator_copies not in (0, 10):
+            raise SlotDataError(
+                "options.progressive_entropy_items: "
+                "expected 0 (legacy 10) for difficulty_model 'normal', "
+                f"got {regulator_copies}"
+            )
+    else:
+        expected_copies = (
+            0 if starting_minimum <= 0 else (starting_minimum + entropy_step - 1) // entropy_step
         )
+        if regulator_copies != expected_copies:
+            raise SlotDataError(
+                "options.progressive_entropy_items: "
+                f"expected {expected_copies}, got {regulator_copies}"
+            )
 
     potential_handling = options["potential_handling"]
     _require_exact_type(potential_handling, str, "options.potential_handling")

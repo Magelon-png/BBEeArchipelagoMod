@@ -227,15 +227,7 @@ public sealed class ApProgressScreen : IDisposable
         if (_selectedActor > 0 && FindActor(_selectedActor) != null)
             return;
 
-        foreach (var actor in _model.Actors)
-        {
-            if (!actor.InSeed)
-                continue;
-
-            _selectedActor = actor.ActorId;
-            return;
-        }
-
+        // #171: the actor list is the seed's included set, so the first row is valid.
         _selectedActor = _model.Actors.Count > 0 ? _model.Actors[0].ActorId : 0;
         _detailScroll = 0;
     }
@@ -822,26 +814,19 @@ public sealed class ApProgressScreen : IDisposable
                 ? _strings.Format("progress.badge.mismatch", ("count", actor.PotentialMismatch))
                 : string.Empty;
 
-            label.text = actor.InSeed
-                ? _strings.Format(
-                    "progress.char.row",
-                    ("name", ApUiTheme.Escape(ApUiTheme.Truncate(name, 24))),
-                    ("zones", CountStatus(actor.Zones, ApProgressStatus.Checked)),
-                    ("zoneTotal", actor.Zones.Count),
-                    ("bosses", CountStatus(actor.ZoneBosses, ApProgressStatus.Checked)),
-                    ("bossTotal", actor.ZoneBosses.Count),
-                    ("clear", Marker(actor.Clear?.Status)),
-                    ("potentials", actor.PotentialReceived),
-                    ("potentialTotal", actor.PotentialTotal),
-                    ("badge", badge))
-                : _strings.Format(
-                    "progress.char.row.absent",
-                    ("name", ApUiTheme.Escape(ApUiTheme.Truncate(name, 24))),
-                    ("potentials", actor.PotentialReceived),
-                    ("potentialTotal", actor.PotentialTotal),
-                    ("badge", badge));
+            label.text = _strings.Format(
+                "progress.char.row",
+                ("name", ApUiTheme.Escape(ApUiTheme.Truncate(name, 24))),
+                ("zones", CountStatus(actor.Zones, ApProgressStatus.Checked)),
+                ("zoneTotal", actor.Zones.Count),
+                ("bosses", CountStatus(actor.ZoneBosses, ApProgressStatus.Checked)),
+                ("bossTotal", actor.ZoneBosses.Count),
+                ("clear", Marker(actor.Clear?.Status)),
+                ("potentials", actor.PotentialReceived),
+                ("potentialTotal", actor.PotentialTotal),
+                ("badge", badge));
 
-            label.color = actor.InSeed ? TextNormal : TextDim;
+            label.color = TextNormal;
         }
     }
 
@@ -1027,15 +1012,18 @@ public sealed class ApProgressScreen : IDisposable
             : TextNormal));
 
         var regulator = _model.HeatRegulator;
-        _sharedLines.Add(new ApProgressLine(
-            _strings.Format(
-                "progress.shared.heat_regulator",
-                ("copies", regulator.Copies),
-                ("max", regulator.MaxCopies),
-                ("floor", regulator.Floor)),
-            regulator.Copies >= regulator.MaxCopies ? CheckedColor
-            : regulator.Copies > 0 ? PendingColor
-            : TextNormal));
+        if (regulator.Applies)
+        {
+            _sharedLines.Add(new ApProgressLine(
+                _strings.Format(
+                    "progress.shared.heat_regulator",
+                    ("copies", regulator.Copies),
+                    ("max", regulator.MaxCopies),
+                    ("floor", regulator.Floor)),
+                regulator.Copies >= regulator.MaxCopies ? CheckedColor
+                : regulator.Copies > 0 ? PendingColor
+                : TextNormal));
+        }
 
         _sharedLines.Add(new ApProgressLine(
             _strings.Format(

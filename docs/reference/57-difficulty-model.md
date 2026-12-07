@@ -38,10 +38,12 @@ reserved for 2.1.0 and rejected by the 2.0.0 world, player template and `slot_da
 validator.
 
 [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126) ships the 2.1.0
-value. Its **logic is identical to `normal`**: the same locations, item pool, spheres
-and placements. The value is a published contract so the mod knows to apply the
-progressive Entropy setup (#108), and Universal Tracker can restore it. A 2.0.0 world
-or client still rejects the value; the apworld and the mod ship together in 2.1.0.
+value. Its **locations and access rules are identical to `normal`**; since #170 the item
+pool differs by the regulator copies (a `normal` seed places 0, a `progressive_entropy`
+seed places the derived count), so the trap/filler split and the spheres shift slightly.
+The value is a published contract so the mod knows to apply the progressive Entropy setup
+(#108), and Universal Tracker can restore it. A 2.0.0 world or client still rejects the
+value; the apworld and the mod ship together in 2.1.0.
 
 Why `native_heat` was removed:
 
@@ -78,7 +80,7 @@ The left column restates the original #57 acceptance from the pre-revision desig
 | `accessibility` defaults to `full` | `BBeeAccessibility.default == Accessibility.option_full` (key `full`); the owner switched the default from `minimal` on 2026-11-29. | **met** |
 | The player template explains the model without internal jargon | `TemplateYamlTest` and `test_player_text.py` assert the `difficulty_model` block lists Advanced/Extreme "from the start", names both values, never `native_heat`/`forced_max`, and the whole file contains neither internal `Master` nor `Expert`. | **met** |
 | The model is trackable and the region graph is unchanged by it | One `slot_data` string drives the mod and UT; the graph, ids and goal are identical for every model. `test_generation.py::test_difficulty_model_is_logic_neutral` compares locations, pool, spheres and placements for both values at N=17/15/13. | **met** |
-| Generation equivalence on the 2.0.0 baseline | A `normal` and a `progressive_entropy` seed with the same options produce the same 356/326/296 locations, the same 240-definition item pool (10 progression regulators included, no unlock items), the same spheres and placements, and zero unreachable locations under `full`. The 3.0.0 `difficulty_unlocks` seed is covered separately for reachability. | **met** |
+| Generation equivalence on the 2.0.0 baseline | A `normal` and a `progressive_entropy` seed with the same options produce the same 356/326/296 locations and access rules. They differ only in the regulator placement: `normal` places 0 and `progressive_entropy` places the derived count (10 for 100/10), with the freed slots filled by traps/filler (#170). Both keep zero unreachable locations under `full`. The 3.0.0 `difficulty_unlocks` seed is covered separately for reachability. | **met** |
 
 Tests: [`worlds/bbee/test/test_difficulty.py`](../../worlds/bbee/test/test_difficulty.py)
 (option surface, `slot_data` contract, no-difficulty-items rule, defaults, zone 5/6
@@ -146,7 +148,7 @@ the item; it only lowers the shared Advanced/Extreme Entropy floor. The default 
 sets the floor before any copy, and `progressive_entropy_step` (10 default or 5) sets the
 per-copy reduction. The floor is `max(0, starting − step × copies)` and the world places
 `ceil(starting / step)` copies (0 when starting is 0). A `normal` seed ignores both
-options and keeps the effective 100/10/10 shape.
+options, publishes the effective 100/10 values, and places 0 copies (#170).
 
 3.0.0 adds the optional mode ladder behind `difficulty_unlocks` (default off, only with
 `progressive_entropy`): two more append-only `progression` items, **Advanced Mode**

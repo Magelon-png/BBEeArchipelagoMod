@@ -358,11 +358,12 @@ class UnknownPassthroughPayloadTest(unittest.TestCase):
     def test_progressive_entropy_is_restored(self) -> None:
         # #126: the 2.1.0 value is trackable from slot_data alone. It is logic-neutral,
         # so the normal payload with the value swapped must regenerate the same world.
-        payload = self._broken(
-            lambda broken: broken["options"].__setitem__(
-                "difficulty_model", "progressive_entropy"
-            )
-        )
+        def to_progressive(broken):
+            broken["options"]["difficulty_model"] = "progressive_entropy"
+            # 4.0.0 normal payloads publish 0; the progressive default is 100/10 -> 10.
+            broken["options"]["progressive_entropy_items"] = 10
+
+        payload = self._broken(to_progressive)
         slot_data.validate_slot_data(payload)
         multiworld = setup_multiworld(BbEeWorld, steps=(), seed=7, options={})
         multiworld.re_gen_passthrough = {data.GAME: payload}

@@ -22,7 +22,7 @@ Tactics, shared bosses, goal).
 | `UI/ApProgressPolicy.cs` | Pure model builder and row/status types. Groups location keys, derives every total from the seed, joins ledger lines with the save history and marks the mismatch direction. Linked into the test project. |
 | `UI/ApProgressCache.cs` | Pure one-snapshot cache keyed by seed/team/slot. It stores the generation for diagnostics but does not invalidate on a disconnect (a disconnect increments the generation). Linked into the test project. |
 | `UI/ApProgressService.cs` | Adapter: reads `ApClient`/`ApItemApplier`, builds live or cached models, owns the cache, and produces the F1 row. |
-| `UI/ApProgressScreen.cs` | The modal: 17-row character list + detail pane, Shared tab, wheel/keyboard scrolling, input isolation, destroy on close. |
+| `UI/ApProgressScreen.cs` | The modal: one row per included character + detail pane, Shared tab, wheel/keyboard scrolling, input isolation, destroy on close. |
 | `UI/ApUiHost.cs` | `ui.progress` hotkey, open/close, `IsProgressOpen`, `AnyPanelOpen`/`CanOpenPanel` precedence, panel tick/blocked/scene/unload handling. |
 | `Config/ApConfig.cs` | `UI/ProgressHotkey` (default `F2`), conflict repair, the `MindCurrencyProbeKey` F2→Home migration. |
 | `ApClient/IApClient.cs`, `ApClient/ApClient.cs` | Read-only `IsLocationPending(id)`; the per-session `CheckedLocationsUpdated` feed merges the server's confirmed ids into the checked mirror. The sender is unchanged. |
@@ -49,9 +49,14 @@ Rules:
   to put the eight zone bosses in zone order.
 - **Unknown keys** are ignored and counted in `UnknownKeys` (debug only). A validated
   seed has none.
-- **Entitled actor** = the actor has at least one zone location in `slot_data`. An actor
-  that only has character/potential items is listed as **not in this seed**: no location
-  progress, but its potential lines are still listed because they are in the item pool.
+- **Included actor** = `starting_character` plus the seed's `characters` (#153). Actors
+  outside that set are not built at all (#171): they are absent from the list, the
+  detail pane and every total, even though the full catalog `item_keys` still contains
+  their character and Potential items. A received Potential line for an excluded actor
+  is not ownership in this seed.
+- When no `slot_data` is available yet, the local-ledger fallback still lists an actor
+  named by a received Potential line; once a live or cached seed snapshot exists, the
+  included-set filter applies.
 - **Statuses**: `Checked` = `IApClient.IsLocationChecked` (the authoritative server set
   for this connection); `Pending` = `IApClient.IsLocationPending` (queued by a watcher,
   not yet confirmed); `Missing` otherwise. Checked wins if both predicates are true.
@@ -64,8 +69,9 @@ Rules:
   `Ragna the Bloodedge - Attack`); the fallback is `<actorId> - potential <orderId>`.
   `received` = the #74 ledger set; `history` = the save’s ever-obtained list;
   **`mismatch` = history and not received**. Received-but-not-taken is the normal state
-  and is never flagged. Received lines that the seed’s pool does not describe are still
-  shown, because hiding ownership is worse than an unknown line.
+  and is never flagged. Within an included actor, a received line that the seed’s pool
+  does not describe is still shown, because hiding ownership is worse than an unknown
+  line.
 - **Shared families**: Mind levels, Mind Crystals, Tactics, the three shared bosses and
   the goal (`cleared N/3`, victory sent). They have no character owner and are never
   duplicated per actor.
@@ -108,18 +114,21 @@ The panel is 1120 × 700 at sorting order 30500, on `ApUiTheme`, with the #101 m
 rules (input isolation and `GraphicRaycaster` only while open, full destroy on close,
 game keeps running behind it).
 
-- **Characters tab**: a fixed 17-row list on the left and a scrollable detail pane on the
-  right. Each row shows `Z z/6  B b/8  C marker  P p/total` and a `!N` mismatch badge.
-  Actors not in the seed are dimmed and marked. The detail pane shows the actor summary,
-  every zone, every zone boss, the clear and every potential line, with distinct
-  checked/pending/missing markers and the history-only mismatch marker.
+- **Characters tab**: one row per **included** character on the left and a scrollable
+  detail pane on the right. Each row shows `Z z/6  B b/8  C marker  P p/total` and a
+  `!N` mismatch badge. Excluded actors have no row (they are not in the seed; #171). The
+  detail pane shows the actor summary, every zone, every zone boss, the clear and every
+  potential line, with distinct checked/pending/missing markers and the history-only
+  mismatch marker.
 - **Shared tab**: one line per family summary followed by every row, then the **Zone
-  access** status, the **Progressive entropy reduction** line, the **unlocked
-  difficulties** line, and the goal. The Zone access line is not a location family: it
+  access** status, the **Progressive entropy reduction** line (only for a
+  `progressive_entropy` seed), the **unlocked difficulties** line, and the goal. The
+  Zone access line is not a location family: it
   shows the ledger's Progressive Zone Access copies (`copies/max`) and the derived
   unlocked zones (`2..copies+1`); the line turns green once the clear threshold is met.
   The entropy line shows the received regulator count (`copies/max`) and the shared
-  minimum Entropy it allows (`max(0, 100 − 10·copies)`). The difficulties line reflects
+  minimum Entropy it allows (`max(0, 100 − 10·copies)`). A `normal` seed has no AP
+  Entropy floor, so the line is omitted entirely (#170). The difficulties line reflects
   the mode ladder: all three modes when `difficulty_unlocks` is off, otherwise Extreme
   plus the received Advanced/Normal unlocks. The goal line shows the selected condition
   and its qualified progress plus the difficulty/Entropy filter (#149), for example
@@ -161,11 +170,13 @@ row never reads JavaScript.
 
 ## Tests
 
-- `tests/.../ApProgressPolicyTests.cs` (12 tests): per-actor grouping and statuses,
+- `tests/.../ApProgressPolicyTests.cs`: per-actor grouping and statuses,
   seed-derived totals (255 actor + 101 shared = 356), retired keys absent, an actor
-  without zone locations that keeps its potential lines, mismatch semantics
-  (received/history/history-only/received-not-taken), unknown-key handling,
-  checked-wins-over-pending, goal dedupe, the no-slot-data model, the cache’s
+  without zone locations that keeps its potential lines in the no-slot-data fallback,
+  the subset filter (#171: the n13 fixture lists 13 actors, excludes the four unowned
+  DLC actors and counts only included Potential lines), the full 17-actor case,
+  mismatch semantics (received/history/history-only/received-not-taken), unknown-key
+  handling, checked-wins-over-pending, goal dedupe, the no-slot-data model, the cache’s
   identity keying, and the live→offline rebase (`WithLive`) that keeps the cached
   snapshot’s data but stops claiming "live" after a disconnect.
 - `DiagnosticsReleaseGuardTests.ProgressHotkeyIsProductionOnlyAndDebugProbeLeftF2`:

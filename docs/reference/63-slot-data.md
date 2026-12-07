@@ -29,7 +29,7 @@ never guesses a number.
 | `options.difficulty_unlocks` | bool | optional (3.0.0, #108): `true` item-gates Advanced/Normal; missing = `false`; only valid with `progressive_entropy` |
 | `options.starting_minimum_entropy` | int | optional (3.0.0, #108): shared floor before a regulator (0..100); missing = `100`; effective 100 for `normal` |
 | `options.progressive_entropy_step` | int | optional (3.0.0, #108): `5` or `10`; missing = `10`; effective 10 for `normal` |
-| `options.progressive_entropy_items` | int | derived (3.0.0, #108): `ceil(starting / step)` regulator copies; 10 for `normal` |
+| `options.progressive_entropy_items` | int | derived (3.0.0, #108): `ceil(starting / step)` regulator copies for `progressive_entropy`; **0** for `normal` (#170). A legacy normal payload with `10` is still accepted on connect/restore. |
 | `options.potential_handling` | str | `add_to_pool` or `auto_grant`; optional for a 1.3.x seed (missing = `add_to_pool`); logic-neutral |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
 | `options.character_selection` | str | 4.0.0 (#153): `all` (missing default), `random` or `manual` |
@@ -74,7 +74,7 @@ Example (abridged):
     "difficulty_unlocks": false,
     "starting_minimum_entropy": 100,
     "progressive_entropy_step": 10,
-    "progressive_entropy_items": 10,
+    "progressive_entropy_items": 0,
     "include_collab_characters": true,
     "character_selection": "random",
     "character_count": 5,
@@ -197,16 +197,20 @@ Version rules:
   `schema_version` stays **3** and `catalog_version` stays **4**. The fixtures are
   regenerated for `world_version` only so the apworld and the mod stay paired for
   Universal Tracker.
-* **4.0.0** is a **breaking major** with two changes. (#155) item and location display
+* **4.0.0** is a **breaking major** with two catalog/schema changes and two follow-up
+  changes. (#155) item and location display
   names use the spaced ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014);
   `item_keys` and `location_keys` are name-to-key maps, so the names in them change.
   Rewrite old em-dash names in YAML `start_inventory`, `priority_locations`,
   `exclude_locations`, `start_hints`, `!hint` and text commands. (#153) the three
   `character_selection`/`character_count`/`character_list` fields are published and
   `characters` is now the included subset minus the starting character, not every
-  eligible actor. `schema_version` is **4** and `catalog_version` is **5**; ids, keys,
-  the full 242/356 maps, logic and placement are otherwise unchanged. Existing saves
-  still map by id. The fixtures are regenerated at 4.0.0 and ship with the mod.
+  eligible actor. (#170) a `normal` seed publishes `progressive_entropy_items: 0` and
+  places no regulators (the legacy `10` is accepted); its ten freed slots become
+  traps/filler. (#171) F2 lists only `starting_character + characters`. `schema_version`
+  is **4** and `catalog_version` is **5**; ids, keys, the full 242/356 maps and locations
+  are otherwise unchanged. Existing saves still map by id. The fixtures are regenerated
+  at 4.0.0 and ship with the mod.
 
 ## Universal Tracker
 

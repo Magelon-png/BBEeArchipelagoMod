@@ -28,8 +28,9 @@ Per seed:
 + traps + filler = 14N - 126 + E - regulator_copies
 ```
 
-The regulator count is 10 for the default 100/10 (and for a `normal` seed, which ignores
-the settings) and 20 for 100/5; `starting_minimum_entropy: 0` places none. The 3.0.0
+The regulator count is 10 for the default 100/10 on a `progressive_entropy` seed and 20
+for 100/5; `starting_minimum_entropy: 0` places none. A `normal` seed places **0** copies
+(#170): it never applies the Entropy floor, so the ten slots stay traps/filler. The 3.0.0
 option is documented in [`51-apworld-options.md`](51-apworld-options.md).
 
 `E` is the excluded or unselected actors' normal potential-line count. Since 4.0.0

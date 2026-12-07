@@ -199,7 +199,12 @@ public sealed class ApSlotOptions
         DifficultyUnlocks = difficultyUnlocks;
         StartingMinimumEntropy = startingMinimumEntropy;
         ProgressiveEntropyStep = progressiveEntropyStep;
-        ProgressiveEntropyItems = progressiveEntropyItems;
+        ProgressiveEntropyItems = string.Equals(
+            DifficultyModel,
+            "progressive_entropy",
+            StringComparison.Ordinal)
+            ? progressiveEntropyItems
+            : 0;
         VictoryCondition = IsKnownGoalCondition(victoryCondition)
             ? victoryCondition
             : GoalConditionDistinctCharacters;
@@ -236,7 +241,11 @@ public sealed class ApSlotOptions
     /// <summary>How much one regulator copy lowers the floor (5 or 10).</summary>
     public int ProgressiveEntropyStep { get; }
 
-    /// <summary>How many Progressive entropy reduction items this seed places.</summary>
+    /// <summary>
+    /// How many Progressive entropy reduction items this seed places. Always 0 for a
+    /// <c>normal</c> seed (#170); a legacy normal payload's 10 is accepted but
+    /// normalized to 0.
+    /// </summary>
     public int ProgressiveEntropyItems { get; }
 
     /// <summary>The seed's victory condition (#149).</summary>
@@ -1172,9 +1181,11 @@ public sealed class ApSlotData
         }
 
         var progressiveEntropyItems =
-            startingMinimumEntropy <= 0
-                ? 0
-                : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
+            string.Equals(difficulty, "progressive_entropy", StringComparison.Ordinal)
+                ? (startingMinimumEntropy <= 0
+                    ? 0
+                    : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep)
+                : 0;
         if (root["progressive_entropy_items"] != null
             && !TryReadInt(
                 root,
@@ -1296,15 +1307,33 @@ public sealed class ApSlotData
                 "options.progressive_entropy_step",
                 "progressive_entropy_step must be 5 or 10.");
 
-        var expectedEntropyItems =
-            startingMinimumEntropy <= 0
-                ? 0
-                : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
-        if (progressiveEntropyItems != expectedEntropyItems)
-            return Fail(
-                out error,
-                "options.progressive_entropy_items",
-                $"expected {expectedEntropyItems}, got {progressiveEntropyItems}.");
+        if (string.Equals(difficulty, "normal", StringComparison.Ordinal))
+        {
+            // #170: a normal seed places no regulator. Accept 0 (4.0.0) and the
+            // legacy 10 from a pre-#170 normal seed; any other value is drift.
+            if (progressiveEntropyItems is not (0 or 10))
+            {
+                return Fail(
+                    out error,
+                    "options.progressive_entropy_items",
+                    "expected 0 (legacy 10) for difficulty_model 'normal', " +
+                    $"got {progressiveEntropyItems}.");
+            }
+        }
+        else
+        {
+            var expectedEntropyItems =
+                startingMinimumEntropy <= 0
+                    ? 0
+                    : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
+            if (progressiveEntropyItems != expectedEntropyItems)
+            {
+                return Fail(
+                    out error,
+                    "options.progressive_entropy_items",
+                    $"expected {expectedEntropyItems}, got {progressiveEntropyItems}.");
+            }
+        }
 
         if (!ApSlotOptions.IsKnownCharacterSelection(characterSelection))
             return Fail(

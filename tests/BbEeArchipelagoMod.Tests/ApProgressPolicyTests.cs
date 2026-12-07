@@ -125,6 +125,79 @@ public sealed class ApProgressPolicyTests
     }
 
     [TestMethod]
+    public void SubsetSeedListsOnlyIncludedCharactersInTheListAndTotals()
+    {
+        // #171: the F2 actor list is the included set (starting_character + characters),
+        // never the full catalog item map. The n13 fixture excludes the four unowned DLC
+        // actors; its full item maps still contain all 17 character/potential keys.
+        var subset = TestFixtures.ParseFixture("slot_data-n13.json");
+        var full = TestFixtures.ParseFixture();
+        var excluded = new[] { 100401, 101401, 102201, 103101 };
+        var included = new[] { subset.StartingCharacter }.Concat(subset.Characters).ToHashSet();
+
+        Assert.AreEqual(13, included.Count);
+        foreach (var actor in excluded)
+            Assert.IsFalse(included.Contains(actor), $"actor {actor} must be excluded by the n13 fixture");
+
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = subset.LocationIds,
+            LocationKeys = subset.LocationKeys,
+            ItemIds = subset.ItemIds,
+            ItemKeys = subset.ItemKeys,
+            IncludedCharacters = included,
+            // A received line for an excluded actor must not resurrect its row.
+            ReceivedPotentials = excluded.Select(actor => new ApPotentialLine(actor, 1)).ToArray(),
+            Live = true
+        });
+
+        Assert.AreEqual(13, model.Actors.Count, "one row per included character");
+        Assert.AreEqual(195, model.ActorTotal, "13 included actors x (6 zones + 8 bosses + 1 clear)");
+        Assert.IsTrue(model.Actors.Any(actor => actor.ActorId == subset.StartingCharacter));
+        foreach (var actor in excluded)
+            Assert.IsFalse(model.Actors.Any(row => row.ActorId == actor), $"actor {actor} is not in this seed");
+        Assert.IsTrue(model.Actors.All(actor => actor.InSeed));
+
+        var fullModel = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = full.LocationIds,
+            LocationKeys = full.LocationKeys,
+            ItemIds = full.ItemIds,
+            ItemKeys = full.ItemKeys,
+            IncludedCharacters = new[] { full.StartingCharacter }.Concat(full.Characters).ToHashSet(),
+            Live = true
+        });
+
+        // Totals only count included actors.
+        var excludedPotentialTotal = fullModel.Actors
+            .Where(actor => excluded.Contains(actor.ActorId))
+            .Sum(actor => actor.PotentialTotal);
+        Assert.AreEqual(fullModel.PotentialTotal - excludedPotentialTotal, model.PotentialTotal);
+        Assert.AreEqual(model.Actors.Sum(actor => actor.PotentialTotal), model.PotentialTotal);
+        Assert.AreEqual(model.Actors.Sum(actor => actor.PotentialReceived), model.PotentialReceived);
+    }
+
+    [TestMethod]
+    public void FullSeedStillListsEveryCharacterWhenTheIncludedSetIsTheEntitledSet()
+    {
+        var slot = TestFixtures.ParseFixture();
+        var included = new[] { slot.StartingCharacter }.Concat(slot.Characters).ToHashSet();
+
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = slot.LocationIds,
+            LocationKeys = slot.LocationKeys,
+            ItemIds = slot.ItemIds,
+            ItemKeys = slot.ItemKeys,
+            IncludedCharacters = included,
+            Live = true
+        });
+
+        Assert.AreEqual(17, model.Actors.Count);
+        Assert.AreEqual(255, model.ActorTotal);
+    }
+
+    [TestMethod]
     public void RetiredLocationKeysAreAbsent()
     {
         var model = Build(TestFixtures.ParseFixture());
@@ -441,6 +514,7 @@ public sealed class ApProgressPolicyTests
 
         var custom = ApProgressPolicy.Build(new ApProgressInput
         {
+            ProgressiveEntropy = true,
             HeatRegulatorCopies = 4,
             HeatRegulatorMaxCopies = 10,
             HeatStartingMinimumEntropy = 50,
@@ -450,6 +524,7 @@ public sealed class ApProgressPolicyTests
 
         var zero = ApProgressPolicy.Build(new ApProgressInput
         {
+            ProgressiveEntropy = true,
             HeatRegulatorCopies = 3,
             HeatRegulatorMaxCopies = 0,
             HeatStartingMinimumEntropy = 50,
@@ -457,6 +532,27 @@ public sealed class ApProgressPolicyTests
         });
         Assert.AreEqual(0, zero.HeatRegulator.Copies);
         Assert.AreEqual(50, zero.HeatRegulator.Floor);
+    }
+
+    [TestMethod]
+    public void NormalSeedHasNoEntropyFloor()
+    {
+        var normal = Build(TestFixtures.ParseFixture());
+        Assert.IsFalse(normal.HeatRegulator.Applies);
+        Assert.AreEqual(0, normal.HeatRegulator.Floor, "a normal seed has no AP minimum Entropy");
+
+        var explicitNormal = ApProgressPolicy.Build(new ApProgressInput
+        {
+            ProgressiveEntropy = false,
+            HeatRegulatorCopies = 0,
+            HeatRegulatorMaxCopies = 0,
+            HeatStartingMinimumEntropy = 100,
+            HeatStep = 10
+        });
+        Assert.IsFalse(explicitNormal.HeatRegulator.Applies);
+        Assert.AreEqual(0, explicitNormal.HeatRegulator.Floor);
+
+        Assert.IsTrue(BuildLadder(0).HeatRegulator.Applies);
     }
 
     [TestMethod]
@@ -497,6 +593,7 @@ public sealed class ApProgressPolicyTests
     private static ApProgressModel BuildLadder(int copies)
         => ApProgressPolicy.Build(new ApProgressInput
         {
+            ProgressiveEntropy = true,
             HeatRegulatorCopies = copies,
             HeatRegulatorMaxCopies = 10,
             HeatStartingMinimumEntropy = 100,
@@ -518,6 +615,7 @@ public sealed class ApProgressPolicyTests
             IsChecked = id => checkedIds != null && checkedIds.Contains(id),
             IsPending = id => pendingIds != null && pendingIds.Contains(id),
             ClearedActors = Array.Empty<int>(),
+            ProgressiveEntropy = slot.Options.IsProgressiveEntropy,
             Live = true
         });
 

@@ -209,7 +209,8 @@ class StartingMinimumEntropy(Range):
     """The shared Entropy floor before any Progressive entropy reduction copy.
 
     Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
-    when **Difficulty Model** is ``normal``, where the effective 100/10 shape stays.
+    when **Difficulty Model** is ``normal``: the seed publishes the effective 100/10
+    values but places no regulator copies (#170).
 
     ``100`` (default) starts the floor at the live Entropy cap. Each Progressive
     entropy reduction copy lowers it by ``progressive_entropy_step`` until it reaches
@@ -226,9 +227,9 @@ class ProgressiveEntropyStep(Choice):
     """How much one Progressive entropy reduction copy lowers the floor.
 
     Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
-    when **Difficulty Model** is ``normal``. ``10`` (default) lowers the floor by
-    10 per copy; ``5`` lowers it by 5, so the world places twice as many copies for
-    the same starting minimum.
+    when **Difficulty Model** is ``normal``, which places no copies. ``10`` (default)
+    lowers the floor by 10 per copy; ``5`` lowers it by 5, so the world places twice as
+    many copies for the same starting minimum.
     """
 
     display_name = "Progressive Entropy Step"

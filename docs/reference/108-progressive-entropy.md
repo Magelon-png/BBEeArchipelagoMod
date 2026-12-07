@@ -11,6 +11,8 @@
 
 A seed whose `slot_data.options.difficulty_model` is `progressive_entropy` tells the mod
 to apply the progressive Entropy setup. A `normal` seed is untouched and keeps the 2.0.0
+behaviour; since #170 it also places **0** regulator copies (the item only affects the
+progressive Entropy floor).
 behaviour (all three modes available, the player's saved mode and an editable heat menu).
 
 For a `progressive_entropy` seed, at login/new save:

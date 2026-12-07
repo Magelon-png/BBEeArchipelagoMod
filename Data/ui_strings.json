@@ -219,7 +219,6 @@
       "progress.source.minutes": "Last updated {minutes}m ago (offline)",
       "progress.legend": "{checked} checked | {pending} pending | {missing} missing",
       "progress.char.row": "{name}  Z {zones}/{zoneTotal}  B {bosses}/{bossTotal}  C {clear}  P {potentials}/{potentialTotal}{badge}",
-      "progress.char.row.absent": "{name}  not in this seed  P {potentials}/{potentialTotal}{badge}",
       "progress.char.legend": "Z zones | B bosses | C clear | P potentials",
       "progress.badge.mismatch": "  !{count}",
       "progress.marker.checked": "\u2713",
