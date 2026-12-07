@@ -82,7 +82,11 @@ neither the preparation room nor a Breed run is active (no results/cutscene wind
   - `breedSelfPlayerLoad` prefix: for kits queued before the room, increments the
     **fesActor** `EAttrType.HealthFlaskCount` (or refills one used flask through
     `HealthFlaskUseCount`) on the client and server copies, so the native player load
-    creates the room with the extra kit.
+    creates the room with the extra kit. The full per-room order is
+    `refreshHeatStatus → commonInit → createUI → commonStageLoad → breedSelfPlayerLoad →
+    breedStagePreInit → commonStageInit → breedStageInit`; the player is created **only** in
+    `breedSelfPlayerLoad`
+    ([Discovery 43 §2.1](../discovery/43-reborn-life.md#21-the-per-room-call-order)).
   - `breedStageInit` postfix: EP boundary fallback through
     `ModelBreedDungeon.Instance.addResource(Coin, …)`, syncing the client resource
     map/HUD the same way as the vanilla debug frame.

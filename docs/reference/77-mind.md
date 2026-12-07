@@ -86,7 +86,9 @@ values above 50 are never sent. The watcher logs the raw and effective values to
   Crystals 24 (Straightforward), 33 (Plenty of Chances) and 45 (Mixture Replenishment) are
   granted by NPC quests when a save starts and have no check (#115); their items stay in
   the pool. A located crystal whose in-game unlock needs a zone also requires that
-  `Zone N Access` item in logic (#117).
+  `Zone N Access` item in logic (#117). A full "complete every quest" write would add
+  `GetFromNpc` crystals 15/23/34/43, which **do** have checks; see
+  [Discovery 46 §5.4](../discovery/46-complete-tutorial-quests.md#54-checkcrystalstatus-a-ids-from-b).
 * The game may unlock/purchase a crystal (fragments, task, quest reward); the purchase
   remains **visibly unlocked** in the crystal list. The AP item only gates **equipping**:
   * `ModifyCrystalSlot` rejects a crystal whose item is missing (toast

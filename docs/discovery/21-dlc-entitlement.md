@@ -281,7 +281,10 @@ check covers them too.
 * `ModelPlayer.CheckAvatarSkinRecord` iterates `SkinUnlockConf`; DLC rows are processed by
   `CheckAvatarSkinRecordWithDLC`, which grants the skin/avatar when
   `SdkManager.IsDlcInstalled(skin.steamDlcId)` and otherwise records it as locked. Note the
-  hard-coded `steamDlcId` (see §3.3).
+  hard-coded `steamDlcId` (see §3.3). The same pass **revokes** every skin/avatar whose
+  `contentTag` gate fails at each login, so a console/DLC colour must never be granted;
+  [Discovery 47](47-non-dlc-colours.md) classifies the 140 character colours (83 non-DLC,
+  65 safely grantable).
 * `ModelPlayer.CheckMusicPlayerStatus` and `MusicPlayerUtil` treat
   `EMusicUnlockType.DlcOnly` as "visible only when the DLC is installed"; `DLC_MusicB` was
   installed on the tested profile.

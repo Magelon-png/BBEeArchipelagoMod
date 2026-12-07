@@ -6,6 +6,13 @@
 > §2.
 > Dependencies: #70 (JS runtime), #72 (check sending), #73 (`slot_data` location ids),
 > #77 (the save-global model read pattern).
+>
+> The run-level tactic set (`fesActor.blesses`) has **no owned/equipped cap**; the
+> `BlessSelectLimit` heat punish locks offer cards, not owned tactics
+> ([Discovery 45](../discovery/45-tactic-limit.md)).
+>
+> The tactic offer/selection model, the quality/gradation split and the guaranteed-minimum
+> rarity seam are documented in [Discovery 44](../discovery/44-tactic-rarity.md).
 
 The game's **Tactics** are the in-run blesses/strategies. The collection is persisted
 save-globally in `dungeonInfo.record.blessSelect` as `blessId → highest quality`; it is not

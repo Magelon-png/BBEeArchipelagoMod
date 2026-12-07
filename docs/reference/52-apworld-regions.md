@@ -132,7 +132,7 @@ zero unreachable progression items under `full`.
 
 ## Why no `can_reach` in entrance rules
 
-Discovery 44 proved that `state.can_reach(...)` inside an entrance rule without AP
+Discovery 38 proved that `state.can_reach(...)` inside an entrance rule without AP
 indirect conditions makes the fill run-order dependent. Milestones are therefore
 ordinary event items (`Post First Run`, `Post Clear`). `can_reach` appears only in the
 completion rule, where it is evaluated after a sweep and cannot gate an entrance.

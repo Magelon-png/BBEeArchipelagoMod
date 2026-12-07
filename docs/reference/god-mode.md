@@ -409,3 +409,7 @@ Press the key once before the test death and confirm the toast/log shows
 not reflect `ExtraRebornCount` immediately, but `RebornRemain` (the value the HP-zero logic
 consumes) moved to 1 and the reborn worked. Do not use `max` to decide whether the probe
 worked.
+
+The production shape of this grant (write `ExtraRebornMax` into the run fesActor before
+`breedSelfPlayerLoad` creates the player) and its lifetime/cap are documented in
+[Discovery 43](../discovery/43-reborn-life.md).

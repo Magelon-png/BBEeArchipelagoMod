@@ -92,6 +92,11 @@ Writing the chain in order keeps `ModelQuest.CheckQuestStatus` from force-finish
 handing in an earlier main quest on the next login (which would grant `Item 4001` and
 bypass #75). `Item 4001` is never granted here.
 
+The full-quest analysis — all 71 PC rows, the stable `Reward` terminal state, the crystal and
+plot-fragment blockers and the safe 32-quest subset — is in
+[Discovery 46](../discovery/46-complete-tutorial-quests.md). It confirms this chain is the
+safe starting subset, not a licence to write every quest.
+
 ### Modes and pedestal
 
 `GuideUtils.GetTotalBreedTimes` is wrapped client-only to return `max(1, value)`; the real
@@ -179,7 +184,9 @@ Runtime evidence is filled in after the in-game pass; unit/build checks are list
     `CheckCrystalStatus` grants the `GetFromNpc` crystals whose quest is `Reward` (24, 33 and
     45 in the current chain). Keep the vanilla grant and never emit their unlock locations;
     see [#115](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/115) and
-    [`77-mind.md`](77-mind.md).
+    [`77-mind.md`](77-mind.md). A full 71-quest write adds four more located crystals
+    (15/23/34/43), so it must not be used; the safe subset is in
+    [Discovery 46 §5.4/§6.2](../discovery/46-complete-tutorial-quests.md#54-checkcrystalstatus-a-ids-from-b).
 
 ## Verification
 

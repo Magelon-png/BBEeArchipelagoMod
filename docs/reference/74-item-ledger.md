@@ -174,6 +174,8 @@ The desired state is ledger-owned and idempotent:
 | Mind crystal | add id to `mindCrystals` |
 | Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
 | Progressive entropy reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
+| Reborn Life (#162) | `rebornLives = min(3, copies + 1)`: a received-copy counter, never consumed; the JS sets `EAttrType.ExtraRebornMax` to that count at the next `breedSelfPlayerLoad` ([Discovery 43](../discovery/43-reborn-life.md)) |
+| Progressive Tactic Rarity (#163) | `progressiveTacticRarity = min(3, copies + 1)`; the offer floor `min(4, copies + 1)` is derived, never stored ([Discovery 44](../discovery/44-tactic-rarity.md)) |
 | Clear / victory (#83) | `clearedActors` is the distinct clear set; `victorySent` is the one-shot goal guard |
 | Qualified goal progress (#149) | `qualifiedActors`/`qualifiedClears` are the filter-qualified progress, kept separate from `clearedActors`; `pendingGoalClears` holds a clear until the seed's options are known (bounded to 128); `lastGoalRun` dedupes a run with a stable id, and the adopted-replay rule counts the first poll-detected clear of an actor once |
 | Advanced Mode (#108 3.0.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |
@@ -355,6 +357,9 @@ native/fallback decision.
   present ledger with a mismatched identity/hash still blocks.
 * The family handlers are no-ops in this pass; #75–#80 supply the game effects and
   the refresh hooks.
+* No **tactic-limit** field exists: the game has no per-run owned/equipped tactics cap and
+  `BlessSelectLimit` only locks offer cards ([Discovery 45](45-tactic-limit.md)); #166 is a
+  no-go and adds no ledger field.
 * `unmappedItems` stops the stream (issue #74 acceptance). A later mod version that
   learns the id resumes from the repair queue; the stream is never guessed past it.
 * The sidecar mirror is not a cross-check that can repair a save; it only explains a

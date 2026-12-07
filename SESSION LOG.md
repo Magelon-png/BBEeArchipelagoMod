@@ -11,6 +11,160 @@ Rules:
 
 ---
 
+## 2026-12-07 — Issue #182: Extreme phase-6 Take-Mikazuchi/Izanami route (Discovery 48)
+
+### Why the phase-6 Susanoo route is a `finalBossSwitch`, not a random boss pool
+
+The owner reported that an Extreme Mind Training session ends on Susanoo unless the story
+quest is active. The temptation was to look for a random final-boss pool or a quest-gated
+`BreedDungeonRoomConf` row. The decoded tables show a fixed plan instead: dungeon `1003`
+phase 6 uses theme `266` and `GenExpertPhase` `6602` with
+`[SuperElite, SuperElite, SuperElite, SpShop, Boss, FinalBoss]`. Theme `266` already has
+`boss_ta` (Take-Mikazuchi) as the stage-5 `Boss` room and `boss_mi` (Izanami) as the stage-6
+`FinalBoss` room. The only thing that hides them is `finalBossSwitch` on the phase-6 SpShop
+room: `BreedDungeonRefreshNextRoom` replaces the next prepared room with a `FinalBoss` room,
+which at stage 5 resolves to `boss_suea_s` (Susanoo). `phaseFinished` then ends the phase on
+that FinalBoss, so stage 6 is never entered. No RNG or quest row needs to be changed; the
+route is deterministic.
+
+### Why the mod should clear the runtime room flag instead of patching tables or stage ids
+
+`finalBossSwitch` is read in exactly one place that can change the room plan,
+`BreedDungeonRefreshNextRoom`, and it is set on a per-run room deep-copied from the prepared
+phase data. Clearing it on the runtime room is reversible, does not mutate
+`STPreparePhases`, and does not affect another run. Patching `randomStageIdx` would not help
+because the stage-5 room type is already `FinalBoss`; patching `BreedDungeonRoomConf`,
+`BreedDungeonFunctionConf` or the theme would leak into the story path, other modes and every
+future run. The proper chain is: `fillPhase` creates the flag, the wrapper clears it just
+before `BreedDungeonRefreshNextRoom` reads it, and the prepared `Boss` room survives.
+
+### Why the story-quest path is not the implementation seam
+
+`BreedDungeonConditionFunctionConf` is the only quest-conditioned dungeon-function table, but
+`BreedDungeonEnter` applies its matching functions to `currentPhaseInfo.functions` *after*
+`fillPhase()` and after `generatePhase()`. Those functions cannot change the phase-6 room
+types. The decoded `PhemeReplace` rows do not reference theme `266`, and the console-only
+Expert dungeon `3004` has the same function list as PC `1003`. The exact quest seam remains an
+open runtime question, but the mod only needs the **effect** of not taking the switch, so it
+does not depend on that seam.
+
+### Why the flag stays cleared for the run
+
+The runtime room is a per-run copy, so leaving the flag false is safe and matches the story
+route. It also keeps the native `PerfectKillP6Boss` task consistent: that check requires
+`!e.finalBossSwitch` plus all boss rooms perfect, and the forced route is a genuine two-boss
+route. Restoring the flag after the call would make the task see the quick-route state even
+though the player fought both bosses.
+
+### Why the fix is fresh-run only
+
+The phase room layout is baked into the run save. A run already in the Susanoo room is not
+repaired; a run that has not yet passed the phase-6 SpShop is fixed, and a save made after
+the SpShop stores the cleared flag. The owner accepted this scope. The condition is
+single-player Extreme (internal `Expert`), phase 6, baked Entropy `>= 51`; Advanced, Normal,
+Co-op/Team and lower-Entropy runs keep the vanilla route.
+
+### Decision
+
+Unconditional at Extreme `>= 51`, fixed threshold, fresh runs only. No item, location,
+catalog, rule or `slot_data` change; the existing boss watcher credits
+`bbee_boss_503601`/`bbee_boss_503401`. Implementation is tracked by
+[#182](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/182) and documented in
+[`docs/discovery/48-extreme-final-boss-route.md`](docs/discovery/48-extreme-final-boss-route.md).
+No code change was made in this pass.
+
+---
+
+## 2026-12-07 — 4.0.0 discovery pass: Reborn Life, tactic rarity, tactic limit, tutorials/quests, colours (#160, #161, #166, #172, #175)
+
+### Why the discovery numbers moved
+
+The five issues were written expecting `docs/discovery/40..44`, but 40–42 were already
+assigned to later discoveries (`40-breed-run-identity`, `41-run-heat-source`,
+`42-javascript-data-sources`). The new canonical documents are therefore **43–47**; each
+blockquotes the issue's original filename so old links remain explainable. A stale
+“Discovery 44” cross-reference in `52-apworld-regions.md` actually meant Discovery 38 and
+was corrected, so 44 now unambiguously points at tactic rarity.
+
+### Why real table rows were decoded instead of estimating
+
+Several acceptance criteria need concrete ids and counts (all 71 PC quests, the quality
+tiers, the 140 colour rows). The JS dump only carries protobuf schemas, so the pass
+extracted the `data/xlsx/*.ab` TextAssets with the reference UnityPy extractor and decoded
+them with the game's own `gen/pbdef.js`. That produced verifiable counts: `BlessConf` 336
+rows / 297 valid, `QuestConf` 175 rows (71 PC), `SkinUnlockConf` 567 (140 colours), plus
+`BlessQualityConf`, `HeatPunishConf`, `Misc` and `BreedDungeonFunctionConf`. The JSON stayed
+in `/tmp`; no game data is committed. This also caught a real error in the first #166 draft
+(`BlessSelectLimit` is enum **12**, effect 4401/4402, not 11/4411, which is
+`PotentialSelectLimit`).
+
+### Why #166 is a no-go
+
+There is no native owned/equipped tactic cap to raise: `AddBless` pushes unconditionally,
+`BreedDungeonGetReward` validates only the card index and its lock, `blesses` has no length
+check, and `BreedDungeonConf.blessLimit` only carries `maxQuality`/`maxGradation`. The
+similarly named `BlessSelectLimit` is a heat punish that **locks offer cards** (1–2 of the
+always-3), so it is not the cap the issue assumed. Adding a “tactic limit” item would have
+nothing to modify and would spend a useful-pool slot; #167 must be re-decided as no-go
+unless the owner wants a different feature (bigger offers or free grants), which needs its
+own probe.
+
+### Why #172 splits guides and quests
+
+All 54 PC guide keys can be written with one `ForceSendStatus` map and have no task/reward
+side effect; the only visible loss is the first-lobby dialogue `10000`. The full 71-quest
+write is **not** safe: `CheckCrystalStatus` would grant four more `GetFromNpc` crystals
+(15/23/34/43) that still have locations, breaching #115, and writing quest 32 re-locks plot
+fragments and shows the ending door. The recommended 32-quest set (mains through 9 plus the
+22 branch quests) keeps the crystal set at the three #115 already tolerates and triggers no
+`ICEY_PHASE_*` tag. The set is explicitly conditional on probe P1 verifying that
+`ConsciousCrystalConf.params[0]` matches the `QuestConf` reward mapping.
+
+### Why #161 and #160 choose their seams
+
+Both use the game's local server model, not the client copy. #161 wraps
+`ModelBreedDungeon.BuildDungeonBlessReward` (the single final offer assignment) and raises
+the best **selectable** card, preserving the `quality - oldQuality` delta so the player is
+never charged; “at least one card at the floor” keeps the three-card choice meaningful, and
+`floor = min(4, copies + 1)` gives three useful copies. #160 writes `ExtraRebornMax` into
+the run fesActor before `breedSelfPlayerLoad` creates the player, then asserts the
+probe-proven `SetExtraRebornCount` on the live player; the only unproven link is the native
+attr-121 mapping, so P1 is the gate for #162 and the postfix is the fallback. Reborn Life is
+three fixed `useful` copies (a larger pool would make DeathLink a non-event).
+
+### Why #175 grants only the durable subset
+
+A colour is a `SkinUnlockConf` row with `type 250`/`skinType 1`, not an avatar or a
+`ContentUnlockConf` tag. `CheckAvatarSkinRecord` runs at every login and **deletes** any
+skin whose `contentTag` gate fails, so console/DLC/quest-gated rows must never be granted.
+Of 140 colours, 83 are non-DLC and 65 pass on PC with no gate (`BASE`/`BASE_NOT_INIT`); the
+grant is `AddResource(Skin)` at the login seam, guarded by `GetSkinCount == 0`.
+
+### Validation
+
+Table counts and the quoted methods (`AddBless`, `CheckCrystalStatus`,
+`CheckAvatarSkinRecord`, `BuildDungeonBlessReward`, `breedSelfPlayerLoad`,
+`BuildBlessRewardLock`, `setFesActorStatus`, `BreedDungeonConf.BlessLimit`) were re-read
+against the dump. The five documents are cross-linked from the existing references. No
+production code, save, fixture, catalog or version changed.
+
+### Owner decisions
+
+* **#172 — accepted (2026-12-07):** #173 implements the **32/71 partial GO** (54 guide keys +
+  the 32-quest set); full 71 remains no-go.
+* **#166 / #167 — closed as not planned (2026-12-07):** the no-cap evidence stands
+  (`AddBless` unconditional; `BreedDungeonConf.blessLimit` only quality/gradation;
+  `BlessSelectLimit` is a card-lock count, enum 12). #167 would have spent a useful-pool
+  slot for no effect. The owner also asked whether a room could grant a **tactic
+  ascension** instead; Discovery 45 §14 documents the native `BlessQualityUp` room reward
+  and `BlessUpgrade` device, the existing-room options (a true new room *type* needs Unity
+  assets) and the one-tier/QualityPoint caveats. That is a separate feature, not a revival
+  of #167.
+* **#161 — still open:** confirm “at least one card” vs “every card”.
+* **#160 / #175:** confirm the English UI labels before adding them to `LEXICON.md`.
+
+---
+
 ## 2026-12-07 — 4.0.0 Phase 1: normal-mode regulators and F2 included actors (#170, #171)
 
 ### Why #170 publishes 0 instead of omitting the field
