@@ -60,16 +60,31 @@ An event is emitted only when **all** of these hold:
 and the #78 forced loss therefore never emit. `Quit` is observed **before** the vanilla
 call, so the event precedes the result screen and `BreedDungeonBalance`.
 
-## Adoption on restore
+## Poll adoption and the `Quit` race
 
 The 1 Hz `clear.state` call runs the same resolved-run check against
-`BattleBreedRun.SilentInstance`. A run restored at an already-rewarded final phase emits one
-`adopted: true` completion. C# dedupes it with the save-ledger cleared set and the AP
-checked set:
+`BattleBreedRun.SilentInstance`. It emits an `adopted: true` completion for **any** resolved
+final phase it sees, not only a restored run: a live finish that resolves the last phase is
+normally observed by the 1 Hz poll before the player leaves the result screen and the game
+calls `BattleBreedRun.Quit(WinQuit)`. The per-run marker then suppresses the later `Quit`
+event.
+
+The poll emits `adopted: true` for a poll completion (the winning `Quit` mode is absent)
+and `restored: true` only when the run was already resolved at its first observation this
+session. A run first observed mid-run is live, so a final-phase poll completion still counts
+even when it is a same-character repeat.
+
+C# therefore uses `restored` (not `adopted`) for the replay rule:
 
 - the clear location is only queued when the server does not already have it;
-- a second poll, reload or reconnect does not duplicate it;
-- the goal is not affected by the adoption (the actor is already in the set).
+- the completion is deduped per run in memory (the stable run id, else the JS run-object
+  `runSeq`, else the saved cleared-actor set), so the poll snapshot and the drained event
+  cannot record it twice;
+- `total_clears` counts a live completion and a restored first clear; a restored run of an
+  already-recorded actor is a replay and does not count;
+- a pre-3.2.3 ledger whose adopted first clear was never counted is repaired once:
+  `qualifiedClears` is raised to the declared distinct qualified-actor count (a lower bound);
+- `distinct_characters`/`specific_character` use the qualified actor set and are unaffected.
 
 ## Clear location and AP state
 
@@ -109,7 +124,7 @@ Guards:
 | Guard | Effect |
 |---|---|
 | `qualifiedActors`/`qualifiedClears` | a below-filter clear does not advance the goal; a repeated character only counts once for `distinct_characters` |
-| `lastGoalRun` | a restored/adopted run is not counted twice; a new run counts again for `total_clears` |
+| `lastGoalRun` + adopted replay rule | a run with a stable id is counted once; without one, the first clear of an actor counts and a replay does not |
 | ledger `victorySent` | a fourth clear, a reload or a reconnect does not send a second goal |
 | server `ClientGoal` | on connect `DataStorage.GetClientStatusAsync(slot, team)` is read; a `ClientGoal` result marks `victorySent` without a resend |
 | connected + safe gate | no goal while disconnected, no goal from the socket callback, no goal from the game's `Quit` path |
@@ -122,11 +137,12 @@ acknowledgement; a UI failure cannot prevent the status update.
 ## Diagnostics (F1)
 
 `clear=…` reports armed/patched parts, live run facts
-(`actor/dungeon/phase/max/mode/heat/finished/dungeonFinished/class`), emitted/completed,
+(`actor/dungeon/phase/max/mode/heat/heatSrc/runId/runSeq/restored/finished/dungeonFinished/class`),
+`emitted/completed`,
 `qualified=<distinct>/<clears>`, the selected goal
 (`goal=<condition>:<progress>/<required>`), `min=<tier> minHeat=<n>`,
 `copies=N/4`, `victory=no|pending|sent` and the last clear's filter decision
-(`lastClear=actor=… mode=… heat=… qualified=…`). Every queued clear logs
+(`lastClear=actor=… mode=… heat=… qualified=… replay=…`). Every queued clear logs
 `goal clear actor=… mode=… heat=… qualified=…`. The goal logs
 `sent goal achieved after <condition> <progress>/<required>`.
 

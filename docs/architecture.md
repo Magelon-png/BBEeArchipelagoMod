@@ -381,7 +381,7 @@ and never relabels a cached model as live. Potential history is read-only throug
 | `Fillers/` | Buffered EP/Repair Kit/AP/Fragmented Mind | `ApFillerWatcher` |
 | `DeathLink/` | Per-run send, received-link gate, no echo | `ApDeathLinkWatcher` |
 | `Bootstrap/` | Tutorial skip, open lobby, pedestal, prep guard | `ApBootstrapService` |
-| `Difficulty/` | Normal/Advanced/Extreme availability, Expert buffs, progressive Entropy setup and the Heat Regulator floor | `ApDifficultyService` |
+| `Difficulty/` | Normal/Advanced/Extreme availability, Expert buffs, progressive Entropy setup, the Heat Regulator floor and the saved/default mode policy (#158) | `ApDifficultyService`, `ApDifficultyModePolicy` |
 | `Adoption/` | Consent, snapshot, plan, ledger rebuild, mismatch UX | `ApAdoptionService` |
 | `Dlc/` | DLC table and store entitlement check | `ApDlcEntitlement` |
 | `UI/` | Chip, details, progress, log, chat, login, dialogs, toasts | `ApUiHost`, `ApUiEvents` |
@@ -462,10 +462,11 @@ collide with a production key. Update `DiagnosticsReleaseGuardTests`. See
 | Pure contracts | `dotnet test tests/BbEeArchipelagoMod.Tests` | slot_data, ledger, stream, policies, catalogs, adoption, progress, UI log/chat |
 | C# build | `dotnet build -c Debug` / `-c Release` | Compile, packaging target, interop boundary |
 | JS syntax | `node --check js/*.js` | One file at a time |
-| JS behaviour | Node mock harness (local, not committed in V1) | Wrapper order, arming, dedupe, fallbacks |
+| JS static contracts | `dotnet test` (`JsHardeningTests`) | Module ids, versions, verified game modules, bridge-field presence, data-source registry |
+| JS behaviour | `node tools/js-tests/run.js` | Runtime registry with no game modules, live/restore data sources, clear/deathlink/filler paths |
 | World | `python -m pytest worlds/bbee/test` + matrix | Catalog, logic, generation, UT, packaging |
 | Release | `python tools/release/build_mod_release.py` + `--verify` | Artifact contents, hashes, diagnostics exclusion |
-| CI mod gate | `.github/workflows/mod-ci.yml` | Contract tests, `node --check`, release-script syntax (no game files) |
+| CI mod gate | `.github/workflows/mod-ci.yml` | Contract tests, `node --check`, JS harness, release-script syntax (no game files) |
 | In-game | `docs/reference/91-v1-acceptance.md` | Real room, save, UI, DeathLink, goal |
 
 ## 11. Build and release boundary

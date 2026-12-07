@@ -188,6 +188,7 @@ artifact.
 | Zone bosses | The other six zone bosses, shared zone-5/6 bosses, Co-op exclusion | Same catalog/policy; shared rooms need Advanced/Extreme |
 | #146 sibling credit | In-game Normal no-op, Advanced/Extreme credit, sibling already checked, disconnected repeat | Policy/harness covered; the rule reuses the #82 live event and claim set |
 | #154 Gearhulk credit | In-game high-Entropy Gearhulk kill (both/one/both collected) and Co-op exclusion | Policy/harness covered; the rule reuses the #82 live event and claim set |
+| #158 mode persistence | In-game Advanced/Normal + custom composition → quit → relaunch → reconnect; new save still Extreme; locked mode fallback | `ApDifficultyModePolicy` unit-tested and the JS harness covers the apply/one-shot paths; the owner records the real restart pass |
 | Crystals | Full unlock→item→equip loop and crystal-zone gates | Handler/catalog/#117 rules tested; #77 listed the loop |
 | Tactics | `UpdateBlessRecord`, bulk `UnlockBless`, 150+ | Policy/harness covers them |
 | Potentials | The remaining 170 lines / refresh/shop offers | Same catalog/filter; zero and one line recorded |
@@ -230,7 +231,7 @@ that implemented it.
 | Zone bosses (136) and shared bosses (3) | #82, #146, #154 | Implemented |
 | 356 locations / 239 item definitions | #54, #115, #116, #117, #140 | Implemented |
 | Region graph and logic | #52, #38, #44 | Implemented |
-| Normal/Advanced/Extreme available from the start | #87 (heat lock 2.1.0 #108) | Implemented |
+| Normal/Advanced/Extreme available from the start | #87 (heat lock 2.1.0 #108; saved mode 3.2.3 #158) | Implemented |
 | Tactic-type checks | Discovery 24 §17 | Documented, not V1 |
 | 3-distinct-clear goal (configurable since 3.1.0, #149) | #83 | Implemented |
 | Randomized item pool | #53, #80 | Implemented |

@@ -11,6 +11,177 @@ Rules:
 
 ---
 
+## 2026-12-07 — `goal_minimum_heat` read the wrong Entropy object (#174, #149 in-game pass)
+
+### Why the clear log said `heat=0` on an 11-Entropy run
+
+`total_clears` on seed `68227753734093952680` (`minAdvanced`, `minHeat 10`) recorded an Es
+Advanced + 11-Entropy clear, sent its location, and still showed `0/2`. The goal decision
+used `heat=0`, while the F1 difficulty row showed the saved composition total was 11.
+
+`js/bbee_clear.js` read `BattleBreedRun.dungeon.baseInfo.heat`. That object is
+`enterData.dungeon`, a fresh `STBreedDungeon` created in `BattleBreedRun.Init()`. The
+single-player enter path calls `StartPrepareData(req, res, null)`, and `SetStartData` copies
+phase/resource/expert fields from the response but never `heat` (the response has no heat
+field). `BreedDungeonEnter → initHeatInfo` accumulates the total only into the server
+`ModelBreedDungeon.baseInfo.heat`. Therefore a run started in the current session always
+reported 0; a run restored after a restart was the only case with a populated client copy.
+The earlier `heat=61` success was a restored run — that is why the defect survived the first
+matrices.
+
+### Why the fix is model-first with an identity guard
+
+Reading the server model is the authoritative source (it is what the game itself uses for
+scaling and rewards) and it covers restore too. The dungeon id + mode guard prevents reading
+a stale model from another dungeon; the client copy stays as the fallback for a model that
+is not loaded yet (e.g. a restore where only the run object exists). The first successful
+read is cached on the run object because the completion is usually poll-detected and the
+poll can run after the result-screen quit cleared the server model. Publishing
+`heatSource=model|run` makes the next log self-explanatory.
+
+### Why the lost clear is not repaired
+
+The ledger stores `qualifiedActors`/`qualifiedClears` and a pending queue with the mode and
+heat, but once a clear is evaluated as below-filter the heat is not persisted. Unlike the
+2026-12-06 repair (distinct actors are a provable lower bound), there is no stored evidence
+that the heat was ≥ the threshold, so a repair would be a guess. The owner has to replay the
+run after the fix. Storing a per-clear heat is a possible follow-up but is a ledger schema
+change.
+
+### Why the whole script set got a guard suite
+
+Issue [#174](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/174) tracks this class
+of bug. The heat bug was one instance of a family: the client `BattleBreedRun.dungeon` is a
+fresh `STBreedDungeon` whose `heat`, `seed` and top-level `finished` are never copied; only
+a restore assigns the server dungeon. A code-read audit (discovery 42) found the same dead
+gate in `deathlink` (incoming links around the result screen), `filler` (`runFinished` used
+`dungeon.finished` and a nonexistent `run.phaseFinished`) and `traps` (`phaseFinished` read
+`run.phaseFinished`). All three now use the final-phase signal / the server
+`ModelBreedDungeon.finished`.
+
+The guards are split by what each can prove: `JsHardeningTests` is a static, CI-safe audit
+(module id/version, installed-file manifest, verified `tryRequire` list, every C#-parsed
+field present in its script, a closed data-source registry with required fallbacks, known
+event types, no embedded JS); `tools/js-tests` is a Node sandbox that loads the real runtime
+with every game module missing and pins the live/restore paths. The static suite was
+mutation-checked so it cannot rot into a no-op.
+
+## 2026-12-06 — `total_clears` counts a poll-detected first clear (#149 follow-up)
+
+### Why the `adopted` flag was the wrong replay signal
+
+The clear module emits an `adopted: true` completion from the 1 Hz `clear.state` poll for
+**any** resolved final phase, not only a restored run. The poll normally sees the finished
+last phase before the player leaves the result screen and `BattleBreedRun.Quit(WinQuit)` runs;
+the per-run marker then suppresses the later `Quit` event. The ledger treated `adopted=true`
+plus an empty `runId` as "already counted", so the first clear was sent as a location but
+never incremented `qualifiedClears`. `distinct_characters` kept working because it counts
+actors; `total_clears` could never reach 1. The in-game 2026-12-06 Hakumen Advanced run is the
+evidence (`source=poll:poll`, `adopted=True`, `runId=-`, `cleared=1`, `qualified=1/0`,
+`victorySent=False`).
+
+### Why the fix is a replay rule, not a JS flag change
+
+Marking only restored runs adopted in JS would need a reliable "was the run already resolved
+when this session armed?" signal, and `apply()` runs on every plan change (items, potential,
+zones). It would also lose a restore-only first clear. The durable distinction is "has this
+actor's clear already been recorded?", which the ledger already knows. The JS now emits
+`restored` (already resolved at the first observation) next to `adopted` (poll-detected), and
+the watcher passes `restored && actorWasAlreadyRecorded` as the replay flag: a live poll
+finish counts even for a same-character repeat, a restored first clear counts once, and a
+restored replay does not count.
+
+### Why `runSeq` was added and why it is not a run id
+
+The same completion is visible twice: `ApClearWatcher.OnPoll` reads `snapshot.Completed`, and
+the JS event outbox is drained later in the same/next frame. With an empty run id, a live
+completion could be recorded twice. The JS run-object `runSeq` (already used for the re-arm
+marker) is stable across a re-arm, so C# now dedupes both paths on `run:<id>` or `seq:<n>`.
+`runSeq` is per session, not a stable run id: discovery 40 shows `dungeon.baseInfo.seed` is
+never populated in single-player (the enter request leaves it unset, the server copies 0, and
+the pseudo-random generator falls back to `Math.random()` without writing it back). The
+cross-restart same-character repeat remains a documented limitation; the recommended fix is a
+mod-owned persisted `openRunKey` (discovery 40 §5).
+
+### Why the pre-fix ledger is repaired instead of replayed
+
+The 2026-12-06 report's ledger already had `qualifiedActors=[101101]` and
+`qualifiedClears=0`: the actor was recorded, the counter was not. A new run would be a repeat
+(`added=false`) and the next poll would still mark it a replay, so the seed could stay
+unwinnable. For `total_clears`, each distinct qualified actor is a lower bound (it has at
+least one qualified clear), so `ApClearWatcher` raises `qualifiedClears` to the declared
+distinct qualified-actor count once. This recovers the lost clear without replaying the run;
+it cannot recover same-character repeats, which is the limitation above.
+
+### Tests
+
+The old `AdoptedClearWithoutARunIdIsNotCountedTwice` encoded the bug; it is replaced by
+`FirstAdoptedClearWithoutARunIdCountsButAReplayDoesNot` plus a live-repeat case.
+`CompletionKeyPrefersTheStableRunIdThenTheRunSequence`,
+`GoalClearReplayOnlyDiscardsAnAlreadyRecordedRestoredClear`,
+`SingleClearGoalCountsTheFirstAdoptedClear`,
+`QualifiedClearRepairUsesDistinctActorsAsALowerBound` and
+`RaiseQualifiedClearsOnlyMovesForward` pin the rule, the reported scenario and the repair; a
+static JS contract test pins `runSeq` and `restored` in the completion/event/snapshot. Debug
+and Release: **441 passed**. `node --check` all 15 JS modules PASS via the `node:22` Docker
+image (documented in `CONFIG.md`). Folded into the unreleased 3.2.3 client; no `slot_data`,
+catalog or world-logic change.
+
+## 2026-12-05 — keep the saved difficulty mode across restarts (#158)
+
+### Why the old default-mode seed was wrong after the first login
+
+The 2.1.0 contract said "reset the selected mode to Extreme on every login/new save". That
+was only correct for a brand-new save: the mode is a distinct persisted field from the
+per-mode `selectMap`/`effectMap`, so rewriting `baseInfo.currentMode` to Extreme did not
+erase the player's Advanced/Normal composition, it just made the game show the Extreme
+one. The player interpreted that as an Entropy reset. The fix separates the two ideas:
+`isNewSave` is the only state that owns the AP default; an existing save owns its mode.
+
+### Why the decision is C# and the apply is JS
+
+The mode must be read from the game (`GetDungeonMode`/`DB.Heat.CurBattleMode`) and written
+back through the game, so the apply stays in `bbee_difficulty.js`. The *decision* needs a
+unit test and depends on `GameGate.IsNewSave` plus the ledger-derived unlocked set, both of
+which C# already owns. `ApDifficultyModePolicy` is therefore pure and tested, and
+`difficulty.ensure` carries only its result; the JS re-validates the mode against the live
+unlocked list so a stale plan can never select a ladder-locked mode. This is the same split
+as the other `*Policy` + JS-observer features, without duplicating the table.
+
+### Why an unknown load state restores a valid mode
+
+A late JS install misses `LoadData`, so `isNewSave` is unknown. Guessing "new" would
+overwrite a real player choice; the ledger start policy already treats that case as
+adoption, not a new save. Extreme is still used when nothing valid is stored. Only a
+proven new save gets the AP default.
+
+### Why a ladder seed waits for the ledger
+
+With `difficulty_unlocks`, the unlocked set comes from the Normal/Advanced Mode items. The
+difficulty ensure can run before the item ledger is loaded; deciding then would classify a
+legitimately owned Advanced/Normal mode as locked, downgrade it to Extreme and lock that
+choice in for the session. `DecideMode` therefore waits for `LedgerLoaded` on an existing
+ladder save (a new save has no ledger by definition). A non-ladder seed has all three
+modes, so it does not need the wait.
+
+### Why 3.2.3 is a patch
+
+No id, wire shape, catalog or world logic changes; only the client's login decision. The
+world version still moves so the apworld/plugin mirror and the Universal Tracker checksum
+stay paired, exactly like 3.2.1/3.2.2.
+
+### Validation
+
+Mod **432 passed** in Debug and Release (12 new `ApDifficultyModePolicyTests`); Debug and
+Release rebuilds 0 warnings / 0 errors; `check_versions.py --check`
+3.2.3/schema 3/catalog 4/242/356; `generate_world_data.py --check` OK; `build_apworld.py`
+16 files (3.2.3); `node --check` all 15 JS files. A throwaway Node 22 harness (9 scenarios / 40 assertions) exercised the real
+module: restore without a write, new-save seed + model/DB write, locked fallback, no
+decision, run/menu deferral, one-shot per session, re-apply on a new load and a `normal`
+no-op. World pytest/UT/generation were not re-run (no world logic change; pytest is not
+installed here). The Release DLL and all JS were copied to the game plugin folder; the
+in-game restart matrix is owner-run.
+
 ## 2026-12-02 - Configurable character selection (#153, world 4.0.0)
 
 ### Why eligibility and the seed roster are two different sets
@@ -116,6 +287,8 @@ added; pytest is not installed here). `check_versions.py --write/--check` report
 4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py --check` is clean; Debug and
 Release rebuilds have 0 warnings / 0 errors. No JS, logic, placement or `slot_data` shape
 change, so the UT and generation matrix were not re-run.
+
+---
 
 ## 2026-12-02 — Extreme boss kills advance Advanced crystal tasks (#152)
 
@@ -412,6 +585,10 @@ a run. The JS run-object sequence is per session and would re-count a restored r
 dungeon base info seed is written into the save and survives a reload, so it dedupes the
 adoption path. When the game exposes no seed the mod never counts an adopted (`adopted:
 true`) clear, which is the conservative no-double-count rule; a new run still counts.
+
+> **Superseded 2026-12-06:** discovery 40 shows the seed is never written in single-player,
+> and the 1 Hz poll also tags a live finish as `adopted`. That rule lost the first clear for
+> `total_clears`; see the top entry and `docs/discovery/40-breed-run-identity.md`.
 
 ### Why `specific_character: random` is resolved in the world
 

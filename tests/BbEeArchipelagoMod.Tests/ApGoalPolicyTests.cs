@@ -178,6 +178,58 @@ public sealed class ApGoalPolicyTests
     }
 
     [TestMethod]
+    public void SingleClearGoalCountsTheFirstAdoptedClear()
+    {
+        // In-game 2026-12-06: Hakumen (101101), Advanced, Entropy 51, 5/5, the 1 Hz
+        // poll tagged the completion adopted, the seed required one total clear and
+        // four zone copies. The first adopted clear must count and send the goal.
+        var settings = Settings(ApGoalCondition.TotalClears, clears: 1);
+        var qualified = new[] { 101101 };
+
+        Assert.AreEqual(
+            1,
+            ApClearPolicy.QualifiedProgress(
+                settings, qualified, qualifiedClears: 1));
+        Assert.IsTrue(ApClearPolicy.GoalReached(settings, qualified, 1, 4));
+        Assert.IsTrue(ApClearPolicy.ShouldSendGoal(
+            connected: true,
+            safe: true,
+            serverGoalAchieved: false,
+            victorySent: false,
+            settings,
+            qualified,
+            qualifiedClears: 1,
+            zoneAccessCopies: 4));
+
+        // Without the counted clear the same state must wait.
+        Assert.IsFalse(ApClearPolicy.GoalReached(settings, qualified, 0, 4));
+        Assert.IsFalse(ApClearPolicy.ShouldSendGoal(
+            true, true, false, false, settings, qualified, 0, 4));
+
+        // A pre-3.2.3 ledger has the actor in qualifiedActors but qualifiedClears=0;
+        // the repair raises the counter to the distinct-actor lower bound and unblocks.
+        var repaired = ApClearPolicy.RepairedQualifiedClears(
+            settings, qualifiedActors: 1, qualifiedClears: 0);
+        Assert.AreEqual(1, repaired);
+        Assert.IsTrue(ApClearPolicy.GoalReached(settings, qualified, repaired, 4));
+    }
+
+    [TestMethod]
+    public void QualifiedClearRepairUsesDistinctActorsAsALowerBound()
+    {
+        var total = Settings(ApGoalCondition.TotalClears, clears: 3);
+        Assert.AreEqual(1, ApClearPolicy.RepairedQualifiedClears(total, 1, 0));
+        Assert.AreEqual(3, ApClearPolicy.RepairedQualifiedClears(total, 3, 1));
+        Assert.AreEqual(4, ApClearPolicy.RepairedQualifiedClears(total, 3, 4));
+
+        var distinct = Settings();
+        Assert.AreEqual(0, ApClearPolicy.RepairedQualifiedClears(distinct, 3, 0));
+
+        var specific = Settings(ApGoalCondition.SpecificCharacter, actor: 100101);
+        Assert.AreEqual(0, ApClearPolicy.RepairedQualifiedClears(specific, 1, 0));
+    }
+
+    [TestMethod]
     public void DefaultGoalStillNeedsThreeDistinctCharacters()
     {
         var settings = ApGoalSettings.Default;

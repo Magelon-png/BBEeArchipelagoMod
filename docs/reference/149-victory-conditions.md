@@ -62,10 +62,14 @@ N=17/15/13 and the no-collab shape):
 
 ## Mod: qualification at the clear event
 
-`js/bbee_clear.js` (v2) adds two facts to every completion:
+`js/bbee_clear.js` (v4) adds two facts to every completion:
 
-- `heat`: the run's baked Entropy total, `BattleBreedRun.dungeon.baseInfo.heat` (the
-  0..100 value shown in the Entropy menu, not the 0..10 training level);
+- `heat`: the run's baked Entropy total, read from the server
+  `ModelBreedDungeon.Instance.baseInfo.heat` (the object `BreedDungeonEnter`/`initHeatInfo`
+  bakes and accumulates). The client `BattleBreedRun.dungeon.baseInfo.heat` copy is only
+  populated after a restore, so it is the fallback, not the primary source; the 0..100
+  value is the one shown in the Entropy menu, not the 0..10 training level.
+  `heatSource=model|run` records which source was used;
 - `runId`: `dungeon.baseInfo.seed`, an identity that survives a reload.
 
 `ApClearWatcher` queues every completion in the ledger's `pendingGoalClears` and evaluates
@@ -78,6 +82,18 @@ difficultyRank(run mode) >= difficultyRank(goal_minimum_difficulty) AND run heat
 
 The mode ranks follow the game ladder: Normal (1) < Advanced (2) < Extreme (4). An
 unknown/missing mode only qualifies for `any`.
+
+### Why the Entropy comes from the server model
+
+The client run object's dungeon is a fresh `STBreedDungeon` created in
+`BattleBreedRun.Init()`; `SetStartData` copies the phase/resource/expert fields from the
+enter response but never `heat`, and the response has no heat field. `BreedDungeonEnter`
+accumulates the total only into the server `ModelBreedDungeon.baseInfo.heat`. A run started
+in the current session therefore reported `heat=0` from the client copy and silently failed
+`goal_minimum_heat`; only a run restored after a restart had a populated client copy, which
+is why the first in-game matrices passed by accident. `heatOf` now reads the server model
+guarded by the dungeon id and mode and keeps the run copy as the restore fallback. See
+[`docs/discovery/41-run-heat-source.md`](../discovery/41-run-heat-source.md).
 
 A qualifying clear updates the ledger's qualified progress; a below-filter clear is
 dropped without touching the goal progress and without affecting its clear location or
@@ -95,9 +111,19 @@ The qualified progress is persisted separately from `clearedActors`:
 | `lastGoalRun` | the run identity of the last counted clear |
 | `pendingGoalClears` | clears still waiting for the filter decision (bounded to 128) |
 
-A restored/adopted run keeps its `runId`, so it is not counted twice; a new run of the
-same character counts again for `total_clears`. When the game exposes no run id, an
-adoption (`adopted: true`) is never counted, so a reload cannot double-count.
+A run with a stable `runId` is counted once, and a new run of the same character counts
+again for `total_clears`. This build exposes no `dungeon.baseInfo.seed` (discovery 40), so
+the JS distinguishes a poll-detected live finish (`adopted=true`, `restored=false`) from a
+run already resolved at its first observation (`restored=true`). A live completion always
+counts, even for a same-character repeat; a restored run counts only on its first-ever clear
+of that actor. The JS run-object `runSeq` dedupes the poll snapshot against the event in one
+session. A same-character repeat seen only through the poll across a game restart remains a
+known limitation.
+
+A pre-3.2.3 ledger can contain a qualified actor whose adopted first clear was never counted.
+On a `total_clears` goal the watcher repairs `qualifiedClears` upward to the declared
+distinct qualified-actor count (a lower bound) once, so the lost clear is recovered without
+replaying the run.
 
 For a seed whose filters are the default (`any`, 0) the effective qualified set is the
 union of `qualifiedActors` and `clearedActors`; that also migrates a save written before
@@ -122,7 +148,8 @@ Goal: 3/10 clears | minimum Extreme, min Entropy 75 | victory not sent
 The character name comes from the seed's own item names, never an actor id. The F1
 `clear=` row reports `qualified=N/M`, `goal=<condition>:<progress>/<required>`,
 `min=<tier>`, `minHeat=<n>` and the last clear's decision
-(`lastClear=actor=… mode=… heat=… qualified=true/false`).
+(`lastClear=actor=… mode=… heat=… qualified=true/false replay=true/false`), and the run
+row adds `heatSrc:model|run` next to `heat:`.
 
 ## Acceptance
 
@@ -142,9 +169,15 @@ World (pytest, `test_victory_condition.py`):
 Mod (MSTest):
 
 - [x] `ApGoalPolicyTests`: the mode ranks, the difficulty/Entropy qualification matrix,
-      the default-filter migration, the per-condition progress and the four-copy baseline;
+      the default-filter migration, the per-condition progress, the four-copy baseline, the
+      single-clear first-adopted scenario and the qualified-clear repair lower bound;
+- [x] `ApClearPolicyTests`: the winning/resolved rules, the completion key
+      (`run:<id>` then `seq:<runSeq>`) and the restored-replay rule;
 - [x] `ApLedgerGoalTests`: the pending queue dedupe/bound, distinct/qualified progress
-      separation, repeated runs, the adopted-no-run-id guard and the JSON round trip;
+      separation, repeated runs, the first-adopted-clear/replay rule, the monotonic repair
+      and the JSON round trip;
+- [x] `ApClearJsContractTests`: `runSeq` and `restored` are published in the completion, the
+      event and the snapshot, and the adopted/goal facts stay in the JS contract;
 - [x] `SlotDataTests`: missing fields default to the historical goal, custom values parse,
       and out-of-contract values are rejected.
 
@@ -158,7 +191,7 @@ In-game matrix (owner):
 - [ ] `goal_minimum_difficulty: advanced`: a Normal clear sends its location but does not
       count; an Advanced/Extreme clear counts;
 - [ ] `goal_minimum_heat`: a below-value clear sends its location but does not count; a
-      run at/above the value counts;
+      run at/above the value counts (the clear log shows `heatSrc=model`);
 - [ ] a reload/restore after a clear does not double-count; victory is sent once;
 - [ ] an older 3.0.0 client on a non-default goal warns and keeps the default (expected
       limitation, not a defect).

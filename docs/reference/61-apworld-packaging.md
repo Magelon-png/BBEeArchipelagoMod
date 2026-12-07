@@ -108,6 +108,7 @@ The current release is:
 | 1.2.0 | 2026-11-29 | Location set drops to 356 at N=17: level 1 and three quest-granted crystal checks retired; crystal zone rules (#117) and the DLC-aware location counts. |
 | 1.2.1 | 2026-11-29 | Default `accessibility` is `full`; no catalog or `slot_data` shape change. |
 | 1.3.0 | 2026-11-30 | Mind levels paced by six zone tiers (#136); player-facing option text and a shipped sample YAML (#135/#137); no catalog or `slot_data` shape change. |
+| 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants the whole received line, `add_to_pool` keeps vanilla one-level-at-a-time selection in potential rooms/offers; no catalog change. |
 | 2.0.0 | 2026-12-01 | Breaking: `schema_version`/`catalog_version` 2. One `Progressive Zone Access` item replaces the five per-zone keys (#140); the clear condition needs four copies; Giant Slayer needs one copy (#142). Catalog 239 items. |
 | 2.1.0 | 2026-12-01 | Additive `difficulty_model` value `progressive_entropy` (#126); logic-neutral. The mod applies the progressive Entropy setup (#108). No catalog or `slot_data` shape change. |
 | 2.2.0 | 2026-12-01 | 10-copy **Progressive entropy reduction** item (`6207001`, useful) lowers the shared Advanced/Extreme Entropy floor 100→0 (90/80/…). Catalog 240 definitions, `catalog_version` 3; 10 trap/filler slots absorbed; no location change. |
@@ -116,8 +117,8 @@ The current release is:
 | 3.2.0 | 2026-12-01 | Client-only (#146): the mod credits the sibling zone-boss check on a repeat Advanced/Extreme kill. World logic, `schema_version` 3 and `catalog_version` 4 unchanged; the bump keeps the apworld and mod paired for Universal Tracker. |
 | 3.2.1 | 2026-12-02 | Client-only (#154): a zone-3 **The Lost Gearhulk** kill credits both zone-3 boss checks for the current character. No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
 | 3.2.2 | 2026-12-02 | Client-only (#152): an Extreme boss defeat advances the matching Advanced-mode Mind Crystal unlock task (11 crystals). No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
+| 3.2.3 | 2026-12-05 | Client-only (#158): a `progressive_entropy` seed keeps the player's saved unlocked mode across restart/reconnect; Extreme is the new-save/invalid default. No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
 | 4.0.0 | 2026-12-02 | **Breaking** (#155/#153): item and location display names use the spaced ASCII hyphen `" - "` instead of the em dash (U+2014), and `character_selection`/`character_count`/`character_list` can narrow a seed to an eligible-character subset (`characters` is now that subset minus the starting character). Ids, keys and the full 242/356 maps are unchanged; `schema_version` 4 and `catalog_version` 5. Old em-dash names stop resolving. |
-| 1.4.0 | 2026-11-30 | Optional `potential_handling` option (#138): `auto_grant` grants the whole received line, `add_to_pool` keeps vanilla one-level-at-a-time selection in potential rooms/offers; no catalog change. |
 
 The bump rules, the single-source generation and the release checklist are in
 [`versioning.md`](versioning.md). `world_version` is bumped on every release;

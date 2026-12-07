@@ -2,7 +2,7 @@
 
 > Issue: [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87).
 > Follow-up: [#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108) owns the 2.1.0
-> heat-based difficulty lock (max heat, Extreme default, read-only menu).
+> heat-based difficulty lock (max heat, Extreme new-save default, read-only menu).
 > Discovery: [`../discovery/20-difficulty-model.md`](../discovery/20-difficulty-model.md)
 > §2–§4, §6, §9.2, §12.5; [`../discovery/19-unlock-game-features.md`](../discovery/19-unlock-game-features.md)
 > §2.6.
@@ -103,7 +103,9 @@ default and the read-only menu.
   record is forced. A `progressive_entropy` seed's preset is a separate, gated 2.1.0 pass
   ([`108-progressive-entropy.md`](108-progressive-entropy.md)).
 - `CurBattleMode` is never reset by this pass: the player's saved mode is kept. The
-  `progressive_entropy` default-mode seed is also a separate 2.1.0 pass.
+  `progressive_entropy` mode decision (keep the saved mode, seed Extreme only on a new
+  save) is a separate pass ([`108-progressive-entropy.md`](108-progressive-entropy.md),
+  #158).
 - `HeatMenu`, `HeatNetWorkHandler`, `SaveCurHeat`, `SaveCurExpertHeat` and
   `SwitchBattleModeStatus` are not patched beyond the `InitExpertMode` unlock safety net.
 - The vanilla heat menu remains editable; a saved heat selection from a previous build
@@ -114,7 +116,9 @@ The 2.1.0/2.2.0/3.0.0 releases
 [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)) add the
 `progressive_entropy` model on top of this availability contract: the shared **Heat
 Regulator** floor for both Advanced and Extreme (100 at 0 copies, 90, 80, … 0 at 10),
-Extreme as the default, and the read-only/guarded menu. 3.0.0's optional
+Extreme as the **new-save** default (an existing save keeps its saved unlocked mode since
+3.2.3, [#158](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/158)), and the
+read-only/guarded menu. 3.0.0's optional
 `difficulty_unlocks` mode ladder starts on Extreme and adds Advanced/Normal only when
 their items arrive; with the option off (default) this whole section is unchanged. See
 [`108-progressive-entropy.md`](108-progressive-entropy.md). The V1 acceptance below still

@@ -63,6 +63,8 @@ public readonly record struct ApDifficultyEnsureOutcome(
     int Cap,
     bool HeatMenuOpen,
     bool ModeSeeded,
+    int ModeDecision,
+    string ModeSource,
     int HeatRegulators,
     int FloorTarget,
     bool ModeLadder,
@@ -71,8 +73,8 @@ public readonly record struct ApDifficultyEnsureOutcome(
 {
     public static ApDifficultyEnsureOutcome Failure(string reason)
         => new(false, "unavailable", false, false, string.Empty, 0, 0, 0, 0, 0, 0, 0, 0, false,
-            reason ?? string.Empty, false, string.Empty, 0, 0, 0, 0, 0, false, false, 0, 0,
-            false, false, false);
+            reason ?? string.Empty, false, string.Empty, 0, 0, 0, 0, 0, false, false, -1,
+            string.Empty, 0, 0, false, false, false);
 }
 
 /// <summary>Snapshot of the JS difficulty module, used by diagnostics and F1.</summary>
@@ -93,6 +95,10 @@ public sealed class ApDifficultySnapshot
     public int MissingModel { get; init; }
     public int MissingDb { get; init; }
     public string Mode { get; init; } = string.Empty;
+    public int PlayerMode { get; init; } = -1;
+    public int DbMode { get; init; } = -1;
+    public IReadOnlyList<int> UnlockedModes { get; init; } = Array.Empty<int>();
+    public int ExtremeMode { get; init; }
     public int MaxPhase { get; init; }
     public int HeatLevel { get; init; }
     public int HeatLevelUi { get; init; }
@@ -121,6 +127,8 @@ public sealed class ApDifficultySnapshot
     public bool HeatMenuOpen { get; init; }
     public bool DungeonActive { get; init; }
     public bool ModeSeeded { get; init; }
+    public int ModeDecision { get; init; } = -1;
+    public string ModeSource { get; init; } = string.Empty;
     public int PresetApplied { get; init; }
     public int HeatReapplied { get; init; }
     public int HeatMenuBlocked { get; init; }
@@ -136,12 +144,14 @@ public sealed class ApDifficultySnapshot
     public string DiagnosticsKey
         => $"{PatchParts}|{LoginSeen}|{Applied}|{Busy}|{SavePending}|{SaveLoaded}|{SessionKey}|" +
            $"{string.Join(",", AvailableModes)}|{string.Join(",", DbAvailableModes)}|" +
-           $"{MissingModel}|{MissingDb}|{Mode}|{MaxPhase}|{HeatLevel}|{HeatLevelUi}|{HeatLevelMax}|{HeatLevelAdded}|" +
+           $"{MissingModel}|{MissingDb}|{Mode}|{PlayerMode}|{DbMode}|" +
+           $"{string.Join(",", UnlockedModes)}|{ExtremeMode}|{MaxPhase}|" +
+           $"{HeatLevel}|{HeatLevelUi}|{HeatLevelMax}|{HeatLevelAdded}|" +
            $"{ModesAdded}|{DbModesAdded}|{ExpertUnlocked}|{ExpertTotal}|{ExpertLocked}|{ExpertAdded}|{ExpertUiChanged}|" +
            $"{DifficultyModel}|{AllowForced}|{Forced}|{PresetMaster}|{PresetExpert}|{SelectedMaster}|{SelectedExpert}|{Cap}|" +
            $"{HeatRegulators}|{FloorTarget}|" +
            $"{ModeLadder}|{AdvancedUnlocked}|{NormalUnlocked}|" +
-           $"{HeatMenuOpen}|{DungeonActive}|{ModeSeeded}|{PresetApplied}|{HeatReapplied}|{HeatMenuBlocked}|" +
+           $"{HeatMenuOpen}|{DungeonActive}|{ModeSeeded}|{ModeDecision}|{ModeSource}|{PresetApplied}|{HeatReapplied}|{HeatMenuBlocked}|" +
            $"{HeatRewardsDropped}|{SaveBlocked}|" +
            $"{Applies}|{Saves}|{Errors}|{LastError}|{LastAction}";
 
@@ -150,7 +160,8 @@ public sealed class ApDifficultySnapshot
            $"login={LoginSeen} applied={Applied} busy={Busy} savePending={SavePending} " +
            $"modes=[{string.Join(",", AvailableModes)}] dbModes=[{string.Join(",", DbAvailableModes)}] " +
            $"missing=model:{MissingModel}/db:{MissingDb} mode={(Mode.Length == 0 ? "<none>" : Mode)} " +
-           $"maxPhase={MaxPhase} heat={HeatLevel}/{HeatLevelMax} uiHeat={HeatLevelUi} heatAdded={HeatLevelAdded} " +
+           $"savedMode={PlayerMode} dbMode={DbMode} unlocked=[{string.Join(",", UnlockedModes)}] " +
+           $"extreme={ExtremeMode} maxPhase={MaxPhase} heat={HeatLevel}/{HeatLevelMax} uiHeat={HeatLevelUi} heatAdded={HeatLevelAdded} " +
            $"added=model:{ModesAdded}/db:{DbModesAdded} " +
            $"expert={ExpertUnlocked}/{ExpertTotal} locked={ExpertLocked} expertAdded={ExpertAdded} expertUi={ExpertUiChanged} " +
            $"model={(DifficultyModel.Length == 0 ? "<unknown>" : DifficultyModel)} forced={Forced} allowForced={AllowForced} " +
@@ -158,6 +169,7 @@ public sealed class ApDifficultySnapshot
            $"regulators={HeatRegulators} floor={FloorTarget} " +
            $"modeLadder={ModeLadder} advanced={AdvancedUnlocked} normal={NormalUnlocked} " +
            $"menu={HeatMenuOpen} run={DungeonActive} modeSeeded={ModeSeeded} " +
+           $"modeChoice={ModeDecision} modeSource={(ModeSource.Length == 0 ? "none" : ModeSource)} " +
            $"presets={PresetApplied} reapplied={HeatReapplied} blocked={HeatMenuBlocked}/{SaveBlocked} " +
            $"heatRewardsDropped={HeatRewardsDropped} " +
            $"applies={Applies} saves={Saves} errors={Errors} " +
@@ -169,8 +181,8 @@ public sealed class ApDifficultySnapshot
 /// C# wrapper around the <c>difficulty</c> module of <c>js/bbee_difficulty.js</c>.
 /// The module unlocks Normal/Advanced/Extreme, the Expert Mode buffs and the training
 /// level (#87); for a <c>progressive_entropy</c> seed it also applies and guards the
-/// heat preset and the default mode (#108). Every call is main-thread only and
-/// synchronous through the #70 JS bridge.
+/// heat preset and the saved/default mode (#108, #158). Every call is main-thread only
+/// and synchronous through the #70 JS bridge.
 /// </summary>
 public static class ApDifficultyBridge
 {
@@ -212,9 +224,17 @@ public static class ApDifficultyBridge
         return true;
     }
 
-    public static ApDifficultyEnsureOutcome Ensure()
+    public static ApDifficultyEnsureOutcome Ensure(ApDifficultyModeDecision? modeDecision = null)
     {
-        if (!TryCall("difficulty.ensure", "{}", out var root, out var detail))
+        var args = modeDecision is { } decision
+            ? JsonSerializer.Serialize(new
+            {
+                mode = decision.Mode,
+                modeSource = decision.SourceText
+            })
+            : "{}";
+
+        if (!TryCall("difficulty.ensure", args, out var root, out var detail))
             return ApDifficultyEnsureOutcome.Failure(detail);
 
         if (!GetBool(root, "ok"))
@@ -249,6 +269,8 @@ public static class ApDifficultyBridge
             GetInt(root, "cap"),
             GetBool(root, "heatMenuOpen"),
             GetBool(root, "modeSeeded"),
+            GetInt(root, "modeDecision"),
+            GetString(root, "modeSource"),
             GetInt(root, "regulators"),
             GetInt(root, "floorTarget"),
             GetBool(root, "modeLadder"),
@@ -286,6 +308,10 @@ public static class ApDifficultyBridge
             MissingModel = GetInt(root, "missingModel"),
             MissingDb = GetInt(root, "missingDb"),
             Mode = GetString(root, "mode"),
+            PlayerMode = GetInt(root, "playerMode", -1),
+            DbMode = GetInt(root, "dbMode", -1),
+            UnlockedModes = GetIntArray(root, "unlockedModes"),
+            ExtremeMode = GetInt(root, "extremeMode"),
             MaxPhase = GetInt(root, "maxPhase"),
             HeatLevel = GetInt(root, "heatLevel"),
             HeatLevelUi = GetInt(root, "heatLevelUi"),
@@ -314,6 +340,8 @@ public static class ApDifficultyBridge
             HeatMenuOpen = GetBool(root, "heatMenuOpen"),
             DungeonActive = GetBool(root, "dungeonActive"),
             ModeSeeded = GetBool(root, "modeSeeded"),
+            ModeDecision = GetInt(root, "modeDecision", -1),
+            ModeSource = GetString(root, "modeSource"),
             PresetApplied = GetInt(root, "presetApplied"),
             HeatReapplied = GetInt(root, "heatReapplied"),
             HeatMenuBlocked = GetInt(root, "heatMenuBlocked"),
@@ -406,11 +434,14 @@ public static class ApDifficultyBridge
            && value.ValueKind == JsonValueKind.True;
 
     private static int GetInt(JsonElement root, string property)
+        => GetInt(root, property, 0);
+
+    private static int GetInt(JsonElement root, string property, int fallback)
         => root.ValueKind == JsonValueKind.Object
            && root.TryGetProperty(property, out var value)
            && value.TryGetInt32(out var number)
             ? number
-            : 0;
+            : fallback;
 
     private static string GetString(JsonElement root, string property)
         => root.ValueKind == JsonValueKind.Object
@@ -433,6 +464,25 @@ public static class ApDifficultyBridge
         {
             if (element.ValueKind == JsonValueKind.String)
                 items.Add(element.GetString() ?? string.Empty);
+        }
+
+        return items;
+    }
+
+    private static IReadOnlyList<int> GetIntArray(JsonElement root, string property)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty(property, out var value)
+            || value.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<int>();
+        }
+
+        var items = new List<int>();
+        foreach (var element in value.EnumerateArray())
+        {
+            if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number))
+                items.Add(number);
         }
 
         return items;

@@ -191,6 +191,12 @@ Version rules:
   No field, id, catalog, count or world-logic change; `schema_version` stays **3** and
   `catalog_version` stays **4**. The fixtures are regenerated for `world_version` only so
   the apworld and the mod stay paired for Universal Tracker.
+* **3.2.3** (#158) is a **client-only** release: a `progressive_entropy` seed keeps the
+  player's saved unlocked mode across restart/reconnect; Extreme is only the new-save or
+  invalid/locked fallback. No field, id, catalog, count or world-logic change;
+  `schema_version` stays **3** and `catalog_version` stays **4**. The fixtures are
+  regenerated for `world_version` only so the apworld and the mod stay paired for
+  Universal Tracker.
 * **4.0.0** is a **breaking major** with two changes. (#155) item and location display
   names use the spaced ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014);
   `item_keys` and `location_keys` are name-to-key maps, so the names in them change.
