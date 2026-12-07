@@ -28,6 +28,17 @@ restarts (#158).
   `modeSeeded`, `modeChoice` and `modeSource` in F1 `difficulty=`.
 - No `slot_data`, catalog, item, location or world-logic change.
 
+### Added
+
+- **Grouped option creator with dependency notes (#168).** The Archipelago option creator
+  now groups the custom options under **Characters**, **Victory Goal**, **Difficulty and
+  Entropy** and **Items and Traps**. Each dependent option's description names the option
+  and value that disables or ignores it: the progressive Entropy options are ignored under
+  `difficulty_model: normal`, `difficulty_unlocks` with `normal` stops generation, and the
+  unused goal options are named for each `victory_condition`. Standard AP options stay in
+  the common sections. No generation, `slot_data`, catalog or AP wire change;
+  `WORLD_VERSION` stays **3.2.3**.
+
 ### Fixed
 
 - **`goal_minimum_heat` now reads the baked Entropy from the right object (#149 in-game

@@ -43,6 +43,10 @@ class DlcOwned(OptionSet):
     seed entirely: no character, no zones, no bosses and no clear check for it.
     An empty list means no DLC. The mod checks the real installation when it
     connects.
+
+    This option also limits which characters **Starting Character** and
+    **Goal Character** can name, and the maximum **Goal Character Count**.
+    It does not disable those options.
     """
 
     display_name = "DLC Owned"
@@ -54,6 +58,10 @@ class IncludeCollabCharacters(DefaultOnToggle):
 
     Both play the same Mind Training sessions as the other characters. Turning
     this off removes both characters and their checks from the seed.
+
+    This option also limits which characters **Starting Character** and
+    **Goal Character** can name, and the maximum **Goal Character Count**.
+    It does not disable those options.
     """
 
     display_name = "Include Collab Characters"
@@ -74,6 +82,9 @@ class VictoryCondition(Choice):
 
     Every clear still sends its own check and rewards. The difficulty and Entropy
     filters only decide whether a clear counts towards the victory goal.
+
+    Only the extra option for the selected condition is used; the other goal
+    options are ignored.
     """
 
     display_name = "Victory Condition"
@@ -85,6 +96,9 @@ class VictoryCondition(Choice):
 
 class GoalCharacterCount(Range):
     """How many different characters must clear for ``distinct_characters``.
+
+    Used only with **Victory Condition** set to ``distinct_characters``; ignored
+    for ``specific_character`` and ``total_clears``.
 
     The default is 3. The maximum is the number of characters your options entitle
     you to, so a DLC pack that is not listed in ``dlc_owned`` cannot be required.
@@ -99,6 +113,9 @@ class GoalCharacterCount(Range):
 class GoalClearCount(Range):
     """How many clears the goal needs for ``total_clears``.
 
+    Used only with **Victory Condition** set to ``total_clears``; ignored for
+    ``distinct_characters`` and ``specific_character``.
+
     Repeating the same character counts, so the value may be higher than the number
     of characters in the seed. The default is 3.
     """
@@ -111,6 +128,9 @@ class GoalClearCount(Range):
 
 class GoalMinimumDifficulty(Choice):
     """The lowest run difficulty that counts towards the victory goal.
+
+    Used with every **Victory Condition**; changing the goal does not disable
+    this option.
 
     ``any`` (default) accepts every clear. ``normal``, ``advanced`` and ``extreme``
     accept only a clear at that difficulty or harder. A clear below the required
@@ -131,6 +151,9 @@ class GoalMinimumDifficulty(Choice):
 
 class GoalMinimumHeat(Range):
     """The lowest run Entropy that counts towards the victory goal.
+
+    Used with every **Victory Condition**; changing the goal does not disable
+    this option.
 
     This is the Entropy total shown in the Entropy menu, from 0 to 100, not the
     training level. ``0`` (default) accepts every clear. A clear below the value
@@ -167,12 +190,15 @@ class DifficultyModel(Choice):
 class DifficultyUnlocks(Toggle):
     """Whether Advanced and Normal are unlocked by items.
 
+    Used only with **Difficulty Model** set to ``progressive_entropy``. With
+    ``normal`` this option stops generation with an error; it is not ignored.
+
     Off (default): Normal, Advanced and Extreme are available from the start, as in
     the normal difficulty model.
 
     On: the player starts with Extreme only. Advanced Mode and Normal Mode are
     progression items in the pool, and the AP clear can be earned on the easiest
-    unlocked mode. Only available with ``difficulty_model: progressive_entropy``.
+    unlocked mode.
     """
 
     display_name = "Progressive Difficulty Unlocks"
@@ -182,8 +208,8 @@ class DifficultyUnlocks(Toggle):
 class StartingMinimumEntropy(Range):
     """The shared Entropy floor before any Progressive entropy reduction copy.
 
-    Only applied with ``difficulty_model: progressive_entropy``; a ``normal`` seed
-    keeps the effective default (100 with a 10-point step).
+    Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
+    when **Difficulty Model** is ``normal``, where the effective 100/10 shape stays.
 
     ``100`` (default) starts the floor at the live Entropy cap. Each Progressive
     entropy reduction copy lowers it by ``progressive_entropy_step`` until it reaches
@@ -199,9 +225,10 @@ class StartingMinimumEntropy(Range):
 class ProgressiveEntropyStep(Choice):
     """How much one Progressive entropy reduction copy lowers the floor.
 
-    Only applied with ``difficulty_model: progressive_entropy``. ``10`` (default)
-    lowers the floor by 10 per copy; ``5`` lowers it by 5, so the world places twice
-    as many copies for the same starting minimum.
+    Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
+    when **Difficulty Model** is ``normal``. ``10`` (default) lowers the floor by
+    10 per copy; ``5`` lowers it by 5, so the world places twice as many copies for
+    the same starting minimum.
     """
 
     display_name = "Progressive Entropy Step"
@@ -260,6 +287,9 @@ class StartingCharacter(ActorChoice):
 
 class GoalSpecificCharacter(ActorChoice):
     """The character to clear when the victory condition is ``specific_character``.
+
+    Used only with **Victory Condition** set to ``specific_character``; ignored
+    for ``distinct_characters`` and ``total_clears``.
 
     ``random`` draws one from the characters your options entitle you to, and the
     resolved character is shown in game, so you always know which clear you need.

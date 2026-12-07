@@ -32,13 +32,17 @@ BlazBlue Entropy Effect:
     # The PC DLC character packs you own: Rachel, Hazama, Bullet, Naoto.
     #
     # List only the packs you own. A pack you leave out is not part of the seed,
-    # and the mod checks the real installation when it connects.
+    # and the mod checks the real installation when it connects. This also
+    # limits starting_character, goal_specific_character and the maximum
+    # goal_character_count; it does not disable them.
     [Rachel, Hazama]
 
   include_collab_characters:
     # Include the collab characters ICEY and The Prisoner.
     #
     # Turning this off removes both characters and their checks from the seed.
+    # This also limits starting_character, goal_specific_character and the
+    # maximum goal_character_count; it does not disable them.
     true
 
   difficulty_model:
@@ -53,15 +57,17 @@ BlazBlue Entropy Effect:
     normal
 
   difficulty_unlocks:
-    # Optional item-gated modes (only with progressive_entropy).
+    # Optional item-gated modes. Used only with difficulty_model:
+    # progressive_entropy; with normal this option stops generation with an
+    # error, it is not ignored.
     #
     # false (default): Normal, Advanced and Extreme are available from the start.
     # true: start with Extreme only; Advanced Mode and Normal Mode are progression
     # items. The AP clear can be earned on the easiest unlocked mode.
     false
 
-  starting_minimum_entropy: 100
-  progressive_entropy_step: 10
+  starting_minimum_entropy: 100  # Ignored when difficulty_model is normal.
+  progressive_entropy_step: 10  # Ignored when difficulty_model is normal.
 
   starting_character:
     # The character your slot starts with, or random.
@@ -95,35 +101,39 @@ BlazBlue Entropy Effect:
     # the same character counts.
     #
     # Every clear still sends its own check and rewards. The two filters below
-    # only decide whether a clear counts towards the victory goal.
+    # only decide whether a clear counts towards the victory goal. Only the
+    # extra option for the selected condition is used.
     distinct_characters
 
   goal_character_count:
-    # How many different characters must clear for distinct_characters. It
-    # cannot be higher than the number of characters these options entitle you
-    # to.
+    # How many different characters must clear for distinct_characters. Used
+    # only with that condition; ignored otherwise. It cannot be higher than the
+    # number of characters these options entitle you to.
     3
 
   goal_specific_character:
-    # The character to clear for specific_character, or random. A random draw
-    # comes from the characters your options entitle you to.
+    # The character to clear for specific_character, or random. Used only with
+    # that condition; ignored otherwise. A random draw comes from the characters
+    # your options entitle you to.
     random
 
   goal_clear_count:
-    # How many clears the goal needs for total_clears. Repeating the same
-    # character counts, so this may be higher than the roster size.
+    # How many clears the goal needs for total_clears. Used only with that
+    # condition; ignored otherwise. Repeating the same character counts, so this
+    # may be higher than the roster size.
     3
 
   goal_minimum_difficulty:
     # The lowest run difficulty that counts towards the victory goal: any,
-    # normal, advanced or extreme. A clear below the value still sends its own
-    # check and rewards; it only does not count towards the goal.
+    # normal, advanced or extreme. Used with every victory condition. A clear
+    # below the value still sends its own check and rewards; it only does not
+    # count towards the goal.
     any
 
   goal_minimum_heat:
     # The lowest run Entropy that counts towards the victory goal, from 0 to
-    # 100. This is the Entropy total shown in the Entropy menu, not the training
-    # level. 0 accepts every clear.
+    # 100. Used with every victory condition. This is the Entropy total shown in
+    # the Entropy menu, not the training level. 0 accepts every clear.
     0
 
   trap_percentage:

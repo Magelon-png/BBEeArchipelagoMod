@@ -16,6 +16,11 @@ keeps the apworld and the mod paired so the Universal Tracker checksum matches.
 * Extreme stays the default for a brand-new save, or when the saved mode is invalid or
   locked by the optional mode ladder. The saved Entropy composition, the floor/cap guards
   and a `normal` seed are unchanged.
+* The Archipelago option creator now groups the custom options under **Characters**,
+  **Victory Goal**, **Difficulty and Entropy** and **Items and Traps**. Each dependent
+  option's description names the controlling option and value (for example, the
+  progressive Entropy options are ignored under `difficulty_model: normal`). No generation
+  or `slot_data` change.
 * No new location, item or `slot_data` entry; ship the apworld and the 3.2.3 mod together.
 
 ## 3.2.2 — 2026-12-02

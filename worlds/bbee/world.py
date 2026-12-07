@@ -6,11 +6,28 @@ from collections.abc import Mapping
 from typing import Any
 
 from BaseClasses import ItemClassification, Region
-from Options import OptionError
+from Options import OptionError, OptionGroup
 from worlds.AutoWorld import World
 
 from . import data, items, locations, regions, rules, slot_data
-from .options import BBeeOptions
+from .options import (
+    BBeeOptions,
+    DifficultyModel,
+    DifficultyUnlocks,
+    DlcOwned,
+    GoalCharacterCount,
+    GoalClearCount,
+    GoalMinimumDifficulty,
+    GoalMinimumHeat,
+    GoalSpecificCharacter,
+    IncludeCollabCharacters,
+    PotentialHandling,
+    ProgressiveEntropyStep,
+    StartingCharacter,
+    StartingMinimumEntropy,
+    TrapPercentage,
+    VictoryCondition,
+)
 
 
 class BbEeWorld(World):
@@ -27,6 +44,37 @@ class BbEeWorld(World):
 
     options_dataclass = BBeeOptions
     options: BBeeOptions
+
+    option_groups = [
+        OptionGroup(
+            "Characters",
+            [DlcOwned, IncludeCollabCharacters, StartingCharacter],
+        ),
+        OptionGroup(
+            "Victory Goal",
+            [
+                VictoryCondition,
+                GoalCharacterCount,
+                GoalSpecificCharacter,
+                GoalClearCount,
+                GoalMinimumDifficulty,
+                GoalMinimumHeat,
+            ],
+        ),
+        OptionGroup(
+            "Difficulty and Entropy",
+            [
+                DifficultyModel,
+                DifficultyUnlocks,
+                StartingMinimumEntropy,
+                ProgressiveEntropyStep,
+            ],
+        ),
+        OptionGroup(
+            "Items and Traps",
+            [PotentialHandling, TrapPercentage],
+        ),
+    ]
 
     item_name_to_id = data.ITEM_NAME_TO_ID
     location_name_to_id = data.LOCATION_NAME_TO_ID
