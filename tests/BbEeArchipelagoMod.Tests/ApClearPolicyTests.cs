@@ -139,4 +139,37 @@ public sealed class ApClearPolicyTests
             ApClearPolicy.NextUnclearedActor(ApClearCatalog.ActorIds));
         Assert.AreEqual(100101, ApClearPolicy.NextUnclearedActor(null));
     }
+
+    [TestMethod]
+    public void CompletionKeyPrefersTheStableRunIdThenTheRunSequence()
+    {
+        Assert.AreEqual("run:4985232", ApClearPolicy.CompletionKey("4985232", 7));
+        Assert.AreEqual("seq:7", ApClearPolicy.CompletionKey(string.Empty, 7));
+        Assert.AreEqual("seq:7", ApClearPolicy.CompletionKey(null, 7));
+        Assert.AreEqual(string.Empty, ApClearPolicy.CompletionKey(string.Empty, 0));
+        Assert.AreEqual(string.Empty, ApClearPolicy.CompletionKey(null, -1));
+
+        // The same run sequence dedupes the poll snapshot and the drained event; a new
+        // run object gets a new sequence and must not be suppressed.
+        Assert.AreEqual(
+            ApClearPolicy.CompletionKey(string.Empty, 4),
+            ApClearPolicy.CompletionKey(string.Empty, 4));
+        Assert.AreNotEqual(
+            ApClearPolicy.CompletionKey(string.Empty, 4),
+            ApClearPolicy.CompletionKey(string.Empty, 5));
+    }
+
+    [TestMethod]
+    public void GoalClearReplayOnlyDiscardsAnAlreadyRecordedRestoredClear()
+    {
+        // The 1 Hz poll tags a live final-phase finish adopted. It was first observed
+        // mid-run, so it is not restored and must advance total_clears even for a repeat.
+        Assert.IsFalse(ApClearPolicy.GoalClearIsReplay(restored: false, actorWasAlreadyRecorded: false));
+        Assert.IsFalse(ApClearPolicy.GoalClearIsReplay(restored: false, actorWasAlreadyRecorded: true));
+
+        // A restored run (already resolved at its first observation) is a replay only
+        // when this actor's clear was already recorded; its first-ever clear still counts.
+        Assert.IsFalse(ApClearPolicy.GoalClearIsReplay(restored: true, actorWasAlreadyRecorded: false));
+        Assert.IsTrue(ApClearPolicy.GoalClearIsReplay(restored: true, actorWasAlreadyRecorded: true));
+    }
 }

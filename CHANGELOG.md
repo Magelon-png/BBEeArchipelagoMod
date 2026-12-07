@@ -5,6 +5,77 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 3.2.3 — 2026-12-05
+
+Ships with AP world **3.2.3**. The world logic is unchanged: `schema_version` stays **3**
+and `catalog_version` stays **4**; the bump carries the client-only fix.
+
+The **progressive Entropy** setup now keeps the player's saved mode and composition across
+restarts (#158).
+
+- On login, a `progressive_entropy` seed keeps the last saved **Normal**, **Advanced** or
+  **Extreme** mode when it is valid and unlocked. Before this patch every login wrote
+  Extreme, so a deliberately saved Advanced/Normal choice was replaced on the next launch
+  even though its Entropy composition was still in the save.
+- **Extreme** remains the default only for a brand-new save, or when the saved mode is
+  invalid or locked by `difficulty_unlocks`. An unknown load state (late install) keeps a
+  valid saved mode instead of guessing "new".
+- The saved Entropy composition still wins inside the floor/cap; a below-floor or
+  above-cap selection is still replaced or refused with the native message. A `normal`
+  seed still performs no mode write.
+- `Difficulty/ApDifficultyModePolicy.cs` owns the pure seed-or-restore decision (unit
+  tested); `js/bbee_difficulty.js` v5 applies it once per session and reports
+  `modeSeeded`, `modeChoice` and `modeSource` in F1 `difficulty=`.
+- No `slot_data`, catalog, item, location or world-logic change.
+
+### Added
+
+- **Grouped option creator with dependency notes (#168).** The Archipelago option creator
+  now groups the custom options under **Characters**, **Victory Goal**, **Difficulty and
+  Entropy** and **Items and Traps**. Each dependent option's description names the option
+  and value that disables or ignores it: the progressive Entropy options are ignored under
+  `difficulty_model: normal`, `difficulty_unlocks` with `normal` stops generation, and the
+  unused goal options are named for each `victory_condition`. Standard AP options stay in
+  the common sections. No generation, `slot_data`, catalog or AP wire change;
+  `WORLD_VERSION` stays **3.2.3**.
+
+### Fixed
+
+- **`goal_minimum_heat` now reads the baked Entropy from the right object (#149 in-game
+  pass).** `js/bbee_clear.js` read `BattleBreedRun.dungeon.baseInfo.heat`, but that client
+  dungeon is a fresh `STBreedDungeon` and `SetStartData` never copies `heat`; only a restored
+  run gets the loaded object. A run started in the current session therefore reported
+  `heat=0` and silently failed every `goal_minimum_heat` filter. The module now reads the
+  server `ModelBreedDungeon.Instance.baseInfo.heat` (guarded by dungeon id/mode) and keeps
+  the run copy as the restore fallback (`js/bbee_clear.js` v4, `heatSource=model|run` in the
+  completion/`clear=` row; discovery 41). The missed live clear cannot be repaired (no
+  per-clear heat is stored) and has to be replayed.
+- **Live-run guards hardened across the scripts (#149 follow-up, #174).** A code-read audit against
+  the game's `BattleBreedRun` (Discovery 42) found the same client-copy problem as the heat
+  fix in three more places: `deathlink`'s finished gate, `filler`'s `runFinished` and
+  `traps`'s `phaseFinished` (which read a nonexistent `run.phaseFinished`). They now use the
+  final-phase signal and the server `ModelBreedDungeon.finished`, so a DeathLink cannot be
+  applied around the result screen and the filler/trap boundaries see a finished run.
+  Module versions: `bbee_deathlink.js` v2, `bbee_filler.js` v4 (also a stale
+  `state.version`), `bbee_traps.js` v2.
+- **JS guard suite (#174).** `JsHardeningTests` runs on every `dotnet test`: module id/version
+  contracts, the verified game-module list, every C#-parsed field present in its script, a
+  closed registry for the dangerous client-copy reads (with their required fallbacks),
+  known event types and no embedded override JS. `tools/js-tests` (Node 22, CI step
+  `node tools/js-tests/run.js`) loads the real runtime with every game module missing and
+  pins the live/restore heat and finished paths. Discovery 42 is the audit.
+- **`total_clears` counts the first poll-detected clear (#149 follow-up).** The 1 Hz
+  `clear.state` poll tags every resolved final phase `adopted`, including a live finish that
+  beats the `Quit` edge, but the ledger treated an adopted clear with no run id as already
+  counted. The JS now also publishes `restored` (already resolved at the first observation),
+  so a live poll finish counts even for a same-character repeat; a restored replay does not.
+  The watcher also dedupes the poll snapshot against the drained JS event on the run id or
+  the JS run-object `runSeq` (`js/bbee_clear.js` v4). A pre-3.2.3 ledger whose adopted
+  first clear was never counted is repaired once for `total_clears`, so the current seed can
+  complete without replaying the run. Discovery 40 records why `dungeon.baseInfo.seed` is
+  empty in single-player; a same-character repeat observed only through the poll across a
+  game restart remains a known limitation.
+
 ## 3.2.2 — 2026-12-02
 
 Ships with AP world **3.2.2**. The world logic is unchanged: `schema_version` stays **3**

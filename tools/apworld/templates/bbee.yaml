@@ -35,7 +35,7 @@ requires:
   version: 0.6.8 # Version of Archipelago required for this yaml to work as expected.
   game:
     # Requires.game is kept in sync by tools/apworld/check_versions.py tests.
-    BlazBlue Entropy Effect: 3.2.2 # Version of the world required for this yaml to work as expected.
+    BlazBlue Entropy Effect: 3.2.3 # Version of the world required for this yaml to work as expected.
 
 BlazBlue Entropy Effect:
   ################
@@ -77,12 +77,20 @@ BlazBlue Entropy Effect:
     #
     # List only the packs you own. A pack you leave out is not part of the seed,
     # and the mod checks the real installation when it connects.
+    #
+    # This also limits which characters starting_character and
+    # goal_specific_character can name, and the maximum goal_character_count.
+    # It does not disable those options.
     []
 
   include_collab_characters:
     # Include the collab characters ICEY and The Prisoner.
     #
     # Turning this off removes both characters and their checks from the seed.
+    #
+    # This also limits which characters starting_character and
+    # goal_specific_character can name, and the maximum goal_character_count.
+    # It does not disable those options.
     'false': 0
     'true': 50
 
@@ -100,7 +108,10 @@ BlazBlue Entropy Effect:
     progressive_entropy: 0
 
   difficulty_unlocks:
-    # Optional item-gated modes (only with progressive_entropy).
+    # Optional item-gated modes.
+    #
+    # Used only with difficulty_model: progressive_entropy. With normal this
+    # option stops generation with an error; it is not ignored.
     #
     # false (default): Normal, Advanced and Extreme are available from the start.
     # true: start with Extreme only; Advanced Mode and Normal Mode are progression
@@ -110,16 +121,19 @@ BlazBlue Entropy Effect:
 
   starting_minimum_entropy:
     # The shared Advanced/Extreme Entropy floor before any Progressive entropy
-    # reduction copy (only with progressive_entropy). 100 (default) starts at the
-    # live cap; each copy lowers it by progressive_entropy_step until it reaches 0.
-    # 0 places no Progressive entropy reduction copies.
+    # reduction copy. Used only with difficulty_model: progressive_entropy;
+    # ignored when difficulty_model is normal, where the effective 100/10 shape
+    # stays. 100 (default) starts at the live cap; each copy lowers it by
+    # progressive_entropy_step until it reaches 0. 0 places no Progressive
+    # entropy reduction copies.
     100: 50
     50: 0
 
   progressive_entropy_step:
-    # How much one Progressive entropy reduction copy lowers the floor (only with
-    # progressive_entropy). The world places ceil(starting_minimum_entropy / step)
-    # copies. 10 (default) reaches 0 in 10 copies from 100; 5 needs 20.
+    # How much one Progressive entropy reduction copy lowers the floor. Used only
+    # with difficulty_model: progressive_entropy; ignored when difficulty_model is
+    # normal. The world places ceil(starting_minimum_entropy / step) copies. 10
+    # (default) reaches 0 in 10 copies from 100; 5 needs 20.
     10: 50
     5: 0
 
@@ -176,18 +190,28 @@ BlazBlue Entropy Effect:
     #
     # Every clear still sends its own check and rewards. The two filters below
     # only decide whether a clear counts towards the victory goal.
+    #
+    # Only the extra option for the selected condition is used; the other goal
+    # options are ignored.
     distinct_characters: 50
     specific_character: 0
     total_clears: 0
 
   goal_character_count:
-    # How many different characters must clear for distinct_characters. The
-    # default is 3, and it cannot be higher than the number of characters these
-    # options entitle you to.
+    # How many different characters must clear for distinct_characters.
+    #
+    # Used only with victory_condition: distinct_characters; ignored for
+    # specific_character and total_clears.
+    #
+    # The default is 3, and it cannot be higher than the number of characters
+    # these options entitle you to.
     3: 50
 
   goal_specific_character:
     # The character to clear for specific_character, or random.
+    #
+    # Used only with victory_condition: specific_character; ignored for
+    # distinct_characters and total_clears.
     #
     # random draws from the characters your options entitle you to, and the
     # resolved character is shown in game.
@@ -211,13 +235,20 @@ BlazBlue Entropy Effect:
     random: 50
 
   goal_clear_count:
-    # How many clears the goal needs for total_clears. Repeating the same
-    # character counts, so this may be higher than the roster size. The default
-    # is 3.
+    # How many clears the goal needs for total_clears.
+    #
+    # Used only with victory_condition: total_clears; ignored for
+    # distinct_characters and specific_character.
+    #
+    # Repeating the same character counts, so this may be higher than the roster
+    # size. The default is 3.
     3: 50
 
   goal_minimum_difficulty:
     # The lowest run difficulty that counts towards the victory goal.
+    #
+    # Used with every victory condition; changing the goal does not disable this
+    # option.
     #
     # any (default) accepts every clear. normal, advanced and extreme accept only
     # a clear at that difficulty or harder. A clear below the value still sends
@@ -229,6 +260,9 @@ BlazBlue Entropy Effect:
 
   goal_minimum_heat:
     # The lowest run Entropy that counts towards the victory goal.
+    #
+    # Used with every victory condition; changing the goal does not disable this
+    # option.
     #
     # This is the Entropy total shown in the Entropy menu, from 0 to 100, not the
     # training level. 0 (default) accepts every clear. A clear below the value

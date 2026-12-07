@@ -1,4 +1,4 @@
-// @version 1
+// @version 2
 // bbee_deathlink.js — V1 DeathLink (#85).
 //
 // Send: wraps `BattleBreed.prototype.NotifyPlayerDie` in every JsEnv and emits one
@@ -34,7 +34,7 @@
         var MAX_OUTBOX = 8;
 
         var state = {
-            version: "1",
+            version: "2",
             armed: false,
             generation: 0,
             patched: false,
@@ -190,6 +190,57 @@
             return unwrap(tryRequire("GamePlay/Battle/BattleJs"));
         }
 
+        function xlsx() {
+            var module = tryRequire("Gen/Xlsx");
+            if (!module) {
+                return null;
+            }
+            return module.Xlsx
+                || (module.default && module.default.Xlsx)
+                || module.default
+                || null;
+        }
+
+        function maxPhaseOf(dungeonId) {
+            var X = xlsx();
+            var conf = X && X.BreedDungeonConf;
+            if (!conf || typeof conf.Get !== "function" || dungeonId <= 0) {
+                return 0;
+            }
+
+            try {
+                var row = conf.Get(dungeonId);
+                return row ? asInt(row.maxPhase, 0) : 0;
+            } catch (error) {
+                return 0;
+            }
+        }
+
+        // The client `enterData.dungeon` copy never gets `finished` (only the loaded
+        // dungeon does after a restore), so a live run must also fall back to the final
+        // phase signal (`curPhaseInfo.finished`). Discovery 42.
+        function runFinished(run) {
+            if (!run) {
+                return false;
+            }
+
+            try {
+                if (run.dungeon && run.dungeon.finished === true) {
+                    return true;
+                }
+            } catch (error) {
+            }
+
+            try {
+                var phase = run.curPhaseInfo;
+                var current = asInt(run.currentPhase, 0);
+                var max = maxPhaseOf(asInt(run.dungeonId, 0));
+                return !!(phase && phase.finished) && max > 0 && current >= max;
+            } catch (error) {
+                return false;
+            }
+        }
+
         function battleJsInstance() {
             try {
                 var BattleJs = battleJsClass();
@@ -297,7 +348,6 @@
 
         function runFacts(run, killer) {
             var phase = run && run.curPhaseInfo ? run.curPhaseInfo : null;
-            var dungeon = run && run.dungeon ? run.dungeon : null;
             var instance = battleJsInstance();
             var currentPhase = asInt(run && run.currentPhase, 0);
 
@@ -307,7 +357,7 @@
                 dungeonId: asInt(run && run.dungeonId, 0),
                 phaseIndex: phase ? asInt(phase.phaseIndex, currentPhase) : currentPhase,
                 modeId: asInt(run && run.modeId, 0),
-                dungeonFinished: !!(dungeon && dungeon.finished),
+                dungeonFinished: runFinished(run),
                 battleClass: instance ? String(instance.BattleClassName || "") : "",
                 battleState: instance && instance.Battle ? battleStateOf(instance.Battle) : -1,
                 killer: asInt(killer && killer.BaseID, 0)
@@ -486,7 +536,7 @@
                 return { ok: false, why: "no-dungeon" };
             }
 
-            if (dungeon.finished) {
+            if (runFinished(run)) {
                 return { ok: false, why: "run-finished" };
             }
 

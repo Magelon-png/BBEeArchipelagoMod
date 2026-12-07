@@ -58,6 +58,43 @@ public static class ApClearPolicy
            && zoneAccessCopies >= ApClearCatalog.RequiredZoneAccessCopies;
 
     /// <summary>
+    /// A completion must not advance <c>total_clears</c> when it is a replay of a run
+    /// already recorded. <c>restored</c> is true only for a run that was already resolved
+    /// at its first observation this session; a live finish detected by the 1 Hz poll is
+    /// still live, so <c>adopted</c> (poll-detected) is not the replay signal. Only an
+    /// already-recorded actor clear is.
+    /// </summary>
+    public static bool GoalClearIsReplay(bool restored, bool actorWasAlreadyRecorded)
+        => restored && actorWasAlreadyRecorded;
+
+    /// <summary>
+    /// The distinct qualified actors are a lower bound for <c>total_clears</c> (each has
+    /// at least one qualified clear). A pre-3.2.3 ledger can contain such an actor whose
+    /// adopted first clear was never counted, so the monotonic counter is repaired upward.
+    /// Other conditions read the actor set directly and need no repair.
+    /// </summary>
+    public static int RepairedQualifiedClears(
+        ApGoalSettings settings,
+        int qualifiedActors,
+        int qualifiedClears)
+        => settings.Condition == ApGoalCondition.TotalClears
+            ? Math.Max(qualifiedClears, qualifiedActors)
+            : qualifiedClears;
+
+    /// <summary>
+    /// Session dedupe key for one completion. The JS run-object sequence is stable for
+    /// the same run across a re-arm, so the 1 Hz snapshot and the drained event cannot
+    /// both record it. The dungeon seed is absent in this build, so an empty key means
+    /// the caller must fall back to the saved cleared-actor set.
+    /// </summary>
+    public static string CompletionKey(string? runId, int runSeq)
+    {
+        if (!string.IsNullOrEmpty(runId))
+            return "run:" + runId;
+        return runSeq > 0 ? "seq:" + runSeq : string.Empty;
+    }
+
+    /// <summary>
     /// The difficulty rank used by the goal filter. The game's ladder is
     /// Normal (1) &lt; Advanced/Master (2) &lt; Extreme/Expert (4); any other mode is
     /// rank 0 and only qualifies for an <see cref="ApGoalDifficulty.Any"/> goal.

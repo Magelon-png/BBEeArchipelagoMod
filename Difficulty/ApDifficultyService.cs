@@ -178,15 +178,17 @@ public static class ApDifficultyService
             return;
 
         var key =
-            $"{GameGate.SaveSlot}|{GameGate.IsNewSave}|{_plan.Signature}|{snapshot.SessionKey}|" +
+            $"{GameGate.SaveSlot}|{GameGate.IsNewSave}|{ApItemApplier.LedgerLoaded}|{_plan.Signature}|{snapshot.SessionKey}|" +
             $"{snapshot.Applied}|{snapshot.LoginSeen}|{string.Join(",", snapshot.AvailableModes)}|" +
             $"{string.Join(",", snapshot.DbAvailableModes)}|{snapshot.MissingModel}|{snapshot.MissingDb}|" +
+            $"{snapshot.PlayerMode}|{snapshot.DbMode}|{string.Join(",", snapshot.UnlockedModes)}|{snapshot.ExtremeMode}|" +
             $"{snapshot.HeatLevel}|{snapshot.HeatLevelUi}|{snapshot.HeatLevelMax}|{snapshot.HeatLevelAdded}|" +
             $"{snapshot.ExpertUnlocked}|{snapshot.ExpertTotal}|{snapshot.ExpertLocked}|{snapshot.ExpertAdded}|" +
             $"{snapshot.DifficultyModel}|{snapshot.AllowForced}|{snapshot.Forced}|{snapshot.SelectedMaster}|{snapshot.SelectedExpert}|" +
             $"{snapshot.HeatRegulators}|{snapshot.FloorTarget}|" +
             $"{snapshot.ModeLadder}|{snapshot.AdvancedUnlocked}|{snapshot.NormalUnlocked}|" +
-            $"{snapshot.HeatMenuOpen}|{snapshot.DungeonActive}|{snapshot.ModeSeeded}|{snapshot.PresetApplied}|" +
+            $"{snapshot.HeatMenuOpen}|{snapshot.DungeonActive}|{snapshot.ModeSeeded}|{snapshot.ModeDecision}|" +
+            $"{snapshot.ModeSource}|{snapshot.PresetApplied}|" +
             $"{snapshot.SavePending}|{snapshot.Errors}";
         if (string.Equals(key, _lastEnsureKey, StringComparison.Ordinal)
             && !snapshot.SavePending)
@@ -195,7 +197,8 @@ public static class ApDifficultyService
         if (now < _nextEnsureAt)
             return;
 
-        var outcome = ApDifficultyBridge.Ensure();
+        var modeDecision = DecideMode(snapshot);
+        var outcome = ApDifficultyBridge.Ensure(modeDecision);
         if (!outcome.Ok)
         {
             _ensureFailures++;
@@ -243,11 +246,45 @@ public static class ApDifficultyService
                 $"forced={outcome.Forced} preset=master:{outcome.PresetMaster}/expert:{outcome.PresetExpert} " +
                 $"selected=master:{outcome.SelectedMaster}/expert:{outcome.SelectedExpert} " +
                 $"cap={outcome.Cap} menu={outcome.HeatMenuOpen} modeSeeded={outcome.ModeSeeded} " +
+                $"modeChoice={outcome.ModeDecision} modeSource={outcome.ModeSource} " +
                 $"regulators={outcome.HeatRegulators} floor={outcome.FloorTarget} " +
                 $"modeLadder={outcome.ModeLadder} advanced={outcome.AdvancedUnlocked} " +
                 $"normal={outcome.NormalUnlocked} " +
                 $"saved={outcome.Saved}");
         }
+    }
+
+    private static ApDifficultyModeDecision? DecideMode(ApDifficultySnapshot snapshot)
+    {
+        // Only a progressive_entropy seed that may force state owns a default mode. A
+        // `normal` seed keeps the game's saved mode and never writes it.
+        if (!_plan.Enabled
+            || !_plan.AllowForced
+            || !string.Equals(
+                _plan.DifficultyModel,
+                "progressive_entropy",
+                StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // With the mode ladder the unlocked set comes from the item ledger. On an
+        // existing save, wait for the persisted ledger so a received Normal/Advanced
+        // Mode item is not mistaken for a locked mode and downgraded to Extreme. A new
+        // save has no ledger yet by definition and starts on Extreme.
+        if (GameGate.IsNewSave != true
+            && _plan.ModeLadder
+            && !ApItemApplier.LedgerLoaded)
+        {
+            return null;
+        }
+
+        return ApDifficultyModePolicy.Decide(
+            GameGate.IsNewSave,
+            snapshot.PlayerMode,
+            snapshot.DbMode,
+            snapshot.UnlockedModes,
+            snapshot.ExtremeMode);
     }
 
     private static ApDifficultyPlan BuildPlan()

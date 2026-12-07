@@ -57,7 +57,7 @@ UTF-8, computes a SHA-256 and parses an optional `// @version N` marker from the
 | 1 | `bbee_runtime.js` | – | Namespace, module registry, lifecycle wrappers, JSON host, native UI, ledger IO, gate snapshot. |
 | 2 | `bbee_characters.js` | `characters` | Character ownership firewall, starting-character grant. |
 | 3 | `bbee_bootstrap.js` | `bootstrap` | Tutorial skip, fully-open lobby, pedestal, prep guard. |
-| 4 | `bbee_difficulty.js` | `difficulty` | Normal/Advanced/Extreme availability, Expert buffs, heat level, progressive Entropy preset and guards. |
+| 4 | `bbee_difficulty.js` | `difficulty` | Normal/Advanced/Extreme availability, Expert buffs, heat level, progressive Entropy preset, saved/default mode apply and guards. |
 | 5 | `bbee_mind.js` | `mind` | Raw vs effective Mind level, crystal usability, Extreme → Advanced boss-kill credit (#152). |
 | 6 | `bbee_potential.js` | `potential` | Breed offer-pool gate, potential history. |
 | 7 | `bbee_zones.js` | `zones` | Zone completion checks and the shared zone-access gate. |
@@ -66,7 +66,7 @@ UTF-8, computes a SHA-256 and parses an optional `// @version N` marker from the
 | 10 | `bbee_traps.js` | `traps` | Trap room lifecycle and effects. |
 | 11 | `bbee_filler.js` | `filler` | Buffered EP/AP/Repair Kit/Fragmented Mind. |
 | 12 | `bbee_deathlink.js` | `deathlink` | Outgoing death, received-link gate. |
-| 13 | `bbee_clear.js` | `clear` | Run-clear checks, the run Entropy/run id for the goal filters and the one-shot goal (#83, #149). |
+| 13 | `bbee_clear.js` | `clear` | Run-clear checks, the run Entropy (`ModelBreedDungeon.baseInfo.heat`, `heatSource=model|run`), the run id/`runSeq` for the goal filters and the one-shot goal (#83, #149). |
 | 14 | `bbee_adoption.js` | `adoption` | Read-only existing-save snapshot. |
 
 Order is behavioural, not cosmetic:
@@ -336,7 +336,7 @@ Conventions every module follows:
 |---|---|---|---|---|---|
 | `characters` | `bbee_characters.js` | `arm, state, ensureStarting, grantActor, isOwned, removeActor, grantToken` | `ApCharacterBridge` (all) | `enabled, seed, team, slot, slotName, startingCharacter` | – (policy is synchronous) |
 | `bootstrap` | `bbee_bootstrap.js` | `arm, ensure, state` | `ApBootstrapBridge` (all) | `enabled, seed, team, slot, slotName, startingCharacter` | – |
-| `difficulty` | `bbee_difficulty.js` | `arm, ensure, state` | `ApDifficultyBridge` (all) | `enabled, seed, team, slot, slotName, model, allowForced, regulators, modeLadder, advancedUnlocked, normalUnlocked, startingMinimumEntropy, entropyStep, regulatorMax` | – |
+| `difficulty` | `bbee_difficulty.js` | `arm, ensure, state` | `ApDifficultyBridge` (all) | `enabled, seed, team, slot, slotName, model, allowForced, regulators, modeLadder, advancedUnlocked, normalUnlocked, startingMinimumEntropy, entropyStep, regulatorMax`; `ensure` also receives `mode`/`modeSource` from `ApDifficultyModePolicy` (#158) | – |
 | `mind` | `bbee_mind.js` | `arm, apply, state, creditExtremeBossKill, debugGrantCurrency` | `ApMindBridge` (`arm`, `apply`, `state`; `debug*` is diagnostics) | `enabled, copies, crystals[], advancedBossCrystals[]` | – (`creditExtremeBossKill` is called by `bosses`, #152) |
 | `potential` | `bbee_potential.js` | `arm, apply, history, state` | `ApPotentialBridge` (`arm`, `state`, `history`) | `enabled, lines[{actorId, orderId}]` | – |
 | `zones` | `bbee_zones.js` | `arm, apply, state, finishRoom` | `ApZonesBridge` (`arm`, `state`, `finishRoom`) | `enabled, zones[]` | `Zone` |

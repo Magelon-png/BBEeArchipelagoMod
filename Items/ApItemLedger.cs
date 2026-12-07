@@ -520,6 +520,9 @@ public sealed class ApItemLedger
     /// Queues one clear event for the goal filter (#149). The raw run facts are
     /// persisted so a clear earned offline is evaluated once the seed's options are
     /// known. A run id, when present, dedupes the same run across polls/reloads.
+    /// <paramref name="adopted"/> is the caller's replay decision for a completion with
+    /// no run id: the watcher passes true only when the actor's clear was already
+    /// recorded (the poll normally wins the race against the <c>Quit</c> edge).
     /// </summary>
     public bool QueueGoalClear(int actorId, int modeId, int heat, string? runId, bool adopted)
     {
@@ -557,7 +560,9 @@ public sealed class ApItemLedger
     /// Records the filter decision for one queued clear (#149). A qualified clear
     /// adds its actor to the qualified set and, unless it is the run already
     /// counted, increments the monotonic clear counter. A below-filter clear is
-    /// simply not recorded: its clear location is unaffected.
+    /// simply not recorded: its clear location is unaffected. <paramref name="adopted"/>
+    /// is the caller's replay decision for a completion without a run id: the watcher
+    /// maps the first poll-detected clear of an actor to false so it counts once.
     /// </summary>
     public bool RecordQualifiedClear(int actorId, string? runId, bool adopted)
     {
@@ -596,6 +601,21 @@ public sealed class ApItemLedger
         if (!PendingGoalClears.Remove(entry))
             return false;
 
+        Touch();
+        return true;
+    }
+
+    /// <summary>
+    /// Raises the monotonic qualified-clear counter to a lower bound recovered from the
+    /// qualified actor set (#149 follow-up). Returns true when the counter moved.
+    /// </summary>
+    public bool RaiseQualifiedClears(int minimum)
+    {
+        var target = Math.Clamp(minimum, 0, 9999);
+        if (target <= QualifiedClears)
+            return false;
+
+        QualifiedClears = target;
         Touch();
         return true;
     }
@@ -985,13 +1005,17 @@ public sealed class ApLedgerGoalClear
     [JsonPropertyName("runId")]
     public string RunId { get; set; } = string.Empty;
 
-    /// <summary>True when the completion came from the restore-adoption poll.</summary>
+    /// <summary>
+    /// True when the completion is a replay of an already-recorded clear. It keeps the
+    /// historical JSON name; the watcher passes the replay decision, not the raw poll
+    /// flag (#149 follow-up).
+    /// </summary>
     [JsonPropertyName("adopted")]
     public bool Adopted { get; set; }
 
     public override string ToString()
         => $"actor={ActorId} mode={ModeId} heat={Heat} " +
-           $"run={(string.IsNullOrEmpty(RunId) ? "-" : RunId)} adopted={Adopted}";
+           $"run={(string.IsNullOrEmpty(RunId) ? "-" : RunId)} replay={Adopted}";
 }
 
 /// <summary>One item id the catalog could not map; the cursor stops before it (#74).</summary>

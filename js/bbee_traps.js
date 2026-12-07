@@ -1,4 +1,4 @@
-// @version 1
+// @version 2
 // bbee_traps.js — V1 trap application (#79).
 //
 // The AP world sends one of three effect items (`trap_short`, `trap_zone`,
@@ -28,7 +28,7 @@
         var MAX_CONSUMED = 1024;
 
         var state = {
-            version: "1",
+            version: "2",
             armed: false,
             scope: "",
             loaded: false,
@@ -307,7 +307,7 @@
             var maxPhase = maxPhaseOf(dungeonId);
             var phaseFinished = false;
             try {
-                phaseFinished = !!(run && run.phaseFinished);
+                phaseFinished = !!(phase && phase.finished);
             } catch (error) {
                 phaseFinished = false;
             }

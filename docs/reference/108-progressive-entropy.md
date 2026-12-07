@@ -24,7 +24,9 @@ For a `progressive_entropy` seed, at login/new save:
   `ceil(starting / step)` copies. The preset starts every option at `maxLevel` and
   reduces the later rows to the floor; the player may choose a composition above the
   floor up to the 100 cap. The item is **progression** (owner decision 2026-12-01) and never gates a location;
-- **Extreme becomes the selected mode**;
+- **The last saved unlocked mode is kept** on an existing save (**Normal**, **Advanced**
+  or **Extreme**) with its own Entropy composition; Extreme is selected only for a
+  brand-new save or when the saved mode is invalid or locked by the mode ladder;
 - the preset is a **floor**: the player can redistribute options, but saving the native
   Entropy menu below the floor is refused;
 - a run already in progress keeps the Entropy and mode it started with; a regulator or
@@ -38,9 +40,10 @@ No difficulty item, region edge or world rule changes: the value is a client swi
 
 | File | Responsibility |
 |---|---|
-| `js/bbee_difficulty.js` (`@version 4`) | The only game-override JS. Owns the preset composition, the login/new-save apply, the local `DB.Heat` rehydrate, the default mode, the menu/model/save guards and the heat-reward audit. A `normal` seed skips the forced path. |
+| `js/bbee_difficulty.js` (`@version 5`) | The only game-override JS. Owns the preset composition, the login/new-save preset apply, the local `DB.Heat` rehydrate, the mode *apply* (the C# policy decides), the menu/model/save guards and the heat-reward audit. A `normal` seed skips the forced path. |
+| `Difficulty/ApDifficultyModePolicy.cs` | Pure seed-or-restore decision (#158): new save → Extreme, otherwise keep the persisted unlocked mode, else fall back to Extreme. Unit-tested; pushed with `difficulty.ensure`. |
 | `Difficulty/ApDifficultyBridge.cs` | Sends the model in the plan (`difficulty.arm`) and parses the preset/guard counters in `difficulty.ensure`/`difficulty.state`. |
-| `Difficulty/ApDifficultyService.cs` | Builds the plan from the validated `slot_data` (`ApSlotData.Options.DifficultyModel`) and the ledger `heatRegulators`, caches the last model per seed for an offline pedestal, and runs the 1 Hz ensure pass. |
+| `Difficulty/ApDifficultyService.cs` | Builds the plan from the validated `slot_data` (`ApSlotData.Options.DifficultyModel`) and the ledger `heatRegulators`, caches the last model per seed for an offline pedestal, computes the #158 mode decision and runs the 1 Hz ensure pass. |
 | `Items/ApItemKey.cs`, `Items/ApItemLedger.cs`, `Items/ApHeatRegulatorItemHandler.cs` | Parse `bbee_item_heat_regulator`, store the 0..10 `heatRegulators` count, and validate each copy. |
 | `ApClient/ApSlotData.cs` | `DifficultyModelValues` accepts `normal` and `progressive_entropy`; `IsProgressiveEntropy`; optional `difficulty_unlocks` → `IsModeLadder`; catalog 242 includes the regulator and the two mode items. |
 | `Runtime/ApDiagnostics.cs` | Prints the `difficulty=` row, including model/forced, regulators/floor, preset and selected sums, cap, menu/run state and guard counters. |
@@ -92,9 +95,14 @@ raised before the composition.
 `applyModes` runs the 2.0.0 pass, then `applyForced`:
 
 1. compute the Advanced and Extreme presets;
-2. seed the default mode **once per session/plan** (`planSignature|model|sessionKey`):
-   `ModelPlayer.SetDungeonMode(Expert)` + `DB.Heat.CurBattleMode.Value = Expert`. It is
-   not a per-tick override; a player choice made after that login is preserved;
+2. resolve the mode **once per session/plan** (`sessionKey|model`) from the C# decision
+   (`ApDifficultyModePolicy`): a new save, an invalid/Easy value or a mode locked by the
+   ladder selects Extreme; otherwise the persisted `GetDungeonMode()` (or the
+   `DB.Heat.CurBattleMode` mirror when the player model is not readable) is kept. An
+   unknown load state (late install) keeps a valid saved mode. The JS
+   writes `ModelPlayer.SetDungeonMode(mode)` and `DB.Heat.CurBattleMode.Value = mode`
+   only when they differ. It is not a per-tick override; a player choice made after that
+   login is preserved;
 3. if a dungeon is active or the heat menu is open, stop (no write, no rehydrate);
 4. for each mode, if the model total is below its preset, write the preset;
 5. rehydrate `DB.Heat.MasterModeHeatDatas` / `DB.Heat.ExpertModeHeatDatas` **locally**
@@ -134,8 +142,9 @@ implementation differs deliberately:
 - the apply is a login/new-save pass plus an ensure fallback, not a per-tick write;
 - a valid composition at or above the floor is **preserved** (no re-write);
 - while the menu is open or a run is active nothing is written or rehydrated;
-- the default mode is seeded once per session/plan and is never re-applied after a
-  pedestal choice;
+- the mode decision is applied once per session/plan (keep the saved unlocked mode, or
+  seed Extreme for a new/invalid/locked save) and is never re-applied after a pedestal
+  choice;
 - the menu is the editable native surface, so `SwitchMode`, `Reset`, save and reload all
   use the vanilla code paths;
 - `DB.Heat` is rehydrated from the model after the apply, so the menu shows the saved
@@ -149,6 +158,8 @@ implementation differs deliberately:
 model=<normal|progressive_entropy> forced=<bool> allowForced=<bool>
 preset=master:<n>/expert:<n> selected=master:<n>/expert:<n> cap=<n>
 menu=<bool> run=<bool> modeSeeded=<bool> skip=<run-active|menu-open|none>
+savedMode=<id> dbMode=<id> unlocked=[<ids>] extreme=<id>
+modeChoice=<id> modeSource=<saved|new-save|fallback|none>
 presets=<count> reapplied=<count> blocked=<menu>/<mode> heatRewardsDropped=<count>
 ```
 
@@ -157,11 +168,21 @@ diagnostics-only and is compiled out of Release (#122).
 
 ## 9. Acceptance checklist
 
-- A `normal` seed: no preset write, no default-mode write, the saved mode and the editable
-  menu preserve the 2.0.0 behaviour.
+- A `normal` seed: no preset write, no mode write, the saved mode and the editable menu
+  preserve the 2.0.0 behaviour.
 - A fresh `progressive_entropy` AP save login: `heatRecord.currentLevel == MaxLevel`,
-  all three modes available, `CurBattleMode == Extreme`, `DB.Heat` shows the preset, the
-  preset batch is saved once, and no second `SaveCurHeat` request is posted.
+  all three modes available, `CurBattleMode == Extreme`, `modeChoice=Extreme`,
+  `modeSource=new-save`, `DB.Heat` shows the preset, the preset batch is saved once, and
+  no second `SaveCurHeat` request is posted.
+- An existing `progressive_entropy` save whose stored mode is Advanced or Normal (and
+  unlocked) keeps that mode and its own composition after a quit/relaunch/reconnect;
+  F1 reports `modeSeeded=True modeSource=saved modeChoice=<id>` and no Extreme write is
+  performed.
+- An unknown load state (late install) behaves like an existing save: a valid unlocked
+  mode is kept instead of guessing "new".
+- A stored mode that is invalid (Easy/None), or locked by `difficulty_unlocks`, is
+  replaced by Extreme; F1 reports `modeSource=fallback`. A valid non-default choice is
+  never replaced.
 - Advanced and Extreme both use the shared Progressive entropy reduction floor:
   `max(0, starting − step × copies)`. With the default 100/10 that is 100 at 0 copies,
   90 at 1, … 0 at 10. A 50 composition is refused while the floor is 100/90; a
@@ -178,23 +199,32 @@ diagnostics-only and is compiled out of Release (#122).
 
 ## 10. In-game test plan
 
-1. Generate a 2.1.0 seed with `difficulty_model: progressive_entropy` and start a room.
-2. On the first login, check F1 `difficulty=`: `model=progressive_entropy forced=True`,
-   `preset=master:… expert:…`, `selected` equal to the presets, `mode=Expert`,
-   `modeSeeded=True`, `saves>=1`.
+1. Generate a seed with `difficulty_model: progressive_entropy` and start a room.
+2. On the first login of a **new** save, check F1 `difficulty=`:
+   `model=progressive_entropy forced=True`, `preset=master:… expert:…`, `selected` equal
+   to the presets, `mode=Expert`, `modeSeeded=True`, `modeSource=new-save`, `saves>=1`.
 3. Open the pedestal Entropy menu: Advanced and Extreme both show the floor composition
    (100 at 0 regulators; 90/80/… with copies), Extreme is selected. Switch
    Advanced -> Extreme -> Save and confirm the run screen stays in Extreme.
-4. Receive a Progressive entropy reduction (the test room starts with one): the floor drops to 90; the
-   next run's preset is 90, while the current run keeps its baked Entropy. At 10 copies
-   the floor is 0 and Expert remains 6 phases.
-4. Lower the composition below the preset and Save: the menu stays open with
+4. Receive a Progressive entropy reduction (the test room starts with one): the floor
+   drops to 90; the next run's preset is 90, while the current run keeps its baked
+   Entropy. At 10 copies the floor is 0 and Extreme remains 6 phases.
+5. Lower the composition below the preset and Save: the menu stays open with
    `Minimum Entropy required: …`. Raise it (or make it harder) and Save: it closes.
-5. Start an Extreme run and confirm `baseInfo.heat` equals the **100** cap, the mode is
+6. Start an Extreme run and confirm `baseInfo.heat` equals the **100** cap, the mode is
    Extreme (zone 6) and the run keeps that Entropy after a reload.
-6. Restart with the same save and confirm the state is re-applied and still editable.
-7. With a `normal` seed, repeat steps 3–6 and confirm the menu is free and the saved mode
-   is preserved.
+7. Select **Advanced** with a custom valid composition, Save, quit the game, relaunch,
+   load the save and reconnect. The pedestal must show **Advanced** with the same
+   composition. F1 must report `modeChoice=2 modeSource=saved modeSeeded=True`; no
+   Extreme write.
+8. Repeat step 7 with **Normal** and with a custom **Extreme** composition. Then set the
+   saved composition below the floor (or above the cap) and confirm it is still replaced
+   or refused with the native message while the mode is kept.
+9. With a `difficulty_unlocks` seed, save Advanced while its item is owned, remove the
+   item state (or use a save without it), relaunch and confirm the locked mode is not
+   selected (`modeSource=fallback`).
+10. With a `normal` seed, repeat steps 3–7 and confirm the menu is free and the saved mode
+    is preserved with no mode write.
 
 Do not launch the game from the agent; the owner runs these checks.
 
@@ -207,8 +237,10 @@ Do not launch the game from the agent; the owner runs these checks.
    100 cap; preserve a selection between them.
 3. **Do not re-assert every tick.** The apply is login/new-save + an ensure fallback; a
    per-tick write would break Reset and tab switching.
-4. **Do not inherit `GetDungeonMode()`.** On a new save it is Normal; seed Extreme
-   explicitly once per session.
+4. **Do not inherit `GetDungeonMode()` on a new save.** A new slot reports the game's
+   initialization (often Normal); `ApDifficultyModePolicy` seeds Extreme only when
+   `isNewSave` is true or the saved mode is invalid/locked. On an existing save the
+   persisted mode is the player's deliberate choice and must be kept.
 5. **Do not post a second `SaveCurHeat` at login.** Update the model and the DB locally,
    then one `ManualSave`.
 6. **Do not touch a live run.** `ModelBreedDungeon.Instance.initialized` (and the open

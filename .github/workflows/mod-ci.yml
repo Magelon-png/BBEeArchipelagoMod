@@ -14,6 +14,7 @@ on:
       - "BbEeArchipelagoMod.csproj"
       - "tests/**"
       - "tools/release/**"
+      - "tools/js-tests/**"
       - "js/**"
       - "Data/**"
       - "ApClient/**"
@@ -28,6 +29,7 @@ on:
       - "BbEeArchipelagoMod.csproj"
       - "tests/**"
       - "tools/release/**"
+      - "tools/js-tests/**"
       - "js/**"
       - "Data/**"
       - "ApClient/**"
@@ -72,6 +74,9 @@ jobs:
           for file in js/*.js; do
             node --check "$file"
           done
+
+      - name: Run the external JavaScript harness
+        run: node tools/js-tests/run.js
 
       - name: Check the release script
         run: |

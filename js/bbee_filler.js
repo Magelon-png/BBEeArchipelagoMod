@@ -1,4 +1,4 @@
-// @version 3
+// @version 4
 // bbee_filler.js — V1 buffered filler application (#80).
 //
 // The AP world sends four one-shot filler kinds. C# queues every receipt in the save
@@ -40,7 +40,7 @@
         var RETRY_COMMIT_MS = 2500;
 
         var state = {
-            version: "2",
+            version: "4",
             armed: false,
             scope: "",
             loaded: false,
@@ -216,6 +216,32 @@
             return module && (module.ModelBreedDungeon || (module.default && module.default.ModelBreedDungeon));
         }
 
+        function xlsx() {
+            var module = tryRequire("Gen/Xlsx");
+            if (!module) {
+                return null;
+            }
+            return module.Xlsx
+                || (module.default && module.default.Xlsx)
+                || module.default
+                || null;
+        }
+
+        function maxPhaseOf(dungeonId) {
+            var X = xlsx();
+            var conf = X && X.BreedDungeonConf;
+            if (!conf || typeof conf.Get !== "function" || dungeonId <= 0) {
+                return 0;
+            }
+
+            try {
+                var row = conf.Get(dungeonId);
+                return row ? asInt(row.maxPhase, 0) : 0;
+            } catch (error) {
+                return 0;
+            }
+        }
+
         function fesActorUtils() {
             var module = tryRequire("Server/Module/Actor");
             if (!module) {
@@ -318,6 +344,10 @@
                 return false;
             }
 
+            // The client `enterData.dungeon` copy never gets `finished` in this build; it
+            // only carries the loaded dungeon after a restore. Read the server model that
+            // the run lifecycle marks finished, then fall back to the final phase signal.
+            // Discovery 42.
             try {
                 if (run.dungeon && run.dungeon.finished === true) {
                     return true;
@@ -326,7 +356,21 @@
             }
 
             try {
-                return run.phaseFinished === true;
+                var Model = modelClass();
+                var model = Model && Model.Instance;
+                if (model && model.initialized === true
+                    && asInt(model.baseInfo && model.baseInfo.id, 0) === asInt(run.dungeonId, 0)
+                    && model.finished === true) {
+                    return true;
+                }
+            } catch (error) {
+            }
+
+            try {
+                var phase = run.curPhaseInfo;
+                var current = asInt(run.currentPhase, 0);
+                var max = maxPhaseOf(asInt(run.dungeonId, 0));
+                return !!(phase && phase.finished) && max > 0 && current >= max;
             } catch (error) {
                 return false;
             }
@@ -1135,6 +1179,7 @@
                 armed: state.armed,
                 lobby: inLobby(),
                 inRun: !!run,
+                finished: run ? runFinished(run) : false,
                 consumed: consumed,
                 action: state.lastAction
             };

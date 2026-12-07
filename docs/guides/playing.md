@@ -156,7 +156,8 @@ adoption.
   from `starting_minimum_entropy` (default 100/10 → 10 copies, 100, 90, … 0). No check
   requires it. With `difficulty_model: normal` (the default) the Entropy menu
   stays your own choice. With `progressive_entropy`, the mod composes the preset to the
-  shared floor for both modes, selects Extreme first, and refuses saving below the floor;
+  shared floor for both modes, starts a **new** save on Extreme and keeps your saved mode
+  on later launches, and refuses saving below the floor;
   you can still make the run harder up to the cap. `starting_minimum_entropy` (0..100)
   and `progressive_entropy_step` (10 or 5) set the floor and the per-copy reduction; the
   world places `ceil(starting/step)` copies. A run keeps the Entropy and mode it started
@@ -194,7 +195,7 @@ These are intentional V1 boundaries, not defects:
 | Limitation | Detail |
 |---|---|
 | Individual Mind Training only | Co-op and Team do not emit checks or count for the goal (Team runtime validation is V1.1, #48). |
-| Difficulty lock is opt-in | By default Normal/Advanced/Extreme are always available and no difficulty item gates them. The progressive Entropy setup (shared floor for **both Advanced and Extreme**, 100 cap, Extreme first, save guard) applies only to `progressive_entropy` seeds (#108); a `normal` seed keeps the menu free. `difficulty_unlocks: true` is the opt-in mode ladder (Extreme start, two unlock items); it is only valid with `progressive_entropy`. |
+| Difficulty lock is opt-in | By default Normal/Advanced/Extreme are always available and no difficulty item gates them. The progressive Entropy setup (shared floor for **both Advanced and Extreme**, 100 cap, Extreme on a new save and your saved mode afterwards, save guard) applies only to `progressive_entropy` seeds (#108, #158); a `normal` seed keeps the menu free. `difficulty_unlocks: true` is the opt-in mode ladder (Extreme start, two unlock items); it is only valid with `progressive_entropy`. |
 | No in-game tracker | Use Universal Tracker separately. |
 | English-only mod UI | Game-provided names still follow the game's language (they can appear in Chinese on a `chs` client). |
 | PC only | Non-PC releases are out of scope. |

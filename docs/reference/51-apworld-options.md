@@ -50,6 +50,40 @@ level inside the line, not the whole line. Co-op/Team keep `add_to_pool` in V1. 
 complete grant behaviour is documented in
 [`76-potential-gating.md`](76-potential-gating.md).
 
+### Option groups
+
+The option creator groups the custom options into four sections. The standard AP options
+(`accessibility`, `death_link`, `progression_balancing` and the item/location options)
+stay in AP's own common sections. The groups live on `BbEeWebWorld.option_groups` and are
+exposed through `BbEeWorld.web`, which is the metadata the WebHost option creator reads.
+
+| Group | Options |
+|---|---|
+| **Characters** | `dlc_owned`, `include_collab_characters`, `starting_character` |
+| **Victory Goal** | `victory_condition`, `goal_character_count`, `goal_specific_character`, `goal_clear_count`, `goal_minimum_difficulty`, `goal_minimum_heat` |
+| **Difficulty and Entropy** | `difficulty_model`, `difficulty_unlocks`, `starting_minimum_entropy`, `progressive_entropy_step` |
+| **Items and Traps** | `potential_handling`, `trap_percentage` |
+
+### Cross-option dependencies
+
+Every dependent option names its controlling option and the value that makes it invalid
+or ignored. Archipelago 0.6.8 does not disable controls conditionally, so the description
+is the contract.
+
+| Dependent option | Controlling option | Behaviour |
+|---|---|---|
+| `difficulty_unlocks` | `difficulty_model` | Only valid with `progressive_entropy`; `normal` stops generation with an `OptionError`. |
+| `starting_minimum_entropy` | `difficulty_model` | Only applied with `progressive_entropy`; ignored with `normal`. |
+| `progressive_entropy_step` | `difficulty_model` | Only applied with `progressive_entropy`; ignored with `normal`. |
+| `goal_character_count` | `victory_condition` | Only used with `distinct_characters`; ignored otherwise. |
+| `goal_specific_character` | `victory_condition` | Only used with `specific_character`; ignored otherwise. |
+| `goal_clear_count` | `victory_condition` | Only used with `total_clears`; ignored otherwise. |
+
+`goal_minimum_difficulty` and `goal_minimum_heat` are used with every victory condition.
+`dlc_owned` and `include_collab_characters` restrict the eligible values of
+`starting_character` and `goal_specific_character`, and the upper bound of
+`goal_character_count`; they do not disable those options.
+
 ### Difficulty model
 
 2.1.0/2.2.0/3.0.0 supports two values. By default both keep **Normal**, **Advanced** and
@@ -64,9 +98,9 @@ rejected.
   [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)): the shared
   Advanced/Extreme floor is the 100 cap at 0 **Progressive entropy reduction** copies and drops by one
   step per copy (90, 80, … 0 at 10; #108 2.2.0), the preset is composed to that floor,
-  Extreme is selected first, and saving the native Entropy menu below the floor is
-  refused. The player can still redistribute the options or make the run harder up to
-  the cap.
+  a new save starts on Extreme while an existing save keeps its saved unlocked mode
+  (3.2.3, #158), and saving the native Entropy menu below the floor is refused. The
+  player can still redistribute the options or make the run harder up to the cap.
 
 The two values produce the same locations and logic; the Progressive entropy reduction is `progression` and
 never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
