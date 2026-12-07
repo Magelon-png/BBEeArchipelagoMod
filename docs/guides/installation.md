@@ -51,6 +51,7 @@ BlazBlueEntropyEffect/
           foundation.js
           bbee_runtime.js
           bbee_characters.js
+          bbee_colours.js
           bbee_bootstrap.js
           bbee_difficulty.js
           bbee_mind.js
@@ -95,7 +96,7 @@ to:
 [AP:Core] [T1] loading plugin=4.0.0 schema=4 world=4.0.0 catalog=5
 [AP:Core] [T1] plugin directory=...\BepInEx\plugins\BbEeArchipelagoMod
 [AP:Data] [T1] embedded data files verified
-[AP:JS]   [T1] loaded 15 external script(s) from ...\js
+[AP:JS]   [T1] loaded 16 external script(s) from ...\js
 [AP:Runtime] [T1] host ready at ...
 [AP:UI]   [T1] UI host ready at ...
 ```

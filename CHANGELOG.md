@@ -43,6 +43,13 @@ count (10 for 100/10, 20 for 100/5, 5 for 50/10, 0 for a 0 starting minimum). F2
 omits the Progressive entropy reduction line for a normal seed, because there is no AP
 minimum Entropy (#170).
 
+**Non-DLC character colours (#176).** On an AP save, every colour that is free without a
+DLC purchase is unlocked for the characters the save owns, through the game's own
+resource path (81 durable rows, including the 16 boss-rush colours). DLC packs, the
+collaboration palette, the NS2 gift row and the quest-gated co-op colours stay locked. Cosmetic only: no AP item, location,
+`slot_data` or wire change, and a vanilla save is untouched. F1/startup reports
+`colours=…`.
+
 ### Migration from 3.x
 
 - Rewrite every old em-dash name in YAML `start_inventory`, `priority_locations`,

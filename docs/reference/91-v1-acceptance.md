@@ -88,6 +88,7 @@ Status legend:
 | Tutorial skipped on a fresh save | PASS | #86 (`tutorial=done lobby=open`, no tutorial battle) |
 | Lobby fully open (quests, dialogue, mode select, pedestal) | PASS | #86 (quest 8/2000, dialogue 30000, `lock=[]`, `IModeSelect`) |
 | Starting character granted at the login seam | PASS | #75 (fresh slot 2 `grant actor=102901`, `owned=1`; no natural unlock leak) |
+| Non-DLC character colours granted on an AP save | PASS (unit/harness) | #176 (synthetic-table filter + idempotent login/ensure; owner colour-menu pass pending) |
 | Vanilla save untouched when AP is disabled | PASS | #75 (disable in-process, `armed=False`); #71 |
 | `slot_data` accepted, maps complete and reversible | PASS | #73 (happy room 241/360); fixtures 239/356 since catalog 2 (#140) |
 | DLC declared but missing blocks before save creation | PASS | #73 (Naoto room blocked with `missing character DLC`, no seed switch) |
@@ -196,6 +197,7 @@ artifact.
 | #87 | Post-restart visual verification of Expert buffs/training | Data-level pass recorded (`expert=5/5 heat=10/10`) |
 | #101–#103 | Live hint round trip, a second slot chat, command replies | Panel/parser tests recorded; not V1-critical |
 | #131 | Release open/close, long offline timestamp, glyph clipping at the owner resolution | Debug pass recorded; cosmetic/Release checks |
+| #176 colours | In-game colour menu: every durable non-DLC colour selectable, every DLC colour still locked, no duplicate after a reload | Filter/idempotence covered by the JS harness; the grant uses the same `AddResource` path as #75 |
 | #74 | Crash exactly between mutation and `ManualSave` | Design is atomic per batch; pure tests cover the cursor/hash gate |
 
 Known V1 limitations (intentional, documented in

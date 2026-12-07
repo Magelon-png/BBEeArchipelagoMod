@@ -4,6 +4,7 @@ using BbEeArchipelagoMod.Adoption;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Colours;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.DeathLink;
 using BbEeArchipelagoMod.Difficulty;
@@ -55,6 +56,7 @@ public static class ApDiagnostics
             $"ledger={ApItemApplier.Describe()} " +
             $"adoption={ApAdoptionService.Describe()} " +
             $"characters={ApCharacterService.Describe()} " +
+            $"colours={ApColoursWatcher.Describe()} " +
             $"bootstrap={ApBootstrapService.Describe()} " +
             $"difficulty={ApDifficultyService.Describe()} " +
             $"mind={ApMindWatcher.Describe()} " +

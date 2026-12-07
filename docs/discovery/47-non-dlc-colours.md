@@ -12,6 +12,13 @@
 > Claim tags used below: **(a)** proven from code or the decoded tables, **(b)** proven by an
 > existing owner probe (cited), **(c)** needs a runtime probe (listed in *Open questions*).
 
+> **Post-implementation correction (#176, 2026-12-07):** the 16 boss-rush colours
+> (`unlockType 5 FightReward`, the English "Trial of Glory" row) carry
+> `PreOrderReward_Console` **and** `BASE_NOT_INIT`. The tag list is an OR-gate, so
+> `BASE_NOT_INIT` passes on PC and those rows are durable. The implemented grant set is
+> therefore **81** rows (65 + 16 boss-rush), not 65; the console-tag exclusion below
+> applies only to the NS2 gift row (`101801220`, no PC gate).
+
 ## 0. Answers at a glance
 
 | # | Question | Answer |
@@ -435,6 +442,10 @@ type == EResourceType.Skin (250)
 ```
 
 = **65 rows** (Appendix A). Grant each through the vanilla path, once, at the login seam:
+
+> **Correction (#176):** the console-tag clause above is too broad. The 16 boss-rush
+> `FightReward` rows carry `PreOrderReward_Console` + `BASE_NOT_INIT`, so the PC gate
+> passes and they are durable; do not exclude them. The implemented set is **81** rows.
 
 ```js
 if (player.GetSkinCount(id) === 0) {

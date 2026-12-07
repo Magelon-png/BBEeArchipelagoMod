@@ -194,7 +194,7 @@ Full contract: [`reference/74-item-ledger.md`](reference/74-item-ledger.md).
 `ApJsBridge` installs a wrapper in every live Puerts environment. The wrapper:
 
 1. evaluates `js/bbee_runtime.js` (namespace, module registry, save/UI/item plumbing);
-2. evaluates the feature files in a fixed order (characters, bootstrap, difficulty,
+2. evaluates the feature files in a fixed order (characters, colours, bootstrap, difficulty,
    mind, potential, zones, bosses, tactics, traps, filler, deathlink, clear, adoption);
 3. returns a health JSON string.
 

@@ -25,6 +25,7 @@ public static class ApJsBridge
 {
     public const string RuntimeFile = "bbee_runtime.js";
     public const string CharacterRuntimeFile = "bbee_characters.js";
+    public const string ColourRuntimeFile = "bbee_colours.js";
     public const string BootstrapRuntimeFile = "bbee_bootstrap.js";
     public const string DifficultyRuntimeFile = "bbee_difficulty.js";
     public const string MindRuntimeFile = "bbee_mind.js";
@@ -50,6 +51,7 @@ public static class ApJsBridge
     private static ApJsLoader? _loader;
     private static string? _runtimeScript;
     private static string? _characterScript;
+    private static string? _colourScript;
     private static string? _bootstrapScript;
     private static string? _difficultyScript;
     private static string? _mindScript;
@@ -84,6 +86,7 @@ public static class ApJsBridge
         _loader = loader;
         _runtimeScript = null;
         _characterScript = null;
+        _colourScript = null;
         _bootstrapScript = null;
         _difficultyScript = null;
         _mindScript = null;
@@ -149,6 +152,28 @@ public static class ApJsBridge
                 "js",
                 "The character firewall script is missing; character ownership is not AP-controlled.",
                 key: "js-characters-missing");
+        }
+
+        try
+        {
+            _colourScript = loader.Require(ColourRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"colour script ready ({ColourRuntimeFile}, {_colourScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            // Cosmetic only: the rest of the mod remains usable and the watcher reports
+            // the missing module in F1.
+            ApLog.Error(
+                "JS",
+                $"{ColourRuntimeFile} is missing or unreadable; the non-DLC colour " +
+                $"grant is disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The colour script is missing; non-DLC character colours are not granted.",
+                key: "js-colours-missing");
         }
 
         try
@@ -584,6 +609,7 @@ public static class ApJsBridge
         _loader = null;
         _runtimeScript = null;
         _characterScript = null;
+        _colourScript = null;
         _bootstrapScript = null;
         _difficultyScript = null;
         _mindScript = null;
@@ -941,6 +967,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] character module install failed: ' + ")
                 .Append("String((__bbeeCharacterError && (__bbeeCharacterError.stack || ")
                 .Append("__bbeeCharacterError.message)) || __bbeeCharacterError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_colourScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_colourScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeColourError) {\n")
+                .Append("try { console.error('[AP-JS] colour module install failed: ' + ")
+                .Append("String((__bbeeColourError && (__bbeeColourError.stack || ")
+                .Append("__bbeeColourError.message)) || __bbeeColourError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

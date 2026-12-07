@@ -130,6 +130,11 @@ adoption.
 
 - **Characters:** only characters received as items (plus the one starting character)
   can start a run. Natural unlocks and the character-token conversion are blocked.
+- **Character colours:** on an AP save, every colour that is free without a DLC purchase is
+  unlocked for the characters the save owns, through the game's own resource path. DLC
+  packs, the collaboration palette, console/mobile-only rows and the quest-gated co-op
+  colours stay locked. This is cosmetic: it grants no item, check or reward, and a vanilla
+  save is untouched.
 - **Zones:** Zone 1 is free; the shared `Progressive Zone Access` copies unlock zones
   2..6 in order (copy 1 → zone 2, … copy 5 → zone 6). Missing
   the next zone's item forces the run to end at the transition with a message. The goal

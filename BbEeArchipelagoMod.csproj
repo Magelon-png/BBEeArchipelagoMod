@@ -185,6 +185,8 @@
                Text="js/bbee_runtime.js was not copied to $(OutDir); the runtime JS bridge would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_characters.js')"
                Text="js/bbee_characters.js was not copied to $(OutDir); the character firewall would be missing."/>
+        <Error Condition="!Exists('$(OutDir)js/bbee_colours.js')"
+               Text="js/bbee_colours.js was not copied to $(OutDir); the non-DLC colour grant would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_bootstrap.js')"
                Text="js/bbee_bootstrap.js was not copied to $(OutDir); the tutorial/lobby bootstrap would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_difficulty.js')"

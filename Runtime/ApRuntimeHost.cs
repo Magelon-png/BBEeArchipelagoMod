@@ -5,6 +5,7 @@ using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Colours;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.DeathLink;
 using BbEeArchipelagoMod.Difficulty;
@@ -171,6 +172,7 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApWatchers.Register(new ApFillerWatcher());
         ApWatchers.Register(new ApDeathLinkWatcher());
         ApWatchers.Register(new ApClearWatcher());
+        ApWatchers.Register(new ApColoursWatcher());
         ApCharacterService.Initialize();
         ApBootstrapService.Initialize();
         ApDifficultyService.Initialize();

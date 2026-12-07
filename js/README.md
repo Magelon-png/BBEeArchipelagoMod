@@ -28,6 +28,7 @@ Rules:
 | `foundation.js` | Namespace/version marker that proves the external folder was packaged. |
 | `bbee_runtime.js` | Runtime integration (#70) + native UI bridge (#88) + item ledger save plumbing (#74): `bbee.ap.*` namespace, feature-module registry, `TsDataSaveManager` lifecycle wrappers, JSON host, Breed run snapshot, `ui.toast`/`ui.dialog`, `items.ledger.read`/`items.commit` (DB mirror required; missing mirror hard-fails) and the diagnostics-only `items.clobberProbe`. |
 | `bbee_characters.js` | Character ownership firewall and starting-character grant (#75): `ModelPlayer.AddResource` firewall, `Item 4001/4091/4092` cleanup, `HandleApiResourceConvert(.Status)` block, login-seam grant and the idempotent per-item character grant. It registers the `characters` module and asks C# (`ApJsBridgeResult.CharacterPolicy`) for the decision. |
+| `bbee_colours.js` | Non-DLC character colours (#176): reads `SkinUnlockConf`, keeps the durable free rows of owned actors (`BASE`/`BASE_NOT_INIT`, no platform DLC id, no `DLC_*` tag) — including the 16 boss-rush `FightReward` colours — and grants them through `AddResource(Skin)` in a `ModelPlayer.Login` postfix plus an idempotent post-login `ensure`. DLC, collaboration, platform-only (NS2), quest-gated and unowned-actor rows are never granted. It registers the `colours` module. |
 | `bbee_bootstrap.js` | Story-free bootstrap (#86): `GuideManager.prototype.GetStatusFromServer` postfix, tutorial skip, the owner-validated fully-open-lobby writes, `GuideUtils.GetTotalBreedTimes` pedestal patch, `IModeSelect`/`DecorationFloorPlat` force-enable, prep-room guard and the late `BattleTutorial.SkipTutorial` fallback. It registers the `bootstrap` module and asks C# (`ApJsBridgeResult.BootstrapPolicy`) for the decision. |
 | `bbee_difficulty.js` | Mode availability, Expert buff/heat-training unlock and the progressive Entropy setup (#87, #108, #158, v5): adds Normal/Advanced/Extreme to `baseInfo.availableMode` and mirrors the list into `DB.Heat.AvailableMode`; unlocks every `ExpertModeConf` buff in `heatRecord.expertModeUnlock` and clears the active/DB `ExpertBuffList` `IsLock` flags without changing `IsOpen`/`currentExpertMode`; raises `heatRecord.currentLevel` to the last `HeatLevelConf` row. For a `progressive_entropy` seed only, it also writes the shared Advanced/Extreme preset at the **Progressive entropy reduction floor** (`max(0, startingMinimumEntropy − entropyStep × regulators)`, default 100/10; all rows at max, reduced to the floor), applies the C# mode decision once per session (keep the saved unlocked mode, seed Extreme only for a new/invalid/locked save), rehydrates `DB.Heat` locally, guards the menu/model save below the floor or above the cap and drops Item 4001/4091/4092 heat rewards. With `difficulty_unlocks` it starts on Extreme and rewrites the available-mode list as the `Advanced Mode`/`Normal Mode` items arrive. The preset probes use the table's silent log level so a missing HeatPunishConf row never floods the log. A `normal` seed keeps the 2.0.0 behaviour. |
 | `bbee_mind.js` | Mind levels/crystals (#77, v4): raw-level checks vs `min(raw, 5 × copies, 50)` effective attrs; crystal slot/effects/score/equip-click gates; purchased crystals stay unlocked and show `AP item required to equip` until the item arrives; the slot list, overview and level-up strip are re-locked from the effective cap to avoid raw-level HTTP errors; login sanitize (slot map + `DB.ConsciousCrystal.equiped`); one-time localized crystal-name dump; diagnostics-only currency grant. v4 (#152) resolves the 11 Advanced-mode boss-kill crystals from the live tables and lets an Extreme boss defeat advance the matching task through the native `TaskUtil.CheckTask` path. The item ledger owns the copies/crystal set; C# pushes it through `mind.arm`/`mind.apply`. |
@@ -47,9 +48,14 @@ wrapper and environment, so it reuses the runtime's module registry and the exis
 `ApCharacterService` reports the missing firewall in F1 instead of silently leaking
 characters.
 
-`bbee_bootstrap.js` is evaluated after `bbee_characters.js` in the same wrapper. A
-bootstrap-file failure leaves the runtime and the character firewall healthy; the C#
-`ApBootstrapService` reports the missing tutorial/lobby bootstrap in F1.
+`bbee_bootstrap.js` is evaluated after `bbee_colours.js` in the same wrapper. A
+bootstrap-file failure leaves the runtime, the character firewall and the colour grant
+healthy; the C# `ApBootstrapService` reports the missing tutorial/lobby bootstrap in F1.
+
+`bbee_colours.js` is evaluated after `bbee_characters.js` in the same wrapper, so its
+`Login` postfix runs after the starting-character grant and the owned-actor check sees the
+granted character. A colour-file failure is cosmetic only; `ApColoursWatcher` reports the
+missing module in F1.
 
 `bbee_difficulty.js` is evaluated after `bbee_bootstrap.js` in the same wrapper, so its
 `GetStatusFromServer` postfix runs after the bootstrap postfix. It unlocks the three
@@ -126,6 +132,7 @@ missing script blocks adoption (the ledger is never replayed instead).
 
 The character module API is `arm`, `state`, `ensureStarting`, `grantActor`, `isOwned` and
 the diagnostics-only `removeActor` (used by `Characters/ApCharacterRepairProbe.cs`). The
+colours module API is `arm`, `ensure` and `state`. The
 bootstrap module API is `arm`, `ensure` and `state`. The difficulty module API is `arm`,
 `ensure` and `state`. The mind module API is `arm`, `apply`, `state` and the
 diagnostics-only `debugGrantCurrency`. The potential module API is `arm`, `apply`,

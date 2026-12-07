@@ -11,6 +11,83 @@ Rules:
 
 ---
 
+## 2026-12-07 — Issue #176: non-DLC character colours
+
+### Why the grant is limited to the 65 durable rows
+
+Discovery 47 found that a granted skin which the login gate rejects is not merely ignored:
+`CheckAvatarSkinRecord` deletes it from `skinPack.skins` at the next login, and if the
+player had selected it, the whole `profile.actorSkinMap[actorId]` entry is dropped and the
+actor falls back to its default colour. Granting all 83 non-DLC rows would therefore hand
+out 18 colours that vanish (or reset a selection) on the next reload. Only rows with a
+`BASE`/`BASE_NOT_INIT` gate are durable on PC; the `QUEST_*` and `BASEACTORUNLOCK_PT` rows
+stay with their native owner. This is why the filter is a safety boundary, not a
+generosity dial.
+
+### Why the table is filtered, not a hard-coded list
+
+The 65 ids are stable in game `1.1.2.147452.0`, but a hard-coded list would either miss a
+new colour or mis-grant a row whose tag changed after an update. Reading
+`SkinUnlockConf.All` and applying the predicate keeps the discovery's rule the single
+source of truth and lets the counts in F1 explain any change. The predicate checks all
+five platform DLC ids and the `DLC_` prefix, rather than copying
+`CheckAvatarSkinRecordWithDLC` (which hard-codes `steamDlcId`) or `U.GetSkinDLCId`
+(platform-specific); "any non-zero id" is strictly safer.
+
+### Why the login postfix is the primary seam and `ensure` is the fallback
+
+The login response deep-copies the live `skinPack`, so a grant made inside `ModelPlayer.Login`
+reaches `DB.Skin` with no extra round trip. The postfix is installed after
+`bbee_characters.js`, so the starting-character grant has already run and the colour pass
+sees the granted actor. `ensure` exists for the two cases the login seam cannot cover: a
+JS install that lands after the login, and a character received mid-session (the item
+handler does not re-login). It is keyed on the lifecycle load and the owned-actor count,
+so it re-runs only when the eligible set changes, and it applies `GetChangePack()` through
+`RC.UpdateChanges` so the picker updates immediately. The per-colour `GetSkinCount` guard
+keeps every re-entry a no-op; without it `ChangeSkin` would still avoid a duplicate id but
+would append a `delta 0` change entry on every pass.
+
+### Why there is no C# policy or config option
+
+Colours are not AP state: no item, location, ledger field, `slot_data` key or save schema
+depends on them, and the filter needs the live game table that only JS can see. A C#
+policy would duplicate the rule without adding authority, so the class split is purely
+ownership (JS reads and mutates, C# arms and reports). A toggle would also be a new
+player-facing option with no gameplay reason; AP-armed is the scope the issue asked for.
+The module stays inert on a vanilla save and offline, which the discovery already proved.
+
+### Why only character colours, not avatars or a "unlock all"
+
+`SkinUnlockConf` also holds 408 avatar cosmetics (`skinType` 2/3/4) and 19 avatar rows
+(`type 210`). Those share the same resource type but are a different feature with their
+own DLC/gacha history; including them would silently widen the issue and risk the
+`CollectP0CountP1Paint` task on avatar rows. The filter is therefore `type 250` +
+`skinType 1` only, and the docs state the exclusion.
+
+### Result
+
+New `js/bbee_colours.js`, `Colours/ApColoursBridge.cs`, `Colours/ApColoursWatcher.cs`, the
+`ApJsBridge` install slot after `characters`, the F1 `colours=…` line and
+`docs/reference/176-non-dlc-colours.md`. The Node harness covers the synthetic filter,
+skip counts, login, already-owned rows, double `ensure`, a character acquired after login,
+the disarmed path and a missing table (**24 passed**); `JsHardeningTests` covers the module
+registration and the bridge/JS field contract. Remaining: the owner colour-menu pass and
+the English UI label check before `LEXICON.md`.
+
+### Follow-up: the boss-rush / "Trial of Glory" colours were wrongly excluded
+
+The owner reported Jin's "Trial of Glory" colour still locked. That row is
+`100201030`, `unlockType 5` (`FightReward`, the boss-rush reward). Discovery 47 had
+excluded every `PreOrderReward_Console` row as console-only, but those 16 rows also carry
+`BASE_NOT_INIT`, and `ContentUnlockUtil.IsUnlock` is an **OR** over tags — `BASE_NOT_INIT`
+passes on PC, so `CheckAvatarSkinRecord` keeps the row and boss rush can legitimately grant
+it. The exclusion was a design overreach, not a gate failure. The filter now checks the
+durable gate first and only treats a console/mobile tag as a skip when no PC gate passes
+(the NS2 gift row, 1 row). Durable set **65 → 81**; the harness covers a boss-rush row and
+an NS2-only row separately.
+
+---
+
 ## 2026-12-07 — Issue #182: Extreme phase-6 Take-Mikazuchi/Izanami route (Discovery 48)
 
 ### Why the phase-6 Susanoo route is a `finalBossSwitch`, not a random boss pool
@@ -71,7 +148,38 @@ catalog, rule or `slot_data` change; the existing boss watcher credits
 `bbee_boss_503601`/`bbee_boss_503401`. Implementation is tracked by
 [#182](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/182) and documented in
 [`docs/discovery/48-extreme-final-boss-route.md`](docs/discovery/48-extreme-final-boss-route.md).
-No code change was made in this pass.
+No production code change was made; the POC lives on a separate branch.
+
+### POC (2026-12-07)
+
+The POC deliberately reuses `js/bbee_bosses.js` as a JS-only override (`4-poc`) instead of a
+new Diagnostics DLL: the wrapper is a few lines, the module already owns the boss/room
+domain, and the game reloads `js/` on launch. No C# change is needed to prove the route, and
+the original module can be restored byte-for-byte after the pass.
+
+The wrapper clears the flag and leaves it cleared. That is deliberate: the runtime room is a
+per-run deep copy, and the native `PerfectKillP6Boss` task uses `!finalBossSwitch` to decide
+whether the full two-boss route was played. Restoring the flag would make the task see the
+quick-route state after the player fought both bosses.
+
+The test room was recreated with stdin enabled because the running container was started
+without it, so the server console was not writable; `--disable_save` means the seed and item
+stream are ephemeral anyway. The console granted `Character: Es`, the ten Es Potential lines
+and five `Progressive Zone Access` copies in one batch. A Node mock of
+`ModelBreedDungeon.BreedDungeonRefreshNextRoom` passed 11/11 checks (heat 50/51, Advanced,
+team, phase 5, Boss room, unflagged SpShop, disarmed, re-arm, missing fields).
+
+The in-game pass ran on 2026-12-07 at baked Entropy 54. Phase 6 produced
+`Stage06/boss_ta` (Take-Mikazuchi) and `Stage06/boss_mi` (Izanami); both shared checks were
+accepted and the Es clear was recorded. The expected POC route log line was not captured, so
+the run may have taken the unflagged SpShop (the vanilla two-boss path); the forced branch
+still needs a control run with the default/first SpShop. The 50-Entropy and Advanced controls
+are also pending.
+
+The POC is preserved on the local branch `poc/182-extreme-boss-route` (`5400bc4`, not pushed),
+with the harness and notes under `poc/182-extreme-boss-route/`. The plugin folder was restored
+to the v4 module and [#182](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/182) is
+**on hold**.
 
 ---
 

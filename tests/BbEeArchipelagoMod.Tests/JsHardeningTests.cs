@@ -77,7 +77,7 @@ public sealed class JsHardeningTests
         }
 
         CollectionAssert.AllItemsAreUnique(names, "two scripts register the same module name");
-        Assert.AreEqual(13, names.Count, "registered feature module count");
+        Assert.AreEqual(14, names.Count, "registered feature module count");
     }
 
     [TestMethod]
@@ -243,6 +243,7 @@ public sealed class JsHardeningTests
             ["ApBossesBridge"] = "bbee_bosses.js",
             ["ApCharacterBridge"] = "bbee_characters.js",
             ["ApClearBridge"] = "bbee_clear.js",
+            ["ApColoursBridge"] = "bbee_colours.js",
             ["ApDeathLinkBridge"] = "bbee_deathlink.js",
             ["ApDifficultyBridge"] = "bbee_difficulty.js",
             ["ApFillerBridge"] = "bbee_filler.js",

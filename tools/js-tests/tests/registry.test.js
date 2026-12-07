@@ -11,6 +11,7 @@ const EXPECTED_MODULES = [
     "bosses",
     "characters",
     "clear",
+    "colours",
     "deathlink",
     "difficulty",
     "filler",
