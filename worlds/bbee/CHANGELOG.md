@@ -3,6 +3,21 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 3.2.3 — 2026-12-05
+
+Client-only release (#158). The world, its logic, items, locations and `slot_data` are
+unchanged: `schema_version` stays **3** and `catalog_version` stays **4**. The version bump
+keeps the apworld and the mod paired so the Universal Tracker checksum matches.
+
+* A `progressive_entropy` seed now keeps the player's last saved unlocked mode (**Normal**,
+  **Advanced** or **Extreme**) across a game restart and reconnect. Before this patch every
+  login wrote Extreme, which hid a deliberately saved Advanced/Normal choice and made the
+  pedestal/HUD show the Extreme Entropy composition.
+* Extreme stays the default for a brand-new save, or when the saved mode is invalid or
+  locked by the optional mode ladder. The saved Entropy composition, the floor/cap guards
+  and a `normal` seed are unchanged.
+* No new location, item or `slot_data` entry; ship the apworld and the 3.2.3 mod together.
+
 ## 3.2.2 — 2026-12-02
 
 Client-only release (#152). The world, its logic, items, locations and `slot_data` are

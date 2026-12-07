@@ -68,6 +68,7 @@ corrected rule is used from **3.0.0** onward. The unreleased 2.3.0 work is folde
 | 3.2.0 adds the repeat Advanced/Extreme boss sibling credit (#146) | **minor** | Client-only gameplay behaviour: schema 3/catalog 4 and the world logic are unchanged. The bump keeps the apworld and mod paired for Universal Tracker's checksum. |
 | 3.2.1 adds the zone-3 Gearhulk combined boss credit (#154) | **patch** | Client-only behaviour with no id, wire-shape, catalog or world-logic change; the world is byte-compatible with 3.2.0. The patch keeps the apworld and mod paired for Universal Tracker's checksum. |
 | 3.2.2 makes an Extreme boss defeat advance the matching Advanced-mode Mind Crystal task (#152) | **patch** | Client-only gameplay behaviour with no id, wire-shape, catalog or world-logic change; the world is byte-compatible with 3.2.1. The patch keeps the apworld and mod paired for Universal Tracker's checksum. |
+| 3.2.3 keeps the player's saved difficulty mode across restarts on a `progressive_entropy` seed (#158) | **patch** | Client-only bug fix with no id, wire-shape, catalog or world-logic change; the world is byte-compatible with 3.2.2. The patch keeps the apworld and mod paired for Universal Tracker's checksum. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 
 ### What is a major change here
@@ -248,9 +249,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `3.2.2` |
+| `WORLD_VERSION` | `3.2.3` |
 | `SCHEMA_VERSION` | `3` |
 | `CATALOG_VERSION` | `4` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `3.2.2` |
+| Plugin version | `3.2.3` |
 | Items / locations | `242` / `356` |
