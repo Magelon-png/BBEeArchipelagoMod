@@ -25,7 +25,7 @@ directly instead.
 | `Potential/ApPotentialItemHandler.cs` | `Potential` family handler. Validates the pair against the catalog and lets #74 advance the ledger; no game mutation and no save write. |
 | `Potential/ApPotentialBridge.cs` | C# wrapper for `potential.arm` (mode + lines), `potential.state` and the read-only `potential.history` (`apply` is a JS alias used by the module API). |
 | `Potential/ApPotentialWatcher.cs` | 1 Hz scheduler: resolves the seed/ledger mode, persists it in the ledger, pushes the ledger-owned line set into the JS module and caches the last snapshot for F1. |
-| `js/bbee_potential.js` | The game override: temporary `ActorPotentialPool` swap, damage-filler gate, cross-line `preLabels` closure, Breed-only scoping, diagnostics and the read-only `history` read (#131). |
+| `js/bbee_potential.js` | The game override: temporary `ActorPotentialPool` swap, damage-filler gate, cross-line `preLabels` closure, Breed-only scoping (individual, Co-op and online Team), both-FesActor `auto_grant`, diagnostics and the read-only `history` read (#131). |
 | `Items/ApItemApplier.cs` | `PotentialLines` exposes the ledger-owned desired-state set. |
 
 The #74 ledger owns the set. A duplicate line item is a ledger no-op and still advances
@@ -89,19 +89,44 @@ The line-level contrast is important: `add_to_pool` keeps vanilla progression an
 **one level per selection** in a potential room, shop, boss reward or other reward
 screen; `auto_grant` is the only mode that grants the **whole line** (every row) at once.
 
-In `auto_grant` the mod keeps the same patch set, but the offer allow-list is **empty**:
-`buildFilteredPool` returns `[]` for an individual run, so `CanPotentialRandom` is false
+In `auto_grant` the mod keeps the same patch set, but the offer allow-list is **empty**
+in every Breed context: `buildFilteredPool` returns `[]`, so `CanPotentialRandom` is false
 (no Skill room/device) and a pending Skill reward uses the vanilla `TipPotentialFull`
-coins/refresh fallback. Co-op/Team keep `add_to_pool` in V1; they are detected by the
-`ModelSecondBreedDungeon` class and keep the #76 offers.
+coins/refresh fallback. An actor with no received lines had no offers anyway, so closing
+the pool never removes a legitimate offer.
+
+### Co-op and online Team
+
+`auto_grant` reconciles **both** FesActors of a Co-op/Team run: P1 through
+`ModelBreedDungeon._instance` and P2 through `ModelSecondBreedDungeon._instance`. Each
+actor is matched against **its own** `actorId`'s received lines, so a partner whose
+character has no lines in the local ledger gets nothing. The grant is additive and
+idempotent per actor, and the run counters are per run, not per actor: a new actor in the
+same run does not wipe the other actor's counters; only a familiar actor with a new
+`FesActor.uid` starts a new run. `add_to_pool` already filtered Co-op/Team offers; it is
+unchanged. `state.grantActors` (F1 `actors=`) lists the reconciled actors and
+`state.triggerBuiltUids` tracks the native trigger build per actor so a late grant
+refreshes both players' `TriggerMgr`.
+
+`TriggerMgr` refresh already collects `Battle.PlayerSelf` and
+`GetAllMainPlayersForDualMode(true)`, so the per-actor refresh matches the dual-mode
+players by `BaseID`. The local `ModelPlayer.UpdatePotentialRecord(ids, actorId)` call
+records each actor's rows in the local save; that is the same native history path the
+individual grant uses.
+
+**Owner validation (2026-12-07):** a Team run with Rachel (`100401`) and Noel (`100301`)
+granted all 12 received Rachel lines; Noel had no received lines in that slot and was
+left untouched. The session was completed normally. This confirms the per-actor rule and
+that the grant does not disturb the Team run.
 
 The grant is additive and idempotent:
 
-* `js/bbee_potential.js` reconciles the live individual `ModelBreedDungeon` before
-  `CanPotentialRandom` and `refreshPotentialReward` (the first call happens in
-  `BreedDungeonEnter` after the actor exists), on `potential.arm` (a mid-session line),
-  and from the 1 Hz `potential.state` (a restored run). It reads the live
-  `Breed._instance`, never constructs a blank model.
+* `js/bbee_potential.js` reconciles the live `ModelBreedDungeon` /
+  `ModelSecondBreedDungeon` before `CanPotentialRandom` and `refreshPotentialReward` (the
+  first call happens in `BreedDungeonEnter` after the actor exists), on `potential.arm`
+  (a mid-session line), on `AddPlayerTriggersFromFesActor` for the matching actor, and
+  from the 1 Hz `potential.state` (a restored run). It reads the live `_instance`s, never
+  constructs a blank model.
 * For the active `FesActor.id` it walks every received `(actorId, orderId)` line, sorts
   the `ActorPotentialOrderPool` rows by `rank`, and adds every missing row with
   `FesActorUtils.AddPotential(actor, new STPotential({ id }))`, followed by

@@ -18,6 +18,10 @@ HEAT_REGULATOR_NAMES = frozenset({data.HEAT_REGULATOR_ITEM.name})
 MODE_UNLOCK_NAMES = frozenset(
     {data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name}
 )
+# Fixed useful families that never gate a location (#162, #163).
+FIXED_USEFUL_NAMES = frozenset(
+    {data.REBORN_LIFE_ITEM.name, data.TACTIC_RARITY_ITEM.name}
+)
 POTENTIAL_NAMES = frozenset(
     item.name for items in data.POTENTIAL_ITEMS_BY_ACTOR.values() for item in items
 )
@@ -44,6 +48,10 @@ def _classification_for(item: data.ItemDef) -> ItemClassification:
         # The regulator lowers the Entropy floor. It is progression for fill
         # (owner decision 2026-12-01) but no access rule gated on it.
         return ItemClassification.progression
+    if item.name in FIXED_USEFUL_NAMES:
+        # Reborn Life (#162) and Tactic Rarity (#163) are useful upgrades that
+        # never gate a location, a goal or a rule.
+        return ItemClassification.useful
     if item.name in POTENTIAL_NAMES:
         return ItemClassification.useful
     if item.name in TRAP_NAMES:
@@ -145,6 +153,10 @@ def create_all_items(world: Any) -> None:
         pool.extend(
             [data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name]
         )
+    # Fixed useful families (#162, #163). Each copy replaces one trap/filler
+    # slot, so the pool length still equals the location count.
+    pool.extend([data.REBORN_LIFE_ITEM.name] * data.REBORN_LIFE_ITEM.max_copies)
+    pool.extend([data.TACTIC_RARITY_ITEM.name] * data.TACTIC_RARITY_ITEM.max_copies)
 
     location_count = sum(
         1

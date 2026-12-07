@@ -126,6 +126,29 @@ public sealed class ApItemLedger
     [JsonPropertyName("normalMode")]
     public bool NormalModeUnlocked { get; set; }
 
+    /// <summary>
+    /// Reborn Life copies received (#162). The count is permanent and never consumed;
+    /// the JS run-start seam sets <c>ExtraRebornMax</c> to it on every session.
+    /// </summary>
+    [JsonPropertyName("rebornLives")]
+    public int RebornLives { get; set; }
+
+    public const int RebornLifeCap = 3;
+
+    /// <summary>
+    /// Progressive Tactic Rarity copies received (#163). The guaranteed floor is
+    /// <see cref="TacticRarityFloor"/>; the value is never consumed.
+    /// </summary>
+    [JsonPropertyName("tacticRarity")]
+    public int TacticRarity { get; set; }
+
+    public const int TacticRarityCap = 3;
+
+    /// <summary>The tactic rarity floor: 1 at 0 copies, 4 at the cap.</summary>
+    [JsonIgnore]
+    public int TacticRarityFloor
+        => Math.Clamp(TacticRarity, 0, TacticRarityCap) + 1;
+
     [JsonPropertyName("fillerBalances")]
     public ApLedgerFillerBalances FillerBalances { get; set; } = new();
 
@@ -450,6 +473,18 @@ public sealed class ApItemLedger
                 NormalModeUnlocked = true;
                 break;
 
+            case ApItemFamily.RebornLife:
+                if (RebornLives >= RebornLifeCap)
+                    return false;
+                RebornLives++;
+                break;
+
+            case ApItemFamily.TacticRarity:
+                if (TacticRarity >= TacticRarityCap)
+                    return false;
+                TacticRarity++;
+                break;
+
             case ApItemFamily.Trap:
                 if (PendingTraps.Any(trap => trap.StreamIndex == streamIndex))
                     return false;
@@ -671,6 +706,7 @@ public sealed class ApItemLedger
            $"crystals={MindCrystals.Count} progressiveZones={ProgressiveZoneAccess} " +
            $"mindCopies={MindUpgradeCopies} heatRegulators={HeatRegulators} " +
            $"advancedMode={AdvancedModeUnlocked} normalMode={NormalModeUnlocked} " +
+           $"rebornLives={RebornLives} tacticRarity={TacticRarity}/{TacticRarityFloor} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
            $"fillers={BufferedFillers.Count} " +
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
@@ -762,6 +798,8 @@ public sealed class ApItemLedger
 
         MindUpgradeCopies = Math.Clamp(MindUpgradeCopies, 0, MindUpgradeCap);
         HeatRegulators = Math.Clamp(HeatRegulators, 0, HeatRegulatorCap);
+        RebornLives = Math.Clamp(RebornLives, 0, RebornLifeCap);
+        TacticRarity = Math.Clamp(TacticRarity, 0, TacticRarityCap);
         RoomCounter = Math.Max(0, RoomCounter);
         FillerBalances.Normalize();
         RecomputeFillerBalances();

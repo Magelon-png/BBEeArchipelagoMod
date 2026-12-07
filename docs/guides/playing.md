@@ -154,7 +154,9 @@ adoption.
   clears (repeats count) and/or a minimum difficulty/Entropy. A clear below those filters
   still sends its own check and rewards.
 - **Co-op and Team runs are not tracked.** Only individual Mind Training sessions emit
-  checks and count for the goal.
+  checks and count for the goal. The received Potential lines are still applied: with
+  `potential_handling: auto_grant` both players' characters are granted the lines your
+  slot received for them, and the Potential offer pool stays filtered.
 - **Difficulty:** by default Normal, Advanced and Extreme are available from the start in
   either model. There is one **Progressive entropy reduction** progression item: each
   copy lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step`
@@ -173,8 +175,16 @@ adoption.
   easiest unlocked mode. For a `progressive_entropy` seed the F2 Shared tab shows the
   regulator count, the minimum Entropy and the unlocked difficulties; a `normal` seed
   has no AP Entropy floor, so the regulator line is omitted (#170).
-- **Traps:** the game's own negative effects for a short, zone or run duration. They
-  never remove a check.
+- **Traps:** the game's own negative effects for a short, burst or run duration. A burst
+  trap applies 1 to 5 different debuffs at once, all lasting five rooms. Traps never remove
+  a check.
+- **Reborn Life (3 copies):** each copy is one extra reborn at the start of every
+  individual Mind Training session. The copy is permanent, so every session (including a
+  restored one) grants the same count; the reborn is spent like a native one.
+- **Tactic Rarity (3 copies):** each copy raises the minimum rarity the tactic selection
+  screen guarantees, up to the highest tier. Every selectable card of a new offer is
+  raised; locked cards and the native offer count are unchanged. The F2 Shared tab shows
+  the received copies and the guaranteed floor.
 - **Filler:** Exchange Points, Repair Kit, AP and Fragmented Mind. EP and Repair Kit are
   applied inside a run (a kit waits for a used flask); AP and Fragmented Mind are
   applied in the lobby.

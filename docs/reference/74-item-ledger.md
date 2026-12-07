@@ -39,7 +39,7 @@ changed hash, corrupt ledger, unknown item) remain covered by the pure suite.
 | `Items/ApItemApplyEngine.cs` | Pure cursor/hash gate and ordered tail walk; returns an outcome instead of touching Unity/JS/save. |
 | `Items/ApLedgerStartPolicy.cs` | Pure new-save/adoption/block/wait decision for a missing ledger. |
 | `Items/ApLedgerReadResult.cs` | Pure parser for the `items.ledger.read` payloads (missing/found/corrupt/retry, multi-env, mirror state). |
-| `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77); `Potential` is `Potential/ApPotentialItemHandler.cs` (#76); `HeatRegulator` is `Items/ApHeatRegulatorItemHandler.cs` and `AdvancedMode`/`NormalMode` are `Items/ApModeUnlockItemHandler.cs` (#108). |
+| `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77); `Potential` is `Potential/ApPotentialItemHandler.cs` (#76); `HeatRegulator` is `Items/ApHeatRegulatorItemHandler.cs`, `AdvancedMode`/`NormalMode` are `Items/ApModeUnlockItemHandler.cs` (#108), `RebornLife` is `Items/ApRebornLifeItemHandler.cs` (#162) and `TacticRarity` is `Items/ApTacticRarityItemHandler.cs` (#163). |
 | `Items/ApItemApplier.cs` | Main-thread scheduler: ledger read/policy, engine call, commit/save, adoption/block notices. |
 | `Items/ApClobberProbe.cs` | Debug-only F7 probe (#122): `U.SetClientData` + `ManualSave` for the POC A mirror/clobber check. |
 | `ApClient/ApClient.cs` | Packet-level `ApItemStream` feed, gap → `SyncPacket` with the next replay flagged, `ItemStreamReady` for reconnect safety. |
@@ -69,6 +69,8 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "heatRegulators": 1,
   "advancedMode": true,
   "normalMode": false,
+  "rebornLives": 2,
+  "tacticRarity": 1,
   "clearedActors": [100101, 100201],
   "victorySent": false,
   "qualifiedActors": [100101, 100201],
@@ -175,7 +177,7 @@ The desired state is ledger-owned and idempotent:
 | Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
 | Progressive entropy reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
 | Reborn Life (#162) | `rebornLives = min(3, copies + 1)`: a received-copy counter, never consumed; the JS sets `EAttrType.ExtraRebornMax` to that count at the next `breedSelfPlayerLoad` ([Discovery 43](../discovery/43-reborn-life.md)) |
-| Progressive Tactic Rarity (#163) | `progressiveTacticRarity = min(3, copies + 1)`; the offer floor `min(4, copies + 1)` is derived, never stored ([Discovery 44](../discovery/44-tactic-rarity.md)) |
+| Progressive Tactic Rarity (#163) | `tacticRarity = min(3, copies + 1)`; the offer floor `min(4, copies + 1)` is derived, never stored ([Discovery 44](../discovery/44-tactic-rarity.md)) |
 | Clear / victory (#83) | `clearedActors` is the distinct clear set; `victorySent` is the one-shot goal guard |
 | Qualified goal progress (#149) | `qualifiedActors`/`qualifiedClears` are the filter-qualified progress, kept separate from `clearedActors`; `pendingGoalClears` holds a clear until the seed's options are known (bounded to 128); `lastGoalRun` dedupes a run with a stable id, and the adopted-replay rule counts the first poll-detected clear of an actor once |
 | Advanced Mode (#108 3.0.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |

@@ -44,14 +44,14 @@ never guesses a number.
 | `options.goal_clear_count` | int | optional (3.1.0, #149): 1..99, default `3`; repeats count in the mod |
 | `options.goal_minimum_difficulty` | str | optional (3.1.0, #149): `any` (missing default), `normal`, `advanced` or `extreme`; client-side filter |
 | `options.goal_minimum_heat` | int | optional (3.1.0, #149): 0..100 run Entropy; client-side filter |
-| `item_ids` | object | numeric AP item id (string) → canonical key, all 242 definitions |
-| `item_keys` | object | AP item name → canonical key, all 242 definitions |
+| `item_ids` | object | numeric AP item id (string) → canonical key, all 244 definitions |
+| `item_keys` | object | AP item name → canonical key, all 244 definitions |
 | `location_ids` | object | numeric AP location id (string) → canonical key, all 356 rows |
 | `location_keys` | object | AP location name → canonical key, all 356 rows |
 | `trap_items` | object | trap AP name → key (3 tiers) |
 | `zone_access_items` | object | zone (`"2".."6"`) → key; every zone maps to the one `bbee_item_progressive_zone_access` key (#140) |
 
-`item_ids` and `location_ids` are **complete and reversible**: 242 unique keys and 356
+`item_ids` and `location_ids` are **complete and reversible**: 244 unique keys and 356
 unique keys, all values present in the catalog. They are published for the whole
 catalog, not filtered to the included set, because the mod needs to recognise old or
 foreign ids at connect. `characters` + `starting_character` is the seed's **included**
@@ -104,7 +104,7 @@ Example (abridged):
     "6303001": "bbee_boss_503301"
   },
   "location_keys": { "Ragna the Bloodedge - Zone 1": "bbee_100101_zone_1" },
-  "trap_items": { "Trap: Short Curse": "bbee_item_trap_short" },
+  "trap_items": { "Trap: Short Debuff": "bbee_item_trap_short" },
   "zone_access_items": { "2": "bbee_item_progressive_zone_access", "3": "bbee_item_progressive_zone_access" }
 }
 ```
@@ -207,10 +207,14 @@ Version rules:
   `characters` is now the included subset minus the starting character, not every
   eligible actor. (#170) a `normal` seed publishes `progressive_entropy_items: 0` and
   places no regulators (the legacy `10` is accepted); its ten freed slots become
-  traps/filler. (#171) F2 lists only `starting_character + characters`. `schema_version`
-  is **4** and `catalog_version` is **5**; ids, keys, the full 242/356 maps and locations
-  are otherwise unchanged. Existing saves still map by id. The fixtures are regenerated
-  at 4.0.0 and ship with the mod.
+  traps/filler. (#171) F2 lists only `starting_character + characters`. (#159) the
+  `Trap: Zone Curse` row is retired (`6204002`, key `bbee_item_trap_zone`) and replaced by
+  `Trap: Debuff Burst` (`6204004`, `bbee_item_trap_burst`), and the trap names say
+  **Debuff** (#164); the retiree lists keep the old id/key. (#162) `Reborn Life`
+  (`6208001`, 3 copies) and (#163) `Tactic Rarity` (`6208002`, 3 copies) are new `useful`
+  families. `schema_version` is **4** and `catalog_version` is **5**; the full 244/356 maps
+  and locations are otherwise unchanged. Existing saves still map by id. The fixtures are
+  regenerated at 4.0.0 (244 items) and ship with the mod.
 
 ## Universal Tracker
 

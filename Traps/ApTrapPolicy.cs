@@ -42,6 +42,10 @@ public sealed class ApTrapNotice
     public string Tier { get; set; } = string.Empty;
     public int Rooms { get; set; }
     public int BuffId { get; set; }
+
+    /// <summary>Debuffs applied by one aggregated burst notice (#159); 1 otherwise.</summary>
+    public int Count { get; set; } = 1;
+
     public string Message { get; set; } = string.Empty;
 }
 
@@ -66,13 +70,17 @@ public sealed class ApTrapDecision
 /// JavaScript wrapper applies the returned add/remove operations inside the game's
 /// room-finish path and commits the resulting state with <c>TrapCommit</c>.
 ///
-/// Short traps expire after five room finishes, zone traps when the phase changes and run
-/// traps at <c>runEnd</c>. There is no active-count or severity budget; duplicate buff ids
-/// extend the existing trap instead of adding a second row.
+/// Short and burst traps expire after five room finishes (a burst receipt applies one to
+/// five distinct debuffs that all share the same budget), zone traps when the phase
+/// changes and run traps at <c>runEnd</c>. There is no active-count or severity budget;
+/// duplicate buff ids are excluded from the same receipt instead of merging.
 /// </summary>
 public static class ApTrapPolicy
 {
     public const int ShortRooms = 5;
+
+    /// <summary>Maximum distinct debuffs one burst receipt applies (#159).</summary>
+    public const int BurstMaxCount = 5;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -280,7 +288,7 @@ public static class ApTrapPolicy
                 continue;
             }
 
-            var cap = tier == ApTrapTier.Short ? 3 : 2;
+            var cap = tier is ApTrapTier.Short or ApTrapTier.Burst ? 3 : 2;
             var candidates = catalog.Traps
                 .Where(trap => !trap.Disabled)
                 .Where(trap => trap.Severity <= cap && trap.Allows(tier))
@@ -312,6 +320,35 @@ public static class ApTrapPolicy
                 continue;
             }
 
+            if (tier == ApTrapTier.Burst)
+            {
+                // #159: one receipt applies a uniformly random 1..5 distinct debuffs, all
+                // sharing the short five-room budget. Fewer than N fresh debuffs means the
+                // available count is applied and the receipt is still consumed.
+                var take = Math.Min(random.Next(1, BurstMaxCount + 1), eligible.Count);
+                var expiresAt = decision.RoomCounter + ShortRooms;
+                foreach (var picked in PickDistinct(eligible, take, random))
+                {
+                    var burst = new ApTrapActive
+                    {
+                        StreamIndex = receipt.StreamIndex,
+                        TrapId = picked.Id,
+                        Tier = ApTrapCatalog.TierName(tier),
+                        BuffId = picked.BuffId,
+                        ExpiresAt = expiresAt,
+                        Severity = picked.Severity,
+                        Display = picked.Display
+                    };
+                    decision.Active.Add(burst);
+                    decision.Add.Add(burst);
+                }
+
+                decision.Notices.Add(BurstNotice(take));
+                decision.Consumed.Add(receipt.StreamIndex);
+                applied++;
+                continue;
+            }
+
             var choice = eligible[random.Next(eligible.Count)];
             var active = new ApTrapActive
             {
@@ -337,6 +374,24 @@ public static class ApTrapPolicy
         }
 
         return applied;
+    }
+
+    /// <summary>Draws <paramref name="count"/> distinct candidates without replacement.</summary>
+    private static List<ApTrapDefinition> PickDistinct(
+        IReadOnlyList<ApTrapDefinition> eligible,
+        int count,
+        Random random)
+    {
+        var pool = new List<ApTrapDefinition>(eligible);
+        var picked = new List<ApTrapDefinition>(count);
+        for (var index = 0; index < count && pool.Count > 0; index++)
+        {
+            var pick = random.Next(pool.Count);
+            picked.Add(pool[pick]);
+            pool.RemoveAt(pick);
+        }
+
+        return picked;
     }
 
     private static void ExpireDisabled(ApTrapDecision decision, ApTrapCatalog catalog)
@@ -372,6 +427,7 @@ public static class ApTrapPolicy
             var expired = trap.ParsedTier switch
             {
                 ApTrapTier.Short => includeShort && trap.ExpiresAt > 0 && roomCounter >= trap.ExpiresAt,
+                ApTrapTier.Burst => includeShort && trap.ExpiresAt > 0 && roomCounter >= trap.ExpiresAt,
                 ApTrapTier.Zone => phaseIndex > 0 && trap.ExpiresAt != phaseIndex,
                 _ => false
             };
@@ -387,7 +443,7 @@ public static class ApTrapPolicy
 
     private static ApTrapNotice AppliedNotice(ApTrapDefinition definition, ApTrapTier tier)
     {
-        var rooms = tier == ApTrapTier.Short ? ShortRooms : 0;
+        var rooms = tier is ApTrapTier.Short or ApTrapTier.Burst ? ShortRooms : 0;
         return new ApTrapNotice
         {
             Kind = "applied",
@@ -396,7 +452,25 @@ public static class ApTrapPolicy
             Tier = ApTrapCatalog.TierName(tier),
             Rooms = rooms,
             BuffId = definition.BuffId,
+            Count = 1,
             Message = FormatMessage(definition, tier)
+        };
+    }
+
+    /// <summary>One aggregated notice for a whole burst receipt (#159).</summary>
+    private static ApTrapNotice BurstNotice(int count)
+    {
+        var noun = count == 1 ? "debuff" : "debuffs";
+        return new ApTrapNotice
+        {
+            Kind = "applied",
+            Trap = "Trap: Debuff Burst",
+            Display = "Debuff Burst",
+            Tier = ApTrapCatalog.TierName(ApTrapTier.Burst),
+            Rooms = ShortRooms,
+            BuffId = 0,
+            Count = count,
+            Message = $"Trap: Debuff Burst - {count} {noun} for {ShortRooms} rooms."
         };
     }
 

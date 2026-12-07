@@ -11,6 +11,114 @@ Rules:
 
 ---
 
+## 2026-12-07 — Potentials in Co-op and online Team
+
+### Why apply potentials there when checks stay individual-only
+
+Co-op/Team were excluded from V1 because checks and the goal are per-character, and #16/#48
+proved the run/scene identity is different. Potential ownership is not a check: it is run
+state owned by the save's AP ledger. Refusing to apply it in Co-op/Team left the received
+lines unapplied in a mode the player can enter. The owner asked to allow it, so
+`potential_handling: auto_grant` now runs there while every other feature keeps its
+individual-only gate.
+
+### Why both FesActors are reconciled
+
+Co-op/Team have a second player in `ModelSecondBreedDungeon` (a subclass of
+`ModelBreedDungeon`), and its `FesActor.potentials` are independent: `SyncMainFesActor`
+copies attrs/skills/blesses but not potentials. Reconciling only the base model would
+silently leave the second player without the lines. Each model is therefore matched
+against **its own** `actorId`'s received lines; a partner whose character is not in this
+slot's received set gets nothing, which keeps the local ledger authoritative and avoids
+inventing ownership.
+
+### Why the run counters are scoped per run, not per actor
+
+The old `resetGrantRun` reset the counters whenever the actor changed, which was correct
+for a single actor. With two actors it would wipe P1's cumulative counters every time P2
+was reconciled. The new scope keeps a map of actor -> FesActor uid: a *familiar* actor with
+a new uid starts a new run (and clears the map), while a *new* actor in the same run is
+added without resetting. The trigger-built set is per `FesActor.uid` for the same reason:
+the native builder runs once per actor, so a single "last built" uid would skip the other
+player's late-grant refresh.
+
+### Why the offer pool closes in every auto_grant context
+
+`auto_grant` grants a whole line, so offering its rows again would be a duplicate. The
+old code closed the pool only when `breedSecond` was false, i.e. it deliberately left the
+second model on the #76 offers. Now that lines are granted to both, the same reasoning
+applies to both. This cannot remove a legitimate offer: an actor with no received lines
+already gets an empty allow-list from `allowedPotentialIds`. `add_to_pool` is untouched
+and keeps filtering both players' offers.
+
+**Owner validation (2026-12-07):** a Team run with Rachel and Noel granted all 12 received
+Rachel lines; Noel had no received lines in that slot, so nothing was granted for him.
+The session completed normally. This is the per-actor rule working as designed: the local
+ledger is the only ownership source, not the partner's character.
+
+---
+
+## 2026-12-07 — Catalog pass: #159, #162, #163, #164
+
+### Why the four items fold into 4.0.0 instead of opening 5.0.0
+
+The issues' versioning text assumes 4.0.0 has shipped. It has not: `staging/4.0.0` is
+still the draft PR #181 branch, so its `catalog_version` 5 and `schema_version` 4 have
+never been consumed by a player. Adding the rows now keeps one catalog generation and
+avoids a second breaking gate for the same release. This is the same reasoning that folded
+the unreleased 2.3.0 work into 3.0.0. The catalog ends at 244 definitions and the three
+fixtures are regenerated at that count; no new version number was introduced.
+
+### Why the zone trap is replaced rather than renamed
+
+`Trap: Zone Curse` was the only trap whose duration depended on the phase boundary, and it
+was the item #164 would otherwise have had to rename. #159 replaces it with a burst that
+reuses the proven short budget, so the trap family keeps one expiry mechanism for the
+active tiers and the catalog stays at the same definition count. The id `6204002` and key
+are retired into the append-only retiree lists; `6204004` is used instead of `6204002` so
+an old receipt can never be mistaken for the new item.
+
+### Why legacy zone rows keep their own expiry
+
+A 4.x save may hold a pending or active zone trap from before the upgrade. Normalising it
+to burst at read would silently change a pending receipt's duration and could re-add a
+debuff the player already saw expire. Keeping `zone` parseable with its phase-boundary
+expiry is the smaller, reversible change: no active row is rewritten, and the catalog no
+longer generates the tier.
+
+### Why the burst count is chosen client-side
+
+The world sends one item; the mod already owns the game `buffId`s and the random pool, so
+the count belongs in the same place as the debuff choice. The world never sends a `buffId`,
+which keeps the catalog free of game ids. The C# policy is the authority when the injected
+bridge is visible, and the JS mirror keeps the feature working when it is not.
+
+### Why Reborn Life uses both seams
+
+Discovery 43's only unproven link is that the fesActor `ExtraRebornMax` attr reaches
+`ActorAttrMgr.ExtraRebornCount` at player creation. The postfix `SetExtraRebornCount` is
+probe-proven, so implementing both makes the feature correct even if the attr mapping
+fails: the pre-write gives the first-frame HUD, the postfix is the guaranteed fallback.
+Both set the value, so a per-room seam never refunds a used reborn. The P1 probe is still
+worth running, but it is now a confirmation rather than a blocker.
+
+### Why "every selectable card" for Tactic Rarity
+
+The owner chose the stronger guarantee (2026-12-07) over Discovery 44's "at least one"
+recommendation. The seam supports it with one loop, but it makes the delta-preservation
+rule essential: each raised card keeps `quality - oldQuality`, so the QualityPoint
+refund/payment stays exactly vanilla. Raising every card is still raise-only; ids, order,
+locks and the offer count are never touched.
+
+### Why the module-id regex was widened
+
+The new file is `bbee_tactic_rarity.js` and must register the same name as its file stem
+(the hardening guard enforces that). The two C# regexes that collect module ids only
+allowed `[a-z]+`, so they could not see `tactic_rarity`. Allowing `_` is the honest
+generalisation: a module id is a registry key, not a C# identifier.
+
+---
+
 ## 2026-12-07 — Issue #176: non-DLC character colours
 
 ### Why the grant is limited to the 65 durable rows

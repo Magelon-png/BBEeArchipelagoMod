@@ -20,7 +20,7 @@ resolved from the included set, and the goal count/specific character are bounde
 * `slot_data.characters` is now the **included subset minus the starting character**;
   `dlc_characters` is the DLC subset of that included set. The three new option fields
   are published, and UT restores them instead of re-drawing. `item_ids`/`location_ids`
-  stay the full 242/356 catalog maps.
+  stay the full 244/356 catalog maps.
 * Excluded characters contribute no region, zone/boss/clear location, character item or
   Potential line. A subset seed has `15N + 101` locations for its own N; N=1/3/5/13/17
   keep the pool/location balance.
@@ -35,7 +35,7 @@ resolved from the included set, and the goal count/specific character are bounde
   `<Character> - <potential>`, `Mind Upgrade - Level N`, `Mind Crystal - <crystal>` and
   `Tactics Collected - <n>`. Hyphens that are part of a real name (`Zero-gun`,
   `Λ-No.11-`) are unchanged.
-* 242 item definitions and 356 catalog locations are unchanged. A default `all` seed
+* 244 item definitions and 356 catalog locations. A default `all` seed
   keeps the previous logic, item pool and placement; a subset seed ships fewer locations
   by design.
 * **Migration:** rewrite old em-dash names in YAML `start_inventory`,
@@ -46,6 +46,24 @@ resolved from the included set, and the goal count/specific character are bounde
   seed block each other in both directions; ship the apworld and the mod together.
 * `data.validate_catalog()` rejects U+2014 in any item or location name, and the catalog
   test also checks the committed CSV name columns.
+
+**Debuff burst trap, Reborn Life and Tactic Rarity (#159/#162/#163/#164).** Folded into
+the unreleased 4.0.0 catalog on 2026-12-07.
+
+* The `Trap: Zone Curse` row (`6204002`) is retired into `RETIRED_ITEM_IDS` /
+  `RETIRED_ITEM_KEYS` and replaced by `Trap: Debuff Burst` (`6204004`, 20 copies); the
+  trap split is 27/20/14. A pending or active zone trap from an older save still resolves
+  with the legacy phase expiry.
+* Trap names use **Debuff** (`Trap: Short Debuff`, `Trap: Debuff Burst`,
+  `Trap: Run Debuff`); `Curse to Boon` is unchanged (#164).
+* New `useful` families: `Reborn Life` (`6208001`, 3 copies) and `Tactic Rarity`
+  (`6208002`, 3 copies). They are always placed and replace six trap/filler slots:
+  `T+F = 14N - 132 + E` (106 at N=17, 100 at N=15, 92 at N=13).
+* The catalog now has **244** definitions. `catalog_version` stays **5** and
+  `schema_version` stays **4** because 4.0.0 had not shipped; the client `ItemCount`,
+  the three `slot_data` fixtures and the reference tables are regenerated.
+* Migration: `Trap: Zone Curse` no longer resolves; use `Trap: Debuff Burst`. `Trap:
+  Short Curse`/`Trap: Run Curse` are now `Trap: Short Debuff`/`Trap: Run Debuff`.
 
 **Normal seeds place no Progressive entropy reduction copies (#170).** A `normal` seed
 publishes the effective `starting_minimum_entropy: 100` / `progressive_entropy_step: 10`

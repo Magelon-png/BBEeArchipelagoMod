@@ -22,6 +22,8 @@ public sealed class ItemLedgerTests
         ledger.HeatRegulators = 4;
         ledger.AdvancedModeUnlocked = true;
         ledger.NormalModeUnlocked = true;
+        ledger.RebornLives = 2;
+        ledger.TacticRarity = 3;
         ledger.PendingTraps.Add(new ApLedgerTrap
         {
             StreamIndex = 4,
@@ -54,6 +56,9 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(4, parsed.HeatRegulators);
         Assert.IsTrue(parsed.AdvancedModeUnlocked);
         Assert.IsTrue(parsed.NormalModeUnlocked);
+        Assert.AreEqual(2, parsed.RebornLives);
+        Assert.AreEqual(3, parsed.TacticRarity);
+        Assert.AreEqual(4, parsed.TacticRarityFloor);
         Assert.AreEqual(2, parsed.FillerBalances.ExchangePoints);
         Assert.AreEqual(1, parsed.FillerBalances.RepairKits);
         Assert.AreEqual(1, parsed.PendingTraps.Count);
@@ -68,6 +73,77 @@ public sealed class ItemLedgerTests
         for (var index = 0; index < ApItemLedger.HeatRegulatorCap + 2; index++)
             ledger.ApplyDesiredState(key, index);
         Assert.AreEqual(ApItemLedger.HeatRegulatorCap, ledger.HeatRegulators);
+    }
+
+    [TestMethod]
+    public void RebornLifeAndTacticRarityCountsCapAndDefaultToZero()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        Assert.AreEqual(0, ledger.RebornLives);
+        Assert.AreEqual(0, ledger.TacticRarity);
+        Assert.AreEqual(1, ledger.TacticRarityFloor);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_reborn_life", out var reborn));
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_tactic_rarity", out var rarity));
+        for (var index = 0; index < ApItemLedger.RebornLifeCap + 2; index++)
+            ledger.ApplyDesiredState(reborn, index);
+        for (var index = 0; index < ApItemLedger.TacticRarityCap + 2; index++)
+            ledger.ApplyDesiredState(rarity, 100 + index);
+
+        Assert.AreEqual(ApItemLedger.RebornLifeCap, ledger.RebornLives);
+        Assert.AreEqual(ApItemLedger.TacticRarityCap, ledger.TacticRarity);
+        Assert.AreEqual(4, ledger.TacticRarityFloor);
+
+        var json = ledger.Serialize();
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var loaded, out var error), error);
+        Assert.AreEqual(3, loaded.RebornLives);
+        Assert.AreEqual(3, loaded.TacticRarity);
+    }
+
+    [TestMethod]
+    public void PreFeatureLedgerLoadsWithZeroRebornAndRarity()
+    {
+        var json = """
+        {
+          "schemaVersion": 1,
+          "seed": "seed",
+          "team": 0,
+          "slot": 1,
+          "slotName": "Player",
+          "startingCharacter": 100101,
+          "lastAppliedIndex": 3,
+          "appliedHash": "fnv1a64:cbf29ce484222325"
+        }
+        """;
+
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var ledger, out var error), error);
+        Assert.AreEqual(0, ledger.RebornLives);
+        Assert.AreEqual(0, ledger.TacticRarity);
+        Assert.AreEqual(1, ledger.TacticRarityFloor);
+    }
+
+    [TestMethod]
+    public void OutOfRangeCountsAreClampedOnLoad()
+    {
+        var json = """
+        {
+          "schemaVersion": 1,
+          "seed": "seed",
+          "team": 0,
+          "slot": 1,
+          "slotName": "Player",
+          "startingCharacter": 100101,
+          "lastAppliedIndex": 3,
+          "appliedHash": "fnv1a64:cbf29ce484222325",
+          "rebornLives": 9,
+          "tacticRarity": 9
+        }
+        """;
+
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var ledger, out var error), error);
+        Assert.AreEqual(ApItemLedger.RebornLifeCap, ledger.RebornLives);
+        Assert.AreEqual(ApItemLedger.TacticRarityCap, ledger.TacticRarity);
+        Assert.AreEqual(4, ledger.TacticRarityFloor);
     }
 
     [TestMethod]
@@ -112,7 +188,7 @@ public sealed class ItemLedgerTests
     {
         var json = "{\"schema\":1,\"seed\":\"s\",\"team\":0,\"slot\":0,\"slotName\":\"n\"," +
                    "\"startingCharacter\":100101,\"lastAppliedIndex\":0," +
-                   "\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+                   "\"appliedHash\":\"fnv1a64:cbf29ce484222325\"}";
 
         Assert.IsTrue(ApItemLedger.TryParse(json, out var ledger, out var error), error);
         Assert.IsNotNull(ledger.ClearedActors);
@@ -151,7 +227,7 @@ public sealed class ItemLedgerTests
     {
         var json = "{\"schema\":1,\"seed\":\"s\",\"team\":0,\"slot\":0,\"slotName\":\"n\"," +
                    "\"startingCharacter\":100101,\"lastAppliedIndex\":0," +
-                   "\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+                   "\"appliedHash\":\"fnv1a64:cbf29ce484222325\"}";
 
         Assert.IsTrue(ApItemLedger.TryParse(json, out var ledger, out var error), error);
         Assert.AreEqual(1, ledger.SchemaVersion);
@@ -161,7 +237,7 @@ public sealed class ItemLedgerTests
     [TestMethod]
     public void NewerLedgerSchemaIsRejected()
     {
-        var json = "{\"schemaVersion\":2,\"seed\":\"s\",\"slotName\":\"n\",\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+        var json = "{\"schemaVersion\":2,\"seed\":\"s\",\"slotName\":\"n\",\"appliedHash\":\"fnv1a64:cbf29ce484222325\"}";
 
         Assert.IsFalse(ApItemLedger.TryParse(json, out _, out var error));
         StringAssert.Contains(error, "schema");
@@ -304,7 +380,7 @@ public sealed class ItemLedgerTests
     {
         var json = "{\"schemaVersion\":1,\"seed\":\"seed\",\"team\":0,\"slot\":1," +
                    "\"slotName\":\"Player\",\"startingCharacter\":100101," +
-                   "\"zoneAccess\":[2,3,4],\"appliedHash\":\"fnv1a64:0000000000000000\"}";
+                   "\"zoneAccess\":[2,3,4],\"appliedHash\":\"fnv1a64:cbf29ce484222325\"}";
 
         Assert.IsTrue(ApItemLedger.TryParse(json, out var parsed, out var error), error);
         Assert.AreEqual(3, parsed.ProgressiveZoneAccess);

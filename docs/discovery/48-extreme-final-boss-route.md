@@ -288,7 +288,31 @@ and one log line when the route is forced, so an in-game pass is auditable.
 - `dotnet test` Debug/Release, `node --check`, `node tools/js-tests/run.js` and the in-game
   matrix pass.
 
-## 9. References
+## 9. POC (test build, 2026-12-07)
+
+The POC is a **JS-only override** of `js/bbee_bosses.js` (module version `4-poc`). It installs
+the wrapper at module load and gates it on `state.armed`. The POC is preserved on the local
+branch `poc/182-extreme-boss-route` (`5400bc4`, not pushed), with the harness and notes under
+`poc/182-extreme-boss-route/`; the test plugin folder was restored to the v4 module. The issue
+is **on hold**.
+
+- The wrapper logs `[Bosses] extreme boss route: cleared finalBossSwitch phase=6 heat=...
+  stage=4` and sets `lastAction`, so F1 `bosses=` shows the route.
+- Node harness (`ModelBreedDungeon` mock): 11 checks pass - heat 50/51, Advanced, team,
+  phase 5, Boss room, unflagged SpShop, disarmed, re-arm and missing model fields.
+- Test room: `Difficulty Model: Normal`, all 17 characters, starting character Jin. The
+  server console sent `Character: Es`, the ten Es Potential lines and five
+  `Progressive Zone Access` copies.
+- 2026-12-07 in-game pass: baked Entropy **54**, phase 6 produced `Stage06/boss_ta`
+  (Take-Mikazuchi) and `Stage06/boss_mi` (Izanami); both shared checks were accepted and the
+  Es clear was recorded. The expected route log line was **not** captured, so the run may have
+  taken the unflagged SpShop (the vanilla two-boss path). The forced branch still needs a
+  control run with the default/first SpShop, plus the 50-Entropy and Advanced controls.
+- Remaining matrix: Extreme 51+ with the default SpShop -> Take-Mikazuchi then Izanami (and the
+  route log); Extreme 50 -> Susanoo; Advanced -> unchanged; restored save -> documented
+  limitation.
+
+## 10. References
 
 - Issue: [#182](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/182).
 - Boss watcher contract: [`../reference/82-boss-location-watcher.md`](../reference/82-boss-location-watcher.md).

@@ -26,13 +26,13 @@ never eligible. The starting and goal characters are resolved from the included 
 
 - `slot_data.characters` is now the **included subset minus the starting character**;
   `dlc_characters` is the DLC subset of that included set. The three new option fields
-  are published, and `item_ids`/`location_ids` stay the full 242/356 catalog maps.
+  are published, and `item_ids`/`location_ids` stay the full 244/356 catalog maps.
 - The mod accepts the subset, keeps the goal bounds against it, reports
   `selection=... eligible=... included=... excluded=...` in the slot-data log, and F2
   lists only the included characters (#171). Excluded characters are absent from the
   list, detail pane and totals; the temporary "not in this seed" row is removed.
 - Excluded characters contribute no region, zone/boss/clear location, character item or
-  Potential line. A default `all` seed is unchanged: 242 definitions and 356 locations.
+  Potential line. A default `all` seed keeps 356 locations and now 244 item definitions.
 
 **Normal seeds place no Progressive entropy reduction copies (#170).** The item only
 affects the `progressive_entropy` Entropy floor, so a `normal` seed now publishes
@@ -42,6 +42,39 @@ definition, id and key are unchanged; a `progressive_entropy` seed keeps the der
 count (10 for 100/10, 20 for 100/5, 5 for 50/10, 0 for a 0 starting minimum). F2 also
 omits the Progressive entropy reduction line for a normal seed, because there is no AP
 minimum Entropy (#170).
+
+**Debuff burst trap, Reborn Life and Tactic Rarity (#159/#162/#163/#164).** Added on
+2026-12-07 while 4.0.0 was still unreleased, so they fold into the same catalog 5.
+
+- `Trap: Zone Curse` (`6204002`, `bbee_item_trap_zone`) is retired and never reused. It is
+  replaced by `Trap: Debuff Burst` (`6204004`, `bbee_item_trap_burst`, 20 copies): one
+  receipt applies 1 to 5 distinct pool-1 debuffs at the same room finish, all lasting five
+  rooms. A pre-4.0.0 ledger's pending/active zone trap still resolves with its legacy
+  phase-boundary expiry. The trap split stays 27 short / 20 burst / 14 run, so the item
+  count is unchanged by this swap.
+- Trap display names now say **Debuff** (`Trap: Short Debuff`, `Trap: Debuff Burst`,
+  `Trap: Run Debuff`) and the player-facing trap text follows (#164). `Curse to Boon`
+  (Mind Crystal 43) is a game-provided name and is unchanged.
+- `Reborn Life` (`6208001`, 3 copies) grants one extra reborn at the start of every
+  individual Mind Training session, permanently, through the game's own
+  `ExtraRebornMax`/`SetExtraRebornCount` path.
+- `Tactic Rarity` (`6208002`, 3 copies) raises the guaranteed tactic rarity floor by one
+  tier per copy (`min(4, copies + 1)`); every selectable card of a new offer is raised,
+  with the native `QualityPoint` delta preserved.
+
+A 4.0.0 normal seed's trap/filler budget becomes `T+F = 14N - 132 + E`: 106 slots at
+N=17, 100 at N=15 and 92 at N=13. The F1/F2 diagnostics add `reborn=` and
+`tacticRarity=` rows. No `slot_data` shape change: the new ids appear in the existing
+`item_ids`/`item_keys` maps.
+
+**Potentials in Co-op and online Team (client-only).** With `potential_handling:
+auto_grant`, the mod now grants the received Potential lines in Co-op and Team runs too.
+Both FesActors are reconciled independently (P1 `ModelBreedDungeon`, P2
+`ModelSecondBreedDungeon`) against each actor's own received `actorId` lines, so a partner
+whose character has no lines in this slot gets nothing. The offer pool is closed in
+`auto_grant` for every Breed context; `add_to_pool` is unchanged and keeps filtering both
+players' offers. No item, location, `slot_data`, catalog or world change. F1 `potential=`
+reports `actors=` for the reconciled set.
 
 **Non-DLC character colours (#176).** On an AP save, every colour that is free without a
 DLC purchase is unlocked for the characters the save owns, through the game's own
@@ -55,10 +88,13 @@ collaboration palette, the NS2 gift row and the quest-gated co-op colours stay l
 - Rewrite every old em-dash name in YAML `start_inventory`, `priority_locations`,
   `exclude_locations`, `start_hints`, `!hint` and text commands to the new spaced ASCII
   hyphen form. The old names no longer resolve.
-- Item and location ids and keys are unchanged, so an existing save still maps by id.
+- Item and location ids and keys are unchanged except the retired zone trap; an existing
+  save still maps by id and a pending zone trap keeps its legacy expiry.
+- `Trap: Zone Curse` no longer resolves as a YAML item name; use `Trap: Debuff Burst`.
+  `Trap: Short Curse`/`Trap: Run Curse` are now `Trap: Short Debuff`/`Trap: Run Debuff`.
 - Old spoilers, hints and cached display names differ; regenerate them if you keep them.
 - A 4.0.0 subset seed intentionally has fewer than every eligible character. The item and
-  location maps still list the full 242/356 catalog, so use `characters` plus
+  location maps still list the full 244/356 catalog, so use `characters` plus
   `starting_character` to know the seed's roster.
 - A 3.x client cannot play a 4.0.0 seed and a 4.0.0 client cannot play a 3.x seed. Ship
   the apworld and the mod together.
@@ -72,8 +108,10 @@ collaboration palette, the NS2 gift row and the quest-gated co-op colours stay l
   `location_keys`) and in `Data/ui_strings.json`.
 - The F2 actor-name fallback now splits on the spaced ASCII `" - "`.
 
-No item or location id/key change: 242 item definitions and 356 catalog locations
-remain, and a default `all` seed keeps today's placement and logic.
+The #155 name change keeps every id and key. The #159 trap swap retires one id/key into
+the retiree lists and adds one, and #162/#163 add two families; the catalog ends at 244
+item definitions and 356 catalog locations, and a default `all` seed keeps the same
+locations and logic.
 
 ## 3.2.3 — 2026-12-05
 

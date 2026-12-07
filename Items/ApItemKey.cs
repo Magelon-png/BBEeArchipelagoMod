@@ -17,7 +17,9 @@ public enum ApItemFamily
     ProgressiveZoneAccess,
     HeatRegulator,
     AdvancedMode,
-    NormalMode
+    NormalMode,
+    RebornLife,
+    TacticRarity
 }
 
 /// <summary>
@@ -47,6 +49,8 @@ public readonly record struct ApItemKey(
     public const string HeatRegulatorKey = "bbee_item_heat_regulator";
     public const string AdvancedModeKey = "bbee_item_advanced_mode";
     public const string NormalModeKey = "bbee_item_normal_mode";
+    public const string RebornLifeKey = "bbee_item_reborn_life";
+    public const string TacticRarityKey = "bbee_item_tactic_rarity";
 
     /// <summary>The four V1 buffered filler kinds (#80).</summary>
     public const string FillerExchangePoints = "ep";
@@ -109,7 +113,9 @@ public readonly record struct ApItemKey(
         if (key.StartsWith(TrapPrefix, StringComparison.Ordinal))
         {
             var tier = key[TrapPrefix.Length..];
-            if (tier is "short" or "zone" or "run")
+            // `zone` stays parseable for a pre-5.x ledger row; the catalog no
+            // longer generates it (#159).
+            if (tier is "short" or "burst" or "zone" or "run")
             {
                 parsed = parsed with { Family = ApItemFamily.Trap, TrapTier = tier };
                 return true;
@@ -151,6 +157,18 @@ public readonly record struct ApItemKey(
         if (string.Equals(key, NormalModeKey, StringComparison.Ordinal))
         {
             parsed = parsed with { Family = ApItemFamily.NormalMode };
+            return true;
+        }
+
+        if (string.Equals(key, RebornLifeKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.RebornLife };
+            return true;
+        }
+
+        if (string.Equals(key, TacticRarityKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.TacticRarity };
             return true;
         }
 

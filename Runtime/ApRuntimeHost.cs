@@ -17,6 +17,7 @@ using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.Reborn;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.Traps;
@@ -161,6 +162,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApItemHandlers.Register(new ApHeatRegulatorItemHandler());
         ApItemHandlers.Register(new ApModeUnlockItemHandler(ApItemFamily.AdvancedMode));
         ApItemHandlers.Register(new ApModeUnlockItemHandler(ApItemFamily.NormalMode));
+        ApItemHandlers.Register(new ApRebornLifeItemHandler());
+        ApItemHandlers.Register(new ApTacticRarityItemHandler());
         ApItemHandlers.Register(new ApTrapItemHandler());
         ApItemHandlers.Register(new ApFillerItemHandler());
         ApWatchers.Register(new ApMindWatcher());
@@ -170,6 +173,8 @@ public sealed class ApRuntimeHost : MonoBehaviour
         ApWatchers.Register(new ApTacticsWatcher());
         ApWatchers.Register(new ApTrapsWatcher());
         ApWatchers.Register(new ApFillerWatcher());
+        ApWatchers.Register(new ApRebornWatcher());
+        ApWatchers.Register(new ApTacticRarityWatcher());
         ApWatchers.Register(new ApDeathLinkWatcher());
         ApWatchers.Register(new ApClearWatcher());
         ApWatchers.Register(new ApColoursWatcher());

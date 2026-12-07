@@ -137,6 +137,15 @@ public static class ApItemApplier
     /// <summary>True when Normal Mode was received (#108 optional mode ladder).</summary>
     public static bool NormalModeUnlocked => _ledger?.NormalModeUnlocked == true;
 
+    /// <summary>Reborn Life copies received (#162), 0..3; never consumed.</summary>
+    public static int RebornLives => _ledger?.RebornLives ?? 0;
+
+    /// <summary>Progressive Tactic Rarity copies received (#163), 0..3.</summary>
+    public static int TacticRarity => _ledger?.TacticRarity ?? 0;
+
+    /// <summary>The tactic rarity floor derived from the copy count (#163).</summary>
+    public static int TacticRarityFloor => _ledger?.TacticRarityFloor ?? 1;
+
     /// <summary>Queued trap receipts (#79); applied by the JS room-finish boundary.</summary>
     public static IReadOnlyList<ApLedgerTrap> PendingTraps
         => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.PendingTraps;
@@ -477,7 +486,8 @@ public static class ApItemApplier
               $"x{ledger.MindCrystals.Count} z{ledger.ProgressiveZoneAccess} " +
               $"heat{ledger.HeatRegulators} " +
               $"m{ledger.MindUpgradeCopies} t{ledger.PendingTraps.Count}/{ledger.ActiveTraps.Count} " +
-              $"f{ledger.BufferedFillers.Count} u{ledger.UnmappedItems.Count}";
+              $"f{ledger.BufferedFillers.Count} u{ledger.UnmappedItems.Count} " +
+              $"reborn{ledger.RebornLives} rarity{ledger.TacticRarity}";
 
         return $"state={_state} cursor={cursor}/{count} applied={_appliedThisSession} " +
                $"unmapped={_unmappedThisSession} sets={sets} dirty={_dirty} " +

@@ -57,7 +57,7 @@ class SlotDataBuildTest(unittest.TestCase):
 
     def test_maps_are_complete_and_reversible(self) -> None:
         _, payload = _build(1, options_for())
-        self.assertEqual(len(payload["item_ids"]), 242)
+        self.assertEqual(len(payload["item_ids"]), 244)
         self.assertEqual(len(payload["location_ids"]), 356)
         self.assertEqual(
             set(payload["item_ids"].values()), {item.key for item in data.ITEM_DEFS}
@@ -66,7 +66,7 @@ class SlotDataBuildTest(unittest.TestCase):
             set(payload["location_ids"].values()),
             {location.key for location in data.LOCATION_DEFS},
         )
-        self.assertEqual(len(set(payload["item_ids"].values())), 242)
+        self.assertEqual(len(set(payload["item_ids"].values())), 244)
         self.assertEqual(len(set(payload["location_ids"].values())), 356)
         self.assertEqual(
             payload["item_keys"],
@@ -248,7 +248,7 @@ class SlotDataSubsetTest(unittest.TestCase):
         self.assertEqual(payload["options"]["character_selection"], "random")
         self.assertEqual(payload["options"]["character_count"], 5)
         self.assertEqual(payload["options"]["character_list"], [])
-        self.assertEqual(len(payload["item_ids"]), 242)
+        self.assertEqual(len(payload["item_ids"]), 244)
         self.assertEqual(len(payload["location_ids"]), 356)
 
     def test_manual_subset_publishes_the_resolved_list(self) -> None:

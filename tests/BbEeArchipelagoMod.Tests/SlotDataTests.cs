@@ -25,7 +25,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(characterCount, slot.Characters.Count);
         Assert.AreEqual(dlcCount, slot.DlcCharacters.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
-        Assert.AreEqual(242, slot.ItemIds.Count);
+        Assert.AreEqual(244, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
     }
@@ -39,7 +39,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(ApSlotDataContract.CatalogVersion, slot.CatalogVersion);
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
         Assert.IsNull(warning);
-        Assert.AreEqual(242, slot.ItemIds.Count);
+        Assert.AreEqual(244, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
         Assert.AreEqual(16, slot.Characters.Count);
@@ -156,7 +156,7 @@ public sealed class SlotDataTests
         Assert.IsTrue(
             ApSlotData.TryParse(raw, TestFixtures.Dlc, out var slot, out var error, out _),
             error.ToString());
-        Assert.AreEqual(242, slot.ItemIds.Count);
+        Assert.AreEqual(244, slot.ItemIds.Count);
         Assert.IsFalse(slot.DeathLink);
     }
 

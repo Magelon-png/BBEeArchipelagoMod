@@ -223,6 +223,46 @@ public sealed class ApDifficultyProgress
     public bool ExtremeUnlocked => true;
 }
 
+/// <summary>
+/// The shared Reborn Life status (#162): received copies and the extra reborns granted at
+/// every Mind Training session start.
+/// </summary>
+public sealed class ApRebornLifeProgress
+{
+    public ApRebornLifeProgress(int copies, int maxCopies)
+    {
+        MaxCopies = Math.Max(0, maxCopies);
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+    }
+
+    public int Copies { get; }
+    public int MaxCopies { get; }
+
+    /// <summary>Extra reborns every individual Mind Training session starts with.</summary>
+    public int Grant => Copies;
+}
+
+/// <summary>
+/// The shared progressive Tactic Rarity status (#163): received copies and the guaranteed
+/// rarity floor (<c>min(4, copies + 1)</c>).
+/// </summary>
+public sealed class ApTacticRarityProgress
+{
+    private const int MaxFloor = 4;
+
+    public ApTacticRarityProgress(int copies, int maxCopies)
+    {
+        MaxCopies = Math.Max(0, maxCopies);
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+    }
+
+    public int Copies { get; }
+    public int MaxCopies { get; }
+
+    /// <summary>The guaranteed tactic rarity floor; 1 at 0 copies.</summary>
+    public int Floor => Math.Min(MaxFloor, Copies + 1);
+}
+
 /// <summary>The shared goal row: the selected condition and its progress (#149).</summary>
 public sealed class ApGoalProgress
 {
@@ -274,6 +314,8 @@ public sealed class ApProgressModel
         ApGoalProgress goal,
         ApZoneAccessProgress zoneAccess,
         ApHeatRegulatorProgress heatRegulator,
+        ApRebornLifeProgress rebornLife,
+        ApTacticRarityProgress tacticRarity,
         ApDifficultyProgress difficulties,
         bool live,
         DateTimeOffset capturedAt,
@@ -287,6 +329,8 @@ public sealed class ApProgressModel
         Goal = goal;
         ZoneAccess = zoneAccess;
         HeatRegulator = heatRegulator;
+        RebornLife = rebornLife;
+        TacticRarity = tacticRarity;
         Difficulties = difficulties;
         Live = live;
         CapturedAt = capturedAt;
@@ -320,6 +364,12 @@ public sealed class ApProgressModel
     /// <summary>Shared Progressive entropy reduction copies and the minimum Entropy (#108).</summary>
     public ApHeatRegulatorProgress HeatRegulator { get; }
 
+    /// <summary>Shared Reborn Life copies and the per-session extra reborns (#162).</summary>
+    public ApRebornLifeProgress RebornLife { get; }
+
+    /// <summary>Shared progressive Tactic Rarity copies and the guaranteed floor (#163).</summary>
+    public ApTacticRarityProgress TacticRarity { get; }
+
     /// <summary>Currently unlocked difficulties (#108 mode ladder).</summary>
     public ApDifficultyProgress Difficulties { get; }
 
@@ -343,6 +393,8 @@ public sealed class ApProgressModel
                 Goal,
                 ZoneAccess,
                 HeatRegulator,
+                RebornLife,
+                TacticRarity,
                 Difficulties,
                 live,
                 CapturedAt,
@@ -430,6 +482,14 @@ public sealed class ApProgressInput
     public int HeatRegulatorMaxCopies { get; init; } = 10;
     public int HeatStartingMinimumEntropy { get; init; } = 100;
     public int HeatStep { get; init; } = 10;
+
+    /// <summary>Ledger-owned Reborn Life copies (#162).</summary>
+    public int RebornLifeCopies { get; init; }
+    public int RebornLifeMaxCopies { get; init; } = 3;
+
+    /// <summary>Ledger-owned progressive Tactic Rarity copies (#163).</summary>
+    public int TacticRarityCopies { get; init; }
+    public int TacticRarityMaxCopies { get; init; } = 3;
 
     /// <summary>
     /// True when the seed applies the progressive Entropy floor (#108). A `normal`
@@ -662,6 +722,12 @@ public static class ApProgressPolicy
                 input.HeatStartingMinimumEntropy,
                 input.HeatStep,
                 input.ProgressiveEntropy),
+            new ApRebornLifeProgress(
+                input.RebornLifeCopies,
+                input.RebornLifeMaxCopies),
+            new ApTacticRarityProgress(
+                input.TacticRarityCopies,
+                input.TacticRarityMaxCopies),
             new ApDifficultyProgress(
                 input.ModeLadder,
                 input.NormalModeUnlocked,

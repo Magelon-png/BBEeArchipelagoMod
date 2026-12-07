@@ -410,7 +410,7 @@ class SubsetSlotDataTest(unittest.TestCase):
                     payload["dlc_characters"],
                     sorted(actor for actor in included if actor in data.DLC_ACTORS),
                 )
-                self.assertEqual(len(payload["item_ids"]), 242)
+                self.assertEqual(len(payload["item_ids"]), 244)
                 self.assertEqual(len(payload["location_ids"]), 356)
                 self.assertEqual(
                     payload["options"]["character_selection"], label

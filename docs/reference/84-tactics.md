@@ -12,7 +12,9 @@
 > ([Discovery 45](../discovery/45-tactic-limit.md)).
 >
 > The tactic offer/selection model, the quality/gradation split and the guaranteed-minimum
-> rarity seam are documented in [Discovery 44](../discovery/44-tactic-rarity.md).
+> rarity seam are documented in [Discovery 44](../discovery/44-tactic-rarity.md). The
+> implemented item (every selectable card at the floor) is
+> [`163-tactic-rarity.md`](163-tactic-rarity.md).
 
 The game's **Tactics** are the in-run blesses/strategies. The collection is persisted
 save-globally in `dungeonInfo.record.blessSelect` as `blessId → highest quality`; it is not

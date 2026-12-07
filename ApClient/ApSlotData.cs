@@ -21,12 +21,12 @@ namespace BbEeArchipelagoMod.Client;
 public static partial class ApSlotDataContract
 {
     public const int ActorCount = 17;
-    public const int ItemCount = 242;
+    public const int ItemCount = 244;
 
     public const int LocationCount = 356;
 
     public const long ItemIdMin = 6200001;
-    public const long ItemIdMax = 6207999;
+    public const long ItemIdMax = 6208999;
     public const long LocationIdMin = 6300001;
     public const long LocationIdMax = 6306999;
 
@@ -813,6 +813,16 @@ public sealed class ApSlotData
                         return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{NormalModeKey}'.");
                     break;
 
+                case ItemFamily.RebornLife:
+                    if (!string.Equals(key, RebornLifeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{RebornLifeKey}'.");
+                    break;
+
+                case ItemFamily.TacticRarity:
+                    if (!string.Equals(key, TacticRarityKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{TacticRarityKey}'.");
+                    break;
+
                 default:
                     return Fail(
                         out error,
@@ -831,7 +841,9 @@ public sealed class ApSlotData
             || !RequireCount(counts, ItemFamily.ZoneAccess, 1, "progressive zone access", out error)
             || !RequireCount(counts, ItemFamily.HeatRegulator, 1, "heat regulator", out error)
             || !RequireCount(counts, ItemFamily.AdvancedMode, 1, "advanced mode", out error)
-            || !RequireCount(counts, ItemFamily.NormalMode, 1, "normal mode", out error))
+            || !RequireCount(counts, ItemFamily.NormalMode, 1, "normal mode", out error)
+            || !RequireCount(counts, ItemFamily.RebornLife, 1, "reborn life", out error)
+            || !RequireCount(counts, ItemFamily.TacticRarity, 1, "tactic rarity", out error))
         {
             return false;
         }
@@ -1712,6 +1724,8 @@ public sealed class ApSlotData
     private const string HeatRegulatorKey = "bbee_item_heat_regulator";
     private const string AdvancedModeKey = "bbee_item_advanced_mode";
     private const string NormalModeKey = "bbee_item_normal_mode";
+    private const string RebornLifeKey = "bbee_item_reborn_life";
+    private const string TacticRarityKey = "bbee_item_tactic_rarity";
     private const string CrystalLocationPrefix = "bbee_mind_crystal_";
 
     private enum ItemFamily
@@ -1726,6 +1740,8 @@ public sealed class ApSlotData
         HeatRegulator,
         AdvancedMode,
         NormalMode,
+        RebornLife,
+        TacticRarity,
         Unknown
     }
 
@@ -1742,6 +1758,8 @@ public sealed class ApSlotData
             6207001 => ItemFamily.HeatRegulator,
             6207002 => ItemFamily.AdvancedMode,
             6207003 => ItemFamily.NormalMode,
+            6208001 => ItemFamily.RebornLife,
+            6208002 => ItemFamily.TacticRarity,
             _ => ItemFamily.Unknown
         };
 

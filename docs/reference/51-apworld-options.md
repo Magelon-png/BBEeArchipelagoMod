@@ -154,7 +154,7 @@ seed includes. Eligibility is unchanged: `dlc_owned` plus
 
 The resolved set drives `regions.py`, `locations.py`, `items.py`, `rules.py` and
 `slot_data`; excluded characters contribute no region, zone/boss/clear location,
-character item or Potential line. `item_ids` and `location_ids` stay the full 242/356
+character item or Potential line. `item_ids` and `location_ids` stay the full 244/356
 catalog maps (they are catalog contracts, not per-seed lists). A named
 `starting_character` or `goal_specific_character` must be in the included set; `random`
 draws from it.

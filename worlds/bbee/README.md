@@ -3,7 +3,7 @@
 V1 Archipelago world for *BlazBlue Entropy Effect* Breed runs.
 
 * 356 locations at N=17; 296–356 with the dynamic entitled actor set.
-* 242 item definitions; the placed pool always matches the location count.
+* 244 item definitions; the placed pool always matches the location count.
 * Six-zone chain per character; shared `Zone 2..6 Access` items.
 * Configurable victory goal (#149); default: 3 distinct clears, any difficulty.
 * YAML-less Universal Tracker support via `slot_data`.

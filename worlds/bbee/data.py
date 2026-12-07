@@ -70,6 +70,9 @@ RETIRED_ITEM_IDS: frozenset[int] = frozenset(
         6206003,
         6206004,
         6206005,
+        # The zone trap was replaced by the 5-room debuff burst (#159).  Its id
+        # and key are never reused; a 4.x ledger may still hold a legacy row.
+        6204002,
     }
 )
 RETIRED_LOCATION_IDS: frozenset[int] = frozenset(
@@ -83,6 +86,7 @@ RETIRED_ITEM_KEYS: frozenset[str] = frozenset(
         "bbee_item_zone_access_4",
         "bbee_item_zone_access_5",
         "bbee_item_zone_access_6",
+        "bbee_item_trap_zone",
     }
 )
 RETIRED_LOCATION_KEYS: frozenset[str] = frozenset(
@@ -355,9 +359,9 @@ ITEM_ROWS: tuple[tuple[int, str, str, str, int], ...] = (
     (6203040, 'bbee_item_mind_crystal_54', 'Recycling Expert', 'useful', 1),
     (6203041, 'bbee_item_mind_crystal_55', 'Legacy Protocol', 'useful', 1),
     (6203042, 'bbee_item_mind_crystal_56', 'Flow State', 'useful', 1),
-    (6204001, 'bbee_item_trap_short', 'Trap: Short Curse', 'trap', 27),
-    (6204002, 'bbee_item_trap_zone', 'Trap: Zone Curse', 'trap', 20),
-    (6204003, 'bbee_item_trap_run', 'Trap: Run Curse', 'trap', 14),
+    (6204001, 'bbee_item_trap_short', 'Trap: Short Debuff', 'trap', 27),
+    (6204003, 'bbee_item_trap_run', 'Trap: Run Debuff', 'trap', 14),
+    (6204004, 'bbee_item_trap_burst', 'Trap: Debuff Burst', 'trap', 20),
     (6205001, 'bbee_item_filler_ep', 'Filler: Exchange Points', 'filler', 28),
     (6205002, 'bbee_item_filler_heal', 'Filler: Repair Kit', 'filler', 27),
     (6205003, 'bbee_item_filler_ap', 'Filler: AP', 'filler', 14),
@@ -366,6 +370,8 @@ ITEM_ROWS: tuple[tuple[int, str, str, str, int], ...] = (
     (6207001, 'bbee_item_heat_regulator', 'Progressive entropy reduction', 'progression', 20),
     (6207002, 'bbee_item_advanced_mode', 'Advanced Mode', 'progression', 1),
     (6207003, 'bbee_item_normal_mode', 'Normal Mode', 'progression', 1),
+    (6208001, 'bbee_item_reborn_life', 'Reborn Life', 'useful', 3),
+    (6208002, 'bbee_item_tactic_rarity', 'Tactic Rarity', 'useful', 3),
     # END GENERATED ITEM_ROWS
 )
 
@@ -703,6 +709,8 @@ MIND_UPGRADE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_mind_upgrade"]
 HEAT_REGULATOR_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_heat_regulator"]
 ADVANCED_MODE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_advanced_mode"]
 NORMAL_MODE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_normal_mode"]
+REBORN_LIFE_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_reborn_life"]
+TACTIC_RARITY_ITEM: ItemDef = ITEM_BY_KEY["bbee_item_tactic_rarity"]
 
 CRYSTAL_ITEM_BY_ID: dict[int, ItemDef] = {
     crystal_id: ITEM_BY_KEY[key] for crystal_id, key in CRYSTAL_ROWS
@@ -726,7 +734,7 @@ CRYSTAL_RULE_ZONE: dict[int, int] = dict(CRYSTAL_RULE_ROWS)
 
 TRAP_ITEM_KEYS: tuple[str, ...] = (
     "bbee_item_trap_short",
-    "bbee_item_trap_zone",
+    "bbee_item_trap_burst",
     "bbee_item_trap_run",
 )
 TRAP_ITEMS: tuple[ItemDef, ...] = tuple(ITEM_BY_KEY[key] for key in TRAP_ITEM_KEYS)
@@ -1201,8 +1209,8 @@ def entitled_actors(dlc_owned: set[str], include_collab_characters: bool) -> lis
 def validate_catalog() -> None:
     """Fail loudly when the committed catalog no longer matches the contract."""
 
-    if len(ITEM_DEFS) != 242:
-        raise CatalogError(f"expected 242 item definitions, got {len(ITEM_DEFS)}")
+    if len(ITEM_DEFS) != 244:
+        raise CatalogError(f"expected 244 item definitions, got {len(ITEM_DEFS)}")
     if PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies != len(ZONES) - 1:
         raise CatalogError(
             "Progressive Zone Access must have one copy per zone beyond zone 1"

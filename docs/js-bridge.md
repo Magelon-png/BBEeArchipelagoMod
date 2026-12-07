@@ -60,15 +60,17 @@ UTF-8, computes a SHA-256 and parses an optional `// @version N` marker from the
 | 4 | `bbee_bootstrap.js` | `bootstrap` | Tutorial skip, fully-open lobby, pedestal, prep guard. |
 | 5 | `bbee_difficulty.js` | `difficulty` | Normal/Advanced/Extreme availability, Expert buffs, heat level, progressive Entropy preset, saved/default mode apply and guards. |
 | 6 | `bbee_mind.js` | `mind` | Raw vs effective Mind level, crystal usability, Extreme → Advanced boss-kill credit (#152). |
-| 7 | `bbee_potential.js` | `potential` | Breed offer-pool gate, potential history. |
+| 7 | `bbee_potential.js` | `potential` | Breed offer-pool gate, `auto_grant` (individual + Co-op/Team both FesActors), potential history. |
 | 8 | `bbee_zones.js` | `zones` | Zone completion checks and the shared zone-access gate. |
 | 9 | `bbee_bosses.js` | `bosses` | Zone-boss and shared-boss checks. |
 | 10 | `bbee_tactics.js` | `tactics` | Live tactics thresholds. |
-| 11 | `bbee_traps.js` | `traps` | Trap room lifecycle and effects. |
-| 12 | `bbee_filler.js` | `filler` | Buffered EP/AP/Repair Kit/Fragmented Mind. |
-| 13 | `bbee_deathlink.js` | `deathlink` | Outgoing death, received-link gate. |
-| 14 | `bbee_clear.js` | `clear` | Run-clear checks, the run Entropy (`ModelBreedDungeon.baseInfo.heat`, `heatSource=model|run`), the run id/`runSeq` for the goal filters and the one-shot goal (#83, #149). |
-| 15 | `bbee_adoption.js` | `adoption` | Read-only existing-save snapshot. |
+| 11 | `bbee_tactic_rarity.js` | `tactic_rarity` | Guaranteed tactic rarity floor on new offers (#163). |
+| 12 | `bbee_traps.js` | `traps` | Trap room lifecycle and effects (short/burst/legacy zone/run). |
+| 13 | `bbee_filler.js` | `filler` | Buffered EP/AP/Repair Kit/Fragmented Mind. |
+| 14 | `bbee_reborn.js` | `reborn` | Reborn Life per-session grant (#162). |
+| 15 | `bbee_deathlink.js` | `deathlink` | Outgoing death, received-link gate. |
+| 16 | `bbee_clear.js` | `clear` | Run-clear checks, the run Entropy (`ModelBreedDungeon.baseInfo.heat`, `heatSource=model|run`), the run id/`runSeq` for the goal filters and the one-shot goal (#83, #149). |
+| 17 | `bbee_adoption.js` | `adoption` | Read-only existing-save snapshot. |
 
 Order is behavioural, not cosmetic:
 
@@ -78,6 +80,8 @@ Order is behavioural, not cosmetic:
   starting-character grant and its owned-actor check sees the granted character.
 - `characters` is installed before `bootstrap`, so the `GetStatusFromServer` postfix
   chain runs character-first.
+- `reborn` is installed after `filler`, so both `breedSelfPlayerLoad` prefixes run in a
+  stable order (filler first, then the reborn attr write) before the native player load.
 - Each feature file sees the same `require` and the same `globalThis.bbee.ap` as the
   runtime; `bbee_runtime.js` must succeed before any feature file is evaluated.
 
@@ -346,8 +350,10 @@ Conventions every module follows:
 | `zones` | `bbee_zones.js` | `arm, apply, state, finishRoom` | `ApZonesBridge` (`arm`, `state`, `finishRoom`) | `enabled, zones[]` | `Zone` |
 | `bosses` | `bbee_bosses.js` | `arm, apply, state` | `ApBossesBridge` (`arm`, `state`) | `enabled, shared[], zoneBosses[{bossId, zone}], combined[]` | `Boss` (`seq`, `repeat`, `runId`, `runSeq`, `battleClass`; #146); calls `mind.creditExtremeBossKill` on the finish edge (#152) |
 | `tactics` | `bbee_tactics.js` | `arm, apply, state` | `ApTacticsBridge` (`arm`, `apply`, `state`) | `enabled, thresholds[]` | – |
+| `tactic_rarity` | `bbee_tactic_rarity.js` | `arm, apply, state` | `ApTacticRarityBridge` (`arm`, `state`) | `enabled, scope, copies, floor` | – |
 | `traps` | `bbee_traps.js` | `arm, apply, state` | `ApTrapsBridge` (`arm`, `state`) + `ApTrapPolicyBridge` | `enabled, scope, catalog[], pending[], active[], roomCounter, lastRoomKey` | `TrapState` |
 | `filler` | `bbee_filler.js` | `arm, apply, state` | `ApFillerBridge` (`arm`, `apply`, `state`) + `ApFillerPolicy` | `enabled, scope, amounts{ep, ap, frag}, pending[{streamIndex, kind}]` | `FillerState` |
+| `reborn` | `bbee_reborn.js` | `arm, apply, state` | `ApRebornBridge` (`arm`, `state`) | `enabled, scope, lives` | – |
 | `deathlink` | `bbee_deathlink.js` | `arm, apply, ack, state` | `ApDeathLinkBridge` (all) | `enabled, generation` | `DeathLink` |
 | `clear` | `bbee_clear.js` | `arm, apply, state` | `ApClearBridge` (`arm`, `state`) | `enabled` | `Clear` (plus the `Clear` check) |
 | `adoption` | `bbee_adoption.js` | `read, state` | `ApAdoptionBridge` (`read`) | – (read-only) | – |

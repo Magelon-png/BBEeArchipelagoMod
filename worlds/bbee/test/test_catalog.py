@@ -33,11 +33,11 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 class CatalogStaticTest(unittest.TestCase):
     def test_counts_and_names(self) -> None:
-        self.assertEqual(len(data.ITEM_DEFS), 242)
+        self.assertEqual(len(data.ITEM_DEFS), 244)
         self.assertEqual(len(data.LOCATION_DEFS), 356)
-        self.assertEqual(len(data.ITEM_NAME_TO_ID), 242)
+        self.assertEqual(len(data.ITEM_NAME_TO_ID), 244)
         self.assertEqual(len(data.LOCATION_NAME_TO_ID), 356)
-        self.assertEqual(len(data.ITEM_BY_KEY), 242)
+        self.assertEqual(len(data.ITEM_BY_KEY), 244)
         self.assertEqual(len(data.LOCATION_BY_KEY), 356)
         self.assertEqual(len(data.ACTORS), 17)
         self.assertEqual(sum(len(v) for v in data.POTENTIAL_ITEMS_BY_ACTOR.values()), 171)
@@ -86,6 +86,18 @@ class CatalogStaticTest(unittest.TestCase):
         self.assertFalse(data.RETIRED_LOCATION_KEYS & set(data.LOCATION_BY_KEY))
 
 
+class TrapNameDebuffTest(unittest.TestCase):
+    """#164: trap names say debuff; the Curse to Boon crystal is the exception."""
+
+    def test_no_trap_item_name_says_curse(self) -> None:
+        for item in data.TRAP_ITEMS:
+            self.assertNotIn("curse", item.name.lower(), item.key)
+
+    def test_curse_to_boon_crystal_is_unchanged(self) -> None:
+        crystal = data.ITEM_BY_KEY["bbee_item_mind_crystal_43"]
+        self.assertEqual(crystal.name, "Curse to Boon")
+
+
 class CatalogNamePunctuationTest(unittest.TestCase):
     """#155: item and location names use an ASCII hyphen, never an em dash."""
 
@@ -124,7 +136,7 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
 
     def test_item_catalog_matches(self) -> None:
         rows = _rows(self.data_dir / "23-item_catalog.csv")
-        self.assertEqual(len(rows), 242)
+        self.assertEqual(len(rows), 244)
         expected = {
             (int(row["itemId"]), row["key"], row["itemName"], row["category"], int(row["maxCopies"]))
             for row in rows
@@ -253,8 +265,10 @@ class CatalogMatchesCommittedCsvTest(unittest.TestCase):
                     + sum(potential_by_actor[actor] for actor in entitled)
                     + mind_copies
                     + len(crystals)
+                    + data.REBORN_LIFE_ITEM.max_copies
+                    + data.TACTIC_RARITY_ITEM.max_copies
                 )
-                traps_and_filler = 14 * expected_n - 126 + excluded_lines
+                traps_and_filler = 14 * expected_n - 132 + excluded_lines
                 self.assertEqual(logic_items + traps_and_filler, location_count)
 
 

@@ -31,12 +31,12 @@ public sealed class JsHardeningTests
     private static readonly Regex RuntimeVersion = new(@"var RUNTIME_VERSION = ""(\d+)""");
     private static readonly Regex RequireCall = new(@"tryRequire\(""([^""]+)""\)");
     private static readonly Regex DirectRequire = new(@"\brequire\s*\(");
-    private static readonly Regex RegisterCall = new(@"ap\.register\(""([a-z]+)""");
+    private static readonly Regex RegisterCall = new(@"ap\.register\(""([a-z_]+)""");
     private static readonly Regex BridgeField = new(
         @"Get(?:Int|String|Bool|Long|Double)\(\s*[A-Za-z_][A-Za-z0-9_]*\s*,\s*""([A-Za-z0-9_]+)""");
     private static readonly Regex RuntimeFileConstant = new(
-        @"public const string \w+ = ""(bbee_[a-z]+\.js)"";");
-    private static readonly Regex TryCallModule = new(@"TryCall\(""([a-z]+)\.");
+        @"public const string \w+ = ""(bbee_[a-z_]+\.js)"";");
+    private static readonly Regex TryCallModule = new(@"TryCall\(""([a-z_]+)\.");
     private static readonly Regex LiteralPushType = new(@"runtime\.push\(""([A-Za-z0-9_]+)""");
 
     private static IEnumerable<string> JsFiles()
@@ -77,7 +77,7 @@ public sealed class JsHardeningTests
         }
 
         CollectionAssert.AllItemsAreUnique(names, "two scripts register the same module name");
-        Assert.AreEqual(14, names.Count, "registered feature module count");
+        Assert.AreEqual(16, names.Count, "registered feature module count");
     }
 
     [TestMethod]
@@ -249,6 +249,8 @@ public sealed class JsHardeningTests
             ["ApFillerBridge"] = "bbee_filler.js",
             ["ApMindBridge"] = "bbee_mind.js",
             ["ApPotentialBridge"] = "bbee_potential.js",
+            ["ApRebornBridge"] = "bbee_reborn.js",
+            ["ApTacticRarityBridge"] = "bbee_tactic_rarity.js",
             ["ApJsBridge"] = "bbee_runtime.js",
             ["ApTacticsBridge"] = "bbee_tactics.js",
             ["ApTrapsBridge"] = "bbee_traps.js",

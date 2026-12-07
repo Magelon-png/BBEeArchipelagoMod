@@ -581,6 +581,43 @@ public sealed class ApProgressPolicyTests
     }
 
     [TestMethod]
+    public void RebornLifeAndTacticRarityRowsFollowTheLedgerCounts()
+    {
+        var empty = ApProgressPolicy.Build(new ApProgressInput());
+        Assert.AreEqual(0, empty.RebornLife.Copies);
+        Assert.AreEqual(3, empty.RebornLife.MaxCopies);
+        Assert.AreEqual(0, empty.RebornLife.Grant);
+        Assert.AreEqual(0, empty.TacticRarity.Copies);
+        Assert.AreEqual(3, empty.TacticRarity.MaxCopies);
+        Assert.AreEqual(1, empty.TacticRarity.Floor, "0 copies is inert");
+
+        var partial = ApProgressPolicy.Build(new ApProgressInput
+        {
+            RebornLifeCopies = 2,
+            RebornLifeMaxCopies = 3,
+            TacticRarityCopies = 2,
+            TacticRarityMaxCopies = 3
+        });
+        Assert.AreEqual(2, partial.RebornLife.Grant);
+        Assert.AreEqual(3, partial.TacticRarity.Floor);
+
+        var capped = ApProgressPolicy.Build(new ApProgressInput
+        {
+            RebornLifeCopies = 9,
+            RebornLifeMaxCopies = 3,
+            TacticRarityCopies = 9,
+            TacticRarityMaxCopies = 3
+        });
+        Assert.AreEqual(3, capped.RebornLife.Copies);
+        Assert.AreEqual(3, capped.TacticRarity.Copies);
+        Assert.AreEqual(4, capped.TacticRarity.Floor);
+
+        var offline = capped.WithLive(false);
+        Assert.AreSame(capped.RebornLife, offline.RebornLife);
+        Assert.AreSame(capped.TacticRarity, offline.TacticRarity);
+    }
+
+    [TestMethod]
     public void RebasedSnapshotKeepsTheSharedDifficultyRows()
     {
         var live = BuildLadder(4);

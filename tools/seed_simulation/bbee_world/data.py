@@ -149,7 +149,7 @@ CRYSTAL_ID_BY_ITEM_KEY: dict[str, int] = {
     row["itemKey"]: int(row["crystalId"]) for row in _CRYSTAL_ROWS
 }
 
-TRAP_ITEM_KEYS = ("bbee_item_trap_short", "bbee_item_trap_zone", "bbee_item_trap_run")
+TRAP_ITEM_KEYS = ("bbee_item_trap_short", "bbee_item_trap_burst", "bbee_item_trap_run")
 TRAP_ITEMS = tuple(ITEM_BY_KEY[key] for key in TRAP_ITEM_KEYS)
 FILLER_ITEM_KEYS = (
     "bbee_item_filler_ep",

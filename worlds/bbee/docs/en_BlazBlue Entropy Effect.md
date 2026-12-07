@@ -131,7 +131,9 @@ before the game allows it.
 | `Progressive entropy reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. A `normal` seed places 0 copies. Never required for a check. |
 | `Advanced Mode` (option on) | progression | Unlocks Advanced when `difficulty_unlocks` is on. |
 | `Normal Mode` (option on) | progression | Unlocks Normal when `difficulty_unlocks` is on. |
-| `Trap: Short Curse`, `Trap: Zone Curse`, `Trap: Run Curse` | trap | See [What do traps do?](#what-do-traps-do) |
+| `Reborn Life` (3 copies) | useful | One extra reborn at the start of every Mind Training session, for the whole session. |
+| `Tactic Rarity` (3 copies) | useful | Each copy raises the minimum tactic rarity the selection screen guarantees. |
+| `Trap: Short Debuff`, `Trap: Debuff Burst`, `Trap: Run Debuff` | trap | See [What do traps do?](#what-do-traps-do) |
 | `Filler: Exchange Points` | filler | Run currency. |
 | `Filler: Repair Kit` | filler | One extra healing charge in a run. |
 | `Filler: AP` | filler | AP, the currency spent on Mind upgrades. |
@@ -345,12 +347,13 @@ Your own bounce never comes back to you, and DeathLink never affects logic.
 
 ## What do traps do?
 
-A trap applies one of the game's own negative effects ("curses") with nothing to compensate
-it. There are three tiers:
+A trap applies one or more of the game's own negative effects ("debuffs") with nothing to
+compensate it. There are three tiers:
 
-- **Short Curse** lasts five room completions;
-- **Zone Curse** lasts until the current zone ends;
-- **Run Curse** lasts until the run ends.
+- **Short Debuff** lasts five room completions;
+- **Debuff Burst** applies 1 to 5 different debuffs at once, all lasting five room
+  completions;
+- **Run Debuff** lasts until the run ends.
 
 Traps never make a check impossible and never change what the logic allows; they only make
 the run harder. The list of effects comes from the game itself, so the effect names are the
@@ -383,7 +386,7 @@ It kills you in your current run when another player dies, and your deaths kill 
 [What happens if I die?](#what-happens-if-i-die-deathlink).
 
 **What do traps do?**
-They apply a temporary curse to your run. They never take a check away. See
+They apply one or more temporary debuffs to your run. They never take a check away. See
 [What do traps do?](#what-do-traps-do).
 
 **Can I use Universal Tracker?**

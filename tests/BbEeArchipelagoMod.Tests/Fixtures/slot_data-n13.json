@@ -274,8 +274,8 @@
     "6203041": "bbee_item_mind_crystal_55",
     "6203042": "bbee_item_mind_crystal_56",
     "6204001": "bbee_item_trap_short",
-    "6204002": "bbee_item_trap_zone",
     "6204003": "bbee_item_trap_run",
+    "6204004": "bbee_item_trap_burst",
     "6205001": "bbee_item_filler_ep",
     "6205002": "bbee_item_filler_heal",
     "6205003": "bbee_item_filler_ap",
@@ -283,7 +283,9 @@
     "6206006": "bbee_item_progressive_zone_access",
     "6207001": "bbee_item_heat_regulator",
     "6207002": "bbee_item_advanced_mode",
-    "6207003": "bbee_item_normal_mode"
+    "6207003": "bbee_item_normal_mode",
+    "6208001": "bbee_item_reborn_life",
+    "6208002": "bbee_item_tactic_rarity"
   },
   "item_keys": {
     "Character: Ragna the Bloodedge": "bbee_item_character_100101",
@@ -517,9 +519,9 @@
     "Recycling Expert": "bbee_item_mind_crystal_54",
     "Legacy Protocol": "bbee_item_mind_crystal_55",
     "Flow State": "bbee_item_mind_crystal_56",
-    "Trap: Short Curse": "bbee_item_trap_short",
-    "Trap: Zone Curse": "bbee_item_trap_zone",
-    "Trap: Run Curse": "bbee_item_trap_run",
+    "Trap: Short Debuff": "bbee_item_trap_short",
+    "Trap: Run Debuff": "bbee_item_trap_run",
+    "Trap: Debuff Burst": "bbee_item_trap_burst",
     "Filler: Exchange Points": "bbee_item_filler_ep",
     "Filler: Repair Kit": "bbee_item_filler_heal",
     "Filler: AP": "bbee_item_filler_ap",
@@ -527,7 +529,9 @@
     "Progressive Zone Access": "bbee_item_progressive_zone_access",
     "Progressive entropy reduction": "bbee_item_heat_regulator",
     "Advanced Mode": "bbee_item_advanced_mode",
-    "Normal Mode": "bbee_item_normal_mode"
+    "Normal Mode": "bbee_item_normal_mode",
+    "Reborn Life": "bbee_item_reborn_life",
+    "Tactic Rarity": "bbee_item_tactic_rarity"
   },
   "location_ids": {
     "6300001": "bbee_100101_zone_1",
@@ -1246,9 +1250,9 @@
     "Mind Crystal - Flow State": "bbee_mind_crystal_56"
   },
   "trap_items": {
-    "Trap: Short Curse": "bbee_item_trap_short",
-    "Trap: Zone Curse": "bbee_item_trap_zone",
-    "Trap: Run Curse": "bbee_item_trap_run"
+    "Trap: Short Debuff": "bbee_item_trap_short",
+    "Trap: Debuff Burst": "bbee_item_trap_burst",
+    "Trap: Run Debuff": "bbee_item_trap_run"
   },
   "zone_access_items": {
     "2": "bbee_item_progressive_zone_access",

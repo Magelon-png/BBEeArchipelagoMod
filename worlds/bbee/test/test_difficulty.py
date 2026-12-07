@@ -232,8 +232,8 @@ class ProgressiveEntropyReductionItemTest(unittest.TestCase):
         self.assertNotIn(self.REGULATOR_ID, data.RETIRED_ITEM_IDS)
         self.assertEqual(data.HEAT_REGULATOR_ITEM.item_id, self.REGULATOR_ID)
 
-    def test_catalog_has_242_definitions(self) -> None:
-        self.assertEqual(len(data.ITEM_DEFS), 242)
+    def test_catalog_has_244_definitions(self) -> None:
+        self.assertEqual(len(data.ITEM_DEFS), 244)
 
 
 class ModeUnlockItemsTest(unittest.TestCase):

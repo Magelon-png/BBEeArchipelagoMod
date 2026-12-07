@@ -30,7 +30,7 @@ public sealed class CharacterSelectionTests
         Assert.AreEqual(100101, slot.StartingCharacter);
         Assert.AreEqual(17, slot.EligibleCharacters);
         Assert.AreEqual(17, slot.KnownActors.Count);
-        Assert.AreEqual(242, slot.ItemIds.Count);
+        Assert.AreEqual(244, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.AreEqual(ApSlotOptions.CharacterSelectionRandom, slot.Options.CharacterSelection);
         Assert.AreEqual(3, slot.Options.CharacterCount);

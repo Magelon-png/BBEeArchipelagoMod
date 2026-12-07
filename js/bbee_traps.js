@@ -1,10 +1,11 @@
-// @version 2
+// @version 3
 // bbee_traps.js — V1 trap application (#79).
 //
-// The AP world sends one of three effect items (`trap_short`, `trap_zone`,
-// `trap_run`). C# queues each receipt in the save ledger; this module injects at most one
-// random pool-1 debuff at a room-finish boundary, expires it from an AP-owned budget, and
-// never touches the game from the socket callback or a menu.
+// The AP world sends one of three effect items (`trap_short`, `trap_burst`,
+// `trap_run`). C# queues each receipt in the save ledger; this module injects the debuffs
+// at a room-finish boundary, expires them from an AP-owned budget, and never touches the
+// game from the socket callback or a menu. A burst receipt applies one to five distinct
+// pool-1 debuffs that all share the same five-room budget (#159).
 //
 // The model's `buffInfo.sanDebuffsRound` is authoritative. Entries are added once by
 // `buffId`; the run copy is assigned the same array when the objects differ, and removal
@@ -25,10 +26,11 @@
 
     ap.register("traps", function (runtime) {
         var SHORT_ROOMS = 5;
+        var BURST_MAX = 5;
         var MAX_CONSUMED = 1024;
 
         var state = {
-            version: "2",
+            version: "3",
             armed: false,
             scope: "",
             loaded: false,
@@ -58,6 +60,7 @@
             applied: 0,
             extended: 0,
             expired: 0,
+            lastBurstCount: 0,
             gameRemoved: 0,
             skipped: 0,
             calls: 0,
@@ -662,7 +665,7 @@
         // ------------------------------------------------------------ local policy mirror
 
         function tierOf(value) {
-            if (value === "short" || value === "zone" || value === "run") {
+            if (value === "short" || value === "burst" || value === "zone" || value === "run") {
                 return value;
             }
             return "";
@@ -670,6 +673,9 @@
 
         function durationText(tier) {
             if (tier === "short") {
+                return "for 5 rooms";
+            }
+            if (tier === "burst") {
                 return "for 5 rooms";
             }
             if (tier === "zone") {
@@ -692,9 +698,26 @@
                 trap: entry.display,
                 display: entry.display,
                 tier: tier,
-                rooms: tier === "short" ? SHORT_ROOMS : 0,
+                rooms: (tier === "short" || tier === "burst") ? SHORT_ROOMS : 0,
+                count: 1,
                 buffId: asInt(entry.buffId, 0),
                 message: formatMessage(entry, tier)
+            };
+        }
+
+        // One aggregated notice for a whole burst receipt (#159).
+        function burstNotice(count) {
+            var noun = count === 1 ? "debuff" : "debuffs";
+            return {
+                kind: "applied",
+                trap: "Trap: Debuff Burst",
+                display: "Debuff Burst",
+                tier: "burst",
+                rooms: SHORT_ROOMS,
+                count: count,
+                buffId: 0,
+                message: "Trap: Debuff Burst - " + String(count) + " " + noun +
+                    " for " + String(SHORT_ROOMS) + " rooms."
             };
         }
 
@@ -735,7 +758,7 @@
                 var trap = active[index];
                 var tier = tierOf(trap.tier);
                 var expired = isDisabledTrap(trap);
-                if (!expired && tier === "short" && includeShort) {
+                if (!expired && (tier === "short" || tier === "burst") && includeShort) {
                     expired = asInt(trap.expiresAt, 0) > 0
                         && roomCounter >= asInt(trap.expiresAt, 0);
                 } else if (!expired && tier === "zone") {
@@ -878,7 +901,7 @@
                     continue;
                 }
 
-                var cap = tier === "short" ? 3 : 2;
+                var cap = (tier === "short" || tier === "burst") ? 3 : 2;
                 var eligible = [];
                 for (var catalogIndex = 0; catalogIndex < state.catalog.length; catalogIndex++) {
                     var entry = state.catalog[catalogIndex];
@@ -921,6 +944,36 @@
                     decision.errors.push(
                         "pending trap " + String(receipt.streamIndex) + " (" + tier +
                         ") has no fresh debuff (all usable effects are already active or excluded)");
+                    continue;
+                }
+
+                if (tier === "burst") {
+                    // #159: a uniformly random 1..5 distinct debuffs, all sharing the
+                    // short five-room budget. Fewer than N fresh debuffs applies the
+                    // available count and still consumes the receipt.
+                    var wanted = 1 + Math.floor(Math.random() * BURST_MAX);
+                    var take = Math.min(wanted, eligible.length);
+                    var burstPool = eligible.slice(0);
+                    var burstExpiry = decision.roomCounter + SHORT_ROOMS;
+                    for (var pickIndex = 0; pickIndex < take; pickIndex++) {
+                        var picked = burstPool.splice(
+                            Math.floor(Math.random() * burstPool.length), 1)[0];
+                        var burstTrap = {
+                            streamIndex: asInt(receipt.streamIndex, 0),
+                            trapId: String(picked.id || ""),
+                            tier: "burst",
+                            buffId: asInt(picked.buffId, 0),
+                            expiresAt: burstExpiry,
+                            severity: asInt(picked.severity, 0),
+                            display: String(picked.display || "")
+                        };
+                        decision.active.push(burstTrap);
+                        decision.add.push(burstTrap);
+                    }
+
+                    decision.notices.push(burstNotice(take));
+                    decision.consumed.push(asInt(receipt.streamIndex, 0));
+                    appliedCount += 1;
                     continue;
                 }
 
@@ -1077,6 +1130,9 @@
                     state.extended += 1;
                 } else if (applied) {
                     state.applied += 1;
+                    if (String(notice.tier || "") === "burst") {
+                        state.lastBurstCount = asInt(notice.count, 0);
+                    }
                 }
                 state.notices.push(notice);
             }
@@ -1117,6 +1173,7 @@
                         display: notice.display,
                         tier: notice.tier,
                         rooms: asInt(notice.rooms, 0),
+                        count: asInt(notice.count, 1),
                         expired: expired,
                         message: notice.message
                     });
@@ -1463,6 +1520,7 @@
                 applied: state.applied,
                 extended: state.extended,
                 expired: state.expired,
+                lastBurstCount: state.lastBurstCount,
                 gameRemoved: state.gameRemoved,
                 skipped: state.skipped,
                 commitPending: state.commitPending,

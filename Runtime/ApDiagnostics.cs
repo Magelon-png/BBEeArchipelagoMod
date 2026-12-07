@@ -15,6 +15,7 @@ using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.Reborn;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.Traps;
@@ -64,14 +65,16 @@ public static class ApDiagnostics
             $"zones={ApZonesWatcher.Describe()} " +
             $"bosses={ApBossesWatcher.Describe()} " +
             $"tactics={ApTacticsWatcher.Describe()} " +
+            $"tacticRarity={ApTacticRarityWatcher.Describe()} " +
             $"traps={ApTrapsWatcher.Describe()} " +
             $"fillers={ApFillerWatcher.Describe()} " +
+            $"reborn={ApRebornWatcher.Describe()} " +
             $"deathlink={ApDeathLinkWatcher.Describe()} " +
             $"clear={ApClearWatcher.Describe()} " +
             $"progress={ApProgressService.Describe()} " +
 #if BBEE_DIAGNOSTICS
             $"godmode={BreedGodMode.Describe()} " +
-            $"reborn={BreedRebornProbe.Describe()} " +
+            $"rebornProbe={BreedRebornProbe.Describe()} " +
 #endif
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +

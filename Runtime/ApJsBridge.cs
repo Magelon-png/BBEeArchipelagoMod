@@ -33,8 +33,10 @@ public static class ApJsBridge
     public const string ZonesRuntimeFile = "bbee_zones.js";
     public const string BossesRuntimeFile = "bbee_bosses.js";
     public const string TacticsRuntimeFile = "bbee_tactics.js";
+    public const string TacticRarityRuntimeFile = "bbee_tactic_rarity.js";
     public const string TrapsRuntimeFile = "bbee_traps.js";
     public const string FillerRuntimeFile = "bbee_filler.js";
+    public const string RebornRuntimeFile = "bbee_reborn.js";
     public const string DeathLinkRuntimeFile = "bbee_deathlink.js";
     public const string ClearRuntimeFile = "bbee_clear.js";
     public const string AdoptionRuntimeFile = "bbee_adoption.js";
@@ -59,8 +61,10 @@ public static class ApJsBridge
     private static string? _zonesScript;
     private static string? _bossesScript;
     private static string? _tacticsScript;
+    private static string? _tacticRarityScript;
     private static string? _trapsScript;
     private static string? _fillerScript;
+    private static string? _rebornScript;
     private static string? _deathLinkScript;
     private static string? _clearScript;
     private static string? _adoptionScript;
@@ -94,8 +98,10 @@ public static class ApJsBridge
         _zonesScript = null;
         _bossesScript = null;
         _tacticsScript = null;
+        _tacticRarityScript = null;
         _trapsScript = null;
         _fillerScript = null;
+        _rebornScript = null;
         _deathLinkScript = null;
         _clearScript = null;
         _adoptionScript = null;
@@ -322,6 +328,26 @@ public static class ApJsBridge
 
         try
         {
+            _tacticRarityScript = loader.Require(TacticRarityRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"tactic rarity script ready ({TacticRarityRuntimeFile}, {_tacticRarityScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{TacticRarityRuntimeFile} is missing or unreadable; the guaranteed tactic " +
+                $"rarity floor is disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The tactic rarity script is missing; tactic offers are not AP-adjusted.",
+                key: "js-tacticrarity-missing");
+        }
+
+        try
+        {
             _trapsScript = loader.Require(TrapsRuntimeFile).Text;
             ApLog.Info(
                 "JS",
@@ -358,6 +384,26 @@ public static class ApJsBridge
                 "js",
                 "The filler script is missing; Archipelago filler items stay queued.",
                 key: "js-fillers-missing");
+        }
+
+        try
+        {
+            _rebornScript = loader.Require(RebornRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"reborn script ready ({RebornRuntimeFile}, {_rebornScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{RebornRuntimeFile} is missing or unreadable; the Reborn Life grant is " +
+                $"disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The reborn script is missing; Reborn Life copies grant no extra reborn.",
+                key: "js-reborn-missing");
         }
 
         try
@@ -617,7 +663,9 @@ public static class ApJsBridge
         _zonesScript = null;
         _bossesScript = null;
         _tacticsScript = null;
+        _tacticRarityScript = null;
         _trapsScript = null;
+        _rebornScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -1066,6 +1114,18 @@ public static class ApJsBridge
                 .Append("}\n");
         }
 
+        if (!string.IsNullOrEmpty(_tacticRarityScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_tacticRarityScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeTacticRarityError) {\n")
+                .Append("try { console.error('[AP-JS] tactic rarity module install failed: ' + ")
+                .Append("String((__bbeeTacticRarityError && (__bbeeTacticRarityError.stack || ")
+                .Append("__bbeeTacticRarityError.message)) || __bbeeTacticRarityError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
         if (!string.IsNullOrEmpty(_trapsScript))
         {
             builder.Append("try {\n(function(require){\n")
@@ -1087,6 +1147,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] filler module install failed: ' + ")
                 .Append("String((__bbeeFillerError && (__bbeeFillerError.stack || ")
                 .Append("__bbeeFillerError.message)) || __bbeeFillerError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_rebornScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_rebornScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeRebornError) {\n")
+                .Append("try { console.error('[AP-JS] reborn module install failed: ' + ")
+                .Append("String((__bbeeRebornError && (__bbeeRebornError.stack || ")
+                .Append("__bbeeRebornError.message)) || __bbeeRebornError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 

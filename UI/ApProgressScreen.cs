@@ -1025,6 +1025,28 @@ public sealed class ApProgressScreen : IDisposable
                 : TextNormal));
         }
 
+        var reborn = _model.RebornLife;
+        _sharedLines.Add(new ApProgressLine(
+            _strings.Format(
+                "progress.shared.reborn_life",
+                ("copies", reborn.Copies),
+                ("max", reborn.MaxCopies),
+                ("grant", reborn.Grant)),
+            reborn.Copies >= reborn.MaxCopies ? CheckedColor
+            : reborn.Copies > 0 ? PendingColor
+            : TextNormal));
+
+        var rarity = _model.TacticRarity;
+        _sharedLines.Add(new ApProgressLine(
+            _strings.Format(
+                "progress.shared.tactic_rarity",
+                ("copies", rarity.Copies),
+                ("max", rarity.MaxCopies),
+                ("floor", rarity.Floor)),
+            rarity.Copies >= rarity.MaxCopies ? CheckedColor
+            : rarity.Copies > 0 ? PendingColor
+            : TextNormal));
+
         _sharedLines.Add(new ApProgressLine(
             _strings.Format(
                 "progress.shared.difficulties",

@@ -16,13 +16,13 @@
 | Item | Value |
 |---|---|
 | Plugin version | **4.0.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **4.0.0** (4.0.0 adds ASCII-hyphen names and character selection; catalog 5) |
+| World version | **4.0.0** (4.0.0 adds ASCII-hyphen names, character selection and the #159/#162/#163/#164 catalog changes; catalog 5) |
 | `schema_version` | 4 |
 | `catalog_version` | 5 |
 | Minimum Archipelago | **0.6.8** |
 | `Archipelago.MultiClient.Net` | **6.7.1** |
 | Universal Tracker pin | `Tracker_v0.3.8` (AP 0.6.9), commit `d923c759…` |
-| Item definitions | **242** |
+| Item definitions | **244** |
 | Locations at N=17 | **356** (`N=15` 326, `N=13` 296); a 4.0.0 subset keeps `15N + 101` |
 | Shared locations | **101** (3 bosses + 49 Mind levels + 39 crystals + 10 Tactics) |
 | Per-actor locations | **15** (6 zones + 8 zone bosses + 1 clear) |
@@ -52,7 +52,7 @@ Family breakdown at N=17:
 | 50 Mind levels | **49** (levels 2..50; level 1 is the save start) | #116 |
 | 42 crystal locations | **39** (24/33/45 are quest-granted at login) | #115 |
 | 42 crystals | 42 **items**, 39 checks | #115 |
-| 241 item definitions | **239**: #80 added the AP and Fragmented Mind fillers (243), then #140 retired the five distinct zone keys and added one Progressive Zone Access item | #80, #140 |
+| 241 item definitions | **244**: #80 added the AP and Fragmented Mind fillers, #140 retired the five distinct zone keys, #159 swapped the zone trap for the debuff burst, and #162/#163 added Reborn Life and Tactic Rarity | #80, #140, #159, #162, #163 |
 | Five early `Zone N Access` items | **One `Progressive Zone Access` item, 5 copies**; only the first copy is an early item, the other four are normal fill | #140 |
 | Giant Slayer only followed its band | **Giant Slayer (crystal 4) needs 1 progressive copy** on top of the band-1 milestone | #142 |
 | A clear needed the zone-4 entry (3 copies) | **Clear condition needs 4 copies**, one above zone 4; the goal follows | #140 |
@@ -68,7 +68,7 @@ Family breakdown at N=17:
 | Hints/chat/log | F3 log (four tabs), F4 chat/commands, F11 tabs, F2 progress | #101–#103, #131 |
 | All 49 Mind levels open at the first-run milestone | Six zone tiers: 2-9 with `Post First Run`, then each `Zone N Access` through 42-50 | #136 |
 | Discovery/verification notes in option text | Only player-facing option text; sample YAML shipped in the apworld | #135, #137 |
-| Potential lines are only offered | `potential_handling` defaults to `auto_grant`, which grants the whole line; `add_to_pool` offers one level at a time in the session's potential rooms | #138 |
+| Potential lines are only offered | `potential_handling` defaults to `auto_grant`, which grants the whole line in individual, Co-op and online Team runs; `add_to_pool` offers one level at a time in the session's potential rooms | #138 |
 
 ## 3. Acceptance matrix
 
@@ -90,7 +90,7 @@ Status legend:
 | Starting character granted at the login seam | PASS | #75 (fresh slot 2 `grant actor=102901`, `owned=1`; no natural unlock leak) |
 | Non-DLC character colours granted on an AP save | PASS (unit/harness) | #176 (synthetic-table filter + idempotent login/ensure; owner colour-menu pass pending) |
 | Vanilla save untouched when AP is disabled | PASS | #75 (disable in-process, `armed=False`); #71 |
-| `slot_data` accepted, maps complete and reversible | PASS | #73 (happy room 241/360); fixtures 239/356 since catalog 2 (#140) |
+| `slot_data` accepted, maps complete and reversible | PASS | #73 (happy room 241/360); fixtures 244/356 since catalog 5 (#159/#162/#163) |
 | DLC declared but missing blocks before save creation | PASS | #73 (Naoto room blocked with `missing character DLC`, no seed switch) |
 | Server restart / same-seed reconnect | PASS | #72, #75 (reconnect without a `Blocked` state) |
 | Credential/login screen (server, password, slot) | PASS | #89 tests 1–9 |
@@ -107,12 +107,14 @@ Status legend:
 | Unknown item id is recorded, not guessed | PASS | #73/#74; #90 synthetic `6200999` repair |
 | Crash before/after the save commit | PARTIAL | Ledger commit window is covered by `ApItemApplyEngine` tests; not forced in a real room (very short window) |
 | Item families: characters | PASS | #75 (grant, dedupe, DLC refusal, repair) |
-| Item families: 171 potential lines | PARTIAL | #76 zero-line and one-line offers recorded; remaining 170 rely on the same catalog/policy tests |
+| Item families: 171 potential lines | PARTIAL | #76 zero-line and one-line offers recorded; remaining 170 rely on the same catalog/policy tests. `auto_grant` reconciles both Co-op/Team FesActors against their own lines (JS harness); owner Team pass 2026-12-07 (Rachel, actor 100401: all 12 lines granted; partner Noel had no received lines and got nothing) |
 | Item families: 10 Mind copies | PASS | #77 (0, 1, 2 copies recorded; 10-copy cap automated) |
 | Item families: 42 crystals | PARTIAL | #77 item handler/catalog + #115 quest-granted set; full equip flow listed as remaining |
 | Item family: Progressive Zone Access (5 copies) | PASS (unit) | #140 (copy count 0..5, derived zones, idempotent ledger, legacy receipt migration); in-game copy → next-zone transition is the #140 matrix item below |
-| Traps (3 tiers) | PASS | #79 (buffer, multiple in one room, duplicate reroll, short/zone/run expiry, reload) |
+| Traps (3 tiers) | PASS | #79 (buffer, multiple in one room, duplicate reroll, short/run expiry, reload); #159 replaces zone with the 1–5 debuff burst (policy/JS harness; in-game row below) |
 | Fillers (EP, Repair Kit, AP, Fragmented Mind) | PASS | #80 (all four, run/lobby boundaries, reload) |
+| Reborn Life (3 copies) | AUTOMATED | #162 ledger cap/round-trip, `ApRebornLifeItemHandler`, and the JS grant harness (pre/post seam, restored room, set-not-add, Co-op and finished exclusion); owner in-game row below |
+| Tactic Rarity (3 copies) | AUTOMATED | #163 ledger cap/round-trip, `ApTacticRarityItemHandler`, and the JS override harness (every selectable card, locks, delta, inert/reroll); owner in-game row below |
 
 ### 3.3 Locations
 
@@ -139,6 +141,7 @@ Status legend:
 | Zone-1 completion adoption on restore | PASS | #78 R1 owner-validated |
 | Heat menu remains editable / no V1 lock | PASS | #87 (V1 scope); 2.1.0 #108 |
 | DeathLink send on a real death | PASS | #85/#98 (one send per run, own bounce ignored) |
+| An AP-granted reborn delays DeathLink like a native one | AUTOMATED | #162 uses the same `ExtraRebornCount` counter the #160 probe proved; a spent AP reborn still sends exactly one final link |
 | DeathLink receive in a fight / non-fight | PASS | #85 (`kind='fight'`, `kind='non-fight'`) |
 | DeathLink no echo, boss/final-reward boundary, disabled room | PASS | #85/#98 (owner-validated) |
 | Co-op/Team excluded | PASS | #16 runtime; #48 remains the V1.1 Team row |
@@ -163,7 +166,8 @@ Status legend:
 | Native item/location toasts | PASS | #74/#88 (native toast confirmed) |
 | F3 log panel (Received/Sent/Server/Hints) | PASS | #101 (all four tabs, uncapped history) |
 | F4 chat and commands | PARTIAL | #103 (panel validated; hint/command round trips listed as remaining) |
-| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain |
+| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain. #162/#163 add the Reborn Life and Tactic rarity shared rows |
+| F1 rows for the new families | AUTOMATED | `reborn=` (lives/calls/grants/player) and `tacticRarity=` (floor/offers/raised/skipped); Debug keeps the #160 probe as `rebornProbe=` |
 | Login screen | PASS | #89 (tests 1–9) |
 | Dialogs do not softlock the game | PASS | #73/#88/#89 (DLC, fatal, login, adoption) |
 
@@ -192,18 +196,21 @@ artifact.
 | #158 mode persistence | In-game Advanced/Normal + custom composition → quit → relaunch → reconnect; new save still Extreme; locked mode fallback | `ApDifficultyModePolicy` unit-tested and the JS harness covers the apply/one-shot paths; the owner records the real restart pass |
 | Crystals | Full unlock→item→equip loop and crystal-zone gates | Handler/catalog/#117 rules tested; #77 listed the loop |
 | Tactics | `UpdateBlessRecord`, bulk `UnlockBless`, 150+ | Policy/harness covers them |
-| Potentials | The remaining 170 lines / refresh/shop offers | Same catalog/filter; zero and one line recorded |
+| Potentials | The remaining 170 lines / refresh/shop offers | Same catalog/filter; zero and one line recorded. The Co-op/Team both-actor grant was owner-validated 2026-12-07 (Rachel granted, Noel with no lines untouched) |
 | #77 | Raw 52/10-copy cap; pool mismatch logs | Pure tests |
 | #87 | Post-restart visual verification of Expert buffs/training | Data-level pass recorded (`expert=5/5 heat=10/10`) |
 | #101–#103 | Live hint round trip, a second slot chat, command replies | Panel/parser tests recorded; not V1-critical |
 | #131 | Release open/close, long offline timestamp, glyph clipping at the owner resolution | Debug pass recorded; cosmetic/Release checks |
 | #176 colours | In-game colour menu: every durable non-DLC colour selectable, every DLC colour still locked, no duplicate after a reload | Filter/idempotence covered by the JS harness; the grant uses the same `AddResource` path as #75 |
+| #159 burst | In-game room-clear HUD shows 1–5 debuffs from one receipt and they expire together on the fifth later room | The pure policy and JS mirror are covered; the notice and expiry reuse the #79 recorded path |
+| #162 reborn | In-game session start shows the extra reborn, it revives once, the next session grants the same count and F1 `reborn=` matches | The postfix `SetExtraRebornCount` is probe-proven; the prefix attr write is the first-frame path |
+| #163 rarity | In-game offer before/after one copy and F1 `tacticRarity=` show every selectable card at the floor | Discovery 44's build-seam is code-read; the local authority is the JS server model |
 | #74 | Crash exactly between mutation and `ManualSave` | Design is atomic per batch; pure tests cover the cursor/hash gate |
 
 Known V1 limitations (intentional, documented in
 [`docs/guides/playing.md`](../guides/playing.md#7-known-limitations)):
 
-- individual Breed only; Co-op/Team not tracked (#48 is V1.1);
+- individual Breed only for checks and the goal; Co-op/Team runs are not tracked (#48 is V1.1), but their received potential lines are applied;
 - no heat-based difficulty lock in V1; the 2.1.0 `progressive_entropy` model adds it
   ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108), see
   [`108-progressive-entropy.md`](108-progressive-entropy.md));
@@ -231,7 +238,7 @@ that implemented it.
 | Tactics thresholds (10) | #84 | Implemented |
 | Crystal/Mind economy reached in practice | #80 | Implemented (AP/Fragmented Mind fillers) |
 | Zone bosses (136) and shared bosses (3) | #82, #146, #154 | Implemented |
-| 356 locations / 239 item definitions | #54, #115, #116, #117, #140 | Implemented |
+| 356 locations / 244 item definitions | #54, #115, #116, #117, #140, #159, #162, #163 | Implemented |
 | Region graph and logic | #52, #38, #44 | Implemented |
 | Normal/Advanced/Extreme available from the start | #87 (heat lock 2.1.0 #108; saved mode 3.2.3 #158) | Implemented |
 | Tactic-type checks | Discovery 24 §17 | Documented, not V1 |

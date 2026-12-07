@@ -241,6 +241,8 @@
       "progress.shared.zone_access": "Zone access: {copies}/{max} copies - zones: {zones}",
       "progress.shared.zone_access.none": "none (zone 1 only)",
       "progress.shared.heat_regulator": "Progressive entropy reduction: {copies}/{max} copies - minimum Entropy {floor}",
+      "progress.shared.reborn_life": "Reborn Life: {copies}/{max} copies - {grant} extra reborn(s) each Mind Training session",
+      "progress.shared.tactic_rarity": "Tactic rarity: {copies}/{max} copies - guaranteed floor {floor}",
       "progress.shared.difficulties": "Unlocked difficulties: {modes}",
       "progress.difficulty.normal": "Normal",
       "progress.difficulty.advanced": "Advanced",

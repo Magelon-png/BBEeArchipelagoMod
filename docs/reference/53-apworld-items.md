@@ -25,7 +25,9 @@ Per seed:
 + 42 mind crystals
 + ceil(starting_minimum_entropy / progressive_entropy_step) regulator copies (#108)
 + 2 mode unlock items when difficulty_unlocks is on (#108 3.0.0)
-+ traps + filler = 14N - 126 + E - regulator_copies
++ 3 Reborn Life copies (#162)
++ 3 progressive Tactic Rarity copies (#163)
++ traps + filler = 14N - 132 + E - regulator_copies
 ```
 
 The regulator count is 10 for the default 100/10 on a `progressive_entropy` seed and 20
@@ -43,6 +45,11 @@ All five progressive copies are ordinary pool items; only the first is registere
 `early_items` (one count). The four later copies are placed by the normal fill and the
 access rules, so the itempool always equals the location count.
 
+Reborn Life and Tactic Rarity are fixed `useful` families: all copies are always placed,
+one copy replaces one trap/filler slot, and no access rule, goal or location depends on
+them (Discovery 43/44). A 4.0.0 normal seed therefore has six fewer trap/filler slots than
+the pre-#162 budget.
+
 ## Budget
 
 The formula follows from `locations = 15N + 101` (catalog 1.2.0 retired the bootstrap
@@ -50,12 +57,12 @@ location, Mind level 1 and the three quest-granted crystal locations; #115/#116)
 
 | N | Locations | Item pool | Traps + filler | Default traps/filler (50/50) |
 |---:|---:|---:|---:|---:|
-| 17 | 356 | 356 | 102 | 51 / 51 |
-| 15 | 326 | 326 | 96 | 48 / 48 |
-| 13 | 296 | 296 | 88 | 44 / 44 |
+| 17 | 356 | 356 | 106 | 53 / 53 |
+| 15 | 326 | 326 | 100 | 50 / 50 |
+| 13 | 296 | 296 | 92 | 46 / 46 |
 
 With `difficulty_unlocks: true` the two unlock items take two of those trap/filler slots,
-so the same rows become 100/94/86 (50/47/43 traps at 50%). A different regulator count
+so the same rows become 104/98/90 (52/49/45 traps at 50%). A different regulator count
 adjusts the same rows: 20 copies (100/5) subtracts another 10, 5 copies (50/10) adds 5,
 and `starting_minimum_entropy: 0` adds 10.
 
@@ -63,16 +70,18 @@ Excluding an actor removes its 15 locations, its character item and its potentia
 lines together. The trap/filler copies absorb the remainder, so the pool length is
 always the real location count. A negative remainder is an explicit `OptionError`.
 
-The production default `trap_percentage` is **50**, which yields a 56/56 split at 112
-slots (and 53/53 at 106, 49/49 at 98). This supersedes the 53% draft in the discovery
+The production default `trap_percentage` is **50**, which yields a 53/53 split at 106
+slots (and 50/50 at 100, 46/46 at 92). This supersedes the 53% draft in the discovery
 documents. `trap_percentage=0` makes every remaining slot filler; `100` makes every
 slot a trap. Neither changes logic.
 
 ## Splits and classifications
 
 Trap copies split over the three duration tiers using the catalog weights
-(27/20/14). Filler splits over Exchange Points / Repair Kit / AP / Fragmented Mind
-using largest-remainder weights **28/27/14/14**, so the parts always sum to the budget.
+(short 27 / burst 20 / run 14). The retired zone trap (`6204002`) is no longer placed
+(#159); the burst tier applies 1–5 distinct debuffs for five rooms. Filler splits over
+Exchange Points / Repair Kit / AP / Fragmented Mind using largest-remainder weights
+**28/27/14/14**, so the parts always sum to the budget.
 Exchange Points are +200 per receipt, a Repair Kit is +1 usable run healing flask, AP is
 the game's Mind Upgrade currency (+10000 per receipt) and Fragmented Mind is the Mind
 Crystal upgrade currency (+2 per receipt).
@@ -81,7 +90,7 @@ Crystal upgrade currency (+2 per receipt).
 |---|---|
 | characters, Progressive Zone Access, Progressive entropy reduction | `progression` |
 | Progressive Mind Upgrade, mind crystals | `progression | useful` |
-| potential lines | `useful` |
+| potential lines, Reborn Life, Tactic Rarity | `useful` |
 | traps | `trap` |
 | filler | `filler` |
 
@@ -102,7 +111,9 @@ core-driven pool replacements; the four-way split is used for the generated pool
 The item tests build N=17/15/13 worlds and assert:
 
 - the item pool equals the real location count (356/326/296);
-- `T + F = 14N − 126 + E` and the default trap/filler splits;
+- `T + F = 14N − 132 + E` and the default trap/filler splits;
+- three Reborn Life and three Tactic Rarity copies are `useful`, always present and never
+  early items;
 - excluding an actor removes its character item and potential lines;
 - every pool name is a catalog definition with the catalog id;
 - the classification contract above;

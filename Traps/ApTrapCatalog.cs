@@ -15,7 +15,10 @@ public enum ApTrapTier
     /// <summary>Five room finishes.</summary>
     Short,
 
-    /// <summary>Until the current dungeon phase changes.</summary>
+    /// <summary>One to five distinct debuffs, each for five room finishes (#159).</summary>
+    Burst,
+
+    /// <summary>Until the current dungeon phase changes. Legacy only (#159).</summary>
     Zone,
 
     /// <summary>Until the Breed run ends.</summary>
@@ -194,6 +197,7 @@ public sealed class ApTrapCatalog
         => value switch
         {
             "short" => ApTrapTier.Short,
+            "burst" => ApTrapTier.Burst,
             "zone" => ApTrapTier.Zone,
             "run" => ApTrapTier.Run,
             _ => ApTrapTier.None
@@ -203,6 +207,7 @@ public sealed class ApTrapCatalog
         => tier switch
         {
             ApTrapTier.Short => "short",
+            ApTrapTier.Burst => "burst",
             ApTrapTier.Zone => "zone",
             ApTrapTier.Run => "run",
             _ => string.Empty
@@ -212,6 +217,7 @@ public sealed class ApTrapCatalog
         => tier switch
         {
             ApTrapTier.Short => "for 5 rooms",
+            ApTrapTier.Burst => "for 5 rooms",
             ApTrapTier.Zone => "until the end of this zone",
             ApTrapTier.Run => "until the end of this run",
             _ => string.Empty

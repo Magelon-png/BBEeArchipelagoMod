@@ -17,6 +17,8 @@ const EXPECTED_MODULES = [
     "filler",
     "mind",
     "potential",
+    "reborn",
+    "tactic_rarity",
     "tactics",
     "traps",
     "zones"
