@@ -14,14 +14,14 @@ public sealed class ApClearJsContractTests
 {
     private static string ClearScript()
         => File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "Fixtures", "bbee_clear.js"));
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "js", "bbee_clear.js"));
 
     [TestMethod]
     public void ClearScriptPublishesTheRunSequenceInTheCompletionAndTheEvent()
     {
         var text = ClearScript();
 
-        StringAssert.Contains(text, "// @version 3");
+        StringAssert.Contains(text, "// @version 4");
         StringAssert.Contains(text, "runSeq: seq");
         StringAssert.Contains(text, "runSeq: completion.runSeq");
         StringAssert.Contains(text, "runSeq: state.runSeq");
@@ -48,5 +48,24 @@ public sealed class ApClearJsContractTests
         StringAssert.Contains(text, "heat: completion.heat");
         StringAssert.Contains(text, "runId: completion.runId");
         StringAssert.Contains(text, "source: completion.source");
+    }
+
+    /// <summary>
+    /// The baked Entropy must come from the server model: the client
+    /// `BattleBreedRun.enterData.dungeon` is a fresh copy whose `heat` is never filled for
+    /// a run started in this session, so reading only the run copy made every live run
+    /// report 0 and fail `goal_minimum_heat` (#149 in-game pass).
+    /// </summary>
+    [TestMethod]
+    public void ClearScriptReadsTheBakedEntropyFromTheServerModel()
+    {
+        var text = ClearScript();
+
+        StringAssert.Contains(text, "Server/Model/BreedDungeon");
+        StringAssert.Contains(text, "ModelBreedDungeon");
+        StringAssert.Contains(text, "baseInfo.heat");
+        StringAssert.Contains(text, "heatSource: state.heatSource");
+        StringAssert.Contains(text, "heatSource: completion.heatSource");
+        StringAssert.Contains(text, "heatSource: facts.heatSource");
     }
 }

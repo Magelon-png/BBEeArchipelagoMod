@@ -14,8 +14,15 @@ public sealed class ApClearCompletion
     public int MaxPhase { get; init; }
     public int ModeId { get; init; }
 
-    /// <summary>The run's baked Entropy total (0..100), from <c>dungeon.baseInfo.heat</c>.</summary>
+    /// <summary>
+    /// The run's baked Entropy total (0..100). It comes from the server
+    /// <c>ModelBreedDungeon.baseInfo.heat</c> for a live run; the client
+    /// <c>dungeon.baseInfo.heat</c> copy is only populated after a restore.
+    /// </summary>
     public int Heat { get; init; }
+
+    /// <summary>Where <see cref="Heat"/> was read: <c>model</c> or <c>run</c>.</summary>
+    public string HeatSource { get; init; } = string.Empty;
 
     /// <summary>A run identity that survives a reload; empty when the game exposes none.</summary>
     public string RunId { get; init; } = string.Empty;
@@ -56,6 +63,7 @@ public sealed class ApClearSnapshot
     public int MaxPhase { get; init; }
     public int ModeId { get; init; }
     public int Heat { get; init; }
+    public string HeatSource { get; init; } = string.Empty;
     public string RunId { get; init; } = string.Empty;
     public int RunSeq { get; init; }
     public bool Restored { get; init; }
@@ -73,7 +81,8 @@ public sealed class ApClearSnapshot
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
            $"run=actor:{CurrentActor}/dungeon:{DungeonId}/phase:{CurrentPhase}/max:{MaxPhase}/" +
-           $"mode:{ModeId}/heat:{Heat}/runId:{(RunId.Length == 0 ? "none" : RunId)}/" +
+           $"mode:{ModeId}/heat:{Heat}/heatSrc:{(HeatSource.Length == 0 ? "none" : HeatSource)}/" +
+           $"runId:{(RunId.Length == 0 ? "none" : RunId)}/" +
            $"runSeq:{RunSeq}/restored:{Restored}/finished:{PhaseFinished}/dungeonFinished:{DungeonFinished} " +
            $"class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
            $"emitted={Emitted} completed={Completed.Count} " +
@@ -115,6 +124,7 @@ public static class ApClearBridge
             MaxPhase = GetInt(root, "maxPhase"),
             ModeId = GetInt(root, "modeId"),
             Heat = GetInt(root, "heat"),
+            HeatSource = GetString(root, "heatSource"),
             RunId = GetString(root, "runId"),
             RunSeq = GetInt(root, "runSeq"),
             Restored = GetBool(root, "restored"),
@@ -240,6 +250,7 @@ public static class ApClearBridge
                 MaxPhase = GetInt(element, "maxPhase"),
                 ModeId = GetInt(element, "modeId"),
                 Heat = GetInt(element, "heat"),
+                HeatSource = GetString(element, "heatSource"),
                 RunId = GetString(element, "runId"),
                 RunSeq = GetInt(element, "runSeq"),
                 QuitMode = GetInt(element, "quitMode"),

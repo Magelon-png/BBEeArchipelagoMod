@@ -1,4 +1,4 @@
-// @version 3
+// @version 4
 // bbee_clear.js — V1 run-clear checks and victory progress (#83).
 //
 // The clear edge is `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)`, observed before the
@@ -13,9 +13,9 @@
 //
 // The goal is not sent here: C# owns the clear location, the per-seed clear set and the
 // one-shot `SetGoalAchieved()` after the selected victory condition (#83/#149). The
-// completion carries the run's baked Entropy (`dungeon.baseInfo.heat`) and a run id
-// (`dungeon.baseInfo.seed`) so the mod can apply the goal filters and avoid counting the
-// same run twice after a reload.
+// completion carries the run's baked Entropy (server `ModelBreedDungeon.baseInfo.heat`)
+// and a run id (`dungeon.baseInfo.seed`) so the mod can apply the goal filters and avoid
+// counting the same run twice after a reload.
 
 "use strict";
 
@@ -34,7 +34,7 @@
         var MAX_COMPLETIONS = 24;
 
         var state = {
-            version: "3",
+            version: "4",
             armed: false,
             patched: false,
             patches: {
@@ -46,6 +46,7 @@
             maxPhase: 0,
             modeId: 0,
             heat: 0,
+            heatSource: "",
             runId: "",
             phaseFinished: false,
             dungeonFinished: false,
@@ -169,6 +170,17 @@
             return unwrap(tryRequire("GamePlay/Battle/BattleJs"));
         }
 
+        function breedDungeonClass() {
+            var module = tryRequire("Server/Model/BreedDungeon");
+            if (!module) {
+                return null;
+            }
+            return module.ModelBreedDungeon
+                || (module.default && module.default.ModelBreedDungeon)
+                || (typeof module.default === "function" ? module.default : null)
+                || null;
+        }
+
         function xlsx() {
             var module = tryRequire("Gen/Xlsx");
             if (!module) {
@@ -195,16 +207,75 @@
             }
         }
 
-        // The run's baked Entropy total. `ModelBreedDungeon.BreedDungeonEnter` computes
-        // it once from the selected HeatPunishConf rows; it is the 0..100 value shown
-        // in the Entropy menu, not the 0..10 training level (#149).
-        function heatOf(run) {
+        // The run's baked Entropy total. `ModelBreedDungeon.BreedDungeonEnter` accumulates
+        // it once in `initHeatInfo` from the selected HeatPunishConf rows; it is the 0..100
+        // value shown in the Entropy menu, not the 0..10 training level (#149).
+        //
+        // The client `BattleBreedRun.enterData.dungeon` is a fresh `STBreedDungeon` created
+        // in `Init()`, and `SetStartData` never copies `heat` (the enter response has no
+        // heat field). A run started in this session therefore reports 0 there; only the
+        // restore path assigns the loaded dungeon object. Read the server model first and
+        // keep the run copy as the restore/legacy fallback.
+        function modelHeat(run) {
+            try {
+                var type = breedDungeonClass();
+                var model = type && type.Instance ? type.Instance : null;
+                var baseInfo = model && model.baseInfo;
+                if (!baseInfo) {
+                    return null;
+                }
+                // Identity guard: never read another dungeon's baked Entropy.
+                var dungeonId = asInt(run && run.dungeonId, 0);
+                if (dungeonId <= 0 || asInt(baseInfo.id, 0) !== dungeonId) {
+                    return null;
+                }
+                var modeId = asInt(run && run.modeId, 0);
+                if (modeId > 0 && asInt(baseInfo.mode, 0) !== modeId) {
+                    return null;
+                }
+                return asInt(baseInfo.heat, 0);
+            } catch (error) {
+                recordError("clear.heatModel", error);
+                return null;
+            }
+        }
+
+        function runCopyHeat(run) {
             try {
                 var baseInfo = run && run.dungeon && run.dungeon.baseInfo;
                 return asInt(baseInfo && baseInfo.heat, 0);
             } catch (error) {
                 return 0;
             }
+        }
+
+        function heatOf(run) {
+            // Cache the first successful read on the run object. The completion is often
+            // detected by the 1 Hz poll, which can run after the player left the result
+            // screen and the server model was cleared; the baked value must survive that.
+            if (run && typeof run.__bbeeClearHeat === "number") {
+                state.heatSource = run.__bbeeClearHeatSource || "run";
+                return run.__bbeeClearHeat;
+            }
+
+            var baked = modelHeat(run);
+            if (baked !== null) {
+                state.heatSource = "model";
+                if (run) {
+                    run.__bbeeClearHeat = baked;
+                    run.__bbeeClearHeatSource = "model";
+                }
+                return baked;
+            }
+
+            var copy = runCopyHeat(run);
+            state.heatSource = "run";
+            if (run && copy > 0) {
+                // A restored run: the loaded dungeon object carries the saved value.
+                run.__bbeeClearHeat = copy;
+                run.__bbeeClearHeatSource = "run";
+            }
+            return copy;
         }
 
         // A run identity that the save keeps across a reload. The dungeon base info
@@ -269,13 +340,16 @@
                 dungeonFinished = false;
             }
 
+            var heat = heatOf(run);
+
             return {
                 actorId: asInt(run && run.actorId, 0),
                 dungeonId: dungeonId,
                 currentPhase: currentPhase,
                 maxPhase: maxPhaseOf(dungeonId),
                 modeId: asInt(run && run.modeId, 0),
-                heat: heatOf(run),
+                heat: heat,
+                heatSource: state.heatSource,
                 runId: runIdOf(run),
                 phaseFinished: !!(phase && phase.finished),
                 dungeonFinished: dungeonFinished
@@ -293,6 +367,7 @@
             state.maxPhase = facts.maxPhase;
             state.modeId = facts.modeId;
             state.heat = facts.heat;
+            state.heatSource = facts.heatSource;
             state.runId = facts.runId;
             state.phaseFinished = facts.phaseFinished;
             state.dungeonFinished = facts.dungeonFinished;
@@ -356,6 +431,7 @@
                 maxPhase: facts.maxPhase,
                 modeId: facts.modeId,
                 heat: facts.heat,
+                heatSource: facts.heatSource,
                 runId: facts.runId,
                 runSeq: seq,
                 quitMode: asInt(quitMode, 0),
@@ -372,7 +448,7 @@
 
             state.lastAction = "clear actor=" + facts.actorId + " phase=" +
                 facts.currentPhase + "/" + facts.maxPhase + " mode=" + facts.modeId +
-                " heat=" + facts.heat +
+                " heat=" + facts.heat + " heatSrc=" + facts.heatSource +
                 " quit=" + completion.quitMode + " source=" + completion.source +
                 " restored=" + completion.restored;
 
@@ -388,6 +464,7 @@
                     maxPhase: completion.maxPhase,
                     modeId: completion.modeId,
                     heat: completion.heat,
+                    heatSource: completion.heatSource,
                     runId: completion.runId,
                     runSeq: completion.runSeq,
                     quitMode: completion.quitMode,
@@ -452,6 +529,7 @@
                 state.maxPhase = 0;
                 state.modeId = 0;
                 state.heat = 0;
+                state.heatSource = "";
                 state.runId = "";
                 state.phaseFinished = false;
                 state.dungeonFinished = false;
@@ -537,6 +615,7 @@
             state.maxPhase = 0;
             state.modeId = 0;
             state.heat = 0;
+            state.heatSource = "";
             state.runId = "";
             state.phaseFinished = false;
             state.dungeonFinished = false;
@@ -585,6 +664,7 @@
                 maxPhase: state.maxPhase,
                 modeId: state.modeId,
                 heat: state.heat,
+                heatSource: state.heatSource,
                 runId: state.runId,
                 runSeq: state.runSeq,
                 restored: state.restored,

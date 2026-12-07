@@ -174,7 +174,7 @@ public sealed class ApClearWatcher : WatcherBase
                 LogCategory,
                 $"clear actor={completion.ActorId} dungeon={completion.DungeonId} " +
                 $"phase={completion.CurrentPhase}/{completion.MaxPhase} mode={completion.ModeId} " +
-                $"heat={completion.Heat} quit={completion.QuitMode} runSeq={completion.RunSeq} " +
+                $"heat={completion.Heat} heatSrc={completion.HeatSource} quit={completion.QuitMode} runSeq={completion.RunSeq} " +
                 $"restored={completion.Restored} source={source} " +
                 "queued until the item ledger is loaded");
             return;
@@ -252,7 +252,7 @@ public sealed class ApClearWatcher : WatcherBase
             LogCategory,
             $"clear actor={completion.ActorId} dungeon={completion.DungeonId} " +
             $"phase={completion.CurrentPhase}/{completion.MaxPhase} mode={completion.ModeId} " +
-            $"heat={completion.Heat} quit={completion.QuitMode} adopted={completion.Adopted} " +
+            $"heat={completion.Heat} heatSrc={completion.HeatSource} quit={completion.QuitMode} adopted={completion.Adopted} " +
             $"restored={completion.Restored} " +
             $"runId={(string.IsNullOrEmpty(completion.RunId) ? "-" : completion.RunId)} " +
             $"runSeq={completion.RunSeq} replay={replay} " +

@@ -1,0 +1,112 @@
+{
+  "comment": "Game module ids the external scripts may require. Every id was verified against the extracted JS dump (see CONFIG.md / docs/discovery/42-javascript-data-sources.md). A new require must be added here after checking the id exists; the injected C# bridge is 'csharp'.",
+  "injected": [
+    "csharp"
+  ],
+  "gameModules": [
+    "Archive/ArchiveEnv",
+    "Archive/ArchiveStrategy",
+    "core/actorutil",
+    "Core/ActorUtil",
+    "Core/ResourceChange",
+    "Core/UIUtil",
+    "Core/Util",
+    "Core/WindowUtil",
+    "DataBinding",
+    "GamePlay/Battle/BattleBreed",
+    "GamePlay/Battle/BattleJs",
+    "GamePlay/Battle/BattleLobbyLockSwitch",
+    "GamePlay/Battle/BattleModule/ModuleEnterPrepare",
+    "GamePlay/BattleBreedPrepare/BattlePrepareRun",
+    "GamePlay/BattleBreedPrepare/SceneUIHeroSelect",
+    "GamePlay/BattleBreedRun/BattleBreedRun",
+    "GamePlay/BattleBreedRun/BattleBreedRunBase",
+    "GamePlay/BattleBreedRun/BattleBreedRunUtil",
+    "GamePlay/BattleCoopBreedRun/BattleCoopBreedRun",
+    "GamePlay/BattleTeamBreedRun/BattleTeamBreedGlobalRef",
+    "GamePlay/BattleTeamBreedRun/BattleTeamBreedRun",
+    "GamePlay/Guide/GuideManager",
+    "GamePlay/Guide/GuideUtils",
+    "GamePlay/Heat/HeatDataDefine",
+    "GamePlay/Heat/HeatMenu",
+    "GamePlay/Heat/HeatMenuBase",
+    "GamePlay/Heat/HeatNetWorkHandler",
+    "GamePlay/Heat/HeatUtil",
+    "GamePlay/Quest/QuestNetWorkHandler",
+    "Gen/pbdef",
+    "Gen/Xlsx",
+    "Manager/TsConfigDataManager",
+    "Manager/TsDataSaveManager",
+    "Manager/TsGameGlobal",
+    "Misc",
+    "Server/Model/BreedDungeon",
+    "Server/Model/ClientCustomData",
+    "Server/Model/ExploreDungeon",
+    "Server/Model/ModelManager",
+    "Server/Model/Player",
+    "Server/Model/PlotDialogue",
+    "Server/Model/Quest",
+    "Server/Model/SecondBreedDungeon",
+    "Server/Module/Actor",
+    "Server/Module/Potential",
+    "Server/Module/Task",
+    "Server/Module/XlsxUtils",
+    "Server/ServerUtils",
+    "Server/Views/ResConverter",
+    "Server/Views/ViewBase",
+    "ShareData/RedPointData",
+    "Window/Conscious/ConsciousEquip",
+    "Window/DialogBox",
+    "Window/Potential/DataActorAction"
+  ],
+  "dataSourcePatterns": [
+    {
+      "id": "client-dungeon-finished",
+      "regex": "dungeon\\.finished",
+      "reason": "SetStartData never copies `finished`; the client copy is only filled on restore",
+      "allowedFiles": [
+        "bbee_clear.js",
+        "bbee_deathlink.js",
+        "bbee_filler.js",
+        "bbee_traps.js"
+      ],
+      "requiredSiblings": [
+        "curPhaseInfo"
+      ],
+      "siblingReason": "the live run must fall back to the final phase signal"
+    },
+    {
+      "id": "client-baseinfo-heat",
+      "regex": "baseInfo\\.heat",
+      "reason": "initHeatInfo only fills the server ModelBreedDungeon.baseInfo.heat",
+      "allowedFiles": [
+        "bbee_clear.js"
+      ],
+      "requiredSiblings": [
+        "Server/Model/BreedDungeon"
+      ],
+      "siblingReason": "the server model is the authoritative live source"
+    },
+    {
+      "id": "client-baseinfo-seed",
+      "regex": "baseInfo\\.seed",
+      "reason": "the enter request never sets the seed; the client copy stays 0",
+      "allowedFiles": [
+        "bbee_bosses.js",
+        "bbee_clear.js"
+      ],
+      "requiredSiblings": [
+        "runSeq"
+      ],
+      "siblingReason": "a per-run sequence must remain available as the identity fallback"
+    },
+    {
+      "id": "nonexistent-run-phaseFinished",
+      "regex": "run\\.phaseFinished",
+      "reason": "BattleBreedRun has no phaseFinished property; use run.curPhaseInfo.finished",
+      "allowedFiles": [],
+      "requiredSiblings": [],
+      "siblingReason": ""
+    }
+  ]
+}
