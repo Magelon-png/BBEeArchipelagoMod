@@ -119,6 +119,9 @@ granted all 12 received Rachel lines; Noel had no received lines in that slot an
 left untouched. The session was completed normally. This confirms the per-actor rule and
 that the grant does not disturb the Team run.
 
+This is the first parity slice; the remaining Co-op/Team features and the attribution
+model are planned in [Discovery 49](../discovery/49-coop-team-parity.md).
+
 The grant is additive and idempotent:
 
 * `js/bbee_potential.js` reconciles the live `ModelBreedDungeon` /

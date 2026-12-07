@@ -410,6 +410,10 @@ and it uses `BattleJsClass == "GamePlay/Battle/BattleTeamBreed"`. The same probe
 runtime check is cheap once a teammate is available; the verification is tracked by
 [#48](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/48) for V1.1.
 
+Co-op/Team feature parity (checks, goal, DeathLink, traps/fillers/reborn/rarity and the
+attribution model) is planned in
+[Discovery 49](49-coop-team-parity.md).
+
 ### Not verified at runtime
 
 - **Team Breed** (online matchmaking) — see §7.2 and #48.
