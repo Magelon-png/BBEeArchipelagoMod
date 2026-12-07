@@ -157,6 +157,13 @@ public sealed class ApClearWatcher : WatcherBase
         if (!GameGate.IsSaveLoaded)
             return;
 
+        // One completion per run per session. The poll snapshot and the drained JS event
+        // can both see the same completion; without this, an empty run id would be
+        // recorded twice. The key is the stable run id when the game exposes one, else
+        // the JS run-object sequence (stable across a re-arm).
+        if (IsDuplicateCompletion(completion))
+            return;
+
         // The ledger can still be loading during the first seconds of a save. Keep the
         // whole completion in memory so a clear is never lost; the poll drains it once
         // the ledger is ready and sends its location before any goal packet.
@@ -167,7 +174,8 @@ public sealed class ApClearWatcher : WatcherBase
                 LogCategory,
                 $"clear actor={completion.ActorId} dungeon={completion.DungeonId} " +
                 $"phase={completion.CurrentPhase}/{completion.MaxPhase} mode={completion.ModeId} " +
-                $"heat={completion.Heat} quit={completion.QuitMode} source={source} " +
+                $"heat={completion.Heat} quit={completion.QuitMode} runSeq={completion.RunSeq} " +
+                $"restored={completion.Restored} source={source} " +
                 "queued until the item ledger is loaded");
             return;
         }
@@ -196,10 +204,14 @@ public sealed class ApClearWatcher : WatcherBase
 
     private void QueuePendingCompletion(ApClearCompletion completion)
     {
-        if (!string.IsNullOrEmpty(completion.RunId))
+        var key = ApClearPolicy.CompletionKey(completion.RunId, completion.RunSeq);
+        if (key.Length > 0)
         {
-            if (_pendingCompletions.Any(entry => entry.RunId == completion.RunId))
+            if (_pendingCompletions.Any(entry =>
+                    ApClearPolicy.CompletionKey(entry.RunId, entry.RunSeq) == key))
+            {
                 return;
+            }
         }
         else if (_pendingCompletions.Any(entry => entry.ActorId == completion.ActorId))
         {
@@ -209,22 +221,41 @@ public sealed class ApClearWatcher : WatcherBase
         _pendingCompletions.Add(completion);
     }
 
+    /// <summary>
+    /// One completion per run per session. The stable run id wins when the game exposes
+    /// one; otherwise the JS run-object sequence dedupes the poll snapshot against the
+    /// drained event and across a re-arm. A completion with neither falls back to the
+    /// saved cleared-actor set, which is the pre-runSeq conservative behaviour.
+    /// </summary>
+    private bool IsDuplicateCompletion(ApClearCompletion completion)
+    {
+        var key = ApClearPolicy.CompletionKey(completion.RunId, completion.RunSeq);
+        if (key.Length > 0)
+            return !_processedRuns.Add(key);
+
+        return ApItemApplier.ClearedActors.Contains(completion.ActorId);
+    }
+
     private void RecordCompletion(ApClearCompletion completion, string reason, string source)
     {
         var added = ApItemApplier.RecordClearActor(completion.ActorId);
+        var replay = ApClearPolicy.GoalClearIsReplay(
+            completion.Restored, actorWasAlreadyRecorded: !added);
         var goalQueued = ApItemApplier.QueueGoalClear(
             completion.ActorId,
             completion.ModeId,
             completion.Heat,
             completion.RunId,
-            completion.Adopted);
+            replay);
 
         ApLog.Info(
             LogCategory,
             $"clear actor={completion.ActorId} dungeon={completion.DungeonId} " +
             $"phase={completion.CurrentPhase}/{completion.MaxPhase} mode={completion.ModeId} " +
             $"heat={completion.Heat} quit={completion.QuitMode} adopted={completion.Adopted} " +
+            $"restored={completion.Restored} " +
             $"runId={(string.IsNullOrEmpty(completion.RunId) ? "-" : completion.RunId)} " +
+            $"runSeq={completion.RunSeq} replay={replay} " +
             $"source={source} " +
             $"{(added ? "recorded" : "already recorded")} " +
             $"goalQueued={goalQueued}" +
@@ -255,22 +286,11 @@ public sealed class ApClearWatcher : WatcherBase
             LastSnapshot = snapshot;
 
             // The event is the primary path; this recovers a completion whose event was
-            // stranded (late install, reconnect, a restored final phase). A run already
-            // processed in this session needs nothing from the outbox; a repeat clear of
-            // an already-cleared actor is still a new run for ``total_clears``, so only
-            // the run identity (or the actor when the game has no run id) dedupes here.
+            // stranded (late install, reconnect, a restored final phase). HandleClear
+            // dedupes the poll snapshot against the drained event with the run identity
+            // (run id, else the JS run-object sequence).
             foreach (var completion in snapshot.Completed)
             {
-                if (!string.IsNullOrEmpty(completion.RunId))
-                {
-                    if (!_processedRuns.Add(completion.RunId))
-                        continue;
-                }
-                else if (ApItemApplier.ClearedActors.Contains(completion.ActorId))
-                {
-                    continue;
-                }
-
                 var source = string.IsNullOrEmpty(completion.Source)
                     ? "poll"
                     : completion.Source + ":poll";
@@ -408,6 +428,7 @@ public sealed class ApClearWatcher : WatcherBase
         // Evaluate every clear earned since the last poll. A below-filter clear is
         // dropped here only; its clear location was already sent above.
         DrainGoalClears(settings);
+        RepairQualifiedClearCount(settings, slotData);
 
         var ledgerActors = ApItemApplier.ClearedActors;
         var qualifiedClears = ApItemApplier.QualifiedClears;
@@ -520,6 +541,29 @@ public sealed class ApClearWatcher : WatcherBase
     }
 
     /// <summary>
+    /// Pre-3.2.3 ledgers can contain a qualified actor whose adopted first clear was never
+    /// counted (#149 follow-up). For <c>total_clears</c>, each distinct qualified actor is
+    /// a lower bound (it had at least one qualified clear), so raise the monotonic counter
+    /// once. The declared-actor filter keeps a non-entitled/foreign actor out of the repair.
+    /// </summary>
+    private static void RepairQualifiedClearCount(ApGoalSettings settings, ApSlotData slotData)
+    {
+        if (settings.Condition != ApGoalCondition.TotalClears)
+            return;
+
+        var actors = CountGoalActors(slotData, ApItemApplier.QualifiedActors).Count;
+        var clears = ApItemApplier.QualifiedClears;
+        var repaired = ApClearPolicy.RepairedQualifiedClears(settings, actors, clears);
+        if (repaired <= clears || !ApItemApplier.RaiseQualifiedClears(repaired))
+            return;
+
+        ApLog.Info(
+            LogCategory,
+            $"goal repaired qualifiedClears {clears}->{repaired} from {actors} qualified " +
+            "actor(s) (pre-3.2.3 adopted-clear count)");
+    }
+
+    /// <summary>
     /// Evaluates the queued clears against the seed's difficulty/Entropy filters.
     /// A qualified clear advances the qualified set/counter; a below-filter clear is
     /// dropped without touching the goal progress (#149).
@@ -540,7 +584,7 @@ public sealed class ApClearWatcher : WatcherBase
 
             _lastClearDecision =
                 $"actor={pending.ActorId} mode={pending.ModeId} heat={pending.Heat} " +
-                $"qualified={qualified}";
+                $"qualified={qualified} replay={pending.Adopted}";
             ApLog.Info(
                 LogCategory,
                 $"goal clear {_lastClearDecision} " +
@@ -631,10 +675,14 @@ public sealed class ApClearWatcher : WatcherBase
             CurrentPhase = GetInt(root, "currentPhase"),
             MaxPhase = GetInt(root, "maxPhase"),
             ModeId = GetInt(root, "modeId"),
+            Heat = GetInt(root, "heat"),
+            RunId = GetString(root, "runId"),
+            RunSeq = GetInt(root, "runSeq"),
             QuitMode = GetInt(root, "quitMode"),
             DungeonFinished = GetBool(root, "dungeonFinished"),
             PhaseFinished = GetBool(root, "phaseFinished"),
             Adopted = GetBool(root, "adopted"),
+            Restored = GetBool(root, "restored"),
             Source = GetString(root, "source")
         };
 

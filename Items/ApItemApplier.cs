@@ -196,6 +196,19 @@ public static class ApItemApplier
         return true;
     }
 
+    /// <summary>
+    /// Raises the monotonic qualified-clear counter to a lower bound recovered from the
+    /// qualified actor set (#149 follow-up). Returns true when the ledger changed.
+    /// </summary>
+    public static bool RaiseQualifiedClears(int minimum)
+    {
+        if (_ledger == null || !_ledger.RaiseQualifiedClears(minimum))
+            return false;
+
+        _dirty = true;
+        return true;
+    }
+
     /// <summary>Removes one evaluated goal-clear entry (#149).</summary>
     public static bool RemoveGoalClear(ApLedgerGoalClear? entry)
     {

@@ -20,10 +20,24 @@ public sealed class ApClearCompletion
     /// <summary>A run identity that survives a reload; empty when the game exposes none.</summary>
     public string RunId { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The JS run-object sequence. It is stable for one run across a re-arm and is
+    /// used for the session dedupe when the game exposes no run id (#149).
+    /// </summary>
+    public int RunSeq { get; init; }
+
     public int QuitMode { get; init; }
     public bool DungeonFinished { get; init; }
     public bool PhaseFinished { get; init; }
     public bool Adopted { get; init; }
+
+    /// <summary>
+    /// True when the run was already resolved at its first observation this session. A
+    /// live final-phase finish is not restored even when the 1 Hz poll detects it, so it
+    /// still counts for <c>total_clears</c> (#149 follow-up).
+    /// </summary>
+    public bool Restored { get; init; }
+
     public string Source { get; init; } = string.Empty;
 }
 
@@ -43,6 +57,8 @@ public sealed class ApClearSnapshot
     public int ModeId { get; init; }
     public int Heat { get; init; }
     public string RunId { get; init; } = string.Empty;
+    public int RunSeq { get; init; }
+    public bool Restored { get; init; }
     public bool PhaseFinished { get; init; }
     public bool DungeonFinished { get; init; }
     public string BattleClass { get; init; } = string.Empty;
@@ -57,7 +73,8 @@ public sealed class ApClearSnapshot
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
            $"run=actor:{CurrentActor}/dungeon:{DungeonId}/phase:{CurrentPhase}/max:{MaxPhase}/" +
-           $"mode:{ModeId}/heat:{Heat}/finished:{PhaseFinished}/dungeonFinished:{DungeonFinished} " +
+           $"mode:{ModeId}/heat:{Heat}/runId:{(RunId.Length == 0 ? "none" : RunId)}/" +
+           $"runSeq:{RunSeq}/restored:{Restored}/finished:{PhaseFinished}/dungeonFinished:{DungeonFinished} " +
            $"class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
            $"emitted={Emitted} completed={Completed.Count} " +
            $"errors={Errors} lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
@@ -99,6 +116,8 @@ public static class ApClearBridge
             ModeId = GetInt(root, "modeId"),
             Heat = GetInt(root, "heat"),
             RunId = GetString(root, "runId"),
+            RunSeq = GetInt(root, "runSeq"),
+            Restored = GetBool(root, "restored"),
             PhaseFinished = GetBool(root, "phaseFinished"),
             DungeonFinished = GetBool(root, "dungeonFinished"),
             BattleClass = GetString(root, "battleClass"),
@@ -222,10 +241,12 @@ public static class ApClearBridge
                 ModeId = GetInt(element, "modeId"),
                 Heat = GetInt(element, "heat"),
                 RunId = GetString(element, "runId"),
+                RunSeq = GetInt(element, "runSeq"),
                 QuitMode = GetInt(element, "quitMode"),
                 DungeonFinished = GetBool(element, "dungeonFinished"),
                 PhaseFinished = GetBool(element, "phaseFinished"),
                 Adopted = GetBool(element, "adopted"),
+                Restored = GetBool(element, "restored"),
                 Source = GetString(element, "source")
             });
         }

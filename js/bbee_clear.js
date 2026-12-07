@@ -1,4 +1,4 @@
-// @version 2
+// @version 3
 // bbee_clear.js — V1 run-clear checks and victory progress (#83).
 //
 // The clear edge is `BattleBreedRun.Quit(WinQuit|Phase6FinalQuit)`, observed before the
@@ -34,7 +34,7 @@
         var MAX_COMPLETIONS = 24;
 
         var state = {
-            version: "2",
+            version: "3",
             armed: false,
             patched: false,
             patches: {
@@ -54,6 +54,7 @@
             emittedCount: 0,
             completed: [],
             runSeq: 0,
+            restored: false,
             errors: 0,
             lastError: "",
             lastAction: ""
@@ -330,7 +331,7 @@
 
         // ------------------------------------------------------------ clear emitter
 
-        function emitClear(run, facts, quitMode, adopted, source) {
+        function emitClear(run, facts, quitMode, adopted, source, restored) {
             if (!state.armed || !run || !facts)
                 return false;
             if (facts.actorId <= 0)
@@ -356,10 +357,12 @@
                 modeId: facts.modeId,
                 heat: facts.heat,
                 runId: facts.runId,
+                runSeq: seq,
                 quitMode: asInt(quitMode, 0),
                 dungeonFinished: facts.dungeonFinished,
                 phaseFinished: facts.phaseFinished,
                 adopted: !!adopted,
+                restored: !!restored,
                 source: source || (adopted ? "adopt" : "quit")
             };
 
@@ -370,7 +373,8 @@
             state.lastAction = "clear actor=" + facts.actorId + " phase=" +
                 facts.currentPhase + "/" + facts.maxPhase + " mode=" + facts.modeId +
                 " heat=" + facts.heat +
-                " quit=" + completion.quitMode + " source=" + completion.source;
+                " quit=" + completion.quitMode + " source=" + completion.source +
+                " restored=" + completion.restored;
 
             emitEvent(
                 "clear actor=" + facts.actorId + " phase=" + facts.currentPhase +
@@ -385,10 +389,12 @@
                     modeId: completion.modeId,
                     heat: completion.heat,
                     runId: completion.runId,
+                    runSeq: completion.runSeq,
                     quitMode: completion.quitMode,
                     dungeonFinished: completion.dungeonFinished,
                     phaseFinished: completion.phaseFinished,
                     adopted: completion.adopted,
+                    restored: completion.restored,
                     source: completion.source
                 });
 
@@ -415,7 +421,23 @@
             if (!observed)
                 return;
 
-            emitClear(observed.run, observed.facts, mode, false, "quit");
+            // A live Quit edge is never a restore.
+            observed.run.__bbeeClearRestored = false;
+            state.restored = false;
+            emitClear(observed.run, observed.facts, mode, false, "quit", false);
+        }
+
+        // A run already resolved at its first observation this session is a restore. A
+        // run first observed mid-run is live: a later final-phase finish counts even when
+        // the 1 Hz poll notices it before the Quit edge. The marker lives on the run
+        // object, so a re-arm keeps the classification.
+        function classifyRestored(observed) {
+            var run = observed.run;
+            if (run.__bbeeClearRestored === undefined) {
+                run.__bbeeClearRestored = isResolved(observed.facts);
+            }
+            state.restored = run.__bbeeClearRestored === true;
+            return state.restored;
         }
 
         function pollRun(source) {
@@ -434,12 +456,12 @@
                 state.phaseFinished = false;
                 state.dungeonFinished = false;
                 state.battleClass = "";
+                state.restored = false;
                 return;
             }
 
-            // Adoption: a restored run whose final phase is already resolved. The C#
-            // watcher dedupes it with the save ledger and the AP checked set.
-            emitClear(observed.run, observed.facts, 0, true, source || "poll");
+            var restored = classifyRestored(observed);
+            emitClear(observed.run, observed.facts, 0, true, source || "poll", restored);
         }
 
         // ------------------------------------------------------------ patches
@@ -519,6 +541,7 @@
             state.phaseFinished = false;
             state.dungeonFinished = false;
             state.battleClass = "";
+            state.restored = false;
 
             var patched = installPatches();
             state.lastAction = state.armed ? "armed" : "disarmed";
@@ -563,6 +586,8 @@
                 modeId: state.modeId,
                 heat: state.heat,
                 runId: state.runId,
+                runSeq: state.runSeq,
+                restored: state.restored,
                 phaseFinished: state.phaseFinished,
                 dungeonFinished: state.dungeonFinished,
                 battleClass: state.battleClass,
