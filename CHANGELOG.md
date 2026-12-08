@@ -95,6 +95,17 @@ client-only).**
 - No item, location, catalog or `slot_data` shape change; the apworld and mod still pair
   at 4.0.0.
 
+**F2 Progression tab and effective mind level (#177/#178, client-only).** F2 now has
+**Characters**, **Shared** and **Progression** tabs. Shared lists only the four shared
+location families (Mind levels, Mind Crystals, Tactics, shared bosses); Progression shows
+`Effective mind level: min(raw, 5 × copies, 50)` with the raw level and `copies/10`,
+Zone access, the entropy floor (omitted on a `normal` seed), unlocked difficulties, the
+goal, and the Reborn Life, Tactic Rarity and filler rows. The mind value comes from the
+live raw level and the ledger copies, shows a waiting row instead of `0` before the first
+watcher snapshot, and keeps the last value in the cached model with the existing offline
+marker. F1 `progress=` adds `mind=effective/raw copies=n`. No item, location or
+`slot_data` change.
+
 **Potentials in Co-op and online Team (client-only).** With `potential_handling:
 auto_grant`, the mod now grants the received Potential lines in Co-op and Team runs too.
 Both FesActors are reconciled independently (P1 `ModelBreedDungeon`, P2

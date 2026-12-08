@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Potential;
@@ -490,6 +492,7 @@ public sealed class ApProgressPolicyTests
         Assert.AreSame(live.Actors, offline.Actors);
         Assert.AreSame(live.Goal, offline.Goal);
         Assert.AreSame(live.ZoneAccess, offline.ZoneAccess);
+        Assert.AreSame(live.MindProgress, offline.MindProgress);
         Assert.AreSame(live.MindLevels, offline.MindLevels);
         Assert.AreEqual(live.SharedSections.Count, offline.SharedSections.Count);
         for (var index = 0; index < live.SharedSections.Count; index++)
@@ -650,6 +653,138 @@ public sealed class ApProgressPolicyTests
         Assert.AreEqual(60, offline.HeatRegulator.Floor);
         Assert.AreSame(live.HeatRegulator, offline.HeatRegulator);
         Assert.AreSame(live.Difficulties, offline.Difficulties);
+    }
+
+    [TestMethod]
+    public void MindProgressFollowsRawLevelAndCopies()
+    {
+        // #177: effective = min(raw, 5 x copies, 50), and the UI never derives it from
+        // the checked Mind-level location count.
+        AssertMind(expectedEffective: 0, raw: 0, copies: 0, expectedCap: 0);
+        AssertMind(expectedEffective: 3, raw: 3, copies: 1, expectedCap: 5);
+        AssertMind(expectedEffective: 5, raw: 10, copies: 1, expectedCap: 5);
+        AssertMind(expectedEffective: 10, raw: 10, copies: 2, expectedCap: 10);
+        AssertMind(expectedEffective: 50, raw: 50, copies: 10, expectedCap: 50);
+        AssertMind(expectedEffective: 0, raw: 52, copies: 0, expectedCap: 0);
+        AssertMind(expectedEffective: 50, raw: 52, copies: 10, expectedCap: 50);
+        AssertMind(expectedEffective: 50, raw: 91, copies: 99, expectedCap: 50, expectedCopies: 10);
+
+        var unavailable = ApProgressPolicy.Build(new ApProgressInput
+        {
+            MindRawLevel = null,
+            MindCopies = 2
+        }).MindProgress;
+        Assert.IsFalse(unavailable.Available);
+        Assert.AreEqual(0, unavailable.EffectiveLevel, "no snapshot is not level 0");
+        Assert.AreEqual(2, unavailable.Copies);
+        Assert.AreEqual(10, unavailable.EffectiveCap);
+    }
+
+    [TestMethod]
+    public void MindProgressIsIndependentOfTheCheckedMindLevelLocations()
+    {
+        var locationIds = new Dictionary<long, string>();
+        var locationKeys = new Dictionary<string, string>();
+        for (var level = 2; level <= 10; level++)
+        {
+            var key = $"bbee_mind_level_{level}";
+            locationIds[level] = key;
+            locationKeys[$"Mind Upgrade - Level {level}"] = key;
+        }
+
+        var allChecked = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = locationIds,
+            LocationKeys = locationKeys,
+            IsChecked = _ => true,
+            MindRawLevel = 10,
+            MindCopies = 1,
+            Live = true
+        });
+        var noneChecked = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = locationIds,
+            LocationKeys = locationKeys,
+            IsChecked = _ => false,
+            MindRawLevel = 10,
+            MindCopies = 1,
+            Live = true
+        });
+
+        Assert.AreEqual(9, allChecked.MindLevels.Checked);
+        Assert.AreEqual(0, noneChecked.MindLevels.Checked);
+        Assert.AreEqual(5, allChecked.MindProgress.EffectiveLevel);
+        Assert.AreEqual(5, noneChecked.MindProgress.EffectiveLevel);
+        Assert.AreEqual(10, allChecked.MindProgress.RawLevel);
+        Assert.AreEqual(10, noneChecked.MindProgress.RawLevel);
+    }
+
+    [TestMethod]
+    public void ProgressTabsAreCharactersSharedProgression()
+    {
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                ApProgressTab.Characters,
+                ApProgressTab.Shared,
+                ApProgressTab.Progression
+            },
+            ApProgressTabs.Order.ToArray());
+        Assert.AreEqual(3, ApProgressTabs.Count);
+        Assert.AreEqual(ApProgressTab.Shared, ApProgressTabs.Next(ApProgressTab.Characters));
+        Assert.AreEqual(ApProgressTab.Progression, ApProgressTabs.Next(ApProgressTab.Shared));
+        Assert.AreEqual(ApProgressTab.Characters, ApProgressTabs.Next(ApProgressTab.Progression));
+        Assert.AreEqual(ApProgressTab.Progression, ApProgressTabs.Previous(ApProgressTab.Characters));
+        Assert.AreEqual(ApProgressTab.Characters, ApProgressTabs.Previous(ApProgressTab.Shared));
+        Assert.AreEqual("progress.tab.characters", ApProgressTabs.NameKey(ApProgressTab.Characters));
+        Assert.AreEqual("progress.tab.shared", ApProgressTabs.NameKey(ApProgressTab.Shared));
+        Assert.AreEqual("progress.tab.progression", ApProgressTabs.NameKey(ApProgressTab.Progression));
+    }
+
+    [TestMethod]
+    public void ProgressionRowsHaveUiStrings()
+    {
+        var path = Path.Combine(TestFixtures.Directory, "ui_strings.json");
+        Assert.IsTrue(File.Exists(path), "ui_strings.json is not copied to the test output");
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var english = document.RootElement
+            .GetProperty("strings")
+            .GetProperty("en");
+
+        var keys = new List<string> { ApProgressUiKeys.TabProgression };
+        keys.AddRange(ApProgressUiKeys.ProgressionRows);
+        foreach (var key in keys)
+        {
+            Assert.IsTrue(
+                english.TryGetProperty(key, out var value),
+                $"missing UI string {key}");
+            Assert.IsFalse(
+                string.IsNullOrWhiteSpace(value.GetString()),
+                $"empty UI string {key}");
+        }
+    }
+
+    private static void AssertMind(
+        int expectedEffective,
+        int raw,
+        int copies,
+        int expectedCap,
+        int expectedCopies = -1)
+    {
+        var progress = ApProgressPolicy.Build(new ApProgressInput
+        {
+            MindRawLevel = raw,
+            MindCopies = copies
+        }).MindProgress;
+
+        Assert.IsTrue(progress.Available);
+        Assert.AreEqual(raw, progress.RawLevel);
+        Assert.AreEqual(expectedCopies < 0 ? copies : expectedCopies, progress.Copies);
+        Assert.AreEqual(expectedEffective, progress.EffectiveLevel);
+        Assert.AreEqual(expectedCap, progress.EffectiveCap);
+        Assert.AreEqual(10, progress.MaxCopies);
+        Assert.AreEqual(50, progress.LevelCap);
     }
 
     private static ApProgressModel BuildLadder(int copies)

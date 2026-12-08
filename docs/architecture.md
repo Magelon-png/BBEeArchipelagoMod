@@ -356,11 +356,13 @@ panel is open.
 ### 6.6 Progress screen
 
 `ApProgressService` builds the model from the **session's own** `slot_data` maps, not
-from frozen counts. `ApProgressPolicy` groups the keys into characters and shared
-sections; `IApClient.IsLocationChecked` / `IsLocationPending` supply the status.
-`ApProgressCache` keeps the last live model keyed by seed/team/slot for offline reading
-and never relabels a cached model as live. Potential history is read-only through
-`potential.history` at 1 Hz only while the screen is open.
+from frozen counts. `ApProgressPolicy` groups the keys into characters and the four
+shared location families, and carries the effective mind level (#177: raw level from the
+mind watcher, copies from the ledger, formula in `ApMindPolicy`). F2 has Characters,
+Shared and Progression tabs (#178); `IApClient.IsLocationChecked` / `IsLocationPending`
+supply the status. `ApProgressCache` keeps the last live model keyed by seed/team/slot for
+offline reading and never relabels a cached model as live. Potential history is read-only
+through `potential.history` at 1 Hz only while the screen is open.
 
 ## 7. Module catalogue
 

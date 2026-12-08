@@ -168,7 +168,7 @@ Status legend:
 | Native item/location toasts | PASS | #74/#88 (native toast confirmed) |
 | F3 log panel (Received/Sent/Server/Hints) | PASS | #101 (all four tabs, uncapped history) |
 | F4 chat and commands | PARTIAL | #103 (panel validated; hint/command round trips listed as remaining) |
-| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain. #162/#163 add the Reborn Life and Tactic rarity shared rows; #165 adds the filler received/session row |
+| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain. #177/#178 add the three-tab layout (Characters/Shared/Progression), the effective mind level (`min(raw, 5 × copies, 50)`) and the Progression rows (Zone access, entropy, difficulties, goal, Reborn Life, Tactic Rarity, filler); F1 `progress= mind=effective/raw copies=n`. Owner F2 pass 2026-12-08: F2 built/opened with no UI errors or missing strings; `mind=10/24 copies=2` matched raw 24 + 2 copies |
 | F1 rows for the new families | AUTOMATED | `reborn=` (lives/calls/grants/player) and `tacticRarity=` (floor/offers/raised/skipped); Debug keeps the #160 probe as `rebornProbe=` |
 | Login screen | PASS | #89 (tests 1–9) |
 | Dialogs do not softlock the game | PASS | #73/#88/#89 (DLC, fatal, login, adoption) |

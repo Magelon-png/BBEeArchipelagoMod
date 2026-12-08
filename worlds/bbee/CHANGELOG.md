@@ -77,8 +77,9 @@ AP save completes all 54 PC guide flags plus the safe 35-of-71 quest set (includ
 10 "Power of Mind Crystal", 11 "Abnormal IO" and 12 "Unlimited Potential"; the quest-10
 grant of crystal 23 "Domination" is suppressed, so it is bought normally), plot dialogue
 90200 (the Ocmic wake that shows the Neo mind-level screen) and 90301 (`BC_01`).
-No item, location, option, `slot_data` field or rule changed; the apworld and mod still
-pair at 4.0.0.
+A client-only 4.0.0 follow-up adds the F2 **Progression** tab and the effective mind level
+(#177/#178); the world, items, locations and `slot_data` are unchanged. No item, location,
+option, `slot_data` field or rule changed; the apworld and mod still pair at 4.0.0.
 
 ## 3.2.3 — 2026-12-05
 

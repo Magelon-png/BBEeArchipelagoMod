@@ -12,8 +12,9 @@
 Players could not answer “what is left on this character?” or “which potential lines am
 I still missing?” without reading F1 diagnostics and log rows. The screen exposes the
 same facts as a read-only modal: the 15 per-actor checks, every potential line with its
-AP ownership and save-history state, and the seed-global families (Mind, crystals,
-Tactics, shared bosses, goal).
+AP ownership and save-history state, the seed-global location families (Mind, crystals,
+Tactics, shared bosses), and a Progression tab for the effective mind level, Zone access,
+entropy, difficulties and goal.
 
 ## Files
 
@@ -22,13 +23,13 @@ Tactics, shared bosses, goal).
 | `UI/ApProgressPolicy.cs` | Pure model builder and row/status types. Groups location keys, derives every total from the seed, joins ledger lines with the save history and marks the mismatch direction. Linked into the test project. |
 | `UI/ApProgressCache.cs` | Pure one-snapshot cache keyed by seed/team/slot. It stores the generation for diagnostics but does not invalidate on a disconnect (a disconnect increments the generation). Linked into the test project. |
 | `UI/ApProgressService.cs` | Adapter: reads `ApClient`/`ApItemApplier`, builds live or cached models, owns the cache, and produces the F1 row. |
-| `UI/ApProgressScreen.cs` | The modal: one row per included character + detail pane, Shared tab, wheel/keyboard scrolling, input isolation, destroy on close. |
+| `UI/ApProgressScreen.cs` | The modal: one row per included character + detail pane, and the Shared and Progression tabs; wheel/keyboard scrolling, input isolation, destroy on close. |
 | `UI/ApUiHost.cs` | `ui.progress` hotkey, open/close, `IsProgressOpen`, `AnyPanelOpen`/`CanOpenPanel` precedence, panel tick/blocked/scene/unload handling. |
 | `Config/ApConfig.cs` | `UI/ProgressHotkey` (default `F2`), conflict repair, the `MindCurrencyProbeKey` F2→Home migration. |
 | `ApClient/IApClient.cs`, `ApClient/ApClient.cs` | Read-only `IsLocationPending(id)`; the per-session `CheckedLocationsUpdated` feed merges the server's confirmed ids into the checked mirror. The sender is unchanged. |
 | `Potential/ApPotentialBridge.cs` | `ReadHistory()` around the new `potential.history` entry point. |
 | `js/bbee_potential.js` | Read-only `potential.history` (`@version 2`): expands the save’s stored potential row ids to AP order ids. |
-| `Data/ui_strings.json` | v12 English strings; no player-facing text is hardcoded in C#. |
+| `Data/ui_strings.json` | v17 English strings; no player-facing text is hardcoded in C#. |
 
 ## Data model
 
@@ -72,9 +73,14 @@ Rules:
   and is never flagged. Within an included actor, a received line that the seed’s pool
   does not describe is still shown, because hiding ownership is worse than an unknown
   line.
-- **Shared families**: Mind levels, Mind Crystals, Tactics, the three shared bosses and
-  the goal (`cleared N/3`, victory sent). They have no character owner and are never
-  duplicated per actor.
+- **Shared families**: Mind levels, Mind Crystals, Tactics and the three shared bosses.
+  They have no character owner and are never duplicated per actor. The Shared tab shows
+  only these location families; progression state lives on the Progression tab (#178).
+- **Progression state**: the effective mind level (#177), Zone access, Progressive
+  entropy reduction (omitted on a `normal` seed, #170), unlocked difficulties and the goal
+  (`cleared N/3`, victory sent). Reborn Life, Tactic Rarity and the permanent filler
+  counts are shown as item-upgrade rows on the same tab. These rows are client/ledger
+  state, not seed locations.
 
 ### Why the history is read through JavaScript
 
@@ -120,21 +126,27 @@ game keeps running behind it).
   detail pane shows the actor summary, every zone, every zone boss, the clear and every
   potential line, with distinct checked/pending/missing markers and the history-only
   mismatch marker.
-- **Shared tab**: one line per family summary followed by every row, then the **Zone
-  access** status, the **Progressive entropy reduction** line (only for a
-  `progressive_entropy` seed), the **unlocked difficulties** line, and the goal. The
-  Zone access line is not a location family: it
-  shows the ledger's Progressive Zone Access copies (`copies/max`) and the derived
-  unlocked zones (`2..copies+1`); the line turns green once the clear threshold is met.
-  The entropy line shows the received regulator count (`copies/max`) and the shared
-  minimum Entropy it allows (`max(0, 100 − 10·copies)`). A `normal` seed has no AP
-  Entropy floor, so the line is omitted entirely (#170). The difficulties line reflects
-  the mode ladder: all three modes when `difficulty_unlocks` is off, otherwise Extreme
-  plus the received Advanced/Normal unlocks. The goal line shows the selected condition
-  and its qualified progress plus the difficulty/Entropy filter (#149), for example
-  `Goal: 2/5 distinct characters | minimum Advanced, min Entropy 50`. All four lines are
-  client state, so they also render from the offline snapshot.
-- **Tabs**: click a tab header or press `Tab` (Left/Right arrows also select one).
+- **Shared tab**: the four shared location families only. Each family has a summary line
+  followed by every location row with its checked/pending/missing marker. Progression
+  rows are not duplicated here (#178).
+- **Progression tab**: the effective mind level, Zone access, Progressive entropy
+  reduction (only for a `progressive_entropy` seed), unlocked difficulties, the goal, and
+  the item-upgrade rows (Reborn Life, Tactic Rarity, filler). The mind line is
+  `Effective mind level: 5 (raw 10, 1/10 copies, cap 5/50)`; with zero copies it explains
+  that raw-level checks still fire while attributes do not, and before the watcher has a
+  snapshot it says waiting instead of claiming 0. The Zone access line shows the ledger's
+  Progressive Zone Access copies (`copies/max`) and the derived unlocked zones
+  (`2..copies+1`); it turns green once the clear threshold is met. The entropy line shows
+  the received regulator count (`copies/max`) and the shared minimum Entropy it allows
+  (`max(0, starting − step·copies)`). A `normal` seed has no AP Entropy floor, so the line
+  is omitted entirely (#170). The difficulties line reflects the mode ladder: all three
+  modes when `difficulty_unlocks` is off, otherwise Extreme plus the received
+  Advanced/Normal unlocks. The goal line shows the selected condition and its qualified
+  progress plus the difficulty/Entropy filter (#149), for example
+  `Goal: 2/5 distinct characters | minimum Advanced, min Entropy 50`. All rows are client
+  state, so they also render from the offline snapshot.
+- **Tabs**: click a tab header; `Tab` cycles Characters → Shared → Progression →
+  Characters and Left/Right select the previous/next tab.
 - **Scroll**: mouse wheel over the character list scrolls that list, otherwise the
   active pane; Up/Down and PageUp/PageDown scroll the active pane.
 - **Close**: `F2` (or `UI/ProgressHotkey`) toggles it; `Esc` closes it.
@@ -160,13 +172,15 @@ still has `MindCurrencyProbeKey = F2` is migrated to `Home` on load. A Release b
 F1/startup prints:
 
 ```
-progress=open=false chars=0/356 shared=0/101 mismatches=0 source=live|cache|none potentials=0/171 hotkey=F2
+progress=open=false chars=0/356 shared=0/101 mismatches=0 source=live|cache|none mind=5/10 copies=1 potentials=0/171 hotkey=F2
 ```
 
-`chars` and `shared` are the checked/total counts of the two sections; `mismatches` is
-the number of history-only potential lines; `source` is `live` on a connected session,
-`cache` for the offline snapshot and `none` before the first snapshot. Building the F1
-row never reads JavaScript.
+`chars` and `shared` are the checked/total counts of the two location sections;
+`mismatches` is the number of history-only potential lines; `source` is `live` on a
+connected session, `cache` for the offline snapshot and `none` before the first snapshot.
+`mind=effective/raw copies=n` is the same effective mind level the Progression tab shows;
+`mind=waiting copies=n` means no watcher snapshot exists yet. Building the F1 row never
+reads JavaScript.
 
 ## Tests
 
@@ -179,6 +193,10 @@ row never reads JavaScript.
   handling, checked-wins-over-pending, goal dedupe, the no-slot-data model, the cache’s
   identity keying, and the live→offline rebase (`WithLive`) that keeps the cached
   snapshot’s data but stops claiming "live" after a disconnect.
+  #177 adds the `(raw, copies, effective)` matrix, the no-snapshot unavailable state, the
+  copy cap and a case proving the value is independent of the checked Mind-level count.
+  #178 adds the three-tab order/cycle/name test and a UI-string existence guard for every
+  Progression row key.
 - `DiagnosticsReleaseGuardTests.ProgressHotkeyIsProductionOnlyAndDebugProbeLeftF2`:
   the binding defaults and the single production registrar.
 - `node --check js/bbee_potential.js` and a Node mock harness for `potential.history`

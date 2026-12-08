@@ -31,6 +31,7 @@ public sealed class ApProgressScreen : IDisposable
     private const int MaxActorRows = 17;
     private const int DetailRows = 16;
     private const int SharedRows = 16;
+    private const int ProgressionRows = 16;
 
     private const float PanelTop = -134f;
     private const float PanelHeightPx = 514f;
@@ -61,6 +62,7 @@ public sealed class ApProgressScreen : IDisposable
 
     private readonly List<ApProgressLine> _detailLines = new();
     private readonly List<ApProgressLine> _sharedLines = new();
+    private readonly List<ApProgressLine> _progressionLines = new();
 
     private ApUiTheme? _theme;
     private GameObject? _root;
@@ -71,15 +73,16 @@ public sealed class ApProgressScreen : IDisposable
     private GameObject? _leftPane;
     private GameObject? _rightPane;
     private GameObject? _sharedPane;
+    private GameObject? _progressionPane;
     private TextMeshProUGUI? _title;
     private TextMeshProUGUI? _subtitle;
     private TextMeshProUGUI? _source;
     private TextMeshProUGUI? _legend;
     private TextMeshProUGUI? _footer;
 
-    private readonly TextMeshProUGUI?[] _tabLabels = new TextMeshProUGUI?[2];
-    private readonly Image?[] _tabBackgrounds = new Image?[2];
-    private readonly RectTransform?[] _tabRects = new RectTransform?[2];
+    private readonly TextMeshProUGUI?[] _tabLabels = new TextMeshProUGUI?[ApProgressTabs.Count];
+    private readonly Image?[] _tabBackgrounds = new Image?[ApProgressTabs.Count];
+    private readonly RectTransform?[] _tabRects = new RectTransform?[ApProgressTabs.Count];
 
     private readonly Image?[] _actorBackgrounds = new Image?[MaxActorRows];
     private readonly TextMeshProUGUI?[] _actorLabels = new TextMeshProUGUI?[MaxActorRows];
@@ -87,6 +90,7 @@ public sealed class ApProgressScreen : IDisposable
 
     private readonly TextMeshProUGUI?[] _detailLabels = new TextMeshProUGUI?[DetailRows];
     private readonly TextMeshProUGUI?[] _sharedLabels = new TextMeshProUGUI?[SharedRows];
+    private readonly TextMeshProUGUI?[] _progressionLabels = new TextMeshProUGUI?[ProgressionRows];
 
     private RectTransform? _leftRect;
     private RectTransform? _rightRect;
@@ -97,6 +101,7 @@ public sealed class ApProgressScreen : IDisposable
     private int _actorScroll;
     private int _detailScroll;
     private int _sharedScroll;
+    private int _progressionScroll;
     private ApProgressTab _tab;
     private int _lastUnknownKeys = -1;
     private double _nextModelAt;
@@ -113,12 +118,6 @@ public sealed class ApProgressScreen : IDisposable
     }
 
     public bool IsOpen => _open;
-
-    private enum ApProgressTab
-    {
-        Characters,
-        Shared
-    }
 
     /// <summary>Builds the screen and takes the input lock. Main thread only.</summary>
     public void Open()
@@ -261,19 +260,19 @@ public sealed class ApProgressScreen : IDisposable
 
         if (Input.GetKeyDown(KeyCode.Tab))
         {
-            SetTab(_tab == ApProgressTab.Characters ? ApProgressTab.Shared : ApProgressTab.Characters);
+            SetTab(ApProgressTabs.Next(_tab));
             return;
         }
 
         if (Input.GetKeyDown(KeyCode.LeftArrow))
         {
-            SetTab(ApProgressTab.Characters);
+            SetTab(ApProgressTabs.Previous(_tab));
             return;
         }
 
         if (Input.GetKeyDown(KeyCode.RightArrow))
         {
-            SetTab(ApProgressTab.Shared);
+            SetTab(ApProgressTabs.Next(_tab));
             return;
         }
 
@@ -320,7 +319,7 @@ public sealed class ApProgressScreen : IDisposable
 
         var point = Input.mousePosition;
 
-        for (var index = 0; index < 2; index++)
+        for (var index = 0; index < ApProgressTabs.Count; index++)
         {
             var rect = _tabRects[index];
             if (rect == null || !Contains(rect, point))
@@ -378,6 +377,16 @@ public sealed class ApProgressScreen : IDisposable
             var before = _sharedScroll;
             _sharedScroll = Math.Clamp(before + lines, 0, max);
             if (before != _sharedScroll)
+                _dirty = true;
+            return;
+        }
+
+        if (_tab == ApProgressTab.Progression)
+        {
+            var max = Math.Max(0, _progressionLines.Count - ProgressionRows);
+            var before = _progressionScroll;
+            _progressionScroll = Math.Clamp(before + lines, 0, max);
+            if (before != _progressionScroll)
                 _dirty = true;
             return;
         }
@@ -500,7 +509,7 @@ public sealed class ApProgressScreen : IDisposable
         const float tabWidth = 180f;
         const float gap = 10f;
 
-        for (var index = 0; index < 2; index++)
+        for (var index = 0; index < ApProgressTabs.Count; index++)
         {
             var tabGo = _theme.CreateUi("Tab" + index, panel);
             _tabBackgrounds[index] = _theme.AddImage(tabGo, TabIdle);
@@ -518,7 +527,7 @@ public sealed class ApProgressScreen : IDisposable
 
             var labelGo = _theme.CreateUi("TabLabel" + index, tabGo.transform);
             var label = _theme.AddText(labelGo, 16f, TextAlignmentOptions.Center);
-            label.text = _strings.Get(index == 0 ? "progress.tab.characters" : "progress.tab.shared");
+            label.text = _strings.Get(ApProgressTabs.NameKey((ApProgressTab)index));
             ApUiTheme.Stretch(labelGo.GetComponent<RectTransform>(), 4f, 2f, 4f, 2f);
             _tabLabels[index] = label;
         }
@@ -562,9 +571,21 @@ public sealed class ApProgressScreen : IDisposable
             new Vector2(24f, PanelTop),
             new Vector2(PanelWidth - 48f, PanelHeightPx));
 
+        _progressionPane = _theme.CreateUi("Progression", panel);
+        var progressionRect = _progressionPane.GetComponent<RectTransform>();
+        _theme.AddImage(_progressionPane, PaneColor).raycastTarget = false;
+        ApUiTheme.SetRect(
+            progressionRect,
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            new Vector2(24f, PanelTop),
+            new Vector2(PanelWidth - 48f, PanelHeightPx));
+
         BuildActorRows(_leftPane.transform);
         BuildLineRows(_rightPane.transform, _detailLabels, RightWidth - 20f);
         BuildLineRows(_sharedPane.transform, _sharedLabels, PanelWidth - 68f);
+        BuildLineRows(_progressionPane.transform, _progressionLabels, PanelWidth - 68f);
     }
 
     private void BuildActorRows(Transform pane)
@@ -667,7 +688,7 @@ public sealed class ApProgressScreen : IDisposable
 
     private void ApplyTabVisibility()
     {
-        for (var index = 0; index < 2; index++)
+        for (var index = 0; index < ApProgressTabs.Count; index++)
         {
             if (_tabBackgrounds[index] != null)
                 _tabBackgrounds[index]!.color = (ApProgressTab)index == _tab ? TabActive : TabIdle;
@@ -679,7 +700,9 @@ public sealed class ApProgressScreen : IDisposable
         if (_rightPane != null)
             _rightPane.SetActive(characters);
         if (_sharedPane != null)
-            _sharedPane.SetActive(!characters);
+            _sharedPane.SetActive(_tab == ApProgressTab.Shared);
+        if (_progressionPane != null)
+            _progressionPane.SetActive(_tab == ApProgressTab.Progression);
 
         _dirty = true;
     }
@@ -703,10 +726,18 @@ public sealed class ApProgressScreen : IDisposable
 
         _dirty = false;
 
-        if (_tab == ApProgressTab.Characters)
-            RenderCharacters();
-        else
-            RenderShared();
+        switch (_tab)
+        {
+            case ApProgressTab.Characters:
+                RenderCharacters();
+                break;
+            case ApProgressTab.Shared:
+                RenderShared();
+                break;
+            default:
+                RenderProgression();
+                break;
+        }
 
         if (_footer != null)
         {
@@ -952,6 +983,135 @@ public sealed class ApProgressScreen : IDisposable
         RenderLines(_sharedLabels, _sharedLines, ref _sharedScroll);
     }
 
+    private void RenderProgression()
+    {
+        BuildProgressionLines();
+        RenderLines(_progressionLabels, _progressionLines, ref _progressionScroll);
+    }
+
+    private void BuildProgressionLines()
+    {
+        _progressionLines.Clear();
+
+        if (_model == null)
+        {
+            _progressionLines.Add(new ApProgressLine(
+                ApUiTheme.Escape(_strings.Get("progress.source.waiting")),
+                TextDim));
+            return;
+        }
+
+        var mind = _model.MindProgress;
+        if (!mind.Available)
+        {
+            _progressionLines.Add(new ApProgressLine(
+                _strings.Format(
+                    ApProgressUiKeys.MindWaiting,
+                    ("copies", mind.Copies),
+                    ("max", mind.MaxCopies)),
+                TextDim));
+        }
+        else if (mind.Copies == 0)
+        {
+            _progressionLines.Add(new ApProgressLine(
+                _strings.Format(
+                    ApProgressUiKeys.MindZero,
+                    ("raw", mind.RawLevel),
+                    ("max", mind.MaxCopies)),
+                TextNormal));
+        }
+        else
+        {
+            _progressionLines.Add(new ApProgressLine(
+                _strings.Format(
+                    ApProgressUiKeys.Mind,
+                    ("effective", mind.EffectiveLevel),
+                    ("raw", mind.RawLevel),
+                    ("copies", mind.Copies),
+                    ("max", mind.MaxCopies),
+                    ("cap", mind.EffectiveCap),
+                    ("levelCap", mind.LevelCap)),
+                mind.Copies >= mind.MaxCopies ? CheckedColor
+                : mind.Copies > 0 ? PendingColor
+                : TextNormal));
+        }
+
+        var zoneAccess = _model.ZoneAccess;
+        var zonesText = zoneAccess.UnlockedZones.Count == 0
+            ? _strings.Get(ApProgressUiKeys.ZoneAccessNone)
+            : string.Join(",", zoneAccess.UnlockedZones);
+        _progressionLines.Add(new ApProgressLine(
+            _strings.Format(
+                ApProgressUiKeys.ZoneAccess,
+                ("copies", zoneAccess.Copies),
+                ("max", zoneAccess.MaxCopies),
+                ("zones", ApUiTheme.Escape(zonesText))),
+            zoneAccess.ClearReady ? CheckedColor
+            : zoneAccess.Copies > 0 ? PendingColor
+            : TextNormal));
+
+        var regulator = _model.HeatRegulator;
+        if (regulator.Applies)
+        {
+            _progressionLines.Add(new ApProgressLine(
+                _strings.Format(
+                    ApProgressUiKeys.HeatRegulator,
+                    ("copies", regulator.Copies),
+                    ("max", regulator.MaxCopies),
+                    ("floor", regulator.Floor)),
+                regulator.Copies >= regulator.MaxCopies ? CheckedColor
+                : regulator.Copies > 0 ? PendingColor
+                : TextNormal));
+        }
+
+        _progressionLines.Add(new ApProgressLine(
+            _strings.Format(
+                ApProgressUiKeys.Difficulties,
+                ("modes", ApUiTheme.Escape(UnlockedDifficulties(_model.Difficulties)))),
+            TextNormal));
+
+        var goal = _model.Goal;
+        _progressionLines.Add(new ApProgressLine(
+            GoalLine(goal),
+            goal.Reached || goal.VictorySent ? CheckedColor : TextNormal));
+
+        _progressionLines.Add(new ApProgressLine(
+            _strings.Get(ApProgressUiKeys.Items),
+            TextHeader));
+
+        var reborn = _model.RebornLife;
+        _progressionLines.Add(new ApProgressLine(
+            _strings.Format(
+                ApProgressUiKeys.RebornLife,
+                ("copies", reborn.Copies),
+                ("max", reborn.MaxCopies),
+                ("grant", reborn.Grant)),
+            reborn.Copies >= reborn.MaxCopies ? CheckedColor
+            : reborn.Copies > 0 ? PendingColor
+            : TextNormal));
+
+        var rarity = _model.TacticRarity;
+        _progressionLines.Add(new ApProgressLine(
+            _strings.Format(
+                ApProgressUiKeys.TacticRarity,
+                ("copies", rarity.Copies),
+                ("max", rarity.MaxCopies),
+                ("floor", rarity.Floor)),
+            rarity.Copies >= rarity.MaxCopies ? CheckedColor
+            : rarity.Copies > 0 ? PendingColor
+            : TextNormal));
+
+        var filler = _model.Filler;
+        _progressionLines.Add(new ApProgressLine(
+            _strings.Format(
+                ApProgressUiKeys.Filler,
+                ("ep", filler.ExchangePoints),
+                ("repair", filler.RepairKits),
+                ("grant", filler.SessionExchangePoints),
+                ("repairGrant", filler.SessionRepairKits)),
+            filler.ExchangePoints > 0 || filler.RepairKits > 0 ? PendingColor : TextNormal));
+    }
+
     private void BuildSharedLines()
     {
         _sharedLines.Clear();
@@ -997,76 +1157,6 @@ public sealed class ApProgressScreen : IDisposable
             }
         }
 
-        var zoneAccess = _model.ZoneAccess;
-        var zonesText = zoneAccess.UnlockedZones.Count == 0
-            ? _strings.Get("progress.shared.zone_access.none")
-            : string.Join(",", zoneAccess.UnlockedZones);
-        _sharedLines.Add(new ApProgressLine(
-            _strings.Format(
-                "progress.shared.zone_access",
-                ("copies", zoneAccess.Copies),
-                ("max", zoneAccess.MaxCopies),
-                ("zones", ApUiTheme.Escape(zonesText))),
-            zoneAccess.ClearReady ? CheckedColor
-            : zoneAccess.Copies > 0 ? PendingColor
-            : TextNormal));
-
-        var regulator = _model.HeatRegulator;
-        if (regulator.Applies)
-        {
-            _sharedLines.Add(new ApProgressLine(
-                _strings.Format(
-                    "progress.shared.heat_regulator",
-                    ("copies", regulator.Copies),
-                    ("max", regulator.MaxCopies),
-                    ("floor", regulator.Floor)),
-                regulator.Copies >= regulator.MaxCopies ? CheckedColor
-                : regulator.Copies > 0 ? PendingColor
-                : TextNormal));
-        }
-
-        var reborn = _model.RebornLife;
-        _sharedLines.Add(new ApProgressLine(
-            _strings.Format(
-                "progress.shared.reborn_life",
-                ("copies", reborn.Copies),
-                ("max", reborn.MaxCopies),
-                ("grant", reborn.Grant)),
-            reborn.Copies >= reborn.MaxCopies ? CheckedColor
-            : reborn.Copies > 0 ? PendingColor
-            : TextNormal));
-
-        var rarity = _model.TacticRarity;
-        _sharedLines.Add(new ApProgressLine(
-            _strings.Format(
-                "progress.shared.tactic_rarity",
-                ("copies", rarity.Copies),
-                ("max", rarity.MaxCopies),
-                ("floor", rarity.Floor)),
-            rarity.Copies >= rarity.MaxCopies ? CheckedColor
-            : rarity.Copies > 0 ? PendingColor
-            : TextNormal));
-
-        var filler = _model.Filler;
-        _sharedLines.Add(new ApProgressLine(
-            _strings.Format(
-                "progress.shared.filler",
-                ("ep", filler.ExchangePoints),
-                ("repair", filler.RepairKits),
-                ("grant", filler.SessionExchangePoints),
-                ("repairGrant", filler.SessionRepairKits)),
-            filler.ExchangePoints > 0 || filler.RepairKits > 0 ? PendingColor : TextNormal));
-
-        _sharedLines.Add(new ApProgressLine(
-            _strings.Format(
-                "progress.shared.difficulties",
-                ("modes", ApUiTheme.Escape(UnlockedDifficulties(_model.Difficulties)))),
-            TextNormal));
-
-        var goal = _model.Goal;
-        _sharedLines.Add(new ApProgressLine(
-            GoalLine(goal),
-            goal.Reached || goal.VictorySent ? CheckedColor : TextNormal));
     }
 
     private string GoalLine(ApGoalProgress goal)
@@ -1220,7 +1310,12 @@ public sealed class ApProgressScreen : IDisposable
     }
 
     private static string TabName(ApProgressTab tab)
-        => tab == ApProgressTab.Characters ? "Characters" : "Shared";
+        => tab switch
+        {
+            ApProgressTab.Characters => "Characters",
+            ApProgressTab.Shared => "Shared",
+            _ => "Progression"
+        };
 
     private void ReadReferenceResolution()
     {
@@ -1255,7 +1350,7 @@ public sealed class ApProgressScreen : IDisposable
         _rightRect = null;
         _sharedRect = null;
 
-        for (var index = 0; index < 2; index++)
+        for (var index = 0; index < ApProgressTabs.Count; index++)
         {
             _tabLabels[index] = null;
             _tabBackgrounds[index] = null;
@@ -1275,6 +1370,9 @@ public sealed class ApProgressScreen : IDisposable
         for (var index = 0; index < SharedRows; index++)
             _sharedLabels[index] = null;
 
+        for (var index = 0; index < ProgressionRows; index++)
+            _progressionLabels[index] = null;
+
         if (_root != null)
         {
             UnityEngine.Object.Destroy(_root);
@@ -1285,6 +1383,7 @@ public sealed class ApProgressScreen : IDisposable
         _leftPane = null;
         _rightPane = null;
         _sharedPane = null;
+        _progressionPane = null;
         _canvas = null;
         _scaler = null;
         _raycaster = null;
@@ -1294,9 +1393,11 @@ public sealed class ApProgressScreen : IDisposable
         _model = null;
         _detailLines.Clear();
         _sharedLines.Clear();
+        _progressionLines.Clear();
         _actorScroll = 0;
         _detailScroll = 0;
         _sharedScroll = 0;
+        _progressionScroll = 0;
     }
 
     private readonly record struct ApProgressLine(string Text, Color Color);

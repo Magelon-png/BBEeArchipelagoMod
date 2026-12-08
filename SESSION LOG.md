@@ -11,6 +11,44 @@ Rules:
 
 ---
 
+## 2026-12-08 — #177 effective mind level and #178 F2 Progression tab
+
+### Why the mind line is a data model, not a location count
+
+F2 already listed the 49 Mind-level checks, but those are raw-level milestones: they keep
+firing with zero copies while the game applies no attributes, slots or effects. The screen
+needed the **applied** value `min(raw, 5 × copies, 50)`. `ApMindProgress` carries the raw
+level, the ledger copy count, the effective value and the copy-derived cap; the formula
+stays in `ApMindPolicy` (`EffectiveCap`/`EffectiveLevel`) and is never reimplemented in
+the UI. `ApMindWatcher.LastSnapshot?.RawLevel` is nullable on purpose: before the watcher
+publishes a snapshot the row says waiting instead of claiming level 0, and a cached model
+keeps the last value with the existing offline marker. `ApProgressPolicy` is independent
+of the checked-location count, which is unit-tested. F1 `progress=` carries the same
+value as `mind=effective/raw copies=n` for auditability.
+
+### Why F2 now has three tabs, and where the new item rows live
+
+The Shared tab mixed the four shared location families (Mind levels, Mind Crystals,
+Tactics, shared bosses) with run-progression state. The owner asked for a dedicated
+**Progression** tab (#178), so the Shared tab is now only location families and the new
+full-width Progression pane holds the mind line, Zone access, the entropy floor (still
+omitted on a `normal` seed, #170), unlocked difficulties and the goal. The later item
+rows (Reborn Life, Tactic Rarity and the permanent filler counts) also moved there: they
+are ledger/run state, not seed locations, so leaving them in Shared would keep the same
+mix the tab split is meant to remove. Tab order is Characters -> Shared -> Progression;
+`ApProgressTabs` owns the order, click/keyboard cycle and string keys so the screen and
+the tests cannot drift. Every new row key is in `Data/ui_strings.json` v17 and guarded by
+a test. `ApProgressPolicyTests` covers the `(raw, copies, effective)` matrix, the copy
+cap, the unavailable state, the checked-count independence, the tab cycle and the string
+keys; `dotnet test` is **500 passed** Debug and Release.
+
+The owner F2 pass on 2026-12-08 loaded the new DLL and opened F2 twice (`progress screen
+built … tab=Characters`). No `[Error]`, `Exception` or `missing UI string` appeared after
+the latest startup. The live F1 row was `progress=… mind=10/24 copies=2`, and the mind
+watcher reported `raw=24 copies=2 effective=10`, matching `min(24, 5 × 2, 50) = 10`. The
+owner confirmed the three-tab layout visually. The remaining matrix (offline cache read,
+normal-seed entropy omission and a tab-by-tab pass) stays open.
+
 ## 2026-12-08 — #165 permanent filler session grant and #173 complete new-save bootstrap
 
 ### Why EP and Repair Kit became permanent counts instead of buffered receipts

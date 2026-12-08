@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Clear;
+using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 
 namespace BbEeArchipelagoMod.UI;
@@ -30,6 +31,84 @@ public enum ApProgressKind
     MindCrystals,
     Tactics,
     SharedBosses
+}
+
+/// <summary>The three F2 tabs (#178). The order is the click/keyboard cycle order.</summary>
+public enum ApProgressTab
+{
+    Characters,
+    Shared,
+    Progression
+}
+
+/// <summary>Pure tab order/name helpers shared by the screen and the tests (#178).</summary>
+public static class ApProgressTabs
+{
+    private static readonly ApProgressTab[] TabOrder =
+    {
+        ApProgressTab.Characters,
+        ApProgressTab.Shared,
+        ApProgressTab.Progression
+    };
+
+    public static IReadOnlyList<ApProgressTab> Order => TabOrder;
+    public static int Count => TabOrder.Length;
+
+    public static string NameKey(ApProgressTab tab)
+        => tab switch
+        {
+            ApProgressTab.Characters => ApProgressUiKeys.TabCharacters,
+            ApProgressTab.Shared => ApProgressUiKeys.TabShared,
+            _ => ApProgressUiKeys.TabProgression
+        };
+
+    public static ApProgressTab Next(ApProgressTab tab)
+        => TabOrder[(IndexOf(tab) + 1) % Count];
+
+    public static ApProgressTab Previous(ApProgressTab tab)
+        => TabOrder[(IndexOf(tab) - 1 + Count) % Count];
+
+    private static int IndexOf(ApProgressTab tab)
+    {
+        var index = Array.IndexOf(TabOrder, tab);
+        return index < 0 ? 0 : index;
+    }
+}
+
+/// <summary>The player-facing keys owned by the #177/#178 rows (#88 table).</summary>
+public static class ApProgressUiKeys
+{
+    public const string TabCharacters = "progress.tab.characters";
+    public const string TabShared = "progress.tab.shared";
+    public const string TabProgression = "progress.tab.progression";
+
+    public const string Mind = "progress.progression.mind";
+    public const string MindZero = "progress.progression.mind.zero";
+    public const string MindWaiting = "progress.progression.mind.waiting";
+    public const string ZoneAccess = "progress.progression.zone_access";
+    public const string ZoneAccessNone = "progress.progression.zone_access.none";
+    public const string HeatRegulator = "progress.progression.heat_regulator";
+    public const string Difficulties = "progress.progression.difficulties";
+    public const string Items = "progress.progression.items";
+    public const string RebornLife = "progress.progression.reborn_life";
+    public const string TacticRarity = "progress.progression.tactic_rarity";
+    public const string Filler = "progress.progression.filler";
+
+    /// <summary>Every row key the Progression tab can format (offline/empty states included).</summary>
+    public static IReadOnlyList<string> ProgressionRows { get; } = new[]
+    {
+        Mind,
+        MindZero,
+        MindWaiting,
+        ZoneAccess,
+        ZoneAccessNone,
+        HeatRegulator,
+        Difficulties,
+        Items,
+        RebornLife,
+        TacticRarity,
+        Filler
+    };
 }
 
 /// <summary>One location row (seed-derived key, display name, status).</summary>
@@ -203,6 +282,41 @@ public sealed class ApHeatRegulatorProgress
     public int Floor { get; }
 }
 
+/// <summary>
+/// The effective mind level (#177): the save's raw level, the ledger's Progressive Mind
+/// Upgrade copies and the game's applied cap. <see cref="Available"/> is false until the
+/// mind watcher has published a snapshot for the current save, so the screen can say
+/// "waiting" instead of claiming level 0.
+/// </summary>
+public sealed class ApMindProgress
+{
+    public ApMindProgress(int? rawLevel, int copies)
+    {
+        MaxCopies = ApMindPolicy.MaxCopies;
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+        Available = rawLevel.HasValue;
+        RawLevel = Math.Max(0, rawLevel ?? 0);
+        EffectiveCap = ApMindPolicy.EffectiveCap(Copies);
+        EffectiveLevel = Available ? ApMindPolicy.EffectiveLevel(RawLevel, Copies) : 0;
+    }
+
+    /// <summary>True when the live/cached watcher snapshot supplied the raw level.</summary>
+    public bool Available { get; }
+
+    public int RawLevel { get; }
+    public int Copies { get; }
+    public int MaxCopies { get; }
+
+    /// <summary><c>min(raw, 5 × copies, 50)</c>; 0 while unavailable.</summary>
+    public int EffectiveLevel { get; }
+
+    /// <summary>The copy-derived cap before the overall 50-level cap.</summary>
+    public int EffectiveCap { get; }
+
+    /// <summary>The overall V1 mind-level cap (50).</summary>
+    public int LevelCap => ApMindPolicy.LevelCap;
+}
+
 /// <summary>The difficulties available for a new run (#108 mode ladder).</summary>
 public sealed class ApDifficultyProgress
 {
@@ -331,6 +445,7 @@ public sealed class ApProgressModel
 {
     public ApProgressModel(
         IReadOnlyList<ApActorProgress> actors,
+        ApMindProgress mindProgress,
         ApProgressSection mindLevels,
         ApProgressSection mindCrystals,
         ApProgressSection tactics,
@@ -347,6 +462,7 @@ public sealed class ApProgressModel
         int unknownKeys)
     {
         Actors = actors ?? Array.Empty<ApActorProgress>();
+        MindProgress = mindProgress;
         MindLevels = mindLevels;
         MindCrystals = mindCrystals;
         Tactics = tactics;
@@ -378,6 +494,10 @@ public sealed class ApProgressModel
     }
 
     public IReadOnlyList<ApActorProgress> Actors { get; }
+
+    /// <summary>Effective mind level, raw level and Progressive Mind Upgrade copies (#177).</summary>
+    public ApMindProgress MindProgress { get; }
+
     public ApProgressSection MindLevels { get; }
     public ApProgressSection MindCrystals { get; }
     public ApProgressSection Tactics { get; }
@@ -415,6 +535,7 @@ public sealed class ApProgressModel
             ? this
             : new ApProgressModel(
                 Actors,
+                MindProgress,
                 MindLevels,
                 MindCrystals,
                 Tactics,
@@ -506,6 +627,15 @@ public sealed class ApProgressInput
     public int ZoneAccessCopies { get; init; }
     public int ZoneAccessMaxCopies { get; init; } = 5;
     public int ZoneAccessRequiredCopies { get; init; } = 4;
+
+    /// <summary>
+    /// The save's raw mind level from <c>ApMindWatcher.LastSnapshot</c>; null until the
+    /// watcher has published a snapshot for the current save (#177).
+    /// </summary>
+    public int? MindRawLevel { get; init; }
+
+    /// <summary>Ledger-owned Progressive Mind Upgrade copies (#177).</summary>
+    public int MindCopies { get; init; }
 
     /// <summary>Ledger-owned Progressive entropy reduction copies and the Entropy cap (#108).</summary>
     public int HeatRegulatorCopies { get; init; }
@@ -727,6 +857,7 @@ public static class ApProgressPolicy
 
         return new ApProgressModel(
             actors,
+            new ApMindProgress(input.MindRawLevel, input.MindCopies),
             new ApProgressSection(
                 ApProgressKind.MindLevels,
                 mindLevels.OrderBy(row => NumericSuffix(row.Key, MindLevelPrefix)).ToList()),

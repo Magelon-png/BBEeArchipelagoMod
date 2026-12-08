@@ -65,7 +65,7 @@ The login screen stays open with the error. Common refusals:
 | Key | Default | What it does |
 |---|---|---|
 | **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
-| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials, plus a Shared tab for Mind, crystals, Tactics, shared bosses, the Progressive Zone Access copies and unlocked zones, and the goal. Works offline with the last snapshot. |
+| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials. **Shared** lists the shared location families (Mind levels, Mind Crystals, Tactics, shared bosses). **Progression** shows the effective mind level, Zone access, entropy floor, unlocked difficulties, goal, Reborn Life, Tactic Rarity and filler counts. Works offline with the last snapshot. |
 | **F3** | Event log | Received items, sent checks, server events and hints. |
 | **F4** | Chat | Archipelago chat and commands. |
 | **F11** | Log tabs | Cycle the log tabs while the panel is open. |
@@ -152,7 +152,8 @@ adoption.
   `potential_handling` (`auto_grant` is the default and grants the whole line; `add_to_pool` keeps the potential rooms, where selecting the line grants one level at a time).
   A fresh save with no line offers no potential room and grants nothing.
 - **Mind and crystals:** the raw Mind level drives the level checks; the effective level
-  is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. A purchased crystal is not
+  is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. The F2 **Progression** tab shows
+  the effective level with the raw level and copy count. A purchased crystal is not
   usable until its item arrives; the location still fires on first acquisition.
 - **Tactics:** ten thresholds (15, 30 … 150) are checked from the live valid count.
 - **Bosses:** zone bosses count per character; the three zone-5/6 bosses count once per
@@ -181,9 +182,9 @@ adoption.
   new regulator applies to the next run. If the seed sets
   `difficulty_unlocks: true`, you start on **Extreme only** and the **Advanced Mode** and
   **Normal Mode** items unlock the two easier difficulties; the goal can be cleared on the
-  easiest unlocked mode. For a `progressive_entropy` seed the F2 Shared tab shows the
-  regulator count, the minimum Entropy and the unlocked difficulties; a `normal` seed
-  has no AP Entropy floor, so the regulator line is omitted (#170).
+  easiest unlocked mode. The F2 **Progression** tab shows the regulator count, the minimum
+  Entropy and the unlocked difficulties; a `normal` seed has no AP Entropy floor, so the
+  regulator line is omitted (#170).
 - **Traps:** the game's own negative effects for a short, burst or run duration. A burst
   trap applies 1 to 5 different debuffs at once, all lasting five rooms. Traps never remove
   a check.
@@ -192,8 +193,8 @@ adoption.
   restored one) grants the same count; the reborn is spent like a native one.
 - **Tactic Rarity (3 copies):** each copy raises the minimum rarity the tactic selection
   screen guarantees, up to the highest tier. Every selectable card of a new offer is
-  raised; locked cards and the native offer count are unchanged. The F2 Shared tab shows
-  the received copies and the guaranteed floor.
+  raised; locked cards and the native offer count are unchanged. The F2 **Progression**
+  tab shows the received copies and the guaranteed floor.
 - **Filler:** Exchange Points and Repair Kit are permanent received counts. Every
   individual Mind Training session starts with `EP copies × 200` Exchange Points and up
   to the game's native flask maximum in Repair Kits; the grant is not consumed, so the

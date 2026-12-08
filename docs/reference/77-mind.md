@@ -203,6 +203,10 @@ The `mind=` row also reports `questGranted=3 skipped=N`: the three NPC quest-gra
 - Raw 52 + 0 copies: checks `2..50`, effective 0; + 10 copies: checks stay `2..50`,
   never `1/51/52`.
 - A fresh save shows no `bbee_mind_level_1` and F1 `sent=levels:0` until raw level 2.
+- F2 **Progression** shows `Effective mind level: min(raw, 5 × copies, 50)` with the raw
+  level and `copies/10`; zero copies explains that raw-level checks still fire but
+  attributes do not, and no watcher snapshot shows a waiting line. F1 `progress=` carries
+  the same value as `mind=effective/raw copies=n` (#177).
 - The three quest-granted crystals (24/33/45) are owned at login and send no location.
   The #173 new-save bootstrap also completes quest 10, but `bbee_mind.js` v5 drops the
   native `GetFromNpc` grant of crystal 23 "Domination" on the `PlayerInitialize`

@@ -5,6 +5,7 @@ using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
+using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 
 namespace BbEeArchipelagoMod.UI;
@@ -112,12 +113,15 @@ public static class ApProgressService
         if (model == null)
         {
             return $"open={open} chars=0/0 shared=0/0 mismatches=0 source={source} " +
-                   $"potentials=0/0 hotkey={hotkey}";
+                   $"mind=waiting copies=0 potentials=0/0 hotkey={hotkey}";
         }
 
+        var mind = model.MindProgress;
+        var mindText = mind.Available ? $"{mind.EffectiveLevel}/{mind.RawLevel}" : "waiting";
         return $"open={open} chars={model.ActorChecked}/{model.ActorTotal} " +
                $"shared={model.SharedChecked}/{model.SharedTotal} " +
                $"mismatches={model.PotentialMismatches} source={source} " +
+               $"mind={mindText} copies={mind.Copies} " +
                $"potentials={model.PotentialReceived}/{model.PotentialTotal} " +
                $"hotkey={hotkey}";
     }
@@ -176,6 +180,8 @@ public static class ApProgressService
             ZoneAccessCopies = ApItemApplier.ZoneAccess.Count,
             ZoneAccessMaxCopies = ApItemLedger.ProgressiveZoneAccessCap,
             ZoneAccessRequiredCopies = ApClearCatalog.RequiredZoneAccessCopies,
+            MindRawLevel = ApMindWatcher.LastSnapshot?.RawLevel,
+            MindCopies = ApItemApplier.MindUpgradeCopies,
             HeatRegulatorCopies = ApItemApplier.HeatRegulators,
             HeatRegulatorMaxCopies = slot?.Options.ProgressiveEntropyItems ?? 10,
             HeatStartingMinimumEntropy = slot?.Options.StartingMinimumEntropy ?? 100,
