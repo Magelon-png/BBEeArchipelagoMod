@@ -32,7 +32,6 @@ When:
 3. Read `LEXICON.md` - *Terminology*: internal names vs user-facing English names
 4. Read `docs/reference/versioning.md` - *Version policy*: semver rules, single source of truth, compatibility matrix and release checklist
 5. Read `docs/architecture.md` - *How the plugin fits together*: layers, threads, contracts, flows and the extension guide
-6. Read `docs/reference/91-v1-acceptance.md` - *V1 evidence*: the acceptance matrix, known limitations and release checklist
 7. Act accordingly
 
 Maintenance:
