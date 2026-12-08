@@ -23,7 +23,7 @@ The default is byte-identical in behaviour to the previous seed:
 | Option | Values | Default |
 |---|---|---|
 | `victory_condition` | `distinct_characters`, `specific_character`, `total_clears` | `distinct_characters` |
-| `goal_character_count` | 1..17 (and ≤ the entitled actor count) | `3` |
+| `goal_character_count` | 1..17 (and ≤ the included actor count) | `3` |
 | `goal_specific_character` | any actor or `random` | `random` |
 | `goal_clear_count` | 1..99 | `3` |
 | `goal_minimum_difficulty` | `any`, `normal`, `advanced`, `extreme` | `any` |
@@ -49,13 +49,14 @@ base rule is always achievable. The mod is authoritative for repeats: the world 
 see a second run of the same character, so `total_clears` caps at the roster size in the
 base rule and the mod counts the selected number of qualified clears.
 
-**Guards** (after the entitled set is resolved, so they behave identically for
+**Guards** (after the included set is resolved, so they behave identically for
 N=17/15/13 and the no-collab shape):
 
-- `goal_character_count` above the entitled set raises an `OptionError` naming the
-  requested count, the entitled count and the `dlc_owned`/`include_collab_characters`
+- `goal_character_count` above the included set raises an `OptionError` naming the
+  requested count, the included count and the selection options; an ineligible actor
+  still names the `dlc_owned`/`include_collab_characters`
   options. It is never silently clamped.
-- an unentitled `goal_specific_character` raises an `OptionError` naming the missing DLC
+- an ineligible or excluded `goal_specific_character` raises an `OptionError` naming the problem
   pack or `include_collab_characters`.
 - `total_clears` has no roster-size guard; the count may exceed the roster.
 
@@ -79,8 +80,12 @@ below-filter clear can still be judged). A clear qualifies when:
 difficultyRank(run mode) >= difficultyRank(goal_minimum_difficulty) AND run heat >= goal_minimum_heat
 ```
 
-The mode ranks follow the game ladder: Normal (1) < Advanced (2) < Extreme (4). An
-unknown/missing mode only qualifies for `any`.
+The game mode ids are not the goal ranks: `EBreedDungeonMode` is None (0), Normal (1),
+Advanced/internal Master (2), Easy (3), Extreme/internal Expert (4), while
+`ApGoalDifficulty` is the ordered rank Any (0) < Normal (1) < Advanced (2) < Extreme (3).
+Easy and an unknown/missing mode are rank Any, so they only qualify for an `any` goal.
+The shared `DungeonMode` table (#169) is the only place those ids live; `ApClearPolicy`
+maps them to the rank.
 
 ### Why the Entropy comes from the server model
 
@@ -155,15 +160,15 @@ row adds `heatSrc:model|run` next to `heat:`.
 World (pytest, `test_victory_condition.py`):
 
 - [x] the default seed is exactly the historical 3-distinct goal;
-- [x] `distinct_characters` at 1, 3 and the entitled count; N+1 raises `OptionError`
+- [x] `distinct_characters` at 1, 3 and the included count; N+1 raises `OptionError`
       naming both counts;
 - [x] `specific_character` with a base, DLC and collab actor; an unowned DLC or disabled
-      collab actor raises; `random` resolves to an entitled actor and is published;
+      collab actor raises; `random` resolves to an included actor and is published;
       exactly one clear with the actor satisfies the goal;
 - [x] `total_clears` below, at and above the roster size; the base rule caps at the clear
       locations;
 - [x] `slot_data` publishes all six fields, rejects out-of-range/unknown values and an
-      unentitled specific actor, and `restore_slot_data` round-trips the world.
+      ineligible/excluded specific actor, and `restore_slot_data` round-trips the world.
 
 Mod (MSTest):
 

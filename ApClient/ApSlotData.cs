@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BbEeArchipelagoMod.Dlc;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Potential;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -21,12 +22,12 @@ namespace BbEeArchipelagoMod.Client;
 public static partial class ApSlotDataContract
 {
     public const int ActorCount = 17;
-    public const int ItemCount = 242;
+    public const int ItemCount = 244;
 
     public const int LocationCount = 356;
 
     public const long ItemIdMin = 6200001;
-    public const long ItemIdMax = 6207999;
+    public const long ItemIdMax = 6208999;
     public const long LocationIdMin = 6300001;
     public const long LocationIdMax = 6306999;
 
@@ -61,6 +62,32 @@ public static partial class ApSlotDataContract
 
     public const int CollabActorIcey = 103701;
     public const int CollabActorPrisoner = 103801;
+
+    /// <summary>
+    /// Lowercase <c>character_list</c> key to actor id. It is the same naming
+    /// scheme as <c>starting_character</c> and <c>goal_specific_character</c>.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> CharacterOptionActors =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["ragna"] = 100101,
+            ["jin"] = 100201,
+            ["noel"] = 100301,
+            ["rachel"] = 100401,
+            ["taokaka"] = 100501,
+            ["hakumen"] = 101101,
+            ["hazama"] = 101401,
+            ["platinum"] = 101801,
+            ["bullet"] = 102201,
+            ["kokonoe"] = 102501,
+            ["lambda"] = 102801,
+            ["hibiki"] = 102901,
+            ["naoto"] = 103101,
+            ["es"] = 103401,
+            ["mai"] = 103501,
+            ["icey"] = 103701,
+            ["prisoner"] = 103801
+        };
 
     public static readonly ApWorldVersion InstalledWorldVersion =
         ApWorldVersion.ParseContract(WorldVersion);
@@ -137,6 +164,10 @@ public sealed class ApSlotOptions
     public const string GoalDifficultyAdvanced = "advanced";
     public const string GoalDifficultyExtreme = "extreme";
 
+    public const string CharacterSelectionAll = "all";
+    public const string CharacterSelectionRandom = "random";
+    public const string CharacterSelectionManual = "manual";
+
     public ApSlotOptions(
         string accessibility,
         string difficultyModel,
@@ -154,7 +185,10 @@ public sealed class ApSlotOptions
         int goalSpecificCharacter = 0,
         int goalClearCount = 3,
         string goalMinimumDifficulty = GoalDifficultyAny,
-        int goalMinimumHeat = 0)
+        int goalMinimumHeat = 0,
+        string characterSelection = CharacterSelectionAll,
+        int characterCount = 17,
+        IReadOnlyList<string>? characterList = null)
     {
         Accessibility = accessibility ?? string.Empty;
         DifficultyModel = difficultyModel ?? string.Empty;
@@ -166,7 +200,12 @@ public sealed class ApSlotOptions
         DifficultyUnlocks = difficultyUnlocks;
         StartingMinimumEntropy = startingMinimumEntropy;
         ProgressiveEntropyStep = progressiveEntropyStep;
-        ProgressiveEntropyItems = progressiveEntropyItems;
+        ProgressiveEntropyItems = string.Equals(
+            DifficultyModel,
+            "progressive_entropy",
+            StringComparison.Ordinal)
+            ? progressiveEntropyItems
+            : 0;
         VictoryCondition = IsKnownGoalCondition(victoryCondition)
             ? victoryCondition
             : GoalConditionDistinctCharacters;
@@ -177,6 +216,11 @@ public sealed class ApSlotOptions
             ? goalMinimumDifficulty
             : GoalDifficultyAny;
         GoalMinimumHeat = Math.Clamp(goalMinimumHeat, 0, 100);
+        CharacterSelection = IsKnownCharacterSelection(characterSelection)
+            ? characterSelection
+            : CharacterSelectionAll;
+        CharacterCount = Math.Clamp(characterCount, 1, 17);
+        CharacterList = characterList ?? Array.Empty<string>();
     }
 
     public string Accessibility { get; }
@@ -198,7 +242,11 @@ public sealed class ApSlotOptions
     /// <summary>How much one regulator copy lowers the floor (5 or 10).</summary>
     public int ProgressiveEntropyStep { get; }
 
-    /// <summary>How many Progressive entropy reduction items this seed places.</summary>
+    /// <summary>
+    /// How many Progressive Entropy Reduction items this seed places. Always 0 for a
+    /// <c>normal</c> seed (#170); a legacy normal payload's 10 is accepted but
+    /// normalized to 0.
+    /// </summary>
     public int ProgressiveEntropyItems { get; }
 
     /// <summary>The seed's victory condition (#149).</summary>
@@ -218,6 +266,20 @@ public sealed class ApSlotOptions
 
     /// <summary>The minimum run Entropy total (0..100) that counts.</summary>
     public int GoalMinimumHeat { get; }
+
+    /// <summary>How the seed picked its included characters (#153).</summary>
+    public string CharacterSelection { get; }
+
+    /// <summary>The requested random-selection size; ignored by all/manual.</summary>
+    public int CharacterCount { get; }
+
+    /// <summary>The normalized lowercase manual selection keys, sorted by the world.</summary>
+    public IReadOnlyList<string> CharacterList { get; }
+
+    public static bool IsKnownCharacterSelection(string? value)
+        => value is CharacterSelectionAll
+            or CharacterSelectionRandom
+            or CharacterSelectionManual;
 
     public static bool IsKnownGoalCondition(string? value)
         => value is GoalConditionDistinctCharacters
@@ -270,7 +332,8 @@ public sealed class ApSlotData
         IReadOnlyDictionary<string, string> locationKeys,
         IReadOnlyDictionary<string, string> trapItems,
         IReadOnlyDictionary<int, string> zoneAccessItems,
-        IReadOnlySet<int> knownActors)
+        IReadOnlySet<int> knownActors,
+        int eligibleCharacters)
     {
         SchemaVersion = schemaVersion;
         WorldVersion = worldVersion;
@@ -287,6 +350,7 @@ public sealed class ApSlotData
         TrapItems = trapItems;
         ZoneAccessItems = zoneAccessItems;
         KnownActors = knownActors;
+        EligibleCharacters = eligibleCharacters;
     }
 
     public int SchemaVersion { get; }
@@ -305,6 +369,9 @@ public sealed class ApSlotData
     public IReadOnlyDictionary<int, string> ZoneAccessItems { get; }
     public IReadOnlySet<int> KnownActors { get; }
 
+    /// <summary>The number of characters the options entitle (before the seed subset).</summary>
+    public int EligibleCharacters { get; }
+
     public bool TryGetItemKey(long itemId, out string key)
         => ItemIds.TryGetValue(itemId, out key!);
 
@@ -314,12 +381,17 @@ public sealed class ApSlotData
     public bool ContainsLocation(long locationId) => LocationIds.ContainsKey(locationId);
 
     public string Describe()
-        => $"schema={SchemaVersion} world={WorldVersion} catalog={CatalogVersion} " +
-           $"starting={StartingCharacter} characters={Characters.Count} " +
-           $"dlc={DlcCharacters.Count} deathLink={DeathLink} " +
-           $"potentialHandling={Options.PotentialHandling} " +
-           $"goal={Options.VictoryCondition} " +
-           $"items={ItemIds.Count} locations={LocationIds.Count}";
+    {
+        var included = Characters.Count + 1;
+        return $"schema={SchemaVersion} world={WorldVersion} catalog={CatalogVersion} " +
+               $"starting={StartingCharacter} characters={Characters.Count} " +
+               $"dlc={DlcCharacters.Count} deathLink={DeathLink} " +
+               $"selection={Options.CharacterSelection} eligible={EligibleCharacters} " +
+               $"included={included} excluded={EligibleCharacters - included} " +
+               $"potentialHandling={Options.PotentialHandling} " +
+               $"goal={Options.VictoryCondition} " +
+               $"items={ItemIds.Count} locations={LocationIds.Count}";
+    }
 
     public static bool TryParse(
         IReadOnlyDictionary<string, object>? raw,
@@ -499,8 +571,8 @@ public sealed class ApSlotData
                 "starting_character must not appear in characters.");
         }
 
-        var entitled = new HashSet<int>(characters) { starting };
-        foreach (var actor in entitled)
+        var included = new HashSet<int>(characters) { starting };
+        foreach (var actor in included)
         {
             if (!knownActors.Contains(actor))
             {
@@ -514,10 +586,12 @@ public sealed class ApSlotData
         if (!ValidateOptions(
                 root["options"],
                 starting,
-                entitled,
+                included,
+                knownActors,
                 dlc,
                 deathLink,
                 out var options,
+                out var eligibleCharacters,
                 out var optionsWarning,
                 out error))
         {
@@ -531,7 +605,7 @@ public sealed class ApSlotData
                 : warning + " " + optionsWarning;
         }
 
-        if (!ValidateDlcEntitlement(starting, entitled, dlcCharacters, options, dlc, out error))
+        if (!ValidateDlcEntitlement(starting, included, dlcCharacters, options, dlc, out error))
             return false;
 
         if (!TryReadTrapItems(root["trap_items"], itemIds, out var trapItems, out error)
@@ -555,7 +629,8 @@ public sealed class ApSlotData
             locationKeys,
             trapItems,
             zoneAccess,
-            knownActors);
+            knownActors,
+            eligibleCharacters);
 
         return true;
     }
@@ -645,7 +720,10 @@ public sealed class ApSlotData
         "goal_specific_character",
         "goal_clear_count",
         "goal_minimum_difficulty",
-        "goal_minimum_heat"
+        "goal_minimum_heat",
+        "character_selection",
+        "character_count",
+        "character_list"
     };
 
     private static readonly string[] AccessibilityValues = { "full", "minimal" };
@@ -673,15 +751,15 @@ public sealed class ApSlotData
             switch (family)
             {
                 case ItemFamily.Character:
-                    if (!TryParseSuffix(key, CharacterPrefix, out var actor) || actor <= 0)
+                    if (!TryParseSuffix(key, ApItemKey.CharacterPrefix, out var actor) || actor <= 0)
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid character key '{key}'.");
                     if (!knownActors.Add(actor))
                         return Fail(out error, "item_ids", $"duplicate character actor {actor} in item_ids.");
                     break;
 
                 case ItemFamily.Potential:
-                    if (!key.StartsWith(PotentialPrefix, StringComparison.Ordinal)
-                        || !TryParseTwoSuffixes(key, PotentialPrefix, out var potentialActor, out var order)
+                    if (!key.StartsWith(ApItemKey.PotentialPrefix, StringComparison.Ordinal)
+                        || !TryParseTwoSuffixes(key, ApItemKey.PotentialPrefix, out var potentialActor, out var order)
                         || potentialActor <= 0 || order <= 0
                         || !potentialKeys.Add(key))
                     {
@@ -690,50 +768,60 @@ public sealed class ApSlotData
                     break;
 
                 case ItemFamily.Mind:
-                    if (!string.Equals(key, MindUpgradeKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{MindUpgradeKey}'.");
+                    if (!string.Equals(key, ApItemKey.MindUpgradeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.MindUpgradeKey}'.");
                     break;
 
                 case ItemFamily.Crystal:
-                    if (!TryParseSuffix(key, CrystalItemPrefix, out var crystalId) || crystalId <= 0)
+                    if (!TryParseSuffix(key, ApItemKey.MindCrystalPrefix, out var crystalId) || crystalId <= 0)
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid crystal key '{key}'.");
                     if (!crystalIds.Add(crystalId))
                         return Fail(out error, "item_ids", $"duplicate mind crystal {crystalId} in item_ids.");
                     break;
 
                 case ItemFamily.Trap:
-                    if (!key.StartsWith(TrapPrefix, StringComparison.Ordinal))
+                    if (!key.StartsWith(ApItemKey.TrapPrefix, StringComparison.Ordinal))
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid trap key '{key}'.");
                     break;
 
                 case ItemFamily.Filler:
-                    if (!key.StartsWith(FillerPrefix, StringComparison.Ordinal)
-                        || key[FillerPrefix.Length..] is not ("ep" or "heal" or "ap" or "frag"))
+                    if (!key.StartsWith(ApItemKey.FillerPrefix, StringComparison.Ordinal)
+                        || key[ApItemKey.FillerPrefix.Length..] is not ("ep" or "heal" or "ap" or "frag"))
                     {
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid filler key '{key}'.");
                     }
                     break;
 
                 case ItemFamily.ZoneAccess:
-                    if (!string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ProgressiveZoneAccessKey}'.");
+                    if (!string.Equals(key, ApItemKey.ProgressiveZoneAccessKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.ProgressiveZoneAccessKey}'.");
                     if (!zoneAccessKeys.Add(key))
                         return Fail(out error, "item_ids", $"duplicate progressive zone-access key '{key}'.");
                     break;
 
                 case ItemFamily.HeatRegulator:
-                    if (!string.Equals(key, HeatRegulatorKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{HeatRegulatorKey}'.");
+                    if (!string.Equals(key, ApItemKey.HeatRegulatorKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.HeatRegulatorKey}'.");
                     break;
 
                 case ItemFamily.AdvancedMode:
-                    if (!string.Equals(key, AdvancedModeKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{AdvancedModeKey}'.");
+                    if (!string.Equals(key, ApItemKey.AdvancedModeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.AdvancedModeKey}'.");
                     break;
 
                 case ItemFamily.NormalMode:
-                    if (!string.Equals(key, NormalModeKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{NormalModeKey}'.");
+                    if (!string.Equals(key, ApItemKey.NormalModeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.NormalModeKey}'.");
+                    break;
+
+                case ItemFamily.RebornLife:
+                    if (!string.Equals(key, ApItemKey.RebornLifeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.RebornLifeKey}'.");
+                    break;
+
+                case ItemFamily.TacticRarity:
+                    if (!string.Equals(key, ApItemKey.TacticRarityKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.TacticRarityKey}'.");
                     break;
 
                 default:
@@ -754,7 +842,9 @@ public sealed class ApSlotData
             || !RequireCount(counts, ItemFamily.ZoneAccess, 1, "progressive zone access", out error)
             || !RequireCount(counts, ItemFamily.HeatRegulator, 1, "heat regulator", out error)
             || !RequireCount(counts, ItemFamily.AdvancedMode, 1, "advanced mode", out error)
-            || !RequireCount(counts, ItemFamily.NormalMode, 1, "normal mode", out error))
+            || !RequireCount(counts, ItemFamily.NormalMode, 1, "normal mode", out error)
+            || !RequireCount(counts, ItemFamily.RebornLife, 1, "reborn life", out error)
+            || !RequireCount(counts, ItemFamily.TacticRarity, 1, "tactic rarity", out error))
         {
             return false;
         }
@@ -932,8 +1022,8 @@ public sealed class ApSlotData
         var itemCrystalIds = new HashSet<int>();
         foreach (var key in itemIds.Values)
         {
-            if (key.StartsWith(CrystalItemPrefix, StringComparison.Ordinal)
-                && TryParseSuffix(key, CrystalItemPrefix, out var crystalId))
+            if (key.StartsWith(ApItemKey.MindCrystalPrefix, StringComparison.Ordinal)
+                && TryParseSuffix(key, ApItemKey.MindCrystalPrefix, out var crystalId))
             {
                 itemCrystalIds.Add(crystalId);
             }
@@ -956,14 +1046,17 @@ public sealed class ApSlotData
     private static bool ValidateOptions(
         JToken? token,
         int starting,
-        IReadOnlySet<int> entitled,
+        IReadOnlySet<int> included,
+        IReadOnlySet<int> allActors,
         ApDlcCatalog dlc,
         bool? topLevelDeathLink,
         out ApSlotOptions options,
+        out int eligibleCharacters,
         out string optionsWarning,
         out ApSlotDataError error)
     {
         options = null!;
+        eligibleCharacters = 0;
         optionsWarning = string.Empty;
         error = default;
 
@@ -1001,6 +1094,41 @@ public sealed class ApSlotData
             || !TryReadBool(root, "include_collab_characters", "options.include_collab_characters", out var includeCollab, out error)
             || !TryReadStringArray(root["dlc_owned"], "options.dlc_owned", out var dlcOwned, out error)
             || !TryReadInt(root, "trap_percentage", "options.trap_percentage", out var trapPercentage, out error))
+        {
+            return false;
+        }
+
+        var characterSelection = ApSlotOptions.CharacterSelectionAll;
+        if (root["character_selection"] != null
+            && !TryReadString(
+                root,
+                "character_selection",
+                "options.character_selection",
+                out characterSelection,
+                out error))
+        {
+            return false;
+        }
+
+        var characterCount = 17;
+        if (root["character_count"] != null
+            && !TryReadInt(
+                root,
+                "character_count",
+                "options.character_count",
+                out characterCount,
+                out error))
+        {
+            return false;
+        }
+
+        var characterList = new List<string>();
+        if (root["character_list"] != null
+            && !TryReadStringArray(
+                root["character_list"],
+                "options.character_list",
+                out characterList,
+                out error))
         {
             return false;
         }
@@ -1066,9 +1194,11 @@ public sealed class ApSlotData
         }
 
         var progressiveEntropyItems =
-            startingMinimumEntropy <= 0
-                ? 0
-                : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
+            string.Equals(difficulty, "progressive_entropy", StringComparison.Ordinal)
+                ? (startingMinimumEntropy <= 0
+                    ? 0
+                    : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep)
+                : 0;
         if (root["progressive_entropy_items"] != null
             && !TryReadInt(
                 root,
@@ -1190,15 +1320,61 @@ public sealed class ApSlotData
                 "options.progressive_entropy_step",
                 "progressive_entropy_step must be 5 or 10.");
 
-        var expectedEntropyItems =
-            startingMinimumEntropy <= 0
-                ? 0
-                : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
-        if (progressiveEntropyItems != expectedEntropyItems)
+        if (string.Equals(difficulty, "normal", StringComparison.Ordinal))
+        {
+            // #170: a normal seed places no regulator. Accept 0 (4.0.0) and the
+            // legacy 10 from a pre-#170 normal seed; any other value is drift.
+            if (progressiveEntropyItems is not (0 or 10))
+            {
+                return Fail(
+                    out error,
+                    "options.progressive_entropy_items",
+                    "expected 0 (legacy 10) for difficulty_model 'normal', " +
+                    $"got {progressiveEntropyItems}.");
+            }
+        }
+        else
+        {
+            var expectedEntropyItems =
+                startingMinimumEntropy <= 0
+                    ? 0
+                    : (startingMinimumEntropy + progressiveEntropyStep - 1) / progressiveEntropyStep;
+            if (progressiveEntropyItems != expectedEntropyItems)
+            {
+                return Fail(
+                    out error,
+                    "options.progressive_entropy_items",
+                    $"expected {expectedEntropyItems}, got {progressiveEntropyItems}.");
+            }
+        }
+
+        if (!ApSlotOptions.IsKnownCharacterSelection(characterSelection))
             return Fail(
                 out error,
-                "options.progressive_entropy_items",
-                $"expected {expectedEntropyItems}, got {progressiveEntropyItems}.");
+                "options.character_selection",
+                $"unexpected character_selection '{characterSelection}'.");
+
+        if (characterCount is < 1 or > 17)
+            return Fail(
+                out error,
+                "options.character_count",
+                "character_count must be 1..17.");
+
+        var seenCharacters = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var key in characterList)
+        {
+            if (!ApSlotDataContract.CharacterOptionActors.ContainsKey(key))
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    $"unknown character key '{key}'.");
+
+            if (!seenCharacters.Add(key))
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    $"duplicate character key '{key}'.");
+        }
 
         if (!ApSlotOptions.IsKnownGoalCondition(victoryCondition))
         {
@@ -1220,12 +1396,12 @@ public sealed class ApSlotData
                 victoryCondition,
                 ApSlotOptions.GoalConditionDistinctCharacters,
                 StringComparison.Ordinal)
-            && goalCharacterCount > entitled.Count)
+            && goalCharacterCount > included.Count)
         {
             return Fail(
                 out error,
                 "options.goal_character_count",
-                $"{goalCharacterCount} exceeds the {entitled.Count} entitled characters.");
+                $"{goalCharacterCount} exceeds the {included.Count} included characters.");
         }
 
         if (string.Equals(
@@ -1233,12 +1409,12 @@ public sealed class ApSlotData
                 ApSlotOptions.GoalConditionSpecificCharacter,
                 StringComparison.Ordinal))
         {
-            if (!entitled.Contains(goalSpecificCharacter))
+            if (!included.Contains(goalSpecificCharacter))
             {
                 return Fail(
                     out error,
                     "options.goal_specific_character",
-                    $"{goalSpecificCharacter} is not an entitled character.");
+                    $"{goalSpecificCharacter} is not an included character.");
             }
         }
         else if (goalSpecificCharacter != 0)
@@ -1283,37 +1459,86 @@ public sealed class ApSlotData
                 return Fail(out error, "options.dlc_owned", $"duplicate DLC tag '{tag}'.");
         }
 
-        // The world's entitled set is all actors except unowned DLC and, when the
-        // collab option is off, ICEY/The Prisoner.
-        var expectedCount = ApSlotDataContract.ActorCount
-                            - (dlc.Actors.Count - dlcOwned.Count)
-                            - (includeCollab ? 0 : 2);
+        // Eligibility comes from the full catalog plus the options; the seed's
+        // characters are a subset of it (#153).
+        var eligible = new HashSet<int>(allActors);
+        foreach (var pack in dlc.Packs)
+        {
+            if (!dlcOwned.Contains(pack.Tag, StringComparer.Ordinal))
+                eligible.Remove(pack.ActorId);
+        }
+        if (!includeCollab)
+        {
+            eligible.Remove(ApSlotDataContract.CollabActorIcey);
+            eligible.Remove(ApSlotDataContract.CollabActorPrisoner);
+        }
+        eligibleCharacters = eligible.Count;
 
-        if (entitled.Count != expectedCount)
+        if (!eligible.Contains(starting))
         {
             return Fail(
                 out error,
-                "characters",
-                $"starting_character + characters has {entitled.Count} actors, but the options " +
-                $"describe {expectedCount} entitled actors.");
+                "starting_character",
+                $"starting_character {starting} is not eligible from options.dlc_owned " +
+                "and options.include_collab_characters.");
         }
 
-        var collabPresent = entitled.Contains(ApSlotDataContract.CollabActorIcey)
-                           || entitled.Contains(ApSlotDataContract.CollabActorPrisoner);
-        if (includeCollab && !collabPresent)
+        var outside = included.Where(actor => !eligible.Contains(actor)).OrderBy(actor => actor).ToArray();
+        if (outside.Length > 0)
         {
             return Fail(
                 out error,
                 "characters",
-                "include_collab_characters is true but the entitled set has no collab actor.");
+                $"{string.Join(", ", outside)} is not eligible from options.dlc_owned " +
+                "and options.include_collab_characters.");
         }
 
-        if (!includeCollab && collabPresent)
+        if (characterSelection == ApSlotOptions.CharacterSelectionAll)
         {
-            return Fail(
-                out error,
-                "characters",
-                "include_collab_characters is false but the entitled set contains a collab actor.");
+            if (!new HashSet<int>(included).SetEquals(eligible))
+                return Fail(
+                    out error,
+                    "characters",
+                    "character_selection 'all' must include every eligible actor.");
+
+            if (characterList.Count > 0)
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list must be empty with character_selection 'all'.");
+        }
+        else if (characterSelection == ApSlotOptions.CharacterSelectionRandom)
+        {
+            if (included.Count != characterCount)
+                return Fail(
+                    out error,
+                    "options.character_count",
+                    $"expected {included.Count} included actors, got {characterCount}.");
+
+            if (characterList.Count > 0)
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list must be empty with character_selection 'random'.");
+        }
+        else
+        {
+            if (characterList.Count == 0)
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list must name at least one character in 'manual' mode.");
+
+            var listed = characterList
+                .Select(key => ApSlotDataContract.CharacterOptionActors[key])
+                .OrderBy(actor => actor)
+                .ToArray();
+            var inSeed = included.OrderBy(actor => actor).ToArray();
+            if (!listed.SequenceEqual(inSeed))
+                return Fail(
+                    out error,
+                    "options.character_list",
+                    "character_list does not match characters/starting_character.");
         }
 
         if (dlc.TryGetByActor(starting, out _)
@@ -1342,13 +1567,16 @@ public sealed class ApSlotData
             goalSpecificCharacter,
             goalClearCount,
             goalMinimumDifficulty,
-            goalMinimumHeat);
+            goalMinimumHeat,
+            characterSelection,
+            characterCount,
+            characterList);
         return true;
     }
 
     private static bool ValidateDlcEntitlement(
         int starting,
-        IReadOnlySet<int> entitled,
+        IReadOnlySet<int> included,
         IReadOnlyList<int> dlcCharacters,
         ApSlotOptions options,
         ApDlcCatalog dlc,
@@ -1365,7 +1593,7 @@ public sealed class ApSlotData
             if (!seen.Add(actor))
                 return Fail(out error, "dlc_characters", $"duplicate DLC actor {actor}.");
 
-            if (!entitled.Contains(actor))
+            if (!included.Contains(actor))
                 return Fail(out error, "dlc_characters", $"DLC actor {actor} is not in characters/starting_character.");
         }
 
@@ -1376,12 +1604,22 @@ public sealed class ApSlotData
                 declaredActors.Add(pack.ActorId);
         }
 
-        if (!declaredActors.SetEquals(seen))
+        if (!seen.IsSubsetOf(declaredActors))
         {
             return Fail(
                 out error,
                 "dlc_characters",
-                "dlc_characters does not match the DLC actors declared in options.dlc_owned.");
+                "dlc_characters contains an actor that is not declared in options.dlc_owned.");
+        }
+
+        var includedDlc = new HashSet<int>(
+            included.Where(actor => dlc.TryGetByActor(actor, out _)));
+        if (!includedDlc.SetEquals(seen))
+        {
+            return Fail(
+                out error,
+                "dlc_characters",
+                "dlc_characters does not match the DLC actors in characters/starting_character.");
         }
 
         if (dlc.TryGetByActor(starting, out var startingPack)
@@ -1412,7 +1650,7 @@ public sealed class ApSlotData
             return Fail(out error, "trap_items", $"trap_items must contain 3 entries, got {map.Count}.");
 
         var trapKeys = new HashSet<string>(
-            itemIds.Values.Where(key => key.StartsWith(TrapPrefix, StringComparison.Ordinal)),
+            itemIds.Values.Where(key => key.StartsWith(ApItemKey.TrapPrefix, StringComparison.Ordinal)),
             StringComparer.Ordinal);
 
         if (!trapKeys.SetEquals(map.Values))
@@ -1453,12 +1691,12 @@ public sealed class ApSlotData
                 return Fail(out error, "zone_access_items", $"zone_access_items[{zone}] must be a string.");
 
             var key = property.Value.Value<string>() ?? string.Empty;
-            if (!string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
+            if (!string.Equals(key, ApItemKey.ProgressiveZoneAccessKey, StringComparison.Ordinal))
             {
                 return Fail(
                     out error,
                     "zone_access_items",
-                    $"zone {zone} must map to '{ProgressiveZoneAccessKey}', got '{key}'.");
+                    $"zone {zone} must map to '{ApItemKey.ProgressiveZoneAccessKey}', got '{key}'.");
             }
 
             if (!itemIds.Values.Contains(key, StringComparer.Ordinal))
@@ -1477,16 +1715,6 @@ public sealed class ApSlotData
 
     // ---------------------------------------------------------------- primitives
 
-    private const string CharacterPrefix = "bbee_item_character_";
-    private const string PotentialPrefix = "bbee_item_potential_";
-    private const string MindUpgradeKey = "bbee_item_mind_upgrade";
-    private const string CrystalItemPrefix = "bbee_item_mind_crystal_";
-    private const string TrapPrefix = "bbee_item_trap_";
-    private const string FillerPrefix = "bbee_item_filler_";
-    private const string ProgressiveZoneAccessKey = "bbee_item_progressive_zone_access";
-    private const string HeatRegulatorKey = "bbee_item_heat_regulator";
-    private const string AdvancedModeKey = "bbee_item_advanced_mode";
-    private const string NormalModeKey = "bbee_item_normal_mode";
     private const string CrystalLocationPrefix = "bbee_mind_crystal_";
 
     private enum ItemFamily
@@ -1501,6 +1729,8 @@ public sealed class ApSlotData
         HeatRegulator,
         AdvancedMode,
         NormalMode,
+        RebornLife,
+        TacticRarity,
         Unknown
     }
 
@@ -1517,6 +1747,8 @@ public sealed class ApSlotData
             6207001 => ItemFamily.HeatRegulator,
             6207002 => ItemFamily.AdvancedMode,
             6207003 => ItemFamily.NormalMode,
+            6208001 => ItemFamily.RebornLife,
+            6208002 => ItemFamily.TacticRarity,
             _ => ItemFamily.Unknown
         };
 

@@ -86,7 +86,9 @@ values above 50 are never sent. The watcher logs the raw and effective values to
   Crystals 24 (Straightforward), 33 (Plenty of Chances) and 45 (Mixture Replenishment) are
   granted by NPC quests when a save starts and have no check (#115); their items stay in
   the pool. A located crystal whose in-game unlock needs a zone also requires that
-  `Zone N Access` item in logic (#117).
+  `Zone N Access` item in logic (#117). A full "complete every quest" write would add
+  `GetFromNpc` crystals 15/23/34/43, which **do** have checks; see
+  [Discovery 46 §5.4](../discovery/46-complete-tutorial-quests.md#54-checkcrystalstatus-a-ids-from-b).
 * The game may unlock/purchase a crystal (fragments, task, quest reward); the purchase
   remains **visibly unlocked** in the crystal list. The AP item only gates **equipping**:
   * `ModifyCrystalSlot` rejects a crystal whose item is missing (toast
@@ -201,8 +203,16 @@ The `mind=` row also reports `questGranted=3 skipped=N`: the three NPC quest-gra
 - Raw 52 + 0 copies: checks `2..50`, effective 0; + 10 copies: checks stay `2..50`,
   never `1/51/52`.
 - A fresh save shows no `bbee_mind_level_1` and F1 `sent=levels:0` until raw level 2.
-- The three quest-granted crystals (24/33/45) are owned at login and send no location;
-  F1 shows `questGranted=3 skipped=3` and no `unknown location key` warning.
+- F2 **Progression** shows `Effective mind level: min(raw, 5 × copies, 50)` with the raw
+  level and `copies/10`; zero copies explains that raw-level checks still fire but
+  attributes do not, and no watcher snapshot shows a waiting line. F1 `progress=` carries
+  the same value as `mind=effective/raw copies=n` (#177).
+- The three quest-granted crystals (24/33/45) are owned at login and send no location.
+  The #173 new-save bootstrap also completes quest 10, but `bbee_mind.js` v5 drops the
+  native `GetFromNpc` grant of crystal 23 "Domination" on the `PlayerInitialize`
+  `AddResource` path, so **Domination is not owned at login**; it must be bought, and its
+  location fires on that acquisition. F1 shows `questGranted=3 skipped=3`,
+  `patchParts=…,questGrant`, and no `unknown location key` warning.
 - A crystal purchased without its AP item stays visibly unlocked but is not equippable,
   shows `AP item required to equip`, and has no effect; after the item it is usable. The
   unlock location fires once.
@@ -225,7 +235,7 @@ The `mind=` row also reports `questGranted=3 skipped=N`: the three NPC quest-gra
 - A Node mock harness validated effective 3/5/10, raw milestones, missing-item
   description/equip rejection, slot-above-cap rejection, effects/score skipping, the
   currency grant, and the vanilla inert path.
-- The regenerated test room's spoiler lists `Mind Crystal — Bloodthirst`, `… — Respite`,
+- The regenerated test room's spoiler lists `Mind Crystal - Bloodthirst`, `… - Respite`,
   `… — Flow State`, etc.; the AP server data package accepts the real item names
   (`/send BBEETest "Bloodthirst"` resolves to the crystal item).
 - In-game runtime pass: pending; use the checklist above plus the Home currency key.

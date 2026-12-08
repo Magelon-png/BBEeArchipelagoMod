@@ -439,6 +439,10 @@ economy/UI penalties last”:
 4. economy/UI (`ShopCostUp`, `ShopGoodsLimit`, `PotentialSelectLimit`, `BlessSelectLimit`,
    `HideSomeRoomInfo`, `LockInheritBless/Skill/Talent`).
 
+`BlessSelectLimit` is a card-lock count on the 3-card tactic offer, never an owned-tactics
+cap ([Discovery 45](45-tactic-limit.md) §4). The quality weights and the per-heat shift are
+tabulated in [Discovery 44 §3.3–§3.4](44-tactic-rarity.md#33-heat).
+
 This order is a balance recommendation, not a game rule. The final selection must be validated
 against `HeatConf`/`HeatPunishConf`/`HeatEffectConf` before `SetHeatLevelAndEffectRecord`.
 

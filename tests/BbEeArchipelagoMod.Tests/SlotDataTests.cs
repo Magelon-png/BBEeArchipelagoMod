@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Potential;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
@@ -18,14 +19,14 @@ public sealed class SlotDataTests
     [DataRow("slot_data.json", 16, 4)]
     [DataRow("slot_data-n16.json", 15, 3)]
     [DataRow("slot_data-n13.json", 12, 0)]
-    public void EveryEntitledShapeParses(string file, int characterCount, int dlcCount)
+    public void EveryShippedShapeParses(string file, int characterCount, int dlcCount)
     {
         var slot = TestFixtures.ParseFixture(file);
 
         Assert.AreEqual(characterCount, slot.Characters.Count);
         Assert.AreEqual(dlcCount, slot.DlcCharacters.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
-        Assert.AreEqual(242, slot.ItemIds.Count);
+        Assert.AreEqual(244, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.IsFalse(slot.Characters.Contains(slot.StartingCharacter));
     }
@@ -39,7 +40,7 @@ public sealed class SlotDataTests
         Assert.AreEqual(ApSlotDataContract.CatalogVersion, slot.CatalogVersion);
         Assert.AreEqual(ContractWorld, slot.WorldVersion);
         Assert.IsNull(warning);
-        Assert.AreEqual(242, slot.ItemIds.Count);
+        Assert.AreEqual(244, slot.ItemIds.Count);
         Assert.AreEqual(356, slot.LocationIds.Count);
         Assert.AreEqual(17, slot.KnownActors.Count);
         Assert.AreEqual(16, slot.Characters.Count);
@@ -156,7 +157,7 @@ public sealed class SlotDataTests
         Assert.IsTrue(
             ApSlotData.TryParse(raw, TestFixtures.Dlc, out var slot, out var error, out _),
             error.ToString());
-        Assert.AreEqual(242, slot.ItemIds.Count);
+        Assert.AreEqual(244, slot.ItemIds.Count);
         Assert.IsFalse(slot.DeathLink);
     }
 
@@ -353,6 +354,31 @@ public sealed class SlotDataTests
         ids["6205001"] = characterKey;
 
         AssertRejected(root, "item_ids");
+    }
+
+    [DataTestMethod]
+    [DataRow(6202001, ApItemKey.MindUpgradeKey)]
+    [DataRow(6203001, ApItemKey.MindCrystalPrefix)]
+    [DataRow(6204001, ApItemKey.TrapPrefix)]
+    [DataRow(6205001, ApItemKey.FillerPrefix)]
+    [DataRow(6206006, ApItemKey.ProgressiveZoneAccessKey)]
+    [DataRow(6207001, ApItemKey.HeatRegulatorKey)]
+    [DataRow(6207002, ApItemKey.AdvancedModeKey)]
+    [DataRow(6207003, ApItemKey.NormalModeKey)]
+    [DataRow(6208001, ApItemKey.RebornLifeKey)]
+    [DataRow(6208002, ApItemKey.TacticRarityKey)]
+    public void FixedFamilyKeysUseTheCanonicalItemKeyConstants(int itemId, string expected)
+    {
+        // ApSlotData validates against ApItemKey (#169 follow-up); this pins the fixture
+        // side so a key rename cannot pass because both sides moved independently.
+        var itemIds = (JObject)TestFixtures.Slot()["item_ids"]!;
+        var actual = itemIds[itemId.ToString(System.Globalization.CultureInfo.InvariantCulture)]!
+            .Value<string>();
+
+        if (expected.EndsWith('_'))
+            StringAssert.StartsWith(actual, expected, $"item {itemId}");
+        else
+            Assert.AreEqual(expected, actual, $"item {itemId}");
     }
 
     [TestMethod]
@@ -604,7 +630,7 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
-    public void ProgressiveEntropySettingsDefaultTo100By10And10Items()
+    public void ProgressiveEntropySettingsDefaultTo100By10AndZeroItemsForNormal()
     {
         var root = TestFixtures.Slot();
         var options = (JObject)root["options"]!;
@@ -617,13 +643,14 @@ public sealed class SlotDataTests
             error.ToString());
         Assert.AreEqual(100, slot.Options.StartingMinimumEntropy);
         Assert.AreEqual(10, slot.Options.ProgressiveEntropyStep);
-        Assert.AreEqual(10, slot.Options.ProgressiveEntropyItems);
+        Assert.AreEqual(0, slot.Options.ProgressiveEntropyItems, "#170: normal places no regulator.");
     }
 
     [TestMethod]
     public void ProgressiveEntropySettingsParseCustomValues()
     {
         var root = TestFixtures.Slot();
+        root["options"]!["difficulty_model"] = "progressive_entropy";
         root["options"]!["starting_minimum_entropy"] = 50;
         root["options"]!["progressive_entropy_step"] = 5;
         root["options"]!["progressive_entropy_items"] = 10;
@@ -637,9 +664,32 @@ public sealed class SlotDataTests
     }
 
     [TestMethod]
+    public void NormalEntropyItemCountAcceptsZeroAndTheLegacyTen()
+    {
+        foreach (var count in new[] { 0, 10 })
+        {
+            var root = TestFixtures.Slot();
+            root["options"]!["progressive_entropy_items"] = count;
+
+            Assert.IsTrue(
+                TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),
+                error.ToString());
+            Assert.AreEqual(
+                0,
+                slot.Options.ProgressiveEntropyItems,
+                "#170: a normal seed never applies a regulator, even in a legacy payload.");
+        }
+
+        var invalid = TestFixtures.Slot();
+        invalid["options"]!["progressive_entropy_items"] = 4;
+        AssertRejected(invalid, "options.progressive_entropy_items");
+    }
+
+    [TestMethod]
     public void ProgressiveEntropyItemCountMustMatch()
     {
         var root = TestFixtures.Slot();
+        root["options"]!["difficulty_model"] = "progressive_entropy";
         root["options"]!["starting_minimum_entropy"] = 50;
         root["options"]!["progressive_entropy_step"] = 10;
         root["options"]!["progressive_entropy_items"] = 4;
@@ -879,6 +929,7 @@ public sealed class SlotDataTests
     {
         var root = TestFixtures.Slot();
         root["options"]!["difficulty_model"] = "progressive_entropy";
+        root["options"]!["progressive_entropy_items"] = 10;
 
         Assert.IsTrue(
             TestFixtures.TryParse(root, ContractWorld, out var slot, out var error, out _),

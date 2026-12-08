@@ -11,6 +11,685 @@ Rules:
 
 ---
 
+## 2026-12-08 — #169 shared game-mode identity and #179 AP name audit
+
+### Why a static class of constants, not an enum
+
+`EBreedDungeonMode` arrives from JavaScript as a plain JSON integer and stays a plain
+integer in the save ledger (`modeId`). An enum would have forced casts at every bridge
+and ledger boundary while buying no safety, so `DungeonMode` is a static class of
+constants. The important property is not the type but that the numbers exist **once**.
+`ApBossPolicy` already had private duplicates of `1/2/4`, and `ApDeathLinkPolicy` had
+another switch; both could drift independently. The shared type also documents the trap
+that caused the original confusion: the game ids are *not* contiguous (`Easy = 3`,
+`Extreme = 4`) while `ApGoalDifficulty` is an ordered rank (`Any = 0 … Extreme = 3`), so
+a raw `4` is mode Extreme but rank 3. `DungeonModeTests` pins both the ids and the
+mapping, so a future edit to either table fails on a real value change, not just on a
+compile error.
+
+The same pass named the remaining policy magic numbers where the value had a meaning
+(trap seed mix, the two severity budgets, the catalog severity range, the qualified-clear
+cap and the run-id length). The JS trap mirror received the same names so C# and the
+fallback cannot disagree on "short/burst may use severity 3, zone/run only 2".
+
+### Why the rename is folded into the unreleased 4.0.0
+
+Display names are catalog data, so any rename is normally a major catalog change. 4.0.0
+is still unreleased and already carries `catalog_version 5` for the #155 ASCII-hyphen
+rename, so folding `Progressive entropy reduction` → **Progressive Entropy Reduction**
+into the same catalog 5 keeps the release honest: the published 4.0.0 catalog is the one
+with the new spelling, and no extra version exists for a name that never shipped. Ids and
+keys stay unchanged (`6207001` / `bbee_item_heat_regulator`), so a 4.0.0 seed and a 4.0.0
+client still pair exactly; only the human-readable side moves.
+
+### Why the guard is a classifier, not a list
+
+A hand-maintained list of 600 names would rot on the next item. The world guard classifies
+ownership structurally: prefixes (`Character: `, `Filler: `, `Trap: `), the confirmed
+progressive/mode/fixed item names, and the location wrappers (Zone / Clear / Mind Upgrade
+/ Mind Crystal / Tactics). Everything else is game-provided and is deliberately exempt,
+so `Λ-No.11-`, `Fubuki /Sekkajin`, `Zero-gun: Fenrir/Bullet Rain`, the Roman-numeral
+`Universal Enhancement Ⅰ/Ⅱ` and the quoted `Type:Slasher "…"` names can never be
+"corrected" by a well-meaning cleanup. The C# fixture guard repeats the classifier on the
+shipped `slot_data` maps, because a regenerated fixture is where a wrong name first
+reaches players. Both tests assert that the old sentence-case name is absent.
+
+### Follow-up: drift guards and the frozen reference world
+
+The audit that produced these two issues also found drift that no test covered, so the
+follow-up closes it rather than leaving a list: `ApSlotData` now validates against the
+public `ApItemKey` constants (the private copies could diverge silently), a C#/JS parity
+test reads `js/bbee_traps.js` and compares its room/burst/severity/`effectRound` values
+with `ApTrapPolicy`, and every module's bridge-retry literal is compared with
+`ApJsBridge.FailedEnvRetryMs`. The JS harness now arms every previously untested module
+and adds additional seam tests for tactics, clear, DeathLink, characters and zones; the
+remaining difficulty/bosses/adoption seams stay covered by the C# policies and the
+in-game matrix rather than a synthetic model that would test the mock instead of the game.
+
+Two "broken tools" were not the same problem. `verify_apworld.py` was a stale hard-coded
+item count and is fixed by deriving the count from the installed world data.
+`tools/seed_simulation` is a **frozen pre-2.0 reference world**: it still models the five
+per-zone access items, so importing it against the 4.x catalog cannot work. Rather than
+rewrite a historical harness (which would invalidate the #44 measured bands), it now
+fails with an explicit "frozen" message and points at `run_generation_tests.py`.
+
+The only player-visible text change is the DeathLink cause: `Breed run` → **Mind Training
+session** per `LEXICON.md`. `PlayerTextLexiconTests` covers the DeathLink cause, the
+BepInEx config description and the world README, and the world README also stops
+documenting the retired per-zone items. Four unused UI strings were removed (v19); no key
+that the code reads was touched.
+
+## 2026-12-08 — #177 effective mind level and #178 F2 Progression tab
+
+### Why the mind line is a data model, not a location count
+
+F2 already listed the 49 Mind-level checks, but those are raw-level milestones: they keep
+firing with zero copies while the game applies no attributes, slots or effects. The screen
+needed the **applied** value `min(raw, 5 × copies, 50)`. `ApMindProgress` carries the raw
+level, the ledger copy count, the effective value and the copy-derived cap; the formula
+stays in `ApMindPolicy` (`EffectiveCap`/`EffectiveLevel`) and is never reimplemented in
+the UI. `ApMindWatcher.LastSnapshot?.RawLevel` is nullable on purpose: before the watcher
+publishes a snapshot the row says waiting instead of claiming level 0, and a cached model
+keeps the last value with the existing offline marker. `ApProgressPolicy` is independent
+of the checked-location count, which is unit-tested. F1 `progress=` carries the same
+value as `mind=effective/raw copies=n` for auditability.
+
+### Why F2 now has three tabs, and where the new item rows live
+
+The Shared tab mixed the four shared location families (Mind levels, Mind Crystals,
+Tactics, shared bosses) with run-progression state. The owner asked for a dedicated
+**Progression** tab (#178), so the Shared tab is now only location families and the new
+full-width Progression pane holds the mind line, Zone access, the entropy floor (still
+omitted on a `normal` seed, #170), unlocked difficulties and the goal. The later item
+rows (Reborn Life, Tactic Rarity and the permanent filler counts) also moved there: they
+are ledger/run state, not seed locations, so leaving them in Shared would keep the same
+mix the tab split is meant to remove. Tab order is Characters -> Shared -> Progression;
+`ApProgressTabs` owns the order, click/keyboard cycle and string keys so the screen and
+the tests cannot drift. Every new row key is in `Data/ui_strings.json` v17 and guarded by
+a test. `ApProgressPolicyTests` covers the `(raw, copies, effective)` matrix, the copy
+cap, the unavailable state, the checked-count independence, the tab cycle and the string
+keys; `dotnet test` is **500 passed** Debug and Release.
+
+The owner F2 pass on 2026-12-08 loaded the new DLL and opened F2 twice (`progress screen
+built … tab=Characters`). No `[Error]`, `Exception` or `missing UI string` appeared after
+the latest startup. The live F1 row was `progress=… mind=10/24 copies=2`, and the mind
+watcher reported `raw=24 copies=2 effective=10`, matching `min(24, 5 × 2, 50) = 10`. The
+owner confirmed the three-tab layout visually. The remaining matrix (offline cache read,
+normal-seed entropy omission and a tab-by-tab pass) stays open.
+
+## 2026-12-08 — #165 permanent filler session grant and #173 complete new-save bootstrap
+
+### Why EP and Repair Kit became permanent counts instead of buffered receipts
+
+The old #80 model consumed each EP/Repair receipt once at the next boundary, so a second
+Mind Training session started with nothing. The owner wanted the received amount to be a
+per-session bonus (#165), which makes the two kinds **desired state**, not one-shot
+effects. Keeping them in `bufferedFillers` would have meant either consuming them again
+or duplicating the queue, so the ledger now stores `fillerReceived { ep, heal }` and
+never decrements it. AP and Fragmented Mind are save-level currencies and stay one-shot,
+so they keep the buffer. The derived `fillerBalances` now takes EP/Repair from the
+permanent counts and AP/Frag from the queue.
+
+### Why the migration is split into an offline lower bound and an online stream scan
+
+A save written before #165 has no permanent counts. The pending EP/Repair receipts are a
+lower bound that is available offline, so `Normalize` seeds the counts from them and
+leaves `fillerReceivedMigrated=false`. Once the client is connected and the cursor/hash
+gate has validated the replay, the applier counts every EP/Repair in the applied prefix
+and raises the counts to that value. The values only move forward, so a live receipt that
+was already counted is never lost and `index: 0` cannot double-count. Adoption rebuilds
+the counts from its own prefix; a copied save cannot inherit another save's history.
+The offline limitation is documented rather than guessed.
+
+### Why the session grant uses the run object, not the game seed
+
+Discovery 40 showed that single-player `baseInfo.seed` is never populated and there is no
+stable cross-restart run id. The module therefore marks a new run in
+`BattleBreedRun.SetStartData` (the enter request is non-null) and a restore in
+`NotifyServerForRestore` / `SetStartData(null, …)`, and freezes the received amounts in a
+per-run session object. A re-arm during the run cannot change the amount; a restored run
+is skipped because its persisted fesActor/resource state already contains any grant. A
+late install falls back to `DB.BreedDungeon.Value` (only populated on a restore). This is
+the smallest correct rule without inventing a persisted run key.
+
+### Why the Repair Kit cap is `HealthFlaskCountMax`
+
+The native room reward `HealthFlask` adds `min(HealthFlaskCountMax - (count - use), s)` to
+`HealthFlaskCount`. #165 asks for the same "native flask maximum" clamp, so the session
+grant writes `ExtraHealthFlaskCount` (the active attr the game already uploads/restores)
+up to that cap. Extra copies beyond the cap are dropped for that session, exactly as the
+issue specifies. The live-retry path updates the player attr too, and the next room upload
+persists it.
+
+### Why the guide/quest plan lives in C#
+
+The issue names `ApBootstrapPolicy.cs` as the plan owner. The 54 guide keys, the 35-quest
+write set, the 71-quest audit list and the 36 omitted ids are data contracts that the
+tests can pin without launching the game. JS receives them in `bootstrap.arm`; an empty
+plan fails closed instead of silently resurrecting the old partial chain. The quest write
+stays the Discovery 46 safe subset: mains through quest 9 in `MainQuestList` order plus
+the 1001–1012/2000–2007/3100–3101 branches. Quest 32, the ICEY chain and the final quests
+are omitted because they re-lock plot fragments, unlock `ICEY_PHASE_*`, or are
+`PassFinalBoss`-gated. The `Reward` terminal state + `needFinishPrompt=false` is the only
+state that is both stable and reward-free; `HandIn` is never called.
+
+### Follow-up 2026-12-08: quests 10–12
+
+The owner asked to add **"Power of Mind Crystal"**, **"Abnormal IO"** and **"Unlimited
+Potential"** to the pre-completed set. The offline localization table stores only key
+hashes, so the titles were mapped by the owner to the next main quests:
+
+* **10** — `BreedWithCrystalMtimes(1)`, reward `Item 4001` + crystal 23 "Domination";
+* **11** — `NpcDialog≥1`, reward Currency ×100;
+* **12** — `GetPotential≥5`, reward Currency ×300.
+
+The plan is now **35 of 71** and omits **36**. Quests 11 and 12 are written in
+`MainQuestList` order after quest 10, so the `CheckQuestStatus` cascade sees every earlier
+main as `Reward` and never hands in a reward. Quests 11/12 grant only currency (never
+handed in) and add no crystal.
+
+Quest 10 would make crystal 23 "Domination" quest-granted at the next login
+(`CheckCrystalStatus` grants every `GetFromNpc` crystal whose quest is `Reward`). Unlike
+24/33/45, crystal 23 **has** an AP location, so that free grant would send the location
+without the AP item mattering. The owner asked to stop it. `bbee_mind.js` v5 wraps
+`ModelPlayer.AddResource` and drops `ConsciousCrystal` id 23 only when the reason is
+`PlayerInitialize`; the quest stays `Reward`, the crystal remains purchasable, and the
+location fires on that real acquisition. Crystals 24/33/45 are untouched because they have
+no location. C# owns the frozen id list (`ApMindCatalog.QuestGrantSuppressedCrystalIds`)
+and pushes it through `mind.arm`/`mind.apply`; the JS fallback keeps the filter active at
+first login. Existing saves created before v5 already own crystal 23 and keep it.
+
+The vanilla `Save/1` (`AutoSave`) check on 2026-12-08 found completed quests **1–10, 11
+(Finished), 61 and 3100**, with `1001` Unlock and `3000`/`3101` InProgress. The implemented
+35-quest plan is a superset of that completed set, so no further default was needed. Quest
+3000 (ICEY chain) remains excluded because it unlocks `ICEY_PHASE_*`.
+
+The normal save also has plot dialogue **90200** finished. `battlelobby.js` gates the
+Ocmic wake on `Misc.dialogMisc.ocmicWakeDialogId`; the table value is **90200**, whose
+asset is `LC_NEO_03`. While it is unfinished the lobby plays `BornMachine_NewComing` and
+the Ocmic machine (the `capitaldecoration/ocmic` prefab that holds `SWConsciousInfo`) stays
+in its newborn state, so the mind-level screen next to Neo is missing. 90301 turned out to
+be `BC_01`, not the gate. The bootstrap now completes **90200**, **30000** and **90301** on
+a fresh save, and repairs 90200/90301 (never 30000) on an existing AP save.
+
+### Why the guide map is a direct `CurProgs` write
+
+`SetAndSendGuideProg` is monotonic but only takes one key. The discovery's whole-map
+writer is `CurProgs[key]=value` followed by one `ForceSendStatus`. A direct assignment
+does not fire `DB.GuideProgressChanged`, whose only consumer is the lobby-lock refresh, so
+the module invokes it once after the POST. The tutorial skip keeps its own POST; the lobby
+pass posts again for the remaining keys. Both posts carry the whole map, so the second
+cannot erase the first.
+
+### Why the JS harness runner is now async
+
+The bootstrap login seam is an `async` postfix; a synchronous harness would assert before
+the pass finished. `run()` now awaits each test body and `run.js` awaits the runner. The
+existing synchronous tests are unchanged.
+
+### Validation
+
+Mod **495 passed** in Debug and Release; JS harness **76 passed** (new `filler_session`,
+`bootstrap_plan` and `mind_quest_grant` suites); `node --check` all 18 modules. No catalog, `slot_data`,
+world-logic or version change: both features fold into the unreleased 4.0.0 and the
+apworld/mod still pair. The in-game pass (two sessions, a mid-run receipt, a restored run,
+a new save) remains owner-run.
+
+---
+
+## 2026-12-08 — Co-op / online Team parity design (Discovery 49)
+
+### Why this is a design PR before code
+
+The shared run is the obstacle, not the battle-class gate. Co-op/Team use their own run
+classes (Discovery 02 §7.1/§7.2), so every check and most client modules reject them,
+but simply widening the gate would act for the **partner's** character as well: the AP
+slot and ledger are per player. Checks, traps and DeathLink can also end or alter the
+shared run for both players. Those are policy decisions (local-only checks, shared
+traps, a forced zone-access loss), so the first deliverable is the attribution model and
+a probe plan, not a blind implementation.
+
+### Decisions proposed
+
+- Act only for the local actor; no host-for-both and no cross-slot item routing.
+- Keep DeathLink and the zone-access forced loss out of the first parity release.
+- Skip traps in Co-op/Team until it is known whether the san-debuff list is shared (P7).
+- Apply Reborn Life and Tactic Rarity to the local FesActor/offer only.
+
+### What is already in place
+
+The co-op potentials pass (2026-12-07) is the first parity slice: both FesActors are
+reconciled against each actor's own received lines. A Team run with Rachel and Noel
+granted all 12 Rachel lines, left Noel untouched and completed normally.
+
+The plan is [`docs/discovery/49-coop-team-parity.md`](docs/discovery/49-coop-team-parity.md);
+the branch is `docs/coop-team-parity`, stacked on `staging/4.0.0`.
+
+---
+
+## 2026-12-07 — Potentials in Co-op and online Team
+
+### Why apply potentials there when checks stay individual-only
+
+Co-op/Team were excluded from V1 because checks and the goal are per-character, and #16/#48
+proved the run/scene identity is different. Potential ownership is not a check: it is run
+state owned by the save's AP ledger. Refusing to apply it in Co-op/Team left the received
+lines unapplied in a mode the player can enter. The owner asked to allow it, so
+`potential_handling: auto_grant` now runs there while every other feature keeps its
+individual-only gate.
+
+### Why both FesActors are reconciled
+
+Co-op/Team have a second player in `ModelSecondBreedDungeon` (a subclass of
+`ModelBreedDungeon`), and its `FesActor.potentials` are independent: `SyncMainFesActor`
+copies attrs/skills/blesses but not potentials. Reconciling only the base model would
+silently leave the second player without the lines. Each model is therefore matched
+against **its own** `actorId`'s received lines; a partner whose character is not in this
+slot's received set gets nothing, which keeps the local ledger authoritative and avoids
+inventing ownership.
+
+### Why the run counters are scoped per run, not per actor
+
+The old `resetGrantRun` reset the counters whenever the actor changed, which was correct
+for a single actor. With two actors it would wipe P1's cumulative counters every time P2
+was reconciled. The new scope keeps a map of actor -> FesActor uid: a *familiar* actor with
+a new uid starts a new run (and clears the map), while a *new* actor in the same run is
+added without resetting. The trigger-built set is per `FesActor.uid` for the same reason:
+the native builder runs once per actor, so a single "last built" uid would skip the other
+player's late-grant refresh.
+
+### Why the offer pool closes in every auto_grant context
+
+`auto_grant` grants a whole line, so offering its rows again would be a duplicate. The
+old code closed the pool only when `breedSecond` was false, i.e. it deliberately left the
+second model on the #76 offers. Now that lines are granted to both, the same reasoning
+applies to both. This cannot remove a legitimate offer: an actor with no received lines
+already gets an empty allow-list from `allowedPotentialIds`. `add_to_pool` is untouched
+and keeps filtering both players' offers.
+
+**Owner validation (2026-12-07):** a Team run with Rachel and Noel granted all 12 received
+Rachel lines; Noel had no received lines in that slot, so nothing was granted for him.
+The session completed normally. This is the per-actor rule working as designed: the local
+ledger is the only ownership source, not the partner's character.
+
+---
+
+## 2026-12-07 — Catalog pass: #159, #162, #163, #164
+
+### Why the four items fold into 4.0.0 instead of opening 5.0.0
+
+The issues' versioning text assumes 4.0.0 has shipped. It has not: `staging/4.0.0` is
+still the draft PR #181 branch, so its `catalog_version` 5 and `schema_version` 4 have
+never been consumed by a player. Adding the rows now keeps one catalog generation and
+avoids a second breaking gate for the same release. This is the same reasoning that folded
+the unreleased 2.3.0 work into 3.0.0. The catalog ends at 244 definitions and the three
+fixtures are regenerated at that count; no new version number was introduced.
+
+### Why the zone trap is replaced rather than renamed
+
+`Trap: Zone Curse` was the only trap whose duration depended on the phase boundary, and it
+was the item #164 would otherwise have had to rename. #159 replaces it with a burst that
+reuses the proven short budget, so the trap family keeps one expiry mechanism for the
+active tiers and the catalog stays at the same definition count. The id `6204002` and key
+are retired into the append-only retiree lists; `6204004` is used instead of `6204002` so
+an old receipt can never be mistaken for the new item.
+
+### Why legacy zone rows keep their own expiry
+
+A 4.x save may hold a pending or active zone trap from before the upgrade. Normalising it
+to burst at read would silently change a pending receipt's duration and could re-add a
+debuff the player already saw expire. Keeping `zone` parseable with its phase-boundary
+expiry is the smaller, reversible change: no active row is rewritten, and the catalog no
+longer generates the tier.
+
+### Why the burst count is chosen client-side
+
+The world sends one item; the mod already owns the game `buffId`s and the random pool, so
+the count belongs in the same place as the debuff choice. The world never sends a `buffId`,
+which keeps the catalog free of game ids. The C# policy is the authority when the injected
+bridge is visible, and the JS mirror keeps the feature working when it is not.
+
+### Why Reborn Life uses both seams
+
+Discovery 43's only unproven link is that the fesActor `ExtraRebornMax` attr reaches
+`ActorAttrMgr.ExtraRebornCount` at player creation. The postfix `SetExtraRebornCount` is
+probe-proven, so implementing both makes the feature correct even if the attr mapping
+fails: the pre-write gives the first-frame HUD, the postfix is the guaranteed fallback.
+Both set the value, so a per-room seam never refunds a used reborn. The P1 probe is still
+worth running, but it is now a confirmation rather than a blocker.
+
+### Why "every selectable card" for Tactic Rarity
+
+The owner chose the stronger guarantee (2026-12-07) over Discovery 44's "at least one"
+recommendation. The seam supports it with one loop, but it makes the delta-preservation
+rule essential: each raised card keeps `quality - oldQuality`, so the QualityPoint
+refund/payment stays exactly vanilla. Raising every card is still raise-only; ids, order,
+locks and the offer count are never touched.
+
+### Why the module-id regex was widened
+
+The new file is `bbee_tactic_rarity.js` and must register the same name as its file stem
+(the hardening guard enforces that). The two C# regexes that collect module ids only
+allowed `[a-z]+`, so they could not see `tactic_rarity`. Allowing `_` is the honest
+generalisation: a module id is a registry key, not a C# identifier.
+
+---
+
+## 2026-12-07 — Issue #176: non-DLC character colours
+
+### Why the grant is limited to the 65 durable rows
+
+Discovery 47 found that a granted skin which the login gate rejects is not merely ignored:
+`CheckAvatarSkinRecord` deletes it from `skinPack.skins` at the next login, and if the
+player had selected it, the whole `profile.actorSkinMap[actorId]` entry is dropped and the
+actor falls back to its default colour. Granting all 83 non-DLC rows would therefore hand
+out 18 colours that vanish (or reset a selection) on the next reload. Only rows with a
+`BASE`/`BASE_NOT_INIT` gate are durable on PC; the `QUEST_*` and `BASEACTORUNLOCK_PT` rows
+stay with their native owner. This is why the filter is a safety boundary, not a
+generosity dial.
+
+### Why the table is filtered, not a hard-coded list
+
+The 65 ids are stable in game `1.1.2.147452.0`, but a hard-coded list would either miss a
+new colour or mis-grant a row whose tag changed after an update. Reading
+`SkinUnlockConf.All` and applying the predicate keeps the discovery's rule the single
+source of truth and lets the counts in F1 explain any change. The predicate checks all
+five platform DLC ids and the `DLC_` prefix, rather than copying
+`CheckAvatarSkinRecordWithDLC` (which hard-codes `steamDlcId`) or `U.GetSkinDLCId`
+(platform-specific); "any non-zero id" is strictly safer.
+
+### Why the login postfix is the primary seam and `ensure` is the fallback
+
+The login response deep-copies the live `skinPack`, so a grant made inside `ModelPlayer.Login`
+reaches `DB.Skin` with no extra round trip. The postfix is installed after
+`bbee_characters.js`, so the starting-character grant has already run and the colour pass
+sees the granted actor. `ensure` exists for the two cases the login seam cannot cover: a
+JS install that lands after the login, and a character received mid-session (the item
+handler does not re-login). It is keyed on the lifecycle load and the owned-actor count,
+so it re-runs only when the eligible set changes, and it applies `GetChangePack()` through
+`RC.UpdateChanges` so the picker updates immediately. The per-colour `GetSkinCount` guard
+keeps every re-entry a no-op; without it `ChangeSkin` would still avoid a duplicate id but
+would append a `delta 0` change entry on every pass.
+
+### Why there is no C# policy or config option
+
+Colours are not AP state: no item, location, ledger field, `slot_data` key or save schema
+depends on them, and the filter needs the live game table that only JS can see. A C#
+policy would duplicate the rule without adding authority, so the class split is purely
+ownership (JS reads and mutates, C# arms and reports). A toggle would also be a new
+player-facing option with no gameplay reason; AP-armed is the scope the issue asked for.
+The module stays inert on a vanilla save and offline, which the discovery already proved.
+
+### Why only character colours, not avatars or a "unlock all"
+
+`SkinUnlockConf` also holds 408 avatar cosmetics (`skinType` 2/3/4) and 19 avatar rows
+(`type 210`). Those share the same resource type but are a different feature with their
+own DLC/gacha history; including them would silently widen the issue and risk the
+`CollectP0CountP1Paint` task on avatar rows. The filter is therefore `type 250` +
+`skinType 1` only, and the docs state the exclusion.
+
+### Result
+
+New `js/bbee_colours.js`, `Colours/ApColoursBridge.cs`, `Colours/ApColoursWatcher.cs`, the
+`ApJsBridge` install slot after `characters`, the F1 `colours=…` line and
+`docs/reference/176-non-dlc-colours.md`. The Node harness covers the synthetic filter,
+skip counts, login, already-owned rows, double `ensure`, a character acquired after login,
+the disarmed path and a missing table (**24 passed**); `JsHardeningTests` covers the module
+registration and the bridge/JS field contract. Remaining: the owner colour-menu pass and
+the English UI label check before `LEXICON.md`.
+
+### Follow-up: the boss-rush / "Trial of Glory" colours were wrongly excluded
+
+The owner reported Jin's "Trial of Glory" colour still locked. That row is
+`100201030`, `unlockType 5` (`FightReward`, the boss-rush reward). Discovery 47 had
+excluded every `PreOrderReward_Console` row as console-only, but those 16 rows also carry
+`BASE_NOT_INIT`, and `ContentUnlockUtil.IsUnlock` is an **OR** over tags — `BASE_NOT_INIT`
+passes on PC, so `CheckAvatarSkinRecord` keeps the row and boss rush can legitimately grant
+it. The exclusion was a design overreach, not a gate failure. The filter now checks the
+durable gate first and only treats a console/mobile tag as a skip when no PC gate passes
+(the NS2 gift row, 1 row). Durable set **65 → 81**; the harness covers a boss-rush row and
+an NS2-only row separately.
+
+---
+
+## 2026-12-07 — Issue #182: Extreme phase-6 Take-Mikazuchi/Izanami route (Discovery 48)
+
+### Why the phase-6 Susanoo route is a `finalBossSwitch`, not a random boss pool
+
+The owner reported that an Extreme Mind Training session ends on Susanoo unless the story
+quest is active. The temptation was to look for a random final-boss pool or a quest-gated
+`BreedDungeonRoomConf` row. The decoded tables show a fixed plan instead: dungeon `1003`
+phase 6 uses theme `266` and `GenExpertPhase` `6602` with
+`[SuperElite, SuperElite, SuperElite, SpShop, Boss, FinalBoss]`. Theme `266` already has
+`boss_ta` (Take-Mikazuchi) as the stage-5 `Boss` room and `boss_mi` (Izanami) as the stage-6
+`FinalBoss` room. The only thing that hides them is `finalBossSwitch` on the phase-6 SpShop
+room: `BreedDungeonRefreshNextRoom` replaces the next prepared room with a `FinalBoss` room,
+which at stage 5 resolves to `boss_suea_s` (Susanoo). `phaseFinished` then ends the phase on
+that FinalBoss, so stage 6 is never entered. No RNG or quest row needs to be changed; the
+route is deterministic.
+
+### Why the mod should clear the runtime room flag instead of patching tables or stage ids
+
+`finalBossSwitch` is read in exactly one place that can change the room plan,
+`BreedDungeonRefreshNextRoom`, and it is set on a per-run room deep-copied from the prepared
+phase data. Clearing it on the runtime room is reversible, does not mutate
+`STPreparePhases`, and does not affect another run. Patching `randomStageIdx` would not help
+because the stage-5 room type is already `FinalBoss`; patching `BreedDungeonRoomConf`,
+`BreedDungeonFunctionConf` or the theme would leak into the story path, other modes and every
+future run. The proper chain is: `fillPhase` creates the flag, the wrapper clears it just
+before `BreedDungeonRefreshNextRoom` reads it, and the prepared `Boss` room survives.
+
+### Why the story-quest path is not the implementation seam
+
+`BreedDungeonConditionFunctionConf` is the only quest-conditioned dungeon-function table, but
+`BreedDungeonEnter` applies its matching functions to `currentPhaseInfo.functions` *after*
+`fillPhase()` and after `generatePhase()`. Those functions cannot change the phase-6 room
+types. The decoded `PhemeReplace` rows do not reference theme `266`, and the console-only
+Expert dungeon `3004` has the same function list as PC `1003`. The exact quest seam remains an
+open runtime question, but the mod only needs the **effect** of not taking the switch, so it
+does not depend on that seam.
+
+### Why the flag stays cleared for the run
+
+The runtime room is a per-run copy, so leaving the flag false is safe and matches the story
+route. It also keeps the native `PerfectKillP6Boss` task consistent: that check requires
+`!e.finalBossSwitch` plus all boss rooms perfect, and the forced route is a genuine two-boss
+route. Restoring the flag after the call would make the task see the quick-route state even
+though the player fought both bosses.
+
+### Why the fix is fresh-run only
+
+The phase room layout is baked into the run save. A run already in the Susanoo room is not
+repaired; a run that has not yet passed the phase-6 SpShop is fixed, and a save made after
+the SpShop stores the cleared flag. The owner accepted this scope. The condition is
+single-player Extreme (internal `Expert`), phase 6, baked Entropy `>= 51`; Advanced, Normal,
+Co-op/Team and lower-Entropy runs keep the vanilla route.
+
+### Decision
+
+Unconditional at Extreme `>= 51`, fixed threshold, fresh runs only. No item, location,
+catalog, rule or `slot_data` change; the existing boss watcher credits
+`bbee_boss_503601`/`bbee_boss_503401`. Implementation is tracked by
+[#182](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/182) and documented in
+[`docs/discovery/48-extreme-final-boss-route.md`](docs/discovery/48-extreme-final-boss-route.md).
+No production code change was made; the POC lives on a separate branch.
+
+### POC (2026-12-07)
+
+The POC deliberately reuses `js/bbee_bosses.js` as a JS-only override (`4-poc`) instead of a
+new Diagnostics DLL: the wrapper is a few lines, the module already owns the boss/room
+domain, and the game reloads `js/` on launch. No C# change is needed to prove the route, and
+the original module can be restored byte-for-byte after the pass.
+
+The wrapper clears the flag and leaves it cleared. That is deliberate: the runtime room is a
+per-run deep copy, and the native `PerfectKillP6Boss` task uses `!finalBossSwitch` to decide
+whether the full two-boss route was played. Restoring the flag would make the task see the
+quick-route state after the player fought both bosses.
+
+The test room was recreated with stdin enabled because the running container was started
+without it, so the server console was not writable; `--disable_save` means the seed and item
+stream are ephemeral anyway. The console granted `Character: Es`, the ten Es Potential lines
+and five `Progressive Zone Access` copies in one batch. A Node mock of
+`ModelBreedDungeon.BreedDungeonRefreshNextRoom` passed 11/11 checks (heat 50/51, Advanced,
+team, phase 5, Boss room, unflagged SpShop, disarmed, re-arm, missing fields).
+
+The in-game pass ran on 2026-12-07 at baked Entropy 54. Phase 6 produced
+`Stage06/boss_ta` (Take-Mikazuchi) and `Stage06/boss_mi` (Izanami); both shared checks were
+accepted and the Es clear was recorded. The expected POC route log line was not captured, so
+the run may have taken the unflagged SpShop (the vanilla two-boss path); the forced branch
+still needs a control run with the default/first SpShop. The 50-Entropy and Advanced controls
+are also pending.
+
+The POC is preserved on the local branch `poc/182-extreme-boss-route` (`5400bc4`, not pushed),
+with the harness and notes under `poc/182-extreme-boss-route/`. The plugin folder was restored
+to the v4 module and [#182](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/182) is
+**on hold**.
+
+---
+
+## 2026-12-07 — 4.0.0 discovery pass: Reborn Life, tactic rarity, tactic limit, tutorials/quests, colours (#160, #161, #166, #172, #175)
+
+### Why the discovery numbers moved
+
+The five issues were written expecting `docs/discovery/40..44`, but 40–42 were already
+assigned to later discoveries (`40-breed-run-identity`, `41-run-heat-source`,
+`42-javascript-data-sources`). The new canonical documents are therefore **43–47**; each
+blockquotes the issue's original filename so old links remain explainable. A stale
+“Discovery 44” cross-reference in `52-apworld-regions.md` actually meant Discovery 38 and
+was corrected, so 44 now unambiguously points at tactic rarity.
+
+### Why real table rows were decoded instead of estimating
+
+Several acceptance criteria need concrete ids and counts (all 71 PC quests, the quality
+tiers, the 140 colour rows). The JS dump only carries protobuf schemas, so the pass
+extracted the `data/xlsx/*.ab` TextAssets with the reference UnityPy extractor and decoded
+them with the game's own `gen/pbdef.js`. That produced verifiable counts: `BlessConf` 336
+rows / 297 valid, `QuestConf` 175 rows (71 PC), `SkinUnlockConf` 567 (140 colours), plus
+`BlessQualityConf`, `HeatPunishConf`, `Misc` and `BreedDungeonFunctionConf`. The JSON stayed
+in `/tmp`; no game data is committed. This also caught a real error in the first #166 draft
+(`BlessSelectLimit` is enum **12**, effect 4401/4402, not 11/4411, which is
+`PotentialSelectLimit`).
+
+### Why #166 is a no-go
+
+There is no native owned/equipped tactic cap to raise: `AddBless` pushes unconditionally,
+`BreedDungeonGetReward` validates only the card index and its lock, `blesses` has no length
+check, and `BreedDungeonConf.blessLimit` only carries `maxQuality`/`maxGradation`. The
+similarly named `BlessSelectLimit` is a heat punish that **locks offer cards** (1–2 of the
+always-3), so it is not the cap the issue assumed. Adding a “tactic limit” item would have
+nothing to modify and would spend a useful-pool slot; #167 must be re-decided as no-go
+unless the owner wants a different feature (bigger offers or free grants), which needs its
+own probe.
+
+### Why #172 splits guides and quests
+
+All 54 PC guide keys can be written with one `ForceSendStatus` map and have no task/reward
+side effect; the only visible loss is the first-lobby dialogue `10000`. The full 71-quest
+write is **not** safe: `CheckCrystalStatus` would grant four more `GetFromNpc` crystals
+(15/23/34/43) that still have locations, breaching #115, and writing quest 32 re-locks plot
+fragments and shows the ending door. The recommended 32-quest set (mains through 9 plus the
+22 branch quests) keeps the crystal set at the three #115 already tolerates and triggers no
+`ICEY_PHASE_*` tag. The set is explicitly conditional on probe P1 verifying that
+`ConsciousCrystalConf.params[0]` matches the `QuestConf` reward mapping.
+
+### Why #161 and #160 choose their seams
+
+Both use the game's local server model, not the client copy. #161 wraps
+`ModelBreedDungeon.BuildDungeonBlessReward` (the single final offer assignment) and raises
+the best **selectable** card, preserving the `quality - oldQuality` delta so the player is
+never charged; “at least one card at the floor” keeps the three-card choice meaningful, and
+`floor = min(4, copies + 1)` gives three useful copies. #160 writes `ExtraRebornMax` into
+the run fesActor before `breedSelfPlayerLoad` creates the player, then asserts the
+probe-proven `SetExtraRebornCount` on the live player; the only unproven link is the native
+attr-121 mapping, so P1 is the gate for #162 and the postfix is the fallback. Reborn Life is
+three fixed `useful` copies (a larger pool would make DeathLink a non-event).
+
+### Why #175 grants only the durable subset
+
+A colour is a `SkinUnlockConf` row with `type 250`/`skinType 1`, not an avatar or a
+`ContentUnlockConf` tag. `CheckAvatarSkinRecord` runs at every login and **deletes** any
+skin whose `contentTag` gate fails, so console/DLC/quest-gated rows must never be granted.
+Of 140 colours, 83 are non-DLC and 65 pass on PC with no gate (`BASE`/`BASE_NOT_INIT`); the
+grant is `AddResource(Skin)` at the login seam, guarded by `GetSkinCount == 0`.
+
+### Validation
+
+Table counts and the quoted methods (`AddBless`, `CheckCrystalStatus`,
+`CheckAvatarSkinRecord`, `BuildDungeonBlessReward`, `breedSelfPlayerLoad`,
+`BuildBlessRewardLock`, `setFesActorStatus`, `BreedDungeonConf.BlessLimit`) were re-read
+against the dump. The five documents are cross-linked from the existing references. No
+production code, save, fixture, catalog or version changed.
+
+### Owner decisions
+
+* **#172 — accepted (2026-12-07):** #173 implements the **32/71 partial GO** (54 guide keys +
+  the 32-quest set); full 71 remains no-go.
+* **#166 / #167 — closed as not planned (2026-12-07):** the no-cap evidence stands
+  (`AddBless` unconditional; `BreedDungeonConf.blessLimit` only quality/gradation;
+  `BlessSelectLimit` is a card-lock count, enum 12). #167 would have spent a useful-pool
+  slot for no effect. The owner also asked whether a room could grant a **tactic
+  ascension** instead; Discovery 45 §14 documents the native `BlessQualityUp` room reward
+  and `BlessUpgrade` device, the existing-room options (a true new room *type* needs Unity
+  assets) and the one-tier/QualityPoint caveats. That is a separate feature, not a revival
+  of #167.
+* **#161 — still open:** confirm “at least one card” vs “every card”.
+* **#160 / #175:** confirm the English UI labels before adding them to `LEXICON.md`.
+
+---
+
+## 2026-12-07 — 4.0.0 Phase 1: normal-mode regulators and F2 included actors (#170, #171)
+
+### Why #170 publishes 0 instead of omitting the field
+
+A `normal` seed never applies the Entropy floor, so its ten regulator copies were dead
+progression items that also displaced ten traps/filler. The issue offered two paths:
+omit the field for normal (backwards compatible with a pre-fix client) or publish `0`.
+The release is already a breaking major (`schema_version` 4, `catalog_version` 5), so
+there is no released 4.0.0 client to protect, and an explicit `0` keeps the contract
+simple for the world validator, `ApSlotData`, F2 and the diagnostics. The client still
+accepts the legacy normal `10` and normalizes it to 0; a progressive seed keeps the
+derived count and rejects a wrong one. The budget formula is now
+`T + F = 14N - 126 + E` for normal (10 more traps/filler than 3.0.0), while a
+progressive seed subtracts its regulator copies. The 100-seed matrix confirms the extra
+non-gating slots move the goal spheres earlier rather than breaking reachability.
+
+### Why #171 cannot infer inclusion from the item maps
+
+`item_ids`/`item_keys` intentionally stay the full 242-definition catalog so ids and keys
+never change per seed. That means a character and its Potential keys are present even
+when `character_selection` excluded the actor. The only authoritative included set is
+`starting_character + characters` (#153), so the policy filters the actor list before it
+builds rows; filtering the Potential names alone still left empty "not in this seed"
+rows and inflated the actor totals. The no-`slot_data` path keeps the local-ledger
+fallback (a received line can still name an actor) because there is no seed truth to
+filter by yet. The dim/marker row and its UI string are gone; a subset seed now lists N
+rows and a full seed still lists 17.
+
+### Why the normal F2 line is omitted
+
+The first in-game Phase 1 pass found the Shared tab still printing
+`Progressive entropy reduction: 0/0 copies - minimum Entropy 100` on a `normal` seed.
+The line was built unconditionally from `ApHeatRegulatorProgress`, which always
+computed a floor, so a normal seed inherited the progressive model's vocabulary even
+though it has no AP Entropy floor. The model now carries `ProgressiveEntropy`, taken
+from `slot_data.options.difficulty_model`; `ApHeatRegulatorProgress.Applies` is false
+for `normal`, its `Floor` is 0, and the screen skips the line. A progressive seed keeps
+the line and the copy/floor math. Hiding it (rather than rewording it) is the honest
+state: the normal seed really has no AP minimum Entropy to report.
+
+### Validation
+
+Debug/Release `dotnet test` **469 passed** (+3: subset F2, full F2, normal 0/legacy 10;
++1: normal has no Entropy floor); world unittest **381 OK** in the AP 0.6.8 container;
+JS harness **17 passed**;
+`check_versions.py --check` 4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py
+--check` OK; `run_generation_tests.py --seeds 100` **1210 rows, hard assertions PASS**
+(full p50=8/p90=12/p95=13/max=15, 0 unreachable under `full`);
+`validate_progressive_entropy_options.py` **7/7 PASS** (the normal case now expects 0
+copies); `build_apworld.py` 16 files. The three fixtures were updated to
+`progressive_entropy_items: 0`; the release pass still regenerates them from the real
+generator together with the remaining 4.0.0 catalog work.
+
 ---
 
 ## 2026-12-07 — `goal_minimum_heat` read the wrong Entropy object (#174, #149 in-game pass)
@@ -183,6 +862,114 @@ decision, run/menu deferral, one-shot per session, re-apply on a new load and a 
 no-op. World pytest/UT/generation were not re-run (no world logic change; pytest is not
 installed here). The Release DLL and all JS were copied to the game plugin folder; the
 in-game restart matrix is owner-run.
+
+## 2026-12-02 - Configurable character selection (#153, world 4.0.0)
+
+### Why eligibility and the seed roster are two different sets
+
+Before this change `entitled_actors` meant both "the actors the DLC/collab options allow"
+and "the actors this seed contains". Those answers are now different: a player can own
+Rachel but choose a three-character manual seed without her. Keeping one field would make
+every downstream module guess which meaning it needs, and the slot_data validator would
+keep equating "eligible" with "included". The split is explicit: `eligible_actors` comes
+from `data.entitled_actors`, `included_actors` is the resolved seed set, and
+`placed_characters` is `included_actors - starting_actor`. This mechanical rename is what
+lets the client accept a subset without weakening the DLC firewall.
+
+### Why `all` remains the default
+
+A random draw that defaults to 17 would usually equal `all`, but a player with fewer packs
+would get a different seed by doing nothing. The owner wants "do not touch the option" to
+keep the previous behaviour, so `character_selection: all` is the default and the
+`character_count` default is 17 (so an explicit `random` with every pack owned is also the
+same set). The count is ignored by `all` and `manual`; only `random` reads it.
+
+### Why the selection is drawn in `generate_early`
+
+The included set must exist before `create_regions`, `create_items` and `set_rules`, and
+the starting and goal draws must come from that set, not from eligibility. Drawing with
+`world.random` in `generate_early` keeps the seed deterministic and lets Universal Tracker
+restore the resolved result from `slot_data` instead of re-drawing it (UT does not know the
+server seed). `CharacterSelection` cannot use a literal `option_random` because AP reserves
+that Choice sentinel, so the value is added after class creation and `from_text`/`from_any`
+map the YAML text before the base Choice resolver sees it.
+
+### Why manual duplicates are detected before OptionSet collapses them
+
+`OptionSet` stores a set, so duplicates normally disappear silently. The `CharacterList`
+wrapper records the raw list length and sets `duplicate_keys`, which `generate_early`
+checks. Display names are normalized to the same lowercase keys as `starting_character`,
+so there is one naming scheme without losing the option-key contract.
+
+### Why a subset is still schema-breaking even though ids are stable
+
+`characters` used to be the full eligible set minus the starting character; now it is a
+subset. A 3.2.x client enforces the old exact-equality rule, so it rejects these seeds.
+That is a `slot_data` semantics change, hence `schema_version` 4 and the 4.0.0 major. The
+catalog maps stay the full 242/356 because they are catalog contracts, not per-seed lists;
+trimming them would break the mod's drift/adoption paths. The fixtures are regenerated for
+the new options and the mod's parser treats the three fields as optional-with-historical-
+default, but the schema gate is what actually blocks a mixed pair.
+
+### Validation
+
+Mod **433 passed** in Debug and Release (subset accept/reject matrix, selection semantics,
+goal bounds, Describe counts, F2 excluded-actor rows). World unittest **367 OK** in the AP
+0.6.8 container (random/manual modes, every error path, N=1/3/5/13/17 counts, slot_data
+subset round trip; pytest is not installed here). `check_versions.py --check` is
+4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py --check` is clean; Debug/Release
+builds have 0 warnings / 0 errors. The generation/UT matrix scripts gained N=1/3/5 random
+configs but were not run end-to-end on this machine.
+
+## 2026-12-02 - ASCII hyphen in item and location names (#155, world 4.0.0)
+
+### Why display names are treated as catalog data
+
+The AP wire moves items and locations by numeric id, so existing saves keep mapping by
+id. What changes is the name surface: the generated datapackage, `slot_data.item_keys`
+and `location_keys`, YAML `start_inventory`/`priority_locations`/`exclude_locations`/
+`start_hints`, `!hint` and text commands. Those are player-authored strings that resolve
+by display name, so a silent rename would make old YAML silently stop working. The
+versioning decision rule classifies any catalog CSV row, including a name, as catalog
+data; that makes this `catalog_version` 5, `schema_version` 4 and `WORLD_VERSION` 4.0.0.
+The exact gates then block a 3.x/4.0.0 mix in both directions, which is the intended
+fail-closed outcome rather than a mixed-name room.
+
+### Why the separator is `" - "` and not a plain hyphen everywhere
+
+The catalogs already contain real-name hyphens (`Zero-gun`, `Λ-No.11-`, `Nan-Fire Bite`).
+Replacing every hyphen or every dash would destroy those names. The only ambiguous
+pattern is the separator, which was always the spaced U+2014; replacing just that
+character leaves real-name hyphens untouched. The mod's actor-name fallback splits on the
+same spaced `" - "` so it cannot cut a real name.
+
+### Why the guards live in two places
+
+The world guard belongs in `data.validate_catalog()` because the world imports that module
+before generation: a bad CSV or a stale `data.py` then fails immediately, not on a live
+seed. The catalog test additionally checks the committed CSV name columns so a future
+`--write` cannot launder a bad name into `data.py`. The mod guard is over the shipped
+fixtures and `ui_strings.json` because those are the name surfaces the client actually
+reads; a test over `data.py` would not catch a fixture regeneration that reintroduced the
+old separator. The two guards intentionally overlap.
+
+### Why the fixtures were regenerated in the 0.6.8 container
+
+The fixture generator needs a real Archipelago checkout. The local 0.6.8 container was
+used to regenerate all three fixtures, and the result was byte-identical to the
+mechanically updated checked-in files. That confirms the only differences are the names
+and the three version strings, with no accidental payload change.
+
+### Validation
+
+Mod **423 passed** in Debug and Release (two fixture/UI guards and one fallback case
+added). World unittest **335 OK** in the AP 0.6.8 container (two catalog name guards
+added; pytest is not installed here). `check_versions.py --write/--check` reports
+4.0.0/schema 4/catalog 5/242/356; `generate_world_data.py --check` is clean; Debug and
+Release rebuilds have 0 warnings / 0 errors. No JS, logic, placement or `slot_data` shape
+change, so the UT and generation matrix were not re-run.
+
+---
 
 ## 2026-12-02 — Extreme boss kills advance Advanced crystal tasks (#152)
 

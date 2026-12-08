@@ -8,7 +8,7 @@
       "id": "mp_drought",
       "display": "MP Recovery Down",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: MP recovery is reduced {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8002 }]
     },
@@ -16,7 +16,7 @@
       "id": "enemy_vigor",
       "display": "Enemy HP Up",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: standard enemies have more HP {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8003 }]
     },
@@ -24,7 +24,7 @@
       "id": "afterlife_bomb",
       "display": "Afterlife Bomb",
       "severity": 2,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: enemies may explode on death {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8009 }]
     },
@@ -32,7 +32,7 @@
       "id": "enemy_armor",
       "display": "Extra Armor",
       "severity": 2,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: standard enemies gain armor {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8015 }]
     },
@@ -40,7 +40,7 @@
       "id": "tele_hunter",
       "display": "Tele-Hunter",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: enemies teleport to you {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8020 }]
     },
@@ -48,7 +48,7 @@
       "id": "skill_damage_down",
       "display": "Skill DMG Down",
       "severity": 2,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: skill damage is reduced {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8024 }]
     },
@@ -56,7 +56,7 @@
       "id": "attack_damage_down",
       "display": "Attack DMG Down",
       "severity": 2,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: attack damage is reduced {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8025 }]
     },
@@ -64,7 +64,7 @@
       "id": "glass_frame",
       "display": "More Damage Taken",
       "severity": 3,
-      "tiers": ["short"],
+      "tiers": ["short", "burst"],
       "message": "Trap: you take more damage {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8027 }]
     },
@@ -72,7 +72,7 @@
       "id": "legacy_recovery_down",
       "display": "Legacy Recovery Down",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: Legacy cooldown is longer {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8031 }]
     },
@@ -80,7 +80,7 @@
       "id": "chance_high_hp",
       "display": "Chance High HP",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: some enemies gain extra HP {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8038 }]
     },
@@ -88,7 +88,7 @@
       "id": "intermittent_thunder",
       "display": "Intermittent Thunder",
       "severity": 2,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: periodic lightning strikes {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8039 }]
     },
@@ -96,7 +96,7 @@
       "id": "intermittent_butterflies",
       "display": "Intermittent Butterflies",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "disabled": true,
       "disabledReason": "spawns extra enemy actors that can keep a room's enemy count nonzero and soft-lock room completion; excluded from V1",
       "message": "Trap: butterflies attack periodically {duration}.",
@@ -106,7 +106,7 @@
       "id": "mixture_less_effective",
       "display": "Mixture Less Effective",
       "severity": 2,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: HP mixtures heal less {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8053 }]
     },
@@ -114,7 +114,7 @@
       "id": "fewer_rewards",
       "display": "Fewer Rewards",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: Exchange Points rewards are reduced {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8055 }]
     },
@@ -122,7 +122,7 @@
       "id": "killstreak_damage_down",
       "display": "Killstreak DMG Down",
       "severity": 1,
-      "tiers": ["short", "zone", "run"],
+      "tiers": ["short", "burst", "zone", "run"],
       "message": "Trap: low killstreak reduces damage {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8057 }]
     }

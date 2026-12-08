@@ -4,6 +4,7 @@ using BbEeArchipelagoMod.Adoption;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Colours;
 using BbEeArchipelagoMod.Config;
 using BbEeArchipelagoMod.DeathLink;
 using BbEeArchipelagoMod.Difficulty;
@@ -14,6 +15,7 @@ using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.Reborn;
 using BbEeArchipelagoMod.Saves;
 using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.Traps;
@@ -55,6 +57,7 @@ public static class ApDiagnostics
             $"ledger={ApItemApplier.Describe()} " +
             $"adoption={ApAdoptionService.Describe()} " +
             $"characters={ApCharacterService.Describe()} " +
+            $"colours={ApColoursWatcher.Describe()} " +
             $"bootstrap={ApBootstrapService.Describe()} " +
             $"difficulty={ApDifficultyService.Describe()} " +
             $"mind={ApMindWatcher.Describe()} " +
@@ -62,14 +65,16 @@ public static class ApDiagnostics
             $"zones={ApZonesWatcher.Describe()} " +
             $"bosses={ApBossesWatcher.Describe()} " +
             $"tactics={ApTacticsWatcher.Describe()} " +
+            $"tacticRarity={ApTacticRarityWatcher.Describe()} " +
             $"traps={ApTrapsWatcher.Describe()} " +
             $"fillers={ApFillerWatcher.Describe()} " +
+            $"reborn={ApRebornWatcher.Describe()} " +
             $"deathlink={ApDeathLinkWatcher.Describe()} " +
             $"clear={ApClearWatcher.Describe()} " +
             $"progress={ApProgressService.Describe()} " +
 #if BBEE_DIAGNOSTICS
             $"godmode={BreedGodMode.Describe()} " +
-            $"reborn={BreedRebornProbe.Describe()} " +
+            $"rebornProbe={BreedRebornProbe.Describe()} " +
 #endif
             $"saveLoaded={GameGate.IsSaveLoaded} " +
             $"breed={ApGuards.Describe(ApGuards.BreedRunProbe, nameof(ApGuards.BreedRunProbe))} " +

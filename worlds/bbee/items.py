@@ -18,6 +18,10 @@ HEAT_REGULATOR_NAMES = frozenset({data.HEAT_REGULATOR_ITEM.name})
 MODE_UNLOCK_NAMES = frozenset(
     {data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name}
 )
+# Fixed useful families that never gate a location (#162, #163).
+FIXED_USEFUL_NAMES = frozenset(
+    {data.REBORN_LIFE_ITEM.name, data.TACTIC_RARITY_ITEM.name}
+)
 POTENTIAL_NAMES = frozenset(
     item.name for items in data.POTENTIAL_ITEMS_BY_ACTOR.values() for item in items
 )
@@ -44,6 +48,10 @@ def _classification_for(item: data.ItemDef) -> ItemClassification:
         # The regulator lowers the Entropy floor. It is progression for fill
         # (owner decision 2026-12-01) but no access rule gated on it.
         return ItemClassification.progression
+    if item.name in FIXED_USEFUL_NAMES:
+        # Reborn Life (#162) and Tactic Rarity (#163) are useful upgrades that
+        # never gate a location, a goal or a rule.
+        return ItemClassification.useful
     if item.name in POTENTIAL_NAMES:
         return ItemClassification.useful
     if item.name in TRAP_NAMES:
@@ -97,14 +105,15 @@ def _repeat_filler_items(total: int) -> list[str]:
 def heat_regulator_settings(world: Any) -> tuple[int, int, int]:
     """Effective ``(starting minimum, step, copy count)`` for this seed.
 
-    The player options only apply to ``progressive_entropy``. A ``normal`` seed keeps
-    the 2.3.0 effective default so its pool is unchanged. The copy count is
-    ``ceil(starting / step)`` so the floor can reach 0; a starting value of 0 places
-    no copies.
+    The player options only apply to ``progressive_entropy``. A ``normal`` seed
+    publishes the effective 100/10 defaults for diagnostics but places **no**
+    regulator copies: the item only affects the progressive Entropy floor (#170).
+    The copy count is ``ceil(starting / step)`` so the floor can reach 0; a starting
+    value of 0 places no copies.
     """
 
     if world.options.difficulty_model.current_key != "progressive_entropy":
-        return 100, 10, 10
+        return 100, 10, 0
 
     starting = max(0, min(100, int(world.options.starting_minimum_entropy.value)))
     step = int(world.options.progressive_entropy_step.value)
@@ -119,7 +128,7 @@ def create_all_items(world: Any) -> None:
 
     pool: list[str] = []
 
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         if actor != world.starting_actor:
             pool.append(data.CHARACTER_ITEM_BY_ACTOR[actor].name)
         pool.extend(item.name for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor])
@@ -136,13 +145,18 @@ def create_all_items(world: Any) -> None:
     # The regulator copies lower the shared Advanced/Extreme Entropy floor. The
     # count is derived from the effective starting minimum and step (default
     # 100/10 -> 10 copies); they are progression for fill but never gate a
-    # location. Each copy replaces one trap/filler slot.
+    # location. Each copy replaces one trap/filler slot. A ``normal`` seed places
+    # no copies at all (#170), so those slots stay traps/filler.
     _, _, regulator_copies = heat_regulator_settings(world)
     pool.extend([data.HEAT_REGULATOR_ITEM.name] * regulator_copies)
     if bool(world.options.difficulty_unlocks.value):
         pool.extend(
             [data.ADVANCED_MODE_ITEM.name, data.NORMAL_MODE_ITEM.name]
         )
+    # Fixed useful families (#162, #163). Each copy replaces one trap/filler
+    # slot, so the pool length still equals the location count.
+    pool.extend([data.REBORN_LIFE_ITEM.name] * data.REBORN_LIFE_ITEM.max_copies)
+    pool.extend([data.TACTIC_RARITY_ITEM.name] * data.TACTIC_RARITY_ITEM.max_copies)
 
     location_count = sum(
         1
@@ -153,7 +167,7 @@ def create_all_items(world: Any) -> None:
     if remaining < 0:
         raise OptionError(
             f"The logic item pool ({len(pool)}) is larger than the location count "
-            f"({location_count}) for N={len(world.entitled_actors)}."
+            f"({location_count}) for N={len(world.included_actors)}."
         )
 
     trap_percentage = int(world.options.trap_percentage.value)

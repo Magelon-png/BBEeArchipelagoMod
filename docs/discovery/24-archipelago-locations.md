@@ -1118,6 +1118,10 @@ the thresholds are fixed and capped at 150 — but the implementation must count
 valid set, never a constant copied from the dump. (The tested save had 73 `blessSelect` keys, all
 valid and all `> 0`, so the two extra filters changed nothing there.)
 
+The **run-level** owned set (`STBreedDungeon.actorInfo.fesActor.blesses`) is a different object
+and has no length check anywhere in the add/select path; there is no owned-tactics cap to raise
+([Discovery 45](45-tactic-limit.md)).
+
 ### 15.2 V1 locations
 
 | Key | Display name | Trigger |
@@ -1364,3 +1368,7 @@ The would-be total is 17 × 7 = **119** checks. The trigger is a **used** tactic
 * The selected reward list (`selectedBlesses`) is **not** the source; use `blessUseCount`.
 * The run's `blessUseCount` is per run and cleared with the dungeon; do not adopt from
   `dungeonInfo.record.blessSelect` (save-global collection, a different concept).
+* There is no owned/equipped tactic cap in this path: `AddBless` pushes unconditionally and
+  the reward handler validates only the index and the card lock
+  ([Discovery 45](45-tactic-limit.md)). The tactic offer/selection model that a hook would
+  wrap is in [Discovery 44 §1](44-tactic-rarity.md#1-screen-and-model).

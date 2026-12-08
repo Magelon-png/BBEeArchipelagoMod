@@ -6,7 +6,7 @@ import itertools
 import unittest
 from collections import Counter
 
-from BaseClasses import CollectionState
+from BaseClasses import CollectionState, ItemClassification
 from Fill import distribute_items_restrictive
 from test.general import setup_multiworld
 from worlds.AutoWorld import call_all
@@ -148,23 +148,34 @@ class GenerationSmokeTest(unittest.TestCase):
                 self.assertEqual(_sphere_sizes(auto), _sphere_sizes(pool))
                 self.assertEqual(_placements(auto), _placements(pool))
 
-    def test_heat_regulator_copies_are_in_the_pool(self) -> None:
-        multiworld = _generate(1, "full")
+    def test_heat_regulator_copies_are_in_the_progressive_pool(self) -> None:
+        multiworld = _generate(1, "full", difficulty_model="progressive_entropy")
         regulators = [
-            item for item in multiworld.itempool if item.name == "Progressive entropy reduction"
+            item for item in multiworld.itempool if item.name == "Progressive Entropy Reduction"
         ]
         self.assertEqual(len(regulators), 10)
         self.assertEqual(len(multiworld.itempool), 356)
 
-    def test_difficulty_model_is_logic_neutral(self) -> None:
-        # Issue #126/#108: `progressive_entropy` only changes the client-side Entropy
-        # setup; the locations, item pool, spheres and placements must be identical to
-        # `normal` at every DLC shape (356 / 326 / 296 locations).
+    def test_normal_places_no_heat_regulator(self) -> None:
+        # #170: a normal seed never applies the Entropy floor, so it places 0 copies.
+        multiworld = _generate(1, "full", difficulty_model="normal")
+        regulators = [
+            item for item in multiworld.itempool if item.name == "Progressive Entropy Reduction"
+        ]
+        self.assertEqual(len(regulators), 0)
+        self.assertEqual(len(multiworld.itempool), 356)
+
+    def test_difficulty_model_keeps_locations_and_logic_items(self) -> None:
+        # Issue #126/#108/#170: `progressive_entropy` only changes the client-side
+        # Entropy setup and the regulator placement. Locations and every non-trap/filler
+        # item stay equal; a normal seed places 0 regulators, a progressive seed places
+        # the derived count and the freed slots become traps/filler.
         shapes = (
             (None, 356),
             ({"Hazama", "Bullet"}, 326),
             (set(), 296),
         )
+        regulator_name = data.HEAT_REGULATOR_ITEM.name
         for dlc_owned, expected in shapes:
             with self.subTest(locations=expected):
                 normal = _generate(
@@ -182,12 +193,22 @@ class GenerationSmokeTest(unittest.TestCase):
                     sorted(location.name for location in normal.get_locations(1)),
                     sorted(location.name for location in progressive.get_locations(1)),
                 )
-                self.assertEqual(
-                    sorted(item.name for item in normal.itempool),
-                    sorted(item.name for item in progressive.itempool),
-                )
-                self.assertEqual(_sphere_sizes(normal), _sphere_sizes(progressive))
-                self.assertEqual(_placements(normal), _placements(progressive))
+
+                normal_counts = Counter(item.name for item in normal.itempool)
+                progressive_counts = Counter(item.name for item in progressive.itempool)
+                self.assertEqual(normal_counts[regulator_name], 0)
+                self.assertEqual(progressive_counts[regulator_name], 10)
+
+                def logic_items(multiworld):
+                    return Counter(
+                        item.name
+                        for item in multiworld.itempool
+                        if item.classification
+                        not in (ItemClassification.trap, ItemClassification.filler)
+                        and item.name != regulator_name
+                    )
+
+                self.assertEqual(logic_items(normal), logic_items(progressive))
 
     def test_mode_ladder_generates_and_reaches_the_goal(self) -> None:
         for seed, accessibility in itertools.product((1, 2, 3), ("full", "minimal")):

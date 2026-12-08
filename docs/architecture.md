@@ -1,6 +1,6 @@
 # Plugin architecture
 
-> Scope: the C# BepInEx mod in this repository (3.2.3).
+> Scope: the C# BepInEx mod in this repository (4.0.0).
 > Related: [`reference/69-plugin-foundation.md`](reference/69-plugin-foundation.md),
 > [`reference/70-runtime-integration.md`](reference/70-runtime-integration.md),
 > [`reference/72-ap-client.md`](reference/72-ap-client.md),
@@ -58,8 +58,8 @@ Plugin.cs
 
 Dependency rules:
 
-1. **Pure policies and catalogs** (`*Policy`, `*Catalog`, `ApItemKey`, `ApItemLedger`,
-   `ApItemStream`, `ApItemApplyEngine`, `ApSlotData`, `ApDrift`, `ApHint`,
+1. **Pure policies and catalogs** (`*Policy`, `*Catalog`, `DungeonMode`, `ApItemKey`,
+   `ApItemLedger`, `ApItemStream`, `ApItemApplyEngine`, `ApSlotData`, `ApDrift`, `ApHint`,
    `ApMessageColor`, `ApChatCommands`, `ApUiLog`, `ApProgressPolicy`) must not touch
    Unity, IL2CPP or the AP socket. The MSTest project compiles a selected list of these
    files without game DLLs; this is the fast contract suite.
@@ -178,7 +178,8 @@ The save-resident ledger (`ModelClientCustomData.customData["bbee_ap"]`, schema 
 - exactly-once state: `lastAppliedIndex`, FNV-1a prefix hash, `unmappedItems`;
 - desired state: characters, potential lines, Mind crystals, progressive zone copies, Mind
   copies;
-- one-shot queues: pending/active traps, buffered fillers;
+- one-shot queues: pending/active traps, AP/Fragmented Mind buffered fillers; the
+  permanent EP/Repair Kit received counts are desired state (#165);
 - progress: cleared actors, qualified goal progress (`qualifiedActors`/`qualifiedClears`), `victorySent`, adoption flag.
 
 `ApItemApplyEngine` is pure. It refuses to rewind (`BlockedAhead`), refuses a changed
@@ -194,8 +195,9 @@ Full contract: [`reference/74-item-ledger.md`](reference/74-item-ledger.md).
 `ApJsBridge` installs a wrapper in every live Puerts environment. The wrapper:
 
 1. evaluates `js/bbee_runtime.js` (namespace, module registry, save/UI/item plumbing);
-2. evaluates the feature files in a fixed order (characters, bootstrap, difficulty,
-   mind, potential, zones, bosses, tactics, traps, filler, deathlink, clear, adoption);
+2. evaluates the feature files in a fixed order (characters, colours, bootstrap, difficulty,
+   mind, potential, zones, bosses, tactics, tactic_rarity, traps, filler, reborn,
+   deathlink, clear, adoption);
 3. returns a health JSON string.
 
 Calls use a JSON envelope:
@@ -354,11 +356,13 @@ panel is open.
 ### 6.6 Progress screen
 
 `ApProgressService` builds the model from the **session's own** `slot_data` maps, not
-from frozen counts. `ApProgressPolicy` groups the keys into characters and shared
-sections; `IApClient.IsLocationChecked` / `IsLocationPending` supply the status.
-`ApProgressCache` keeps the last live model keyed by seed/team/slot for offline reading
-and never relabels a cached model as live. Potential history is read-only through
-`potential.history` at 1 Hz only while the screen is open.
+from frozen counts. `ApProgressPolicy` groups the keys into characters and the four
+shared location families, and carries the effective mind level (#177: raw level from the
+mind watcher, copies from the ledger, formula in `ApMindPolicy`). F2 has Characters,
+Shared and Progression tabs (#178); `IApClient.IsLocationChecked` / `IsLocationPending`
+supply the status. `ApProgressCache` keeps the last live model keyed by seed/team/slot for
+offline reading and never relabels a cached model as live. Potential history is read-only
+through `potential.history` at 1 Hz only while the screen is open.
 
 ## 7. Module catalogue
 

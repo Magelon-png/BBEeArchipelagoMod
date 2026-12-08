@@ -1,10 +1,10 @@
 # BlazBlue Entropy Effect — Archipelago world
 
-V1 Archipelago world for *BlazBlue Entropy Effect* Breed runs.
+V1 Archipelago world for *BlazBlue Entropy Effect* Mind Training sessions.
 
 * 356 locations at N=17; 296–356 with the dynamic entitled actor set.
-* 242 item definitions; the placed pool always matches the location count.
-* Six-zone chain per character; shared `Zone 2..6 Access` items.
+* 244 item definitions; the placed pool always matches the location count.
+* Six-zone chain per character; one shared **Progressive Zone Access** item (five copies).
 * Configurable victory goal (#149); default: 3 distinct clears, any difficulty.
 * YAML-less Universal Tracker support via `slot_data`.
 

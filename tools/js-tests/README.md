@@ -43,11 +43,19 @@ no stale entry (`csharp` is the injected bridge and is exempt).
   wrapper as `ApJsBridge`) and the feature files. Missing game modules throw, which is the
   important default: every module must survive an unavailable module.
 - `lib/harness.js` — tiny `suite`/`test`/assert runner with a non-zero exit code on failure.
+  A test body may be `async`; the runner awaits it (the bootstrap login seam is async).
 - `tests/registry.test.js` — breadth: every script registers, every module arms and reports
   state with **no game modules**, re-evaluation is idempotent.
 - `tests/data-sources.test.js` — the Discovery 42 regression class: live vs restored
   `dungeon.baseInfo.heat` (clear), live final phase vs `dungeon.finished` (clear, deathlink,
   filler). A new module that reads a client-copy field must add a case here.
+- `tests/filler_session.test.js` — #165 permanent EP/Repair session grant, mid-session
+  receipt, restored skip, flask cap and the unchanged AP/Fragmented Mind lobby path.
+- `tests/bootstrap_plan.test.js` — #173 guide/quest plan write, no `HandIn`, idempotent
+  restart, existing/vanilla save isolation and the F1 progress fields.
+- `tests/mind_quest_grant.test.js` — #173 follow-up: `bbee_mind.js` v5 drops the
+  `PlayerInitialize` grant of crystal 23 "Domination", while a real purchase and the other
+  quest-granted crystals (24/33/45) still pass through.
 
 ## Adding a case
 

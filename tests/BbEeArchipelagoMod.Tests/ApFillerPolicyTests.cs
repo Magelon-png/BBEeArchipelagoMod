@@ -1,4 +1,5 @@
 using System.Linq;
+using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -13,140 +14,101 @@ public sealed class ApFillerPolicyTests
 
     private static string Request(
         string boundary,
-        string pending,
+        string pending = "",
         bool inRun = true,
         string battleClass = "BattleBreed",
         bool finished = false,
         bool lobby = false,
-        int flaskRemain = 2,
-        int flaskMax = 3)
+        bool restored = false,
+        bool granted = false,
+        int receivedEp = 0,
+        int receivedHeal = 0)
         => $"{{\"boundary\":\"{boundary}\"," +
            $"\"lobby\":{(lobby ? "true" : "false")}," +
-           $"\"flaskRemain\":{flaskRemain}," +
-           $"\"flaskMax\":{flaskMax}," +
+           $"\"received\":{{\"ep\":{receivedEp},\"heal\":{receivedHeal}}}," +
            $"\"run\":{{\"inRun\":{(inRun ? "true" : "false")}," +
            $"\"battleClass\":\"{battleClass}\"," +
-           $"\"finished\":{(finished ? "true" : "false")}}}," +
+           $"\"finished\":{(finished ? "true" : "false")}," +
+           $"\"restored\":{(restored ? "true" : "false")}," +
+           $"\"granted\":{(granted ? "true" : "false")}}}," +
            $"\"pending\":[{pending}]}}";
 
     [TestMethod]
-    public void RunTickAppliesExchangePointsAndOneRepairKit()
+    public void SessionStartGrantsTheReceivedAmountsWithoutConsuming()
     {
         var decision = Decide(Request(
-            ApFillerPolicy.RunTickBoundary,
-            "{\"streamIndex\":2,\"kind\":\"ep\"},{\"streamIndex\":3,\"kind\":\"heal\"}," +
-            "{\"streamIndex\":4,\"kind\":\"heal\"}"));
+            ApFillerPolicy.RunStartBoundary,
+            receivedEp: 3,
+            receivedHeal: 2));
 
         Assert.IsTrue(decision.Ok);
-        Assert.AreEqual(2, decision.Consumed.Count);
-        Assert.IsTrue(decision.Effects.Any(e => e.Kind == ApItemKey.FillerExchangePoints));
-        Assert.AreEqual(1, decision.Effects.Count(e => e.Kind == ApItemKey.FillerRepairKit));
-        StringAssert.Contains(decision.Action, "ep at run tick");
-        StringAssert.Contains(decision.Action, "repair kit at run tick");
-    }
-
-    [TestMethod]
-    public void RunTickKeepsTheRepairKitWhileFlasksAreFull()
-    {
-        var decision = Decide(Request(
-            ApFillerPolicy.RunTickBoundary,
-            "{\"streamIndex\":3,\"kind\":\"heal\"}",
-            flaskRemain: 3,
-            flaskMax: 3));
-
         Assert.AreEqual(0, decision.Consumed.Count);
-        StringAssert.Contains(decision.Action, "full");
-
-        // Once a flask is used (remain < max) the same tick grants the queued kit.
-        var refill = Decide(Request(
-            ApFillerPolicy.RunTickBoundary,
-            "{\"streamIndex\":3,\"kind\":\"heal\"}",
-            flaskRemain: 2,
-            flaskMax: 3));
-        Assert.AreEqual(1, refill.Consumed.Count);
-        Assert.AreEqual(3, refill.Consumed[0].StreamIndex);
+        Assert.AreEqual(2, decision.Effects.Count);
+        var ep = decision.Effects.Single(e => e.Kind == ApItemKey.FillerExchangePoints);
+        Assert.AreEqual(3, ep.Charges);
+        Assert.AreEqual(600, ep.Amount);
+        var heal = decision.Effects.Single(e => e.Kind == ApItemKey.FillerRepairKit);
+        Assert.AreEqual(2, heal.Charges);
+        Assert.AreEqual(2, heal.Amount);
+        StringAssert.Contains(decision.Action, "ep at session start");
+        StringAssert.Contains(decision.Action, "repair kits at session start");
     }
 
     [TestMethod]
-    public void RoomLoadAddsOneRepairKitWhenFlasksAreNotFull()
+    public void ZeroReceivedIsANoOp()
     {
-        var decision = Decide(Request(
-            ApFillerPolicy.RunLoadBoundary,
-            "{\"streamIndex\":3,\"kind\":\"heal\"},{\"streamIndex\":4,\"kind\":\"heal\"}"));
+        var decision = Decide(Request(ApFillerPolicy.RunStartBoundary));
 
         Assert.IsTrue(decision.Ok);
-        Assert.AreEqual(1, decision.Consumed.Count);
-        Assert.AreEqual(3, decision.Consumed[0].StreamIndex);
-        var effect = decision.Effects.Single();
-        Assert.AreEqual(ApItemKey.FillerRepairKit, effect.Kind);
-        Assert.AreEqual(1, effect.Charges);
-        Assert.AreEqual(1, effect.Amount);
-    }
-
-    [TestMethod]
-    public void RoomLoadKeepsTheRepairKitQueuedWhenFlasksAreFull()
-    {
-        var decision = Decide(Request(
-            ApFillerPolicy.RunLoadBoundary,
-            "{\"streamIndex\":7,\"kind\":\"heal\"}",
-            flaskRemain: 3,
-            flaskMax: 3));
-
         Assert.AreEqual(0, decision.Consumed.Count);
         Assert.AreEqual(0, decision.Effects.Count);
-        StringAssert.Contains(decision.Action, "full");
+        StringAssert.Contains(decision.Action, "no permanent filler received");
     }
 
     [TestMethod]
-    public void RoomLoadKeepsTheRepairKitQueuedWhenFactsAreUnavailable()
+    public void RestoredSessionIsSkipped()
     {
         var decision = Decide(Request(
-            ApFillerPolicy.RunLoadBoundary,
-            "{\"streamIndex\":7,\"kind\":\"heal\"}",
-            flaskRemain: -1,
-            flaskMax: -1));
-
-        Assert.AreEqual(0, decision.Consumed.Count);
-        StringAssert.Contains(decision.Action, "unavailable");
-    }
-
-    [TestMethod]
-    public void RoomLoadDoesNotConsumeExchangePointsOrMindCurrencies()
-    {
-        var decision = Decide(Request(
-            ApFillerPolicy.RunLoadBoundary,
-            "{\"streamIndex\":1,\"kind\":\"ep\"},{\"streamIndex\":2,\"kind\":\"ap\"}," +
-            "{\"streamIndex\":3,\"kind\":\"frag\"}"));
-
-        Assert.AreEqual(0, decision.Consumed.Count);
-        Assert.AreEqual(0, decision.Effects.Count);
-    }
-
-    [TestMethod]
-    public void RoomStartSumsEveryQueuedExchangePointsReceipt()
-    {
-        var decision = Decide(Request(
-            ApFillerPolicy.StageInitBoundary,
-            "{\"streamIndex\":3,\"kind\":\"ep\"},{\"streamIndex\":5,\"kind\":\"ep\"}"));
+            ApFillerPolicy.RunStartBoundary,
+            restored: true,
+            receivedEp: 3,
+            receivedHeal: 2));
 
         Assert.IsTrue(decision.Ok);
-        Assert.AreEqual(2, decision.Consumed.Count);
-        CollectionAssert.AreEquivalent(new[] { 3, 5 }, decision.Consumed.Select(c => c.StreamIndex).ToArray());
-        var effect = decision.Effects.Single(e => e.Kind == ApItemKey.FillerExchangePoints);
-        Assert.AreEqual(2, effect.Charges);
-        Assert.AreEqual(400, effect.Amount);
+        Assert.AreEqual(0, decision.Effects.Count);
+        StringAssert.Contains(decision.Action, "restored");
     }
 
     [TestMethod]
-    public void RoomStartDoesNotConsumeTheRepairKitOrMindCurrencies()
+    public void AlreadyGrantedSessionIsSkipped()
     {
         var decision = Decide(Request(
-            ApFillerPolicy.StageInitBoundary,
-            "{\"streamIndex\":1,\"kind\":\"heal\"},{\"streamIndex\":2,\"kind\":\"ap\"}," +
-            "{\"streamIndex\":3,\"kind\":\"frag\"}"));
+            ApFillerPolicy.RunStartBoundary,
+            granted: true,
+            receivedEp: 3));
 
-        Assert.AreEqual(0, decision.Consumed.Count);
+        Assert.IsTrue(decision.Ok);
         Assert.AreEqual(0, decision.Effects.Count);
+        StringAssert.Contains(decision.Action, "already applied");
+    }
+
+    [TestMethod]
+    public void SessionBoundariesRequireAnIndividualRun()
+    {
+        var notRun = Decide(Request(ApFillerPolicy.RunStartBoundary, inRun: false));
+        Assert.AreEqual(0, notRun.Effects.Count);
+
+        var wrongMode = Decide(Request(
+            ApFillerPolicy.RunStartBoundary,
+            battleClass: "BattleTeamBreed",
+            receivedEp: 1));
+        Assert.AreEqual(0, wrongMode.Effects.Count);
+
+        var finished = Decide(Request(
+            ApFillerPolicy.RunStartBoundary,
+            finished: true,
+            receivedEp: 1));
+        Assert.AreEqual(0, finished.Effects.Count);
     }
 
     [TestMethod]
@@ -167,7 +129,7 @@ public sealed class ApFillerPolicyTests
     }
 
     [TestMethod]
-    public void LobbyTickNeverConsumesRunScopedFillers()
+    public void LobbyTickNeverConsumesPermanentFillers()
     {
         var decision = Decide(Request(
             ApFillerPolicy.MetaBoundary,
@@ -200,35 +162,6 @@ public sealed class ApFillerPolicyTests
     }
 
     [TestMethod]
-    public void RunBoundariesRequireAnIndividualBreedRun()
-    {
-        var notRun = Decide(Request(
-            ApFillerPolicy.RunLoadBoundary,
-            "{\"streamIndex\":1,\"kind\":\"heal\"}",
-            inRun: false,
-            battleClass: "BattleLobby"));
-        Assert.AreEqual(0, notRun.Consumed.Count);
-
-        var wrongMode = Decide(Request(
-            ApFillerPolicy.RunLoadBoundary,
-            "{\"streamIndex\":1,\"kind\":\"heal\"}",
-            battleClass: "BattleTeamBreed"));
-        Assert.AreEqual(0, wrongMode.Consumed.Count);
-
-        var finished = Decide(Request(
-            ApFillerPolicy.RunLoadBoundary,
-            "{\"streamIndex\":1,\"kind\":\"heal\"}",
-            finished: true));
-        Assert.AreEqual(0, finished.Consumed.Count);
-
-        var epFinished = Decide(Request(
-            ApFillerPolicy.StageInitBoundary,
-            "{\"streamIndex\":1,\"kind\":\"ep\"}",
-            finished: true));
-        Assert.AreEqual(0, epFinished.Consumed.Count);
-    }
-
-    [TestMethod]
     public void UnknownBoundaryFailsClosed()
     {
         var decision = Decide(Request("results", "{\"streamIndex\":1,\"kind\":\"ep\"}"));
@@ -240,8 +173,11 @@ public sealed class ApFillerPolicyTests
     public void UnknownKindIsDroppedWithAnError()
     {
         var decision = Decide(Request(
-            ApFillerPolicy.StageInitBoundary,
-            "{\"streamIndex\":4,\"kind\":\"coin\"}"));
+            ApFillerPolicy.MetaBoundary,
+            "{\"streamIndex\":4,\"kind\":\"coin\"}",
+            inRun: false,
+            battleClass: "BattleLobby",
+            lobby: true));
 
         Assert.AreEqual(1, decision.Consumed.Count);
         Assert.AreEqual(4, decision.Consumed[0].StreamIndex);
@@ -254,9 +190,9 @@ public sealed class ApFillerPolicyTests
     {
         var amounts = new ApFillerAmounts { Ep = 7, Ap = 11, Frag = 13 };
         var ep = Decide(
-            Request(ApFillerPolicy.StageInitBoundary, "{\"streamIndex\":1,\"kind\":\"ep\"}"),
+            Request(ApFillerPolicy.RunStartBoundary, receivedEp: 2),
             amounts);
-        Assert.AreEqual(7, ep.Effects.Single().Amount);
+        Assert.AreEqual(14, ep.Effects.Single().Amount);
 
         var meta = Decide(
             Request(
@@ -271,34 +207,57 @@ public sealed class ApFillerPolicyTests
     }
 
     [TestMethod]
-    public void HugeReceiptCountsDoNotOverflow()
+    public void HugeReceivedCountsDoNotOverflow()
     {
-        var pending = string.Join(",", Enumerable.Range(0, 5000)
-            .Select(index => $"{{\"streamIndex\":{index},\"kind\":\"ap\"}}"));
-
         var decision = Decide(Request(
-            ApFillerPolicy.MetaBoundary,
-            pending,
-            inRun: false,
-            battleClass: "BattleLobby",
-            lobby: true));
+            ApFillerPolicy.RunStartBoundary,
+            receivedEp: 2_000_000_000));
 
-        Assert.AreEqual(5000, decision.Consumed.Count);
+        Assert.AreEqual(0, decision.Consumed.Count);
         var effect = decision.Effects.Single();
-        Assert.AreEqual(50_000_000, effect.Amount);
+        Assert.AreEqual(2_000_000_000, effect.Charges);
+        Assert.AreEqual(400_000_000_000, effect.Amount);
         Assert.AreEqual(0, decision.Errors.Count);
+    }
+
+    [TestMethod]
+    public void CountReceivedInPrefixCountsOnlyPermanentFillers()
+    {
+        var slot = TestFixtures.ParseFixture();
+        var stream = new ApItemStream();
+        Assert.AreEqual(
+            ApItemStreamUpdate.Replaced,
+            stream.Accept(0, new[]
+            {
+                new ApItemRecord(6205001, 1, 1, 0), // ep
+                new ApItemRecord(6205002, 1, 1, 0), // heal
+                new ApItemRecord(6205003, 1, 1, 0), // ap
+                new ApItemRecord(6205001, 1, 1, 0)  // ep
+            }));
+
+        var all = ApFillerPolicy.CountReceivedInPrefix(stream.Items, slot, 4);
+        Assert.AreEqual(2, all.ExchangePoints);
+        Assert.AreEqual(1, all.RepairKits);
+
+        var prefix = ApFillerPolicy.CountReceivedInPrefix(stream.Items, slot, 2);
+        Assert.AreEqual(1, prefix.ExchangePoints);
+        Assert.AreEqual(1, prefix.RepairKits);
+
+        var none = ApFillerPolicy.CountReceivedInPrefix(stream.Items, slot, 0);
+        Assert.AreEqual(0, none.ExchangePoints);
+        Assert.AreEqual(0, none.RepairKits);
     }
 
     [TestMethod]
     public void EvaluateSerializesCamelCase()
     {
         var json = ApFillerPolicy.Evaluate(
-            Request(ApFillerPolicy.RunLoadBoundary, "{\"streamIndex\":1,\"kind\":\"heal\"}"),
+            Request(ApFillerPolicy.RunStartBoundary, receivedEp: 1),
             null);
 
         StringAssert.Contains(json, "\"ok\":true");
-        StringAssert.Contains(json, "\"consumed\":[{\"streamIndex\":1,\"kind\":\"heal\"}]");
-        StringAssert.Contains(json, "\"effects\":[{\"kind\":\"heal\",\"charges\":1,\"amount\":1}]");
+        StringAssert.Contains(json, "\"consumed\":[]");
+        StringAssert.Contains(json, "\"effects\":[{\"kind\":\"ep\",\"charges\":1,\"amount\":200}]");
     }
 
     [TestMethod]

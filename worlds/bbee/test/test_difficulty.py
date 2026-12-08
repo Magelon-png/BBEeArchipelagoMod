@@ -197,7 +197,7 @@ class DifficultySlotDataTest(unittest.TestCase):
 
 
 class ProgressiveEntropyReductionItemTest(unittest.TestCase):
-    """One 10-copy Progressive entropy reduction item (2.2.0; progression since 2.3.0)."""
+    """One 10-copy Progressive Entropy Reduction item (2.2.0; progression since 2.3.0)."""
 
     REGULATOR_ID = 6207001
     REGULATOR_KEY = "bbee_item_heat_regulator"
@@ -212,7 +212,7 @@ class ProgressiveEntropyReductionItemTest(unittest.TestCase):
         self.assertEqual(len(definitions), 1)
         regulator = definitions[0]
         self.assertEqual(regulator.item_id, self.REGULATOR_ID)
-        self.assertEqual(regulator.name, "Progressive entropy reduction")
+        self.assertEqual(regulator.name, "Progressive Entropy Reduction")
         self.assertEqual(regulator.max_copies, 20)
         self.assertEqual(regulator.category, "progression")
 
@@ -226,14 +226,14 @@ class ProgressiveEntropyReductionItemTest(unittest.TestCase):
                 for fragment in self.FORBIDDEN_FRAGMENTS
             )
         ]
-        self.assertEqual(offenders, [], "only the Progressive entropy reduction item may mention heat/difficulty")
+        self.assertEqual(offenders, [], "only the Progressive Entropy Reduction item may mention heat/difficulty")
 
     def test_regulator_id_is_not_retired(self) -> None:
         self.assertNotIn(self.REGULATOR_ID, data.RETIRED_ITEM_IDS)
         self.assertEqual(data.HEAT_REGULATOR_ITEM.item_id, self.REGULATOR_ID)
 
-    def test_catalog_has_242_definitions(self) -> None:
-        self.assertEqual(len(data.ITEM_DEFS), 242)
+    def test_catalog_has_244_definitions(self) -> None:
+        self.assertEqual(len(data.ITEM_DEFS), 244)
 
 
 class ModeUnlockItemsTest(unittest.TestCase):

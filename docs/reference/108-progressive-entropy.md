@@ -11,6 +11,8 @@
 
 A seed whose `slot_data.options.difficulty_model` is `progressive_entropy` tells the mod
 to apply the progressive Entropy setup. A `normal` seed is untouched and keeps the 2.0.0
+behaviour; since #170 it also places **0** regulator copies (the item only affects the
+progressive Entropy floor).
 behaviour (all three modes available, the player's saved mode and an editable heat menu).
 
 For a `progressive_entropy` seed, at login/new save:
@@ -18,7 +20,7 @@ For a `progressive_entropy` seed, at login/new save:
 - the 2.0.0 readiness pass still runs: Normal, Advanced and Extreme are available, every
   Expert buff is unlocked and the heat-training level is raised to its maximum, unless
   `difficulty_unlocks` is on, in which case only Extreme starts available (see §12);
-- **Both Advanced and Extreme** share the **Progressive entropy reduction floor**:
+- **Both Advanced and Extreme** share the **Progressive Entropy Reduction floor**:
   `max(0, starting_minimum_entropy − step × copies)`. The seed options set the starting
   minimum (0..100, default 100) and the per-copy step (10 default or 5); the world places
   `ceil(starting / step)` copies. The preset starts every option at `maxLevel` and
@@ -45,7 +47,7 @@ No difficulty item, region edge or world rule changes: the value is a client swi
 | `Difficulty/ApDifficultyBridge.cs` | Sends the model in the plan (`difficulty.arm`) and parses the preset/guard counters in `difficulty.ensure`/`difficulty.state`. |
 | `Difficulty/ApDifficultyService.cs` | Builds the plan from the validated `slot_data` (`ApSlotData.Options.DifficultyModel`) and the ledger `heatRegulators`, caches the last model per seed for an offline pedestal, computes the #158 mode decision and runs the 1 Hz ensure pass. |
 | `Items/ApItemKey.cs`, `Items/ApItemLedger.cs`, `Items/ApHeatRegulatorItemHandler.cs` | Parse `bbee_item_heat_regulator`, store the 0..10 `heatRegulators` count, and validate each copy. |
-| `ApClient/ApSlotData.cs` | `DifficultyModelValues` accepts `normal` and `progressive_entropy`; `IsProgressiveEntropy`; optional `difficulty_unlocks` → `IsModeLadder`; catalog 242 includes the regulator and the two mode items. |
+| `ApClient/ApSlotData.cs` | `DifficultyModelValues` accepts `normal` and `progressive_entropy`; `IsProgressiveEntropy`; optional `difficulty_unlocks` → `IsModeLadder`; the catalog includes the regulator and the two mode items. |
 | `Runtime/ApDiagnostics.cs` | Prints the `difficulty=` row, including model/forced, regulators/floor, preset and selected sums, cap, menu/run state and guard counters. |
 
 ## 3. Why the menu stays editable
@@ -183,11 +185,11 @@ diagnostics-only and is compiled out of Release (#122).
 - A stored mode that is invalid (Easy/None), or locked by `difficulty_unlocks`, is
   replaced by Extreme; F1 reports `modeSource=fallback`. A valid non-default choice is
   never replaced.
-- Advanced and Extreme both use the shared Progressive entropy reduction floor:
+- Advanced and Extreme both use the shared Progressive Entropy Reduction floor:
   `max(0, starting − step × copies)`. With the default 100/10 that is 100 at 0 copies,
   90 at 1, … 0 at 10. A 50 composition is refused while the floor is 100/90; a
   composition at or above the floor up to the cap is valid.
-- A received Progressive entropy reduction copy lowers the floor for the next run; the current run keeps
+- A received Progressive Entropy Reduction copy lowers the floor for the next run; the current run keeps
   its baked Entropy/mode.
 - Saving below the floor or with a locked mode keeps the menu open with the native
   message; a valid composition (including a harder one) closes and persists.
@@ -206,7 +208,7 @@ diagnostics-only and is compiled out of Release (#122).
 3. Open the pedestal Entropy menu: Advanced and Extreme both show the floor composition
    (100 at 0 regulators; 90/80/… with copies), Extreme is selected. Switch
    Advanced -> Extreme -> Save and confirm the run screen stays in Extreme.
-4. Receive a Progressive entropy reduction (the test room starts with one): the floor
+4. Receive a Progressive Entropy Reduction (the test room starts with one): the floor
    drops to 90; the next run's preset is 90, while the current run keeps its baked
    Entropy. At 10 copies the floor is 0 and Extreme remains 6 phases.
 5. Lower the composition below the preset and Save: the menu stays open with
@@ -256,7 +258,7 @@ Do not launch the game from the agent; the owner runs these checks.
 
 ## 12. Optional mode ladder (`difficulty_unlocks`, 3.0.0)
 
-The Progressive entropy reduction is implemented in **2.2.0** (10 copies, id 6207001,
+The Progressive Entropy Reduction is implemented in **2.2.0** (10 copies, id 6207001,
 shared floor 100→0). The mode ladder ships in **3.0.0** as an opt-in option:
 
 - **Default (`difficulty_unlocks: false`)**: all three modes are available from the start;

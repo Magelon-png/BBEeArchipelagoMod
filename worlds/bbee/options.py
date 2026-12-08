@@ -21,7 +21,7 @@ from Options import (
     Toggle,
 )
 
-from .data import DLC_TAGS
+from .data import ACTOR_NAMES, DLC_TAGS
 
 
 class BBeeAccessibility(Accessibility):
@@ -100,8 +100,8 @@ class GoalCharacterCount(Range):
     Used only with **Victory Condition** set to ``distinct_characters``; ignored
     for ``specific_character`` and ``total_clears``.
 
-    The default is 3. The maximum is the number of characters your options entitle
-    you to, so a DLC pack that is not listed in ``dlc_owned`` cannot be required.
+    The default is 3. The maximum is the number of characters the seed includes,
+    so an excluded character cannot be required.
     """
 
     display_name = "Goal Character Count"
@@ -206,10 +206,11 @@ class DifficultyUnlocks(Toggle):
 
 
 class StartingMinimumEntropy(Range):
-    """The shared Entropy floor before any Progressive entropy reduction copy.
+    """The shared Entropy floor before any Progressive Entropy Reduction copy.
 
     Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
-    when **Difficulty Model** is ``normal``, where the effective 100/10 shape stays.
+    when **Difficulty Model** is ``normal``: the seed publishes the effective 100/10
+    values but places no regulator copies (#170).
 
     ``100`` (default) starts the floor at the live Entropy cap. Each Progressive
     entropy reduction copy lowers it by ``progressive_entropy_step`` until it reaches
@@ -223,12 +224,12 @@ class StartingMinimumEntropy(Range):
 
 
 class ProgressiveEntropyStep(Choice):
-    """How much one Progressive entropy reduction copy lowers the floor.
+    """How much one Progressive Entropy Reduction copy lowers the floor.
 
     Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
-    when **Difficulty Model** is ``normal``. ``10`` (default) lowers the floor by
-    10 per copy; ``5`` lowers it by 5, so the world places twice as many copies for
-    the same starting minimum.
+    when **Difficulty Model** is ``normal``, which places no copies. ``10`` (default)
+    lowers the floor by 10 per copy; ``5`` lowers it by 5, so the world places twice as
+    many copies for the same starting minimum.
     """
 
     display_name = "Progressive Entropy Step"
@@ -271,15 +272,107 @@ class ActorChoice(Choice):
         return super().from_text(text)
 
 
+# Lowercase option key -> actor id.  ``starting_character``, ``goal_specific_character``
+# and ``character_list`` all use this one naming scheme.
+CHARACTER_OPTION_VALUES: dict[str, int] = dict(ActorChoice.options)
+
+
+class CharacterSelection(Choice):
+    """How the seed chooses the characters it includes.
+
+    ``all`` (default): every character your options entitle you to is included.
+    This keeps the previous behaviour.
+
+    ``random``: ``character_count`` eligible characters are drawn with the seed's
+    random generator. The same seed always produces the same set.
+
+    ``manual``: ``character_list`` names the included characters. The list is
+    authoritative and ``character_count`` is ignored.
+
+    A character you do not own can never be included, whichever mode you pick.
+    """
+
+    display_name = "Character Selection"
+    option_all = 0
+    option_manual = 2
+    default = option_all
+
+    @classmethod
+    def from_text(cls, text: str) -> "CharacterSelection":
+        if text.strip().lower() == "random":
+            return cls(1)
+        return super().from_text(text)
+
+    @classmethod
+    def from_any(cls, data) -> "CharacterSelection":
+        if isinstance(data, str) and data.strip().lower() == "random":
+            return cls(1)
+        return super().from_any(data)
+
+
+# ``Choice`` reserves the text ``random`` for its own sentinel and refuses a
+# manually assigned ``option_random``.  Add it after class creation so the mode is
+# still spelled ``random`` in YAML and ``current_key`` returns it.
+CharacterSelection.options["random"] = 1
+CharacterSelection.name_lookup[1] = "random"
+
+
+class CharacterCount(Range):
+    """How many characters a ``random`` selection includes.
+
+    This counts the starting character too. ``all`` uses every eligible
+    character and ``manual`` uses the list length, so the option is only read by
+    ``random``. The default is 17, so a random draw with every pack owned is the
+    same set as ``all``.
+    """
+
+    display_name = "Character Count"
+    range_start = 1
+    range_end = 17
+    default = 17
+
+
+class CharacterList(OptionSet):
+    """The characters included by a ``manual`` selection.
+
+    Use the same lowercase names as ``starting_character``: ``ragna``, ``noel``,
+    ``icey`` and so on. Every listed character must be eligible from
+    ``dlc_owned`` and ``include_collab_characters``. An empty list, an unknown
+    name or a duplicate stops generation in ``manual`` mode.
+    """
+
+    display_name = "Character List"
+    valid_keys = frozenset(CHARACTER_OPTION_VALUES)
+
+    def __init__(self, value=(), random_str: str | None = None):
+        entries = [value] if isinstance(value, str) else list(value)
+        normalized: list[str] = []
+        for entry in entries:
+            text = str(entry).strip()
+            key = text.lower()
+            if key not in CHARACTER_OPTION_VALUES:
+                matches = [
+                    candidate
+                    for candidate, actor in CHARACTER_OPTION_VALUES.items()
+                    if ACTOR_NAMES[actor].casefold() == text.casefold()
+                ]
+                if len(matches) == 1:
+                    key = matches[0]
+            normalized.append(key)
+        self.duplicate_keys = len(normalized) != len(set(normalized))
+        super().__init__(normalized, random_str)
+
+
 class StartingCharacter(ActorChoice):
     """The character your slot starts with.
 
-    ``random`` draws one from the characters your options entitle you to: a DLC
-    character is only eligible when its pack is listed in ``dlc_owned``, and
-    ICEY or The Prisoner only when ``include_collab_characters`` is on.
+    ``random`` draws one from the characters the seed includes, so it follows
+    ``character_selection`` and ``character_list``. A DLC character is only
+    eligible when its pack is listed in ``dlc_owned``, and ICEY or The Prisoner
+    only when ``include_collab_characters`` is on.
 
-    Naming an ineligible character stops generation with an error instead of
-    substituting another character.
+    Naming an ineligible or excluded character stops generation with an error
+    instead of substituting another character.
     """
 
     display_name = "Starting Character"
@@ -291,11 +384,11 @@ class GoalSpecificCharacter(ActorChoice):
     Used only with **Victory Condition** set to ``specific_character``; ignored
     for ``distinct_characters`` and ``total_clears``.
 
-    ``random`` draws one from the characters your options entitle you to, and the
-    resolved character is shown in game, so you always know which clear you need.
+    ``random`` draws one from the characters the seed includes, and the resolved
+    character is shown in game, so you always know which clear you need.
 
-    Naming an ineligible character stops generation with an error instead of
-    substituting another character.
+    Naming an ineligible or excluded character stops generation with an error
+    instead of substituting another character.
     """
 
     display_name = "Goal Character"
@@ -355,6 +448,9 @@ class BBeeOptions(PerGameCommonOptions, DeathLinkMixin):
     accessibility: BBeeAccessibility
     dlc_owned: DlcOwned
     include_collab_characters: IncludeCollabCharacters
+    character_selection: CharacterSelection
+    character_count: CharacterCount
+    character_list: CharacterList
     difficulty_model: DifficultyModel
     difficulty_unlocks: DifficultyUnlocks
     starting_minimum_entropy: StartingMinimumEntropy

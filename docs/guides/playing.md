@@ -65,7 +65,7 @@ The login screen stays open with the error. Common refusals:
 | Key | Default | What it does |
 |---|---|---|
 | **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
-| **F2** | Progress | Per-character checks, bosses, clears and potentials, plus a Shared tab for Mind, crystals, Tactics, shared bosses, the Progressive Zone Access copies and unlocked zones, and the goal. Works offline with the last snapshot. |
+| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials. **Shared** lists the shared location families (Mind levels, Mind Crystals, Tactics, shared bosses). **Progression** shows the effective mind level, Zone access, entropy floor, unlocked difficulties, goal, Reborn Life, Tactic Rarity and filler counts. Works offline with the last snapshot. |
 | **F3** | Event log | Received items, sent checks, server events and hints. |
 | **F4** | Chat | Archipelago chat and commands. |
 | **F11** | Log tabs | Cycle the log tabs while the panel is open. |
@@ -128,8 +128,22 @@ adoption.
 
 ## 5. What the mod changes in a run
 
+- **A new AP save starts ready to play:** the tutorial and all 54 PC guide completion
+  flags are completed, and a safe 35-quest subset is written as already rewarded (main
+  quests through quest 12, plus the 1001–1012, 2000–2007 and 3100–3101 branches). No quest
+  reward is handed in, so `Item 4001`, currency, decorations and the ICEY chain stay
+  untouched; quest 32 and the four ICEY quests are intentionally not written. Quest 10
+  stays completed, but its free `GetFromNpc` grant of crystal 23 "Domination" is filtered
+  out, so Domination must be bought normally; its location fires on that purchase and the
+  AP item still gates equipping. The lobby opens normally, and a restart does not rewrite
+  anything. A progressed save is never rewritten.
 - **Characters:** only characters received as items (plus the one starting character)
   can start a run. Natural unlocks and the character-token conversion are blocked.
+- **Character colours:** on an AP save, every colour that is free without a DLC purchase is
+  unlocked for the characters the save owns, through the game's own resource path. DLC
+  packs, the collaboration palette, console/mobile-only rows and the quest-gated co-op
+  colours stay locked. This is cosmetic: it grants no item, check or reward, and a vanilla
+  save is untouched.
 - **Zones:** Zone 1 is free; the shared `Progressive Zone Access` copies unlock zones
   2..6 in order (copy 1 → zone 2, … copy 5 → zone 6). Missing
   the next zone's item forces the run to end at the transition with a message. The goal
@@ -138,7 +152,8 @@ adoption.
   `potential_handling` (`auto_grant` is the default and grants the whole line; `add_to_pool` keeps the potential rooms, where selecting the line grants one level at a time).
   A fresh save with no line offers no potential room and grants nothing.
 - **Mind and crystals:** the raw Mind level drives the level checks; the effective level
-  is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. A purchased crystal is not
+  is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. The F2 **Progression** tab shows
+  the effective level with the raw level and copy count. A purchased crystal is not
   usable until its item arrives; the location still fires on first acquisition.
 - **Tactics:** ten thresholds (15, 30 … 150) are checked from the live valid count.
 - **Bosses:** zone bosses count per character; the three zone-5/6 bosses count once per
@@ -149,9 +164,11 @@ adoption.
   clears (repeats count) and/or a minimum difficulty/Entropy. A clear below those filters
   still sends its own check and rewards.
 - **Co-op and Team runs are not tracked.** Only individual Mind Training sessions emit
-  checks and count for the goal.
+  checks and count for the goal. The received Potential lines are still applied: with
+  `potential_handling: auto_grant` both players' characters are granted the lines your
+  slot received for them, and the Potential offer pool stays filtered.
 - **Difficulty:** by default Normal, Advanced and Extreme are available from the start in
-  either model. There is one **Progressive entropy reduction** progression item: each
+  either model. There is one **Progressive Entropy Reduction** progression item: each
   copy lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step`
   from `starting_minimum_entropy` (default 100/10 → 10 copies, 100, 90, … 0). No check
   requires it. With `difficulty_model: normal` (the default) the Entropy menu
@@ -160,17 +177,31 @@ adoption.
   on later launches, and refuses saving below the floor;
   you can still make the run harder up to the cap. `starting_minimum_entropy` (0..100)
   and `progressive_entropy_step` (10 or 5) set the floor and the per-copy reduction; the
-  world places `ceil(starting/step)` copies. A run keeps the Entropy and mode it started
-  with; a new regulator applies to the next run. If the seed sets
+  world places `ceil(starting/step)` copies. A `normal` seed ignores both settings and
+  places no regulator copies (#170). A run keeps the Entropy and mode it started with; a
+  new regulator applies to the next run. If the seed sets
   `difficulty_unlocks: true`, you start on **Extreme only** and the **Advanced Mode** and
   **Normal Mode** items unlock the two easier difficulties; the goal can be cleared on the
-  easiest unlocked mode. The F2 Shared tab shows the regulator count, the minimum Entropy
-  and the unlocked difficulties.
-- **Traps:** the game's own negative effects for a short, zone or run duration. They
-  never remove a check.
-- **Filler:** Exchange Points, Repair Kit, AP and Fragmented Mind. EP and Repair Kit are
-  applied inside a run (a kit waits for a used flask); AP and Fragmented Mind are
-  applied in the lobby.
+  easiest unlocked mode. The F2 **Progression** tab shows the regulator count, the minimum
+  Entropy and the unlocked difficulties; a `normal` seed has no AP Entropy floor, so the
+  regulator line is omitted (#170).
+- **Traps:** the game's own negative effects for a short, burst or run duration. A burst
+  trap applies 1 to 5 different debuffs at once, all lasting five rooms. Traps never remove
+  a check.
+- **Reborn Life (3 copies):** each copy is one extra reborn at the start of every
+  individual Mind Training session. The copy is permanent, so every session (including a
+  restored one) grants the same count; the reborn is spent like a native one.
+- **Tactic Rarity (3 copies):** each copy raises the minimum rarity the tactic selection
+  screen guarantees, up to the highest tier. Every selectable card of a new offer is
+  raised; locked cards and the native offer count are unchanged. The F2 **Progression**
+  tab shows the received copies and the guaranteed floor.
+- **Filler:** Exchange Points and Repair Kit are permanent received counts. Every
+  individual Mind Training session starts with `EP copies × 200` Exchange Points and up
+  to the game's native flask maximum in Repair Kits; the grant is not consumed, so the
+  next session receives it again. A copy received mid-session applies from the next
+  session. AP and Fragmented Mind remain one-shot currencies applied in the lobby. A save
+  from before this rule recovers its received counts from the item stream on the next
+  connected load.
 - **DeathLink:** if the world option is on, your death is sent to the other linked
   players and an incoming link kills you in your current run. Your own link never
   echoes back to you.

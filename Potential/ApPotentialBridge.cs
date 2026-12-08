@@ -39,6 +39,7 @@ public sealed class ApPotentialSnapshot
     public int GrantedSkipped { get; init; }
     public int GrantRunUid { get; init; }
     public int GrantRunActor { get; init; }
+    public IReadOnlyList<int> GrantActors { get; init; } = Array.Empty<int>();
     public IReadOnlyList<int> CompletedCombos { get; init; } = Array.Empty<int>();
     public string LastGrant { get; init; } = string.Empty;
     public int RecordCalls { get; init; }
@@ -55,7 +56,7 @@ public sealed class ApPotentialSnapshot
            $"{DamageBlocked}|{Offers}|{EmptyOffers}|{GeneratorCalls}|{BreedCalls}|" +
            $"{LastCallActor}|{LastCallFiltered}|{Errors}|{LastError}|{LastAction}|" +
            $"{Mode}|{OfferClosed}|{string.Join(",", GrantedLines)}|{GrantedRows}|" +
-           $"{GrantedSkipped}|{GrantRunUid}|{GrantRunActor}|{string.Join(",", CompletedCombos)}|" +
+           $"{GrantedSkipped}|{GrantRunUid}|{GrantRunActor}|{string.Join(",", GrantActors)}|{string.Join(",", CompletedCombos)}|" +
            $"{LastGrant}|{RecordCalls}|{LastRecord}|{TriggerRefreshes}|{LastTrigger}";
 
     public string Describe()
@@ -67,7 +68,8 @@ public sealed class ApPotentialSnapshot
            $"filtered={LastFiltered} damage={DamageId} leaked={DamageLeaked} damageBlocks={DamageBlocked} " +
            $"offers={Offers} empty={EmptyOffers} " +
            $"granted=lines:{GrantedLines.Count}/rows:{GrantedRows}/skipped:{GrantedSkipped} " +
-           $"run={GrantRunUid}/{GrantRunActor} combos={DescribeIds(CompletedCombos)} " +
+           $"run={GrantRunUid}/{GrantRunActor} actors={DescribeIds(GrantActors)} " +
+           $"combos={DescribeIds(CompletedCombos)} " +
            $"lastGrant={(LastGrant.Length == 0 ? "none" : LastGrant)} " +
            $"record={RecordCalls}/{LastRecord} " +
            $"triggers={TriggerRefreshes}/{LastTrigger} " +
@@ -167,6 +169,7 @@ public static class ApPotentialBridge
             GrantedSkipped = GetInt(root, "grantedSkipped"),
             GrantRunUid = GetInt(root, "grantRunUid"),
             GrantRunActor = GetInt(root, "grantRunActor"),
+            GrantActors = GetIntArray(root, "grantActors"),
             CompletedCombos = GetIntArray(root, "completedCombos"),
             LastGrant = GetString(root, "lastGrant"),
             RecordCalls = GetInt(root, "recordCalls"),

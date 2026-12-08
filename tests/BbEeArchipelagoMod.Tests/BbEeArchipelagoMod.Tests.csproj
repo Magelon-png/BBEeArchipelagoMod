@@ -32,6 +32,7 @@
         <Compile Include="../../Items/ApHeatRegulatorItemHandler.cs" Link="Source/ApHeatRegulatorItemHandler.cs"/>
         <Compile Include="../../Items/ApModeUnlockItemHandler.cs" Link="Source/ApModeUnlockItemHandler.cs"/>
         <Compile Include="../../Characters/ApCharacterStartPolicy.cs" Link="Source/ApCharacterStartPolicy.cs"/>
+        <Compile Include="../../DungeonMode.cs" Link="Source/DungeonMode.cs"/>
         <Compile Include="../../Bootstrap/ApBootstrapPolicy.cs" Link="Source/ApBootstrapPolicy.cs"/>
         <Compile Include="../../Difficulty/ApDifficultyModePolicy.cs" Link="Source/ApDifficultyModePolicy.cs"/>
         <Compile Include="../../Mind/ApMindPolicy.cs" Link="Source/ApMindPolicy.cs"/>
@@ -79,6 +80,7 @@
         <None Include="../../Data/traps.json" Link="Fixtures/traps.json" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="../../docs/data/23-mind_crystals.csv" Link="Fixtures/23-mind_crystals.csv" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="../../js/*.js" Link="Fixtures/js/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="../../Data/ui_strings.json" Link="Fixtures/ui_strings.json" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="Fixtures/**/*.json" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 

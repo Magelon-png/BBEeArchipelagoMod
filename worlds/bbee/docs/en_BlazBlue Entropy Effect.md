@@ -69,7 +69,7 @@ requirement to finish.
 ### Characters and zones
 
 - **Zone 1 is always open.** Starting a run with a character only needs that character.
-- Your slot grants **one starting character** at login. Every other entitled character is a
+- Your slot grants **one starting character** at login. Every other included character is a
   normal item: `Character: <name>`. You cannot start a run with a character you have not
   received.
 - The zone chain is **shared by every character** and is earned in order with one item
@@ -128,10 +128,12 @@ before the game allows it.
 | `Progressive Mind Upgrade` (10 copies) | progression + useful | +5 effective Mind levels per copy, up to 50. |
 | Mind crystals (42) | progression + useful | The crystal unlock itself; also the budget for deep zones. |
 | `Potential` (one set per character) | useful | Extra move/upgrade choices for that character; never required for the goal. |
-| `Progressive entropy reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. Never required for a check. |
+| `Progressive Entropy Reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. A `normal` seed places 0 copies. Never required for a check. |
 | `Advanced Mode` (option on) | progression | Unlocks Advanced when `difficulty_unlocks` is on. |
 | `Normal Mode` (option on) | progression | Unlocks Normal when `difficulty_unlocks` is on. |
-| `Trap: Short Curse`, `Trap: Zone Curse`, `Trap: Run Curse` | trap | See [What do traps do?](#what-do-traps-do) |
+| `Reborn Life` (3 copies) | useful | One extra reborn at the start of every Mind Training session, for the whole session. |
+| `Tactic Rarity` (3 copies) | useful | Each copy raises the minimum tactic rarity the selection screen guarantees. |
+| `Trap: Short Debuff`, `Trap: Debuff Burst`, `Trap: Run Debuff` | trap | See [What do traps do?](#what-do-traps-do) |
 | `Filler: Exchange Points` | filler | Run currency. |
 | `Filler: Repair Kit` | filler | One extra healing charge in a run. |
 | `Filler: AP` | filler | AP, the currency spent on Mind upgrades. |
@@ -145,21 +147,39 @@ the number of checks in it.
 
 | Location family | Count | What earns it |
 |---|---:|---|
-| `<character> — Zone 1` … `Zone 6` | 6 per character | Finishing each zone with that character. |
-| `<character> — Zone <n>: <boss>` | 2 per zone, zones 1–4 (8 per character) | Defeating each of the two zone bosses of that zone with that character. |
-| `<character> — Clear` | 1 per character | Finishing a winning run with that character. |
+| `<character> - Zone 1` … `Zone 6` | 6 per character | Finishing each zone with that character. |
+| `<character> - Zone <n>: <boss>` | 2 per zone, zones 1–4 (8 per character) | Defeating each of the two zone bosses of that zone with that character. |
+| `<character> - Clear` | 1 per character | Finishing a winning run with that character. |
 | `Susanoo` | 1 | Defeating Susanoo in a zone 5 boss room, with any character. |
 | `Take-Mikazuchi`, `Izanami` | 2 | Defeating them in a zone 6 boss room, with any character. |
-| `Mind Upgrade — Level 2` … `Level 50` | 49 | Reaching each raw Mind level from 2; level 1 is the save's start value and is not a check. |
-| `Mind Crystal — <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
-| `Tactics Collected — <n>` | 10 | Reaching each tactic threshold. |
+| `Mind Upgrade - Level 2` … `Level 50` | 49 | Reaching each raw Mind level from 2; level 1 is the save's start value and is not a check. |
+| `Mind Crystal - <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
+| `Tactics Collected - <n>` | 10 | Reaching each tactic threshold. |
 
 The three shared bosses only count **once per seed**, whichever character defeats them
 first; the zone bosses count per character.
 
-With 17 entitled characters a slot has **356 checks**; 15 characters give 326 and 13 give
-296. Checks are earned in **individual** Mind Training sessions: Co-op and Team runs are
-not tracked.
+### How many characters?
+
+By default a seed includes **every character your options entitle**: your DLC packs plus
+the collab characters when they are enabled. The `character_selection` option can narrow
+that:
+
+- **`all`** (default): every eligible character is included.
+- **`random`**: exactly `character_count` eligible characters are drawn when the seed is
+  generated. The same seed always draws the same set.
+- **`manual`**: `character_list` names the included characters, using the same lowercase
+  names as `starting_character` (`ragna`, `noel`, `icey`, ...). The list is authoritative
+  and `character_count` is ignored.
+
+A character you do not own can never be included. The starting character and the victory
+goal are chosen from the included set. Excluded characters have no zones, bosses, clear
+checks, character item or Potential lines in that seed.
+
+A subset seed has fewer checks: exactly **15 per included character plus 101 shared
+checks**. With 17 included characters a slot has **356 checks**; 15 give 326, 13 give 296.
+Checks are earned in **individual** Mind Training sessions: Co-op and Team runs are not
+tracked.
 
 ## Options
 
@@ -168,16 +188,19 @@ not tracked.
 | `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the victory goal. |
 | `dlc_owned` | `[]` | The PC DLC character packs you own: `Rachel`, `Hazama`, `Bullet`, `Naoto`. |
 | `include_collab_characters` | `true` | Include the collab characters ICEY and The Prisoner. |
-| `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive entropy reduction, Extreme selected first, save guard). |
+| `character_selection` | `all` | How included characters are chosen: `all`, `random` or `manual`. |
+| `character_count` | `17` | How many characters `random` includes, starting character included. |
+| `character_list` | `[]` | The included characters for `manual`; lowercase keys shared with `starting_character`. |
+| `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive Entropy Reduction, Extreme selected first, save guard). |
 | `difficulty_unlocks` | `false` | When `true` (only with `progressive_entropy`), Advanced and Normal start locked behind the Advanced Mode / Normal Mode items. |
-| `starting_minimum_entropy` | `100` | Shared Advanced/Extreme floor before any Progressive entropy reduction copy (0..100); only applied with `progressive_entropy`. `0` places no copies. |
-| `progressive_entropy_step` | `10` | How much one Progressive entropy reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The world places `ceil(starting/step)` copies. |
-| `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from your entitled set. |
+| `starting_minimum_entropy` | `100` | Shared Advanced/Extreme floor before any Progressive Entropy Reduction copy (0..100); only applied with `progressive_entropy`. `0` places no copies. |
+| `progressive_entropy_step` | `10` | How much one Progressive Entropy Reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The world places `ceil(starting/step)` copies. |
+| `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from the included set. A named character must be included. |
 | `potential_handling` | `auto_grant` | `auto_grant` grants the whole received Potential line in a Mind Training session; `add_to_pool` offers it in potential rooms, shops and other reward screens, where selecting it grants one level inside the line. |
 | `trap_percentage` | `50` | Percentage of the leftover item slots that become traps; the rest becomes filler. |
 | `victory_condition` | `distinct_characters` | How the seed is won: `distinct_characters`, `specific_character` or `total_clears`. |
-| `goal_character_count` | `3` | How many different characters must clear for `distinct_characters`; cannot exceed your entitled roster. |
-| `goal_specific_character` | `random` | The character to clear for `specific_character`, or `random` for an entitled draw. The resolved character is shown in game. |
+| `goal_character_count` | `3` | How many different characters must clear for `distinct_characters`; cannot exceed the included roster. |
+| `goal_specific_character` | `random` | The character to clear for `specific_character`, or `random` for an included draw. The resolved character is shown in game. |
 | `goal_clear_count` | `3` | How many clears `total_clears` needs; repeating the same character counts (1..99). |
 | `goal_minimum_difficulty` | `any` | The lowest run difficulty that counts: `any`, `normal`, `advanced` or `extreme`. |
 | `goal_minimum_heat` | `0` | The lowest run Entropy that counts (0..100). A below-value clear still sends its check. |
@@ -220,7 +243,7 @@ checks each.
 ### `difficulty_model`
 
 Normal, Advanced and Extreme are all available from the start in either model. The only
-difficulty-adjacent item is the **progression Progressive entropy reduction**: each copy
+difficulty-adjacent item is the **progression Progressive Entropy Reduction**: each copy
 lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` from
 `starting_minimum_entropy`; the world places `ceil(starting/step)` copies. The defaults
 are 100 starting and a 10 step, so 0 copies = 100, 1 = 90, … 10 = 0. No check requires
@@ -228,7 +251,7 @@ it. The two values change how the Entropy menu is set up.
 
 - **`normal`** (default): the Entropy menu stays your own choice. Pick any Advanced or
   Extreme Entropy composition you like.
-- **`progressive_entropy`**: the mod composes the preset to the shared Progressive entropy reduction
+- **`progressive_entropy`**: the mod composes the preset to the shared Progressive Entropy Reduction
   floor for both modes, and Extreme is selected first. The native Entropy menu stays open
   so you can redistribute the options or make the run harder, but saving it below the
   floor is refused with a native message. A run that is already in progress keeps the
@@ -250,14 +273,15 @@ Optional, default `false`, and only valid with `progressive_entropy`.
 
 ### `starting_minimum_entropy` and `progressive_entropy_step`
 
-Only applied with `progressive_entropy`; a `normal` seed keeps the effective 100/10/10
-shape.
+Only applied with `progressive_entropy`; a `normal` seed publishes the effective 100/10
+values but places 0 copies.
 
 - **`starting_minimum_entropy`** (`0..100`, default `100`): the shared Advanced/Extreme
-  floor before any Progressive entropy reduction copy. `0` places no copies.
+  floor before any Progressive Entropy Reduction copy. `0` places no copies.
 - **`progressive_entropy_step`** (`10` default or `5`): how much one copy lowers the
   floor. The world places `ceil(starting / step)` copies; `100/10` is 10 copies,
-  `100/5` is 20, `50/10` is 5.
+  `100/5` is 20, `50/10` is 5. A `normal` seed ignores both settings and places no
+  copies (#170).
 
 ### `starting_character`
 
@@ -299,7 +323,7 @@ silently lowering it.
 The two other values:
 
 - **`specific_character`**: one clear with the character named in `goal_specific_character`.
-  `random` (the default there) draws from your entitled characters when the seed is
+  `random` (the default there) draws from the included characters when the seed is
   generated, and the in-game goal row names the character you need. Naming an unowned DLC
   pack or a collab character you disabled stops generation with an error.
 - **`total_clears`**: `goal_clear_count` clears with no character requirement, so you can
@@ -323,12 +347,13 @@ Your own bounce never comes back to you, and DeathLink never affects logic.
 
 ## What do traps do?
 
-A trap applies one of the game's own negative effects ("curses") with nothing to compensate
-it. There are three tiers:
+A trap applies one or more of the game's own negative effects ("debuffs") with nothing to
+compensate it. There are three tiers:
 
-- **Short Curse** lasts five room completions;
-- **Zone Curse** lasts until the current zone ends;
-- **Run Curse** lasts until the run ends.
+- **Short Debuff** lasts five room completions;
+- **Debuff Burst** applies 1 to 5 different debuffs at once, all lasting five room
+  completions;
+- **Run Debuff** lasts until the run ends.
 
 Traps never make a check impossible and never change what the logic allows; they only make
 the run harder. The list of effects comes from the game itself, so the effect names are the
@@ -342,7 +367,7 @@ characters, their zone checks, their zone-boss checks and their clear check. Pla
 DLC gives a 13-character slot (dropping the collab characters too gives 11).
 
 **Can my starting character be a DLC character I do not own?**
-No. `random` only draws from your entitled set, and naming an unowned character stops
+No. `random` only draws from the included set, and naming an unowned or excluded character stops
 generation with an error.
 
 **What difficulty should I play?**
@@ -361,7 +386,7 @@ It kills you in your current run when another player dies, and your deaths kill 
 [What happens if I die?](#what-happens-if-i-die-deathlink).
 
 **What do traps do?**
-They apply a temporary curse to your run. They never take a check away. See
+They apply one or more temporary debuffs to your run. They never take a check away. See
 [What do traps do?](#what-do-traps-do).
 
 **Can I use Universal Tracker?**
@@ -424,7 +449,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 3.2.3 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 4.0.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################
@@ -458,7 +483,7 @@ BlazBlue Entropy Effect:
     # Entropy menu stays your own choice.
     # progressive_entropy: the same three modes are available from the start, and the
     # mod applies the progressive Entropy setup: the shared floor is lowered by each
-    # Progressive entropy reduction copy, Extreme is selected first, and saving the
+    # Progressive Entropy Reduction copy, Extreme is selected first, and saving the
     # Entropy menu below the floor is refused.
     normal
 
@@ -500,7 +525,7 @@ BlazBlue Entropy Effect:
     #
     # distinct_characters: clear with a number of different characters.
     # specific_character: one clear with the character named below, or a random
-    # entitled character. The resolved character is shown in game.
+    # included character. The resolved character is shown in game.
     # total_clears: a number of clears with no character requirement; repeating
     # the same character counts.
     #

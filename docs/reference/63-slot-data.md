@@ -17,53 +17,56 @@ never guesses a number.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schema_version` | int | shape/compatibility version of `slot_data` (currently `3`; an exact mismatch is blocking) |
-| `world_version` | str | apworld release (`3.2.3`); UT must match it |
-| `catalog_version` | int | catalog generation (currently `4`); append-only changes bump it |
+| `schema_version` | int | shape/compatibility version of `slot_data` (currently `4`; an exact mismatch is blocking) |
+| `world_version` | str | apworld release (`4.0.0`); UT must match it |
+| `catalog_version` | int | catalog generation (currently `5`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
-| `characters` | int[] | the **N−1 placed** character item actors; sorted |
-| `dlc_characters` | int[] | DLC actors included in this slot's entitled set; sorted |
+| `characters` | int[] | the **included subset minus the starting character** (placed character items); sorted |
+| `dlc_characters` | int[] | DLC actors within the included subset; sorted |
 | `death_link` | bool | server-authoritative DeathLink option (also mirrored in `options.death_link`) |
 | `options.accessibility` | str | `full` or `minimal` |
 | `options.difficulty_model` | str | `normal` or `progressive_entropy` (2.1.0, #126); both are logic-neutral |
 | `options.difficulty_unlocks` | bool | optional (3.0.0, #108): `true` item-gates Advanced/Normal; missing = `false`; only valid with `progressive_entropy` |
 | `options.starting_minimum_entropy` | int | optional (3.0.0, #108): shared floor before a regulator (0..100); missing = `100`; effective 100 for `normal` |
 | `options.progressive_entropy_step` | int | optional (3.0.0, #108): `5` or `10`; missing = `10`; effective 10 for `normal` |
-| `options.progressive_entropy_items` | int | derived (3.0.0, #108): `ceil(starting / step)` regulator copies; 10 for `normal` |
+| `options.progressive_entropy_items` | int | derived (3.0.0, #108): `ceil(starting / step)` regulator copies for `progressive_entropy`; **0** for `normal` (#170). A legacy normal payload with `10` is still accepted on connect/restore. |
 | `options.potential_handling` | str | `add_to_pool` or `auto_grant`; optional for a 1.3.x seed (missing = `add_to_pool`); logic-neutral |
 | `options.include_collab_characters` | bool | ICEY/The Prisoner entitlement |
+| `options.character_selection` | str | 4.0.0 (#153): `all` (missing default), `random` or `manual` |
+| `options.character_count` | int | 4.0.0 (#153): 1..17, default `17`; used by `random`, ignored by `all`/`manual` |
+| `options.character_list` | str[] | 4.0.0 (#153): normalized lowercase keys for `manual`, otherwise empty |
 | `options.dlc_owned` | str[] | declared DLC tags (sorted) |
 | `options.death_link` | bool | the same value as top-level `death_link` |
 | `options.trap_percentage` | int | 0..100; logic-neutral pool split |
 | `options.victory_condition` | str | optional (3.1.0, #149): `distinct_characters` (missing default), `specific_character` or `total_clears` |
-| `options.goal_character_count` | int | optional (3.1.0, #149): 1..17, default `3`; at most the entitled actor count |
+| `options.goal_character_count` | int | optional (3.1.0, #149): 1..17, default `3`; at most the included actor count |
 | `options.goal_specific_character` | int | optional (3.1.0, #149): the **resolved** goal actor for `specific_character`, else `0` |
 | `options.goal_clear_count` | int | optional (3.1.0, #149): 1..99, default `3`; repeats count in the mod |
 | `options.goal_minimum_difficulty` | str | optional (3.1.0, #149): `any` (missing default), `normal`, `advanced` or `extreme`; client-side filter |
 | `options.goal_minimum_heat` | int | optional (3.1.0, #149): 0..100 run Entropy; client-side filter |
-| `item_ids` | object | numeric AP item id (string) → canonical key, all 242 definitions |
-| `item_keys` | object | AP item name → canonical key, all 242 definitions |
+| `item_ids` | object | numeric AP item id (string) → canonical key, all 244 definitions |
+| `item_keys` | object | AP item name → canonical key, all 244 definitions |
 | `location_ids` | object | numeric AP location id (string) → canonical key, all 356 rows |
 | `location_keys` | object | AP location name → canonical key, all 356 rows |
 | `trap_items` | object | trap AP name → key (3 tiers) |
 | `zone_access_items` | object | zone (`"2".."6"`) → key; every zone maps to the one `bbee_item_progressive_zone_access` key (#140) |
 
-`item_ids` and `location_ids` are **complete and reversible**: 242 unique keys and 356
+`item_ids` and `location_ids` are **complete and reversible**: 244 unique keys and 356
 unique keys, all values present in the catalog. They are published for the whole
-catalog, not filtered to the entitled set, because the mod needs to recognise old or
-foreign ids at connect. `characters` + `starting_character` is exactly the entitled
-set; `dlc_characters` is its DLC subset.
+catalog, not filtered to the included set, because the mod needs to recognise old or
+foreign ids at connect. `characters` + `starting_character` is the seed's **included**
+set, a subset of the options-eligible set; `dlc_characters` is its DLC subset.
 
 Example (abridged):
 
 ```json
 {
-  "schema_version": 3,
-  "world_version": "3.2.3",
-  "catalog_version": 4,
+  "schema_version": 4,
+  "world_version": "4.0.0",
+  "catalog_version": 5,
   "starting_character": 100101,
-  "characters": [100201, 100301, 100401, "..."],
-  "dlc_characters": [100401, 101401, 102201, 103101],
+  "characters": [100201, 100301, 100401, 100501],
+  "dlc_characters": [100401],
   "death_link": false,
   "options": {
     "accessibility": "full",
@@ -71,8 +74,11 @@ Example (abridged):
     "difficulty_unlocks": false,
     "starting_minimum_entropy": 100,
     "progressive_entropy_step": 10,
-    "progressive_entropy_items": 10,
+    "progressive_entropy_items": 0,
     "include_collab_characters": true,
+    "character_selection": "random",
+    "character_count": 5,
+    "character_list": [],
     "dlc_owned": ["Bullet", "Hazama", "Naoto", "Rachel"],
     "death_link": false,
     "potential_handling": "auto_grant",
@@ -97,8 +103,8 @@ Example (abridged):
     "6300001": "bbee_100101_zone_1",
     "6303001": "bbee_boss_503301"
   },
-  "location_keys": { "Ragna the Bloodedge — Zone 1": "bbee_100101_zone_1" },
-  "trap_items": { "Trap: Short Curse": "bbee_item_trap_short" },
+  "location_keys": { "Ragna the Bloodedge - Zone 1": "bbee_100101_zone_1" },
+  "trap_items": { "Trap: Short Debuff": "bbee_item_trap_short" },
   "zone_access_items": { "2": "bbee_item_progressive_zone_access", "3": "bbee_item_progressive_zone_access" }
 }
 ```
@@ -111,8 +117,11 @@ Example (abridged):
 * every field has its exact type (`bool` is not accepted for an int);
 * `schema_version`, `world_version` and `catalog_version` equal the installed world;
 * `starting_character` is a known actor and is not in `characters`;
-* `characters` + `starting_character` equal the entitled set computed from `options`;
-* `dlc_characters` equals the DLC subset of that set;
+* `characters` + `starting_character` is a subset of the eligible set computed from
+  `options`, with no ineligible actor;
+* the selection fields agree with that subset: `all` is the whole eligible set, `random`
+  has exactly `character_count` members, `manual` lists exactly its members;
+* `dlc_characters` equals the DLC subset of the included set;
 * `item_ids` / `item_keys` / `location_ids` / `location_keys` / `trap_items` /
   `zone_access_items` match the catalog exactly;
 * the payload survives a JSON round trip unchanged.
@@ -150,7 +159,7 @@ Version rules:
   value. No field, id, catalog or count changes; `schema_version` and `catalog_version`
   stay `2`, and the three fixtures were regenerated for `world_version` only. The client
   validates the value exactly, so an older client blocks it.
-* **2.2.0** (#108) adds the 10-copy `Progressive entropy reduction` item (`6207001`). The catalog is
+* **2.2.0** (#108) adds the 10-copy `Progressive Entropy Reduction` item (`6207001`). The catalog is
   **240 definitions** and `catalog_version` is **3**; `schema_version` stays **2**. The
   item is `useful` and the placed pool still equals the location count (the 10 copies
   absorb 10 trap/filler slots). Fixtures are regenerated at 240 items.
@@ -188,6 +197,24 @@ Version rules:
   `schema_version` stays **3** and `catalog_version` stays **4**. The fixtures are
   regenerated for `world_version` only so the apworld and the mod stay paired for
   Universal Tracker.
+* **4.0.0** is a **breaking major** with two catalog/schema changes and two follow-up
+  changes. (#155) item and location display
+  names use the spaced ASCII hyphen (`Name - Suffix`) instead of the em dash (U+2014);
+  `item_keys` and `location_keys` are name-to-key maps, so the names in them change.
+  Rewrite old em-dash names in YAML `start_inventory`, `priority_locations`,
+  `exclude_locations`, `start_hints`, `!hint` and text commands. (#153) the three
+  `character_selection`/`character_count`/`character_list` fields are published and
+  `characters` is now the included subset minus the starting character, not every
+  eligible actor. (#170) a `normal` seed publishes `progressive_entropy_items: 0` and
+  places no regulators (the legacy `10` is accepted); its ten freed slots become
+  traps/filler. (#171) F2 lists only `starting_character + characters`. (#159) the
+  `Trap: Zone Curse` row is retired (`6204002`, key `bbee_item_trap_zone`) and replaced by
+  `Trap: Debuff Burst` (`6204004`, `bbee_item_trap_burst`), and the trap names say
+  **Debuff** (#164); the retiree lists keep the old id/key. (#162) `Reborn Life`
+  (`6208001`, 3 copies) and (#163) `Tactic Rarity` (`6208002`, 3 copies) are new `useful`
+  families. `schema_version` is **4** and `catalog_version` is **5**; the full 244/356 maps
+  and locations are otherwise unchanged. Existing saves still map by id. The fixtures are
+  regenerated at 4.0.0 (244 items) and ship with the mod.
 
 ## Universal Tracker
 
@@ -198,7 +225,8 @@ logic-affecting option (`accessibility`, `difficulty_model`, `difficulty_unlocks
 `dlc_owned`, `potential_handling`, `trap_percentage`, `victory_condition`,
 `goal_character_count`, `goal_specific_character`, `goal_clear_count`,
 `goal_minimum_difficulty`, `goal_minimum_heat`) and the per-slot draw.
-`characters` gives the placed character items and `starting_character` is precollected
+`characters` gives the placed character items, the three selection fields are restored
+verbatim (UT must never re-draw), and `starting_character` is precollected
 as the `code is None` event, so `CollectionState` owns exactly the same character set
 as the real seed. UT ignores the numeric id maps; it uses the datapackage names.
 

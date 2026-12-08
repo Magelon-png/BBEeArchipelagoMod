@@ -39,7 +39,7 @@ changed hash, corrupt ledger, unknown item) remain covered by the pure suite.
 | `Items/ApItemApplyEngine.cs` | Pure cursor/hash gate and ordered tail walk; returns an outcome instead of touching Unity/JS/save. |
 | `Items/ApLedgerStartPolicy.cs` | Pure new-save/adoption/block/wait decision for a missing ledger. |
 | `Items/ApLedgerReadResult.cs` | Pure parser for the `items.ledger.read` payloads (missing/found/corrupt/retry, multi-env, mirror state). |
-| `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77); `Potential` is `Potential/ApPotentialItemHandler.cs` (#76); `HeatRegulator` is `Items/ApHeatRegulatorItemHandler.cs` and `AdvancedMode`/`NormalMode` are `Items/ApModeUnlockItemHandler.cs` (#108). |
+| `Items/ApItemHandlers.cs` | `IItemHandler` + one default handler per V1 family; #75–#80 replace one family at a time. `Character` is `Items/ApCharacterItemHandler.cs` (#75); `MindUpgrade`/`MindCrystal` are `Mind/ApMindItemHandlers.cs` (#77); `Potential` is `Potential/ApPotentialItemHandler.cs` (#76); `HeatRegulator` is `Items/ApHeatRegulatorItemHandler.cs`, `AdvancedMode`/`NormalMode` are `Items/ApModeUnlockItemHandler.cs` (#108), `RebornLife` is `Items/ApRebornLifeItemHandler.cs` (#162) and `TacticRarity` is `Items/ApTacticRarityItemHandler.cs` (#163). |
 | `Items/ApItemApplier.cs` | Main-thread scheduler: ledger read/policy, engine call, commit/save, adoption/block notices. |
 | `Items/ApClobberProbe.cs` | Debug-only F7 probe (#122): `U.SetClientData` + `ManualSave` for the POC A mirror/clobber check. |
 | `ApClient/ApClient.cs` | Packet-level `ApItemStream` feed, gap → `SyncPacket` with the next replay flagged, `ItemStreamReady` for reconnect safety. |
@@ -69,6 +69,8 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "heatRegulators": 1,
   "advancedMode": true,
   "normalMode": false,
+  "rebornLives": 2,
+  "tacticRarity": 1,
   "clearedActors": [100101, 100201],
   "victorySent": false,
   "qualifiedActors": [100101, 100201],
@@ -76,9 +78,11 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "lastGoalRun": "4985231",
   "pendingGoalClears": [{ "actorId": 100301, "modeId": 4, "heat": 100, "runId": "4985232", "adopted": false }],
   "fillerBalances": { "ep": 3, "heal": 1, "ap": 2, "frag": 1 },
+  "fillerReceived": { "ep": 3, "heal": 1 },
+  "fillerReceivedMigrated": true,
   "pendingTraps": [{ "streamIndex": 8, "trapId": "bbee_item_trap_short", "tier": "short", "state": "pending" }],
   "activeTraps": [],
-  "bufferedFillers": [{ "streamIndex": 9, "kind": "ep", "amount": 1, "state": "buffered" }],
+  "bufferedFillers": [{ "streamIndex": 9, "kind": "ap", "amount": 1, "state": "buffered" }],
   "unmappedItems": [{ "itemId": 6209999, "name": "Item 6209999", "firstIndex": 10, "count": 1 }],
   "adopted": false,
   "updatedAt": "2026-11-26T..."
@@ -100,8 +104,14 @@ Decisions:
 * A legacy POC `schema` field is accepted as an alias of `schemaVersion`; any other
   schema value is a blocking read.
 * `fillerBalances.ap` / `.frag` and `kind: "ap"` / `"frag"` are implemented (#80;
-  AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency). The
-  four balances are derived from the buffered receipts on every change and on load.
+  AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency). `ep` and
+  `heal` in `fillerBalances` are derived from the permanent `fillerReceived` counts
+  (#165), not from the queue. The AP/Fragmented Mind balances are derived from the
+  buffered receipts on every change and on load.
+* `fillerReceived` is the permanent EP/Repair Kit received count (#165). A pre-feature
+  ledger has no field; `Normalize` seeds it from the pending EP/Repair receipts (the
+  offline lower bound) and the applier raises it from the applied stream prefix on the
+  first connected load. `fillerReceivedMigrated` records that the stream scan ran.
 * `unmappedItems` is the append-only repair queue. A repeated retry at the same
   stream position does not increment `count`; a later occurrence does.
 * The full item list is never persisted. The server replay is the list.
@@ -173,13 +183,15 @@ The desired state is ledger-owned and idempotent:
 | Progressive Mind Upgrade | `mindUpgradeCopies = min(10, copies + 1)`; the 11th is a no-op |
 | Mind crystal | add id to `mindCrystals` |
 | Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
-| Progressive entropy reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
+| Progressive Entropy Reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
+| Reborn Life (#162) | `rebornLives = min(3, copies + 1)`: a received-copy counter, never consumed; the JS sets `EAttrType.ExtraRebornMax` to that count at the next `breedSelfPlayerLoad` ([Discovery 43](../discovery/43-reborn-life.md)) |
+| Progressive Tactic Rarity (#163) | `tacticRarity = min(3, copies + 1)`; the offer floor `min(4, copies + 1)` is derived, never stored ([Discovery 44](../discovery/44-tactic-rarity.md)) |
 | Clear / victory (#83) | `clearedActors` is the distinct clear set; `victorySent` is the one-shot goal guard |
 | Qualified goal progress (#149) | `qualifiedActors`/`qualifiedClears` are the filter-qualified progress, kept separate from `clearedActors`; `pendingGoalClears` holds a clear until the seed's options are known (bounded to 128); `lastGoalRun` dedupes a run with a stable id, and the adopted-replay rule counts the first poll-detected clear of an actor once |
 | Advanced Mode (#108 3.0.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |
 | Normal Mode (#108 3.0.0) | `normalMode = true` (one-shot; a second copy is a no-op) |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |
-| Filler | append `{streamIndex, kind, amount}`; kinds `ep`, `heal`, `ap`, `frag`; the four balances are derived from the queue |
+| Filler (#80/#165) | `ep`/`heal` increment the permanent `fillerReceived` counts (never consumed); `ap`/`frag` append `{streamIndex, kind, amount}` to `bufferedFillers` |
 
 One-shot items are never re-enqueued from an `index: 0` replay: the ledger cursor
 skips items before it, and the queue entries are keyed by stream index.
@@ -239,8 +251,8 @@ dirty=False mirror=ok adopted=False error=none
 ```
 
 The F1 filler row shows the ledger totals (`Exchange Points (EP)` / `Repair Kits` /
-`AP` / `Fragmented Mind`) plus the live JS state (`fillers=…`); the totals are the
-buffered receipts, not the live game balance.
+`AP` / `Fragmented Mind`) plus the live JS state (`fillers=…`). EP/Repair are the
+permanent received counts; AP/Fragmented Mind are the pending lobby receipts.
 
 ## Tests
 
@@ -355,6 +367,9 @@ native/fallback decision.
   present ledger with a mismatched identity/hash still blocks.
 * The family handlers are no-ops in this pass; #75–#80 supply the game effects and
   the refresh hooks.
+* No **tactic-limit** field exists: the game has no per-run owned/equipped tactics cap and
+  `BlessSelectLimit` only locks offer cards ([Discovery 45](45-tactic-limit.md)); #166 is a
+  no-go and adds no ledger field.
 * `unmappedItems` stops the stream (issue #74 acceptance). A later mod version that
   learns the id resumes from the repair queue; the stream is never guessed past it.
 * The sidecar mirror is not a cross-check that can repair a save; it only explains a

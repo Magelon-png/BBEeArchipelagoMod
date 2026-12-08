@@ -39,11 +39,22 @@ public sealed class ItemKeyTests
         Assert.AreEqual(ApItemFamily.Trap, shortTrap.Family);
         Assert.AreEqual("short", shortTrap.TrapTier);
 
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_trap_burst", out var burstTrap));
+        Assert.AreEqual(ApItemFamily.Trap, burstTrap.Family);
+        Assert.AreEqual("burst", burstTrap.TrapTier);
+
+        // The retired zone trap stays parseable so a pre-5.x ledger row resolves (#159).
         Assert.IsTrue(ApItemKey.TryParse("bbee_item_trap_zone", out var zoneTrap));
         Assert.AreEqual("zone", zoneTrap.TrapTier);
 
         Assert.IsTrue(ApItemKey.TryParse("bbee_item_trap_run", out var runTrap));
         Assert.AreEqual("run", runTrap.TrapTier);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_reborn_life", out var reborn));
+        Assert.AreEqual(ApItemFamily.RebornLife, reborn.Family);
+
+        Assert.IsTrue(ApItemKey.TryParse("bbee_item_tactic_rarity", out var rarity));
+        Assert.AreEqual(ApItemFamily.TacticRarity, rarity.Family);
 
         Assert.IsTrue(ApItemKey.TryParse("bbee_item_filler_ep", out var ep));
         Assert.AreEqual(ApItemFamily.Filler, ep.Family);
@@ -71,6 +82,10 @@ public sealed class ItemKeyTests
     [DataRow("bbee_item_zone_access_1")]
     [DataRow("bbee_item_zone_access_7")]
     [DataRow("bbee_item_bootstrap_character")]
+    [DataRow("bbee_item_reborn_life_1")]
+    [DataRow("bbee_item_tactic_rarity_x")]
+    [DataRow("bbee_item_reborn")]
+    [DataRow("bbee_item_tactic_rarity_extra")]
     public void InvalidKeysAreRejected(string key)
     {
         Assert.IsFalse(ApItemKey.TryParse(key, out var parsed));

@@ -19,7 +19,7 @@ def _real_locations(multiworld, player: int = 1):
 
 def _expected_names(world) -> set[str]:
     names: set[str] = set()
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         for zone in data.ZONES:
             names.add(data.ZONE_LOCATION[(actor, zone)].name)
             if zone <= 4:
@@ -42,7 +42,7 @@ class LocationCatalogTest(BBeeTestBase):
         self.assertEqual({location.name for location in real}, _expected_names(self.world))
 
     def test_each_entitled_actor_has_fifteen_locations(self) -> None:
-        for actor in self.world.entitled_actors:
+        for actor in self.world.included_actors:
             actor_locations = [
                 location
                 for location in _real_locations(self.multiworld)
@@ -51,7 +51,7 @@ class LocationCatalogTest(BBeeTestBase):
             self.assertEqual(len(actor_locations), 15, actor)
 
     def test_zone_bosses_share_their_zone_region(self) -> None:
-        for actor in self.world.entitled_actors:
+        for actor in self.world.included_actors:
             for zone in range(1, 5):
                 expected = data.region_zone_name(actor, zone)
                 for definition in (
@@ -116,7 +116,7 @@ class LocationCatalogTest(BBeeTestBase):
             self.assertNotIn(location, _real_locations(self.multiworld))
 
     def test_region_count(self) -> None:
-        self.assertEqual(len(self.multiworld.regions), 51 + 6 * len(self.world.entitled_actors))
+        self.assertEqual(len(self.multiworld.regions), 51 + 6 * len(self.world.included_actors))
 
 
 class N15LocationTest(BBeeN15TestBase):

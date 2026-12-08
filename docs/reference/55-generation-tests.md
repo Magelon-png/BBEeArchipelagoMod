@@ -55,6 +55,10 @@ failing row named.
 | 8 | regenerating the first seed of a config produces identical graph metrics | first seed of every config |
 | 9 | the `trap_percentage=0` / `death_link=false` variants satisfy 1–7 | `n17-full-normal-trap0`, `n17-minimal-normal-trap0`, `min(seeds, 5)` rows each |
 
+Since 4.0.0 (#153) the matrix also runs `n1/n3/n5-<accessibility>-random` with
+`character_selection: random` and the matching `character_count`/`goal_character_count`,
+so the subtree shapes `15N + 101` are exercised for N=1/3/5 as well as 13/15/17.
+
 Under `minimal`, Archipelago intentionally stops protecting advancement items
 once the goal is reachable, so unreachable locations and unreachable progression
 items are expected there. That is AP semantics, not a graph error; assertions 6
@@ -121,6 +125,39 @@ the current production measurement is below. The script prints the pooled
 `full`/`minimal` goal `p50/p90/p95/max` and the per-config pass rates, so the
 acceptance CSV can be compared with this table after a run.
 
+### 4.0.0 measurement (2026-12-07)
+
+`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 4.0.0 world
+(#153 character subsets, #170 normal-mode regulators removed, #159/#162/#163 catalog
+changes): **1210 rows**, 0 generation/fill errors, **hard assertions PASS**, 0
+unreachable under `full`, and `item_count == location_count` in every row. The matrix
+includes the N=17/15/13 normal seeds, the N=1/3/5 random-subset seeds, and the
+`trap_percentage=0` spot checks.
+
+A `normal` seed now places 0 regulators, so ten formerly-progression slots are traps or
+filler; that is why the goal spheres moved earlier than 3.0.0 (p50 10 → 8). The six fixed
+Reborn Life / Tactic Rarity copies replace trap/filler slots without changing logic, so
+the pooled bands stay within one sphere of the #153/#170 measurement. A
+`progressive_entropy` seed still places the derived regulator count.
+
+| Configuration | Goal sphere min | median | max |
+|---|---:|---:|---:|
+| n17-full-normal | 6 | 11 | 15 |
+| n17-minimal-normal | 6 | 10 | 15 |
+| n15-full-normal | 6 | 10 | 15 |
+| n15-minimal-normal | 6 | 10 | 15 |
+| n13-full-normal | 5 | 9 | 15 |
+| n13-minimal-normal | 5 | 9 | 15 |
+| n1-full-random | 3 | 5 | 8 |
+| n1-minimal-random | 3 | 6 | 8 |
+| n3-full-random | 5 | 7 | 10 |
+| n3-minimal-random | 5 | 7 | 10 |
+| n5-full-random | 3 | 7 | 10 |
+| n5-minimal-random | 3 | 7 | 12 |
+
+Pooled full/minimal goal: **full p50=8, p90=12, p95=12, max=15**; **minimal p50=8, p90=11,
+p95=12, max=15**. The `trap_percentage=0` N=17 rows are 5/5 each with goal median 11.
+
 ### 3.0.0 measurement (2026-12-01)
 
 `python3 tools/apworld/run_generation_tests.py --seeds 100` on the 3.0.0 world (optional
@@ -129,6 +166,10 @@ acceptance CSV can be compared with this table after a run.
 unchanged; the default 10 `progression` regulators still absorb ten trap/filler slots (a custom count adjusts the split). The separate
 `test_generation.py` mode-ladder smoke test generates three `difficulty_unlocks: true`
 seeds and proves the goal reachable with both items in the pool.
+
+> **4.0.0 (#170):** a `normal` seed now places **0** regulators, so the ten slots become
+> traps/filler. See the 4.0.0 measurement above for the current bands; the table below is
+> the historical 3.0.0 measurement.
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
@@ -147,7 +188,7 @@ checks. UT is **6/6**.
 
 `tools/apworld/validate_progressive_entropy_options.py` runs the real generator for
 seven configurations and validates each spoiler: the header options, the number of
-`Progressive entropy reduction` placements and the location total.
+`Progressive Entropy Reduction` placements and the location total.
 
 | Config | Model | Starting | Step | Copies | Spoiler |
 |---|---|---:|---:|---:|---|
@@ -157,7 +198,7 @@ seven configurations and validates each spoiler: the header options, the number 
 | prog-50-5 | progressive_entropy | 50 | 5 | 10 | PASS |
 | prog-95-10 | progressive_entropy | 95 | 10 | 10 | PASS |
 | prog-0-10 | progressive_entropy | 0 | 10 | 0 | PASS |
-| normal-50-5 | normal | 50 | 5 | 10 (effective 100/10) | PASS |
+| normal-50-5 | normal | 50 | 5 | 0 (effective 100/10) | PASS |
 
 Every spoiler has 356 real placements; the two `Post First Run`/`Post Clear` event
 rows are excluded from the count. The unit tests in
@@ -168,7 +209,7 @@ validation.
 ### 2.2.0 measurement (2026-12-01)
 
 `python3 tools/apworld/run_generation_tests.py --seeds 100` on the 2.2.0 world (10-copy
-Progressive entropy reduction): 610 rows, 0 generation/fill errors, **hard assertions PASS**. The ten
+Progressive Entropy Reduction): 610 rows, 0 generation/fill errors, **hard assertions PASS**. The ten
 `useful` regulators absorb ten trap/filler slots, so the spheres shift slightly while the
 logic is unchanged.
 

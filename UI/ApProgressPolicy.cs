@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Clear;
+using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
 
 namespace BbEeArchipelagoMod.UI;
@@ -30,6 +31,84 @@ public enum ApProgressKind
     MindCrystals,
     Tactics,
     SharedBosses
+}
+
+/// <summary>The three F2 tabs (#178). The order is the click/keyboard cycle order.</summary>
+public enum ApProgressTab
+{
+    Characters,
+    Shared,
+    Progression
+}
+
+/// <summary>Pure tab order/name helpers shared by the screen and the tests (#178).</summary>
+public static class ApProgressTabs
+{
+    private static readonly ApProgressTab[] TabOrder =
+    {
+        ApProgressTab.Characters,
+        ApProgressTab.Shared,
+        ApProgressTab.Progression
+    };
+
+    public static IReadOnlyList<ApProgressTab> Order => TabOrder;
+    public static int Count => TabOrder.Length;
+
+    public static string NameKey(ApProgressTab tab)
+        => tab switch
+        {
+            ApProgressTab.Characters => ApProgressUiKeys.TabCharacters,
+            ApProgressTab.Shared => ApProgressUiKeys.TabShared,
+            _ => ApProgressUiKeys.TabProgression
+        };
+
+    public static ApProgressTab Next(ApProgressTab tab)
+        => TabOrder[(IndexOf(tab) + 1) % Count];
+
+    public static ApProgressTab Previous(ApProgressTab tab)
+        => TabOrder[(IndexOf(tab) - 1 + Count) % Count];
+
+    private static int IndexOf(ApProgressTab tab)
+    {
+        var index = Array.IndexOf(TabOrder, tab);
+        return index < 0 ? 0 : index;
+    }
+}
+
+/// <summary>The player-facing keys owned by the #177/#178 rows (#88 table).</summary>
+public static class ApProgressUiKeys
+{
+    public const string TabCharacters = "progress.tab.characters";
+    public const string TabShared = "progress.tab.shared";
+    public const string TabProgression = "progress.tab.progression";
+
+    public const string Mind = "progress.progression.mind";
+    public const string MindZero = "progress.progression.mind.zero";
+    public const string MindWaiting = "progress.progression.mind.waiting";
+    public const string ZoneAccess = "progress.progression.zone_access";
+    public const string ZoneAccessNone = "progress.progression.zone_access.none";
+    public const string HeatRegulator = "progress.progression.heat_regulator";
+    public const string Difficulties = "progress.progression.difficulties";
+    public const string Items = "progress.progression.items";
+    public const string RebornLife = "progress.progression.reborn_life";
+    public const string TacticRarity = "progress.progression.tactic_rarity";
+    public const string Filler = "progress.progression.filler";
+
+    /// <summary>Every row key the Progression tab can format (offline/empty states included).</summary>
+    public static IReadOnlyList<string> ProgressionRows { get; } = new[]
+    {
+        Mind,
+        MindZero,
+        MindWaiting,
+        ZoneAccess,
+        ZoneAccessNone,
+        HeatRegulator,
+        Difficulties,
+        Items,
+        RebornLife,
+        TacticRarity,
+        Filler
+    };
 }
 
 /// <summary>One location row (seed-derived key, display name, status).</summary>
@@ -171,8 +250,10 @@ public sealed class ApZoneAccessProgress
 }
 
 /// <summary>
-/// The shared Progressive entropy reduction ladder (#108): received copies and the
-/// minimum Entropy floor they allow (1 copy = 90, … 10 copies = 0).
+/// The shared Progressive Entropy Reduction ladder (#108): received copies and the
+/// minimum Entropy floor they allow (1 copy = 90, … 10 copies = 0). A `normal` seed
+/// has no AP Entropy floor (#170), so <see cref="Applies"/> is false and the screen
+/// omits the line.
 /// </summary>
 public sealed class ApHeatRegulatorProgress
 {
@@ -180,20 +261,60 @@ public sealed class ApHeatRegulatorProgress
         int copies,
         int maxCopies,
         int startingMinimumEntropy,
-        int step)
+        int step,
+        bool applies)
     {
+        Applies = applies;
         MaxCopies = Math.Max(0, maxCopies);
         Copies = Math.Clamp(copies, 0, MaxCopies);
         StartingMinimumEntropy = Math.Clamp(startingMinimumEntropy, 0, 100);
         Step = step == 5 ? 5 : 10;
-        Floor = Math.Max(0, StartingMinimumEntropy - Step * Copies);
+        Floor = applies ? Math.Max(0, StartingMinimumEntropy - Step * Copies) : 0;
     }
+
+    /// <summary>True only for a `progressive_entropy` seed.</summary>
+    public bool Applies { get; }
 
     public int Copies { get; }
     public int MaxCopies { get; }
     public int StartingMinimumEntropy { get; }
     public int Step { get; }
     public int Floor { get; }
+}
+
+/// <summary>
+/// The effective mind level (#177): the save's raw level, the ledger's Progressive Mind
+/// Upgrade copies and the game's applied cap. <see cref="Available"/> is false until the
+/// mind watcher has published a snapshot for the current save, so the screen can say
+/// "waiting" instead of claiming level 0.
+/// </summary>
+public sealed class ApMindProgress
+{
+    public ApMindProgress(int? rawLevel, int copies)
+    {
+        MaxCopies = ApMindPolicy.MaxCopies;
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+        Available = rawLevel.HasValue;
+        RawLevel = Math.Max(0, rawLevel ?? 0);
+        EffectiveCap = ApMindPolicy.EffectiveCap(Copies);
+        EffectiveLevel = Available ? ApMindPolicy.EffectiveLevel(RawLevel, Copies) : 0;
+    }
+
+    /// <summary>True when the live/cached watcher snapshot supplied the raw level.</summary>
+    public bool Available { get; }
+
+    public int RawLevel { get; }
+    public int Copies { get; }
+    public int MaxCopies { get; }
+
+    /// <summary><c>min(raw, 5 × copies, 50)</c>; 0 while unavailable.</summary>
+    public int EffectiveLevel { get; }
+
+    /// <summary>The copy-derived cap before the overall 50-level cap.</summary>
+    public int EffectiveCap { get; }
+
+    /// <summary>The overall V1 mind-level cap (50).</summary>
+    public int LevelCap => ApMindPolicy.LevelCap;
 }
 
 /// <summary>The difficulties available for a new run (#108 mode ladder).</summary>
@@ -214,6 +335,70 @@ public sealed class ApDifficultyProgress
 
     /// <summary>Extreme is the starting difficulty in both models.</summary>
     public bool ExtremeUnlocked => true;
+}
+
+/// <summary>
+/// The shared Reborn Life status (#162): received copies and the extra reborns granted at
+/// every Mind Training session start.
+/// </summary>
+public sealed class ApRebornLifeProgress
+{
+    public ApRebornLifeProgress(int copies, int maxCopies)
+    {
+        MaxCopies = Math.Max(0, maxCopies);
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+    }
+
+    public int Copies { get; }
+    public int MaxCopies { get; }
+
+    /// <summary>Extra reborns every individual Mind Training session starts with.</summary>
+    public int Grant => Copies;
+}
+
+/// <summary>
+/// The shared filler status (#165): permanent EP/Repair Kit received counts and the amount
+/// granted at every individual Mind Training session start.
+/// </summary>
+public sealed class ApFillerProgress
+{
+    public ApFillerProgress(
+        int exchangePoints,
+        int repairKits,
+        int sessionExchangePoints,
+        int sessionRepairKits)
+    {
+        ExchangePoints = Math.Max(0, exchangePoints);
+        RepairKits = Math.Max(0, repairKits);
+        SessionExchangePoints = Math.Max(0, sessionExchangePoints);
+        SessionRepairKits = Math.Max(0, sessionRepairKits);
+    }
+
+    public int ExchangePoints { get; }
+    public int RepairKits { get; }
+    public int SessionExchangePoints { get; }
+    public int SessionRepairKits { get; }
+}
+
+/// <summary>
+/// The shared progressive Tactic Rarity status (#163): received copies and the guaranteed
+/// rarity floor (<c>min(4, copies + 1)</c>).
+/// </summary>
+public sealed class ApTacticRarityProgress
+{
+    private const int MaxFloor = 4;
+
+    public ApTacticRarityProgress(int copies, int maxCopies)
+    {
+        MaxCopies = Math.Max(0, maxCopies);
+        Copies = Math.Clamp(copies, 0, MaxCopies);
+    }
+
+    public int Copies { get; }
+    public int MaxCopies { get; }
+
+    /// <summary>The guaranteed tactic rarity floor; 1 at 0 copies.</summary>
+    public int Floor => Math.Min(MaxFloor, Copies + 1);
 }
 
 /// <summary>The shared goal row: the selected condition and its progress (#149).</summary>
@@ -260,6 +445,7 @@ public sealed class ApProgressModel
 {
     public ApProgressModel(
         IReadOnlyList<ApActorProgress> actors,
+        ApMindProgress mindProgress,
         ApProgressSection mindLevels,
         ApProgressSection mindCrystals,
         ApProgressSection tactics,
@@ -267,12 +453,16 @@ public sealed class ApProgressModel
         ApGoalProgress goal,
         ApZoneAccessProgress zoneAccess,
         ApHeatRegulatorProgress heatRegulator,
+        ApRebornLifeProgress rebornLife,
+        ApTacticRarityProgress tacticRarity,
+        ApFillerProgress filler,
         ApDifficultyProgress difficulties,
         bool live,
         DateTimeOffset capturedAt,
         int unknownKeys)
     {
         Actors = actors ?? Array.Empty<ApActorProgress>();
+        MindProgress = mindProgress;
         MindLevels = mindLevels;
         MindCrystals = mindCrystals;
         Tactics = tactics;
@@ -280,6 +470,9 @@ public sealed class ApProgressModel
         Goal = goal;
         ZoneAccess = zoneAccess;
         HeatRegulator = heatRegulator;
+        RebornLife = rebornLife;
+        TacticRarity = tacticRarity;
+        Filler = filler;
         Difficulties = difficulties;
         Live = live;
         CapturedAt = capturedAt;
@@ -301,6 +494,10 @@ public sealed class ApProgressModel
     }
 
     public IReadOnlyList<ApActorProgress> Actors { get; }
+
+    /// <summary>Effective mind level, raw level and Progressive Mind Upgrade copies (#177).</summary>
+    public ApMindProgress MindProgress { get; }
+
     public ApProgressSection MindLevels { get; }
     public ApProgressSection MindCrystals { get; }
     public ApProgressSection Tactics { get; }
@@ -310,8 +507,17 @@ public sealed class ApProgressModel
     /// <summary>Shared Progressive Zone Access copies, unlocked zones and clear requirement (#140).</summary>
     public ApZoneAccessProgress ZoneAccess { get; }
 
-    /// <summary>Shared Progressive entropy reduction copies and the minimum Entropy (#108).</summary>
+    /// <summary>Shared Progressive Entropy Reduction copies and the minimum Entropy (#108).</summary>
     public ApHeatRegulatorProgress HeatRegulator { get; }
+
+    /// <summary>Shared Reborn Life copies and the per-session extra reborns (#162).</summary>
+    public ApRebornLifeProgress RebornLife { get; }
+
+    /// <summary>Shared progressive Tactic Rarity copies and the guaranteed floor (#163).</summary>
+    public ApTacticRarityProgress TacticRarity { get; }
+
+    /// <summary>Shared permanent EP/Repair Kit counts and the per-session grant (#165).</summary>
+    public ApFillerProgress Filler { get; }
 
     /// <summary>Currently unlocked difficulties (#108 mode ladder).</summary>
     public ApDifficultyProgress Difficulties { get; }
@@ -329,6 +535,7 @@ public sealed class ApProgressModel
             ? this
             : new ApProgressModel(
                 Actors,
+                MindProgress,
                 MindLevels,
                 MindCrystals,
                 Tactics,
@@ -336,6 +543,9 @@ public sealed class ApProgressModel
                 Goal,
                 ZoneAccess,
                 HeatRegulator,
+                RebornLife,
+                TacticRarity,
+                Filler,
                 Difficulties,
                 live,
                 CapturedAt,
@@ -397,6 +607,14 @@ public sealed class ApProgressInput
 
     public bool VictorySent { get; init; }
 
+    /// <summary>
+    /// The seed's included characters (#153): <c>starting_character</c> plus
+    /// <c>characters</c>. When set, actors outside it are not built at all (#171), so
+    /// they never appear in the list, detail pane or totals. When null (no slot_data
+    /// yet), the local-ledger fallback still names an actor from a received line.
+    /// </summary>
+    public IReadOnlyCollection<int>? IncludedCharacters { get; init; }
+
     /// <summary>The selected victory condition and its parameters (#149).</summary>
     public ApGoalCondition GoalCondition { get; init; } = ApGoalCondition.DistinctCharacters;
     public int GoalCharacterCount { get; init; } = 3;
@@ -410,11 +628,40 @@ public sealed class ApProgressInput
     public int ZoneAccessMaxCopies { get; init; } = 5;
     public int ZoneAccessRequiredCopies { get; init; } = 4;
 
-    /// <summary>Ledger-owned Progressive entropy reduction copies and the Entropy cap (#108).</summary>
+    /// <summary>
+    /// The save's raw mind level from <c>ApMindWatcher.LastSnapshot</c>; null until the
+    /// watcher has published a snapshot for the current save (#177).
+    /// </summary>
+    public int? MindRawLevel { get; init; }
+
+    /// <summary>Ledger-owned Progressive Mind Upgrade copies (#177).</summary>
+    public int MindCopies { get; init; }
+
+    /// <summary>Ledger-owned Progressive Entropy Reduction copies and the Entropy cap (#108).</summary>
     public int HeatRegulatorCopies { get; init; }
     public int HeatRegulatorMaxCopies { get; init; } = 10;
     public int HeatStartingMinimumEntropy { get; init; } = 100;
     public int HeatStep { get; init; } = 10;
+
+    /// <summary>Ledger-owned Reborn Life copies (#162).</summary>
+    public int RebornLifeCopies { get; init; }
+    public int RebornLifeMaxCopies { get; init; } = 3;
+
+    /// <summary>Ledger-owned progressive Tactic Rarity copies (#163).</summary>
+    public int TacticRarityCopies { get; init; }
+    public int TacticRarityMaxCopies { get; init; } = 3;
+
+    /// <summary>Permanent EP/Repair Kit received counts and the per-session grant (#165).</summary>
+    public int FillerExchangePoints { get; init; }
+    public int FillerRepairKits { get; init; }
+    public int FillerSessionExchangePoints { get; init; }
+    public int FillerSessionRepairKits { get; init; }
+
+    /// <summary>
+    /// True when the seed applies the progressive Entropy floor (#108). A `normal`
+    /// seed has no AP minimum Entropy, so the progress line is omitted (#170).
+    /// </summary>
+    public bool ProgressiveEntropy { get; init; }
 
     /// <summary>True when the seed item-gates Advanced/Normal (#108 mode ladder).</summary>
     public bool ModeLadder { get; init; }
@@ -447,6 +694,9 @@ public static class ApProgressPolicy
 
         var checkedFn = input.IsChecked ?? (_ => false);
         var pendingFn = input.IsPending ?? (_ => false);
+        var included = input.IncludedCharacters == null
+            ? null
+            : new HashSet<int>(input.IncludedCharacters);
 
         // The slot maps are display -> key. `Reverse` builds key -> display for the
         // rows, while the scans below iterate the canonical keys (ItemIds when present).
@@ -497,6 +747,9 @@ public static class ApProgressPolicy
 
                 if (TryParseActorKey(key, out var actorId, out var family))
                 {
+                    if (included != null && !included.Contains(actorId))
+                        continue;
+
                     var entry = new ApProgressEntry(key, name, pair.Key, status);
                     switch (family)
                     {
@@ -523,12 +776,18 @@ public static class ApProgressPolicy
             .Where(line => line.ActorId > 0 && line.OrderId > 0));
 
         var history = BuildHistory(input.HistoryPotentials);
-        var potentialNames = PotentialNames(itemKeys, itemByKey);
+        var potentialNames = PotentialNames(itemKeys, itemByKey, included);
         var actorNames = ActorNames(itemKeys, itemByKey, locationByKey);
         var actors = new List<ApActorProgress>();
 
         foreach (var actorId in KnownActors(itemKeys, received, actorZones, actorBosses, actorClears))
         {
+            // #171: a subset seed must not render the eligible-but-excluded actors. The
+            // full catalog item/item-key maps still contain them, so filter the actor set;
+            // a received line for an excluded actor is not ownership in this seed.
+            if (included != null && !included.Contains(actorId))
+                continue;
+
             var zones = actorZones.TryGetValue(actorId, out var zoneRows)
                 ? zoneRows.OrderBy(row => ZoneSuffix(row.Key)).ToList()
                 : new List<ApProgressEntry>();
@@ -569,10 +828,11 @@ public static class ApProgressPolicy
             }
 
             var ordered = lines.OrderBy(row => row.OrderId).ToList();
+            var inSeed = included == null ? zones.Count > 0 : included.Contains(actorId);
             actors.Add(new ApActorProgress(
                 actorId,
                 actorNames.TryGetValue(actorId, out var actorName) ? actorName : string.Empty,
-                zones.Count > 0,
+                inSeed,
                 zones,
                 bosses,
                 clear,
@@ -597,6 +857,7 @@ public static class ApProgressPolicy
 
         return new ApProgressModel(
             actors,
+            new ApMindProgress(input.MindRawLevel, input.MindCopies),
             new ApProgressSection(
                 ApProgressKind.MindLevels,
                 mindLevels.OrderBy(row => NumericSuffix(row.Key, MindLevelPrefix)).ToList()),
@@ -626,7 +887,19 @@ public static class ApProgressPolicy
                 input.HeatRegulatorCopies,
                 input.HeatRegulatorMaxCopies,
                 input.HeatStartingMinimumEntropy,
-                input.HeatStep),
+                input.HeatStep,
+                input.ProgressiveEntropy),
+            new ApRebornLifeProgress(
+                input.RebornLifeCopies,
+                input.RebornLifeMaxCopies),
+            new ApTacticRarityProgress(
+                input.TacticRarityCopies,
+                input.TacticRarityMaxCopies),
+            new ApFillerProgress(
+                input.FillerExchangePoints,
+                input.FillerRepairKits,
+                input.FillerSessionExchangePoints,
+                input.FillerSessionRepairKits),
             new ApDifficultyProgress(
                 input.ModeLadder,
                 input.NormalModeUnlocked,
@@ -782,7 +1055,8 @@ public static class ApProgressPolicy
 
     private static Dictionary<int, Dictionary<int, string>> PotentialNames(
         IReadOnlyCollection<string> itemKeys,
-        IReadOnlyDictionary<string, string> namesByKey)
+        IReadOnlyDictionary<string, string> namesByKey,
+        IReadOnlySet<int>? included)
     {
         var actors = new Dictionary<int, Dictionary<int, string>>();
 
@@ -799,6 +1073,9 @@ public static class ApProgressPolicy
             {
                 continue;
             }
+
+            if (included != null && !included.Contains(actorId))
+                continue;
 
             if (!actors.TryGetValue(actorId, out var orders))
             {
@@ -832,7 +1109,7 @@ public static class ApProgressPolicy
                 : string.Empty;
         }
 
-        // A location name such as "Ragna the Bloodedge — Zone 1" is a reliable fallback
+        // A location name such as "Ragna the Bloodedge - Zone 1" is a reliable fallback
         // when the character item name is missing (or the world changes the item name).
         foreach (var pair in locationNamesByKey)
         {
@@ -851,7 +1128,7 @@ public static class ApProgressPolicy
             }
 
             var display = pair.Value;
-            var dash = display.IndexOf(" — ", StringComparison.Ordinal);
+            var dash = display.IndexOf(" - ", StringComparison.Ordinal);
             if (dash > 0)
                 names[actorId] = display[..dash];
         }

@@ -13,7 +13,7 @@
 
 ## Regions
 
-`Menu` plus six regions per entitled actor, `Susanoo`, `Extreme Bosses`, six Mind zone
+`Menu` plus six regions per included actor, `Susanoo`, `Extreme Bosses`, six Mind zone
 tiers, 39 crystal regions, `Tactics`, and the two milestone event regions.
 
 | Region | Count at N=17 | Contents |
@@ -28,7 +28,9 @@ tiers, 39 crystal regions, `Tactics`, and the two milestone event regions.
 | `Post First Run` | 1 | event only |
 | `Post Clear` | 1 | event only |
 
-Total: `51 + 6N` = **153 / 141 / 129** for N=17/15/13. Discovery 38 §3.2 predates the
+Total: `51 + 6N` = **153 / 141 / 129** for N=17/15/13. Since 4.0.0 (#153) N is the
+seed's included count; the default `character_selection: all` keeps these values.
+Discovery 38 §3.2 predates the
 catalog 1.2.0 removals and the #136 Mind tiers (it counted 42 crystal regions, ten Mind
 bands and a `victory` region); this graph has 39 crystal regions, six Mind tier regions
 and no empty victory region. The topology is otherwise the §3.3 graph.
@@ -69,7 +71,7 @@ The goal is an **event**, not a location:
 
 ```text
 victory_reachable(state) =
-    count(A in entitled) where state.can_reach(clear(A)) >= 3
+    count(A in included) where state.can_reach(clear(A)) >= 3
 ```
 
 Any single character can clear Normal (zones 1–4), but the **clear location is gated at
@@ -130,7 +132,7 @@ zero unreachable progression items under `full`.
 
 ## Why no `can_reach` in entrance rules
 
-Discovery 44 proved that `state.can_reach(...)` inside an entrance rule without AP
+Discovery 38 proved that `state.can_reach(...)` inside an entrance rule without AP
 indirect conditions makes the fill run-order dependent. Milestones are therefore
 ordinary event items (`Post First Run`, `Post Clear`). `can_reach` appears only in the
 completion rule, where it is evaluated after a sweep and cannot gate an entrance.

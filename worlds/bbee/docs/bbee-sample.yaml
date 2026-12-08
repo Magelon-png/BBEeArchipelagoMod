@@ -14,7 +14,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 3.2.3 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 4.0.0 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################
@@ -45,6 +45,27 @@ BlazBlue Entropy Effect:
     # maximum goal_character_count; it does not disable them.
     true
 
+  character_selection:
+    # How the seed chooses the characters it includes.
+    #
+    # all: every eligible character is included.
+    # random: character_count eligible characters are drawn with the seed.
+    # manual: character_list names the included characters.
+    #
+    # A character you do not own can never be included.
+    all
+
+  character_count:
+    # How many characters a random selection includes, starting character included.
+    # all uses every eligible character and manual uses the list length.
+    17
+
+  character_list:
+    # The characters included by a manual selection, using the same lowercase names as
+    # starting_character (ragna, noel, icey, ...). Empty unless character_selection is
+    # manual.
+    []
+
   difficulty_model:
     # Difficulty setup.
     #
@@ -52,7 +73,7 @@ BlazBlue Entropy Effect:
     # Entropy menu stays your own choice.
     # progressive_entropy: the same three modes are available from the start, and the
     # mod applies the progressive Entropy setup: the shared floor is lowered by each
-    # Progressive entropy reduction copy, Extreme is selected first, and saving the
+    # Progressive Entropy Reduction copy, Extreme is selected first, and saving the
     # Entropy menu below the floor is refused.
     normal
 
@@ -72,12 +93,13 @@ BlazBlue Entropy Effect:
   starting_character:
     # The character your slot starts with, or random.
     #
-    # random draws from the characters your options entitle you to: a DLC
-    # character only when its pack is listed in dlc_owned, and ICEY or The
-    # Prisoner only when include_collab_characters is on.
+    # random draws from the characters the seed includes: a DLC character
+    # only when its pack is listed in dlc_owned, ICEY or The Prisoner only when
+    # include_collab_characters is on, and only characters kept by
+    # character_selection.
     #
-    # Naming an ineligible character stops generation with an error instead of
-    # substituting another.
+    # Naming an ineligible or excluded character stops generation with an error
+    # instead of substituting another.
     random
 
   potential_handling:
@@ -108,13 +130,13 @@ BlazBlue Entropy Effect:
   goal_character_count:
     # How many different characters must clear for distinct_characters. Used
     # only with that condition; ignored otherwise. It cannot be higher than the
-    # number of characters these options entitle you to.
+    # number of characters the seed includes.
     3
 
   goal_specific_character:
     # The character to clear for specific_character, or random. Used only with
     # that condition; ignored otherwise. A random draw comes from the characters
-    # your options entitle you to.
+    # the seed includes.
     random
 
   goal_clear_count:

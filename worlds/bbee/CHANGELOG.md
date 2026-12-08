@@ -3,6 +3,90 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 4.0.0 - 2026-12-02
+
+**Breaking** release with the #155/#153 contract changes plus the #179 name fix.
+`schema_version` moves to **4** and `catalog_version` to **5**; `WORLD_VERSION` is
+**4.0.0**. Item and location ids and keys are unchanged.
+
+**AP-authored name style (#179).** The sentence-case outlier becomes **Progressive Entropy
+Reduction** (id `6207001`, key `bbee_item_heat_regulator`), matching **Progressive Mind
+Upgrade** and **Progressive Zone Access**. Game-provided actor, Potential, Mind Crystal
+and boss names are unchanged. `CatalogNameStyleTest` and the client fixture guard
+(`NameStyleGuardTests`) pin the AP-authored set; ids, keys and logic are unchanged.
+
+**Configurable character selection (#153).** New `character_selection`
+(`all`/`random`/`manual`), `character_count` (1..17, default 17) and `character_list`
+(lowercase character keys) choose how many and which eligible characters a seed includes.
+`all` is the default and reproduces 3.x exactly. `random` draws the requested count with
+the seed's RNG; `manual` uses the list. Eligibility is unchanged: an unowned DLC or
+disabled collab character can never be included. The starting and goal characters are
+resolved from the included set, and the goal count/specific character are bounded by it.
+
+* `slot_data.characters` is now the **included subset minus the starting character**;
+  `dlc_characters` is the DLC subset of that included set. The three new option fields
+  are published, and UT restores them instead of re-drawing. `item_ids`/`location_ids`
+  stay the full 244/356 catalog maps.
+* Excluded characters contribute no region, zone/boss/clear location, character item or
+  Potential line. A subset seed has `15N + 101` locations for its own N; N=1/3/5/13/17
+  keep the pool/location balance.
+* An over-large `character_count`, an empty/duplicate/unknown/ineligible
+  `character_list`, a named starting or goal character outside the included set, and a
+  `goal_character_count` above N all stop generation with `OptionError`.
+
+**ASCII hyphen in item and location names (#155).**
+
+* Every per-actor location and Potential-line item uses `Name - Suffix`:
+  `<Character> - Zone N`, `<Character> - <boss>`, `<Character> - Clear`,
+  `<Character> - <potential>`, `Mind Upgrade - Level N`, `Mind Crystal - <crystal>` and
+  `Tactics Collected - <n>`. Hyphens that are part of a real name (`Zero-gun`,
+  `Λ-No.11-`) are unchanged.
+* 244 item definitions and 356 catalog locations. A default `all` seed
+  keeps the previous logic, item pool and placement; a subset seed ships fewer locations
+  by design.
+* **Migration:** rewrite old em-dash names in YAML `start_inventory`,
+  `priority_locations`, `exclude_locations`, `start_hints`, `!hint` and text commands.
+  The old names no longer resolve. Existing saves keep mapping by id. Old spoilers,
+  hints and cached names differ. `characters` now describes only the included subset;
+  use `starting_character` plus `characters` for the roster. A 3.x client and a 4.0.0
+  seed block each other in both directions; ship the apworld and the mod together.
+* `data.validate_catalog()` rejects U+2014 in any item or location name, and the catalog
+  test also checks the committed CSV name columns.
+
+**Debuff burst trap, Reborn Life and Tactic Rarity (#159/#162/#163/#164).** Folded into
+the unreleased 4.0.0 catalog on 2026-12-07.
+
+* The `Trap: Zone Curse` row (`6204002`) is retired into `RETIRED_ITEM_IDS` /
+  `RETIRED_ITEM_KEYS` and replaced by `Trap: Debuff Burst` (`6204004`, 20 copies); the
+  trap split is 27/20/14. A pending or active zone trap from an older save still resolves
+  with the legacy phase expiry.
+* Trap names use **Debuff** (`Trap: Short Debuff`, `Trap: Debuff Burst`,
+  `Trap: Run Debuff`); `Curse to Boon` is unchanged (#164).
+* New `useful` families: `Reborn Life` (`6208001`, 3 copies) and `Tactic Rarity`
+  (`6208002`, 3 copies). They are always placed and replace six trap/filler slots:
+  `T+F = 14N - 132 + E` (106 at N=17, 100 at N=15, 92 at N=13).
+* The catalog now has **244** definitions. `catalog_version` stays **5** and
+  `schema_version` stays **4** because 4.0.0 had not shipped; the client `ItemCount`,
+  the three `slot_data` fixtures and the reference tables are regenerated.
+* Migration: `Trap: Zone Curse` no longer resolves; use `Trap: Debuff Burst`. `Trap:
+  Short Curse`/`Trap: Run Curse` are now `Trap: Short Debuff`/`Trap: Run Debuff`.
+
+**Normal seeds place no Progressive Entropy Reduction copies (#170).** A `normal` seed
+publishes the effective `starting_minimum_entropy: 100` / `progressive_entropy_step: 10`
+but `progressive_entropy_items: 0`, so the ten freed slots become traps/filler. The item
+definition, id and key are unchanged; a `progressive_entropy` seed keeps the derived
+count. `validate_slot_data` accepts the legacy normal payload with `10` during restore.
+
+**Client-only behaviour (#165/#173).** The world is unchanged: EP and Repair Kit fillers
+are permanent received counts granted again at every individual session start, and a new
+AP save completes all 54 PC guide flags plus the safe 35-of-71 quest set (including quests
+10 "Power of Mind Crystal", 11 "Abnormal IO" and 12 "Unlimited Potential"; the quest-10
+grant of crystal 23 "Domination" is suppressed, so it is bought normally), plot dialogue
+90200 (the Ocmic wake that shows the Neo mind-level screen) and 90301 (`BC_01`).
+A client-only 4.0.0 follow-up adds the F2 **Progression** tab and the effective mind level
+(#177/#178); the world, items, locations and `slot_data` are unchanged. No item, location,
+option, `slot_data` field or rule changed; the apworld and mod still pair at 4.0.0.
+
 ## 3.2.3 — 2026-12-05
 
 Client-only release (#158). The world, its logic, items, locations and `slot_data` are

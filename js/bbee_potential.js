@@ -1,4 +1,4 @@
-// @version 3
+// @version 4
 // bbee_potential.js — Potential-line gating and auto-grant (#76, #138).
 //
 // The item ledger is the authority: the AP potential-line set (actorId -> orderId)
@@ -6,13 +6,15 @@
 // mode:
 //   * add_to_pool (#76): only rows whose line is unlocked may enter
 //     `ActorPotentialPool`; the cross-line `preLabels` closure is expanded;
-//   * auto_grant (#138): every row of every received line for the active individual
-//     character is granted with `FesActorUtils.AddPotential` at session start, on a
+//   * auto_grant (#138): every row of every received line for the active Breed
+//     FesActor(s) is granted with `FesActorUtils.AddPotential` at session start, on a
 //     restored run (1 Hz top-up) and as soon as a line arrives; the offer filter is
 //     armed with an empty allow-list, so no Potential offer appears.
-// The order-99 damage filler is gated by the same predicate in both modes. Co-op/Team
-// keep the add_to_pool behaviour in V1. No save write is needed for ownership: the
-// ledger is persistent AP state, the run's `potentialSelectList` history is not.
+// The order-99 damage filler is gated by the same predicate in both modes. Co-op and
+// online Team runs reconcile both FesActors (`ModelBreedDungeon` and
+// `ModelSecondBreedDungeon`) independently, each against its own actorId's received
+// lines. No save write is needed for ownership: the ledger is persistent AP state, the
+// run's `potentialSelectList` history is not.
 
 "use strict";
 
@@ -29,7 +31,7 @@
         var DAMAGE_ORDER = 99;
 
         var state = {
-            version: "3",
+            version: "4",
             armed: false,
             patched: false,
             mode: "add_to_pool",
@@ -41,7 +43,6 @@
             closureExtra: 0,
             closureDirty: true,
             breedDepth: 0,
-            breedSecond: false,
             context: "",
             lastActor: 0,
             lastOffer: [],
@@ -59,6 +60,8 @@
             lastCallFiltered: false,
             grantRunUid: 0,
             grantRunActor: 0,
+            grantUids: {},
+            grantActors: [],
             grantedLines: [],
             grantedRows: 0,
             grantedSkipped: 0,
@@ -69,6 +72,7 @@
             triggerRefreshes: 0,
             lastTrigger: "",
             triggerBuiltUid: 0,
+            triggerBuiltUids: {},
             errors: 0,
             lastError: "",
             lastAction: "",
@@ -290,9 +294,7 @@
         // The individual model is `ModelBreedDungeon.Instance`. Read the private
         // `_instance` instead of the getter so a reconcile in the lobby cannot
         // construct a blank model.
-        function liveIndividualModel() {
-            var Breed = breedDungeonType();
-            var model = Breed && Breed._instance ? Breed._instance : null;
+        function validModel(model) {
             if (!model)
                 return null;
             try {
@@ -301,9 +303,66 @@
             } catch (ignored) {
                 return null;
             }
-            if (isSecondModel(model))
+            return model;
+        }
+
+        function liveIndividualModel() {
+            var Breed = breedDungeonType();
+            var model = validModel(Breed && Breed._instance ? Breed._instance : null);
+            if (!model || isSecondModel(model))
                 return null;
             return model;
+        }
+
+        // Co-op/Team run a second player through `ModelSecondBreedDungeon` (a subclass
+        // of `ModelBreedDungeon`). Its static `_instance` is separate, so both FesActors
+        // can be reconciled in the same run. The live run gate keeps a stale model from
+        // a previous co-op/team run out of an individual run.
+        function liveSecondModel() {
+            var gate = typeof runtime.gateSnapshot === "function"
+                ? runtime.gateSnapshot()
+                : null;
+            if (!gate || (!gate.coopRun && !gate.teamRun))
+                return null;
+
+            var Second = secondBreedType();
+            return validModel(Second && Second._instance ? Second._instance : null);
+        }
+
+        function liveModels() {
+            var models = [];
+            var first = liveIndividualModel();
+            if (first)
+                models.push(first);
+            var second = liveSecondModel();
+            if (second && second !== first)
+                models.push(second);
+            return models;
+        }
+
+        function reconcileAll(reason) {
+            var models = liveModels();
+            var changed = false;
+            for (var index = 0; index < models.length; index++) {
+                try {
+                    if (reconcile(models[index], reason))
+                        changed = true;
+                } catch (error) {
+                    recordError("potential.reconcile", error);
+                }
+            }
+            return changed;
+        }
+
+        // Returns the live model whose FesActor is the given actor (the trigger builder
+        // is called per actor in a Co-op/Team run).
+        function liveModelFor(actor) {
+            var models = liveModels();
+            for (var index = 0; index < models.length; index++) {
+                if (models[index].FesActor === actor)
+                    return models[index];
+            }
+            return null;
         }
 
         function fesActorUtils() {
@@ -548,9 +607,10 @@
         }
 
         function buildFilteredPool(actorId, pool) {
-            // #138: an individual auto_grant run owns every received row, so the
-            // offer sampler must see an empty allow-list. Co-op/Team keep #76.
-            if (state.mode === "auto_grant" && !state.breedSecond)
+            // #138: an auto_grant run owns every received row, so the offer sampler
+            // must see an empty allow-list. The same contract now applies to Co-op and
+            // online Team runs: a line that was granted whole must not be offered.
+            if (state.mode === "auto_grant")
                 return [];
 
             var allowed = allowedPotentialIds(actorId);
@@ -683,9 +743,7 @@
             var original = proto[name];
             var wrapped = function () {
                 var previous = state.context;
-                var previousSecond = state.breedSecond;
                 state.context = label;
-                state.breedSecond = isSecondModel(this);
                 state.breedCalls += 1;
                 state.breedDepth += 1;
                 try {
@@ -700,7 +758,6 @@
                 } finally {
                     state.breedDepth -= 1;
                     state.context = previous;
-                    state.breedSecond = previousSecond;
                 }
             };
             wrapped.__bbeePotentialScope = true;
@@ -946,14 +1003,36 @@
                 state.grantedLines.push(key);
         }
 
-        function resetGrantRun(uid, actorId) {
-            state.grantRunUid = asInt(uid, 0);
-            state.grantRunActor = asInt(actorId, 0);
+        function resetGrantCounters() {
             state.grantedLines = [];
             state.grantedRows = 0;
             state.grantedSkipped = 0;
             state.completedCombos = [];
             state.lastGrant = "";
+            state.triggerBuiltUid = 0;
+            state.triggerBuiltUids = {};
+        }
+
+        // The grant counters are per run, not per actor. A Co-op/Team run reconciles two
+        // FesActors in the same run, so a new actor must not wipe the other actor's
+        // counters; only a familiar actor with a new FesActor uid starts a new run.
+        function enterGrantScope(uid, actorId) {
+            var key = String(actorId);
+            var known = state.grantUids[key];
+            var value = asInt(uid, 0);
+
+            if (typeof known === "number" && known !== value) {
+                state.grantUids = {};
+                resetGrantCounters();
+            }
+
+            state.grantUids[key] = value;
+            state.grantActors = Object.keys(state.grantUids)
+                .map(function (actor) { return asInt(actor, 0); })
+                .sort(function (left, right) { return left - right; });
+            state.grantRunUid = value;
+            state.grantRunActor = asInt(actorId, 0);
+            return true;
         }
 
         function ownedPotentialIds(actor) {
@@ -1052,15 +1131,18 @@
             var patched = function (target, actor) {
                 if (state.armed && state.mode === "auto_grant") {
                     try {
-                        var model = liveIndividualModel();
-                        if (model && model.FesActor === actor)
+                        var model = liveModelFor(actor);
+                        if (model)
                             reconcile(model, "battle-trigger");
                     } catch (error) {
                         recordError("potential.triggers", error);
                     }
                 }
                 var result = original.apply(this, arguments);
-                state.triggerBuiltUid = asInt(actor && actor.uid, 0);
+                var uid = asInt(actor && actor.uid, 0);
+                state.triggerBuiltUid = uid;
+                if (uid > 0)
+                    state.triggerBuiltUids[String(uid)] = true;
                 return result;
             };
             patched.__bbeePotentialTrigger = true;
@@ -1079,8 +1161,10 @@
                 return false;
 
             // The native builder has not run for this run yet; it will include the new
-            // rows itself.
-            if (state.triggerBuiltUid !== asInt(model.FesActor.uid, 0))
+            // rows itself. Track per actor so a Co-op/Team second player is not skipped
+            // because the other actor built last.
+            var builtUid = asInt(model.FesActor.uid, 0);
+            if (state.triggerBuiltUids[String(builtUid)] !== true)
                 return false;
 
             var cs = tryRequire("csharp");
@@ -1240,10 +1324,6 @@
             if (!model)
                 return false;
 
-            // Co-op/Team keep the add_to_pool behaviour in V1 (#138).
-            if (isSecondModel(model))
-                return false;
-
             var actor = model.FesActor;
             if (!actor)
                 return false;
@@ -1265,8 +1345,7 @@
                 return false;
 
             var uid = asInt(actor.uid, 0);
-            if (uid !== state.grantRunUid || actorId !== state.grantRunActor)
-                resetGrantRun(uid, actorId);
+            enterGrantScope(uid, actorId);
 
             var lines = state.raw[actorKey(actorId)] || {};
             var orders = [];
@@ -1398,7 +1477,7 @@
 
             if (state.armed && state.mode === "auto_grant") {
                 try {
-                    reconcile(liveIndividualModel(), "arm");
+                    reconcileAll("arm");
                 } catch (error) {
                     recordError("potential.reconcile", error);
                 }
@@ -1477,7 +1556,7 @@
             // the top-up path for a line received before the run was restored (#138).
             if (state.armed && state.mode === "auto_grant") {
                 try {
-                    reconcile(liveIndividualModel(), "poll");
+                    reconcileAll("poll");
                 } catch (error) {
                     recordError("potential.reconcile", error);
                 }
@@ -1529,6 +1608,7 @@
                 lastCallFiltered: state.lastCallFiltered,
                 grantRunUid: state.grantRunUid,
                 grantRunActor: state.grantRunActor,
+                grantActors: state.grantActors.slice(0),
                 grantedLines: state.grantedLines.slice(0),
                 grantedRows: state.grantedRows,
                 grantedSkipped: state.grantedSkipped,

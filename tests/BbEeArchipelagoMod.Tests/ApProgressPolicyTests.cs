@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Potential;
@@ -49,7 +51,7 @@ public sealed class ApProgressPolicyTests
         Assert.AreEqual(ApProgressStatus.Pending, ragna.Zones.Single(row => row.Key.EndsWith("_zone_2")).Status);
         Assert.AreEqual(ApProgressStatus.Missing, ragna.Zones.Single(row => row.Key.EndsWith("_zone_3")).Status);
         Assert.AreEqual(
-            "Ragna the Bloodedge — Zone 1",
+            "Ragna the Bloodedge - Zone 1",
             ragna.Zones.Single(row => row.Key.EndsWith("_zone_1")).Name);
 
         // Bosses are ordered by zone and then boss id, and carry the seed display name.
@@ -125,6 +127,79 @@ public sealed class ApProgressPolicyTests
     }
 
     [TestMethod]
+    public void SubsetSeedListsOnlyIncludedCharactersInTheListAndTotals()
+    {
+        // #171: the F2 actor list is the included set (starting_character + characters),
+        // never the full catalog item map. The n13 fixture excludes the four unowned DLC
+        // actors; its full item maps still contain all 17 character/potential keys.
+        var subset = TestFixtures.ParseFixture("slot_data-n13.json");
+        var full = TestFixtures.ParseFixture();
+        var excluded = new[] { 100401, 101401, 102201, 103101 };
+        var included = new[] { subset.StartingCharacter }.Concat(subset.Characters).ToHashSet();
+
+        Assert.AreEqual(13, included.Count);
+        foreach (var actor in excluded)
+            Assert.IsFalse(included.Contains(actor), $"actor {actor} must be excluded by the n13 fixture");
+
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = subset.LocationIds,
+            LocationKeys = subset.LocationKeys,
+            ItemIds = subset.ItemIds,
+            ItemKeys = subset.ItemKeys,
+            IncludedCharacters = included,
+            // A received line for an excluded actor must not resurrect its row.
+            ReceivedPotentials = excluded.Select(actor => new ApPotentialLine(actor, 1)).ToArray(),
+            Live = true
+        });
+
+        Assert.AreEqual(13, model.Actors.Count, "one row per included character");
+        Assert.AreEqual(195, model.ActorTotal, "13 included actors x (6 zones + 8 bosses + 1 clear)");
+        Assert.IsTrue(model.Actors.Any(actor => actor.ActorId == subset.StartingCharacter));
+        foreach (var actor in excluded)
+            Assert.IsFalse(model.Actors.Any(row => row.ActorId == actor), $"actor {actor} is not in this seed");
+        Assert.IsTrue(model.Actors.All(actor => actor.InSeed));
+
+        var fullModel = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = full.LocationIds,
+            LocationKeys = full.LocationKeys,
+            ItemIds = full.ItemIds,
+            ItemKeys = full.ItemKeys,
+            IncludedCharacters = new[] { full.StartingCharacter }.Concat(full.Characters).ToHashSet(),
+            Live = true
+        });
+
+        // Totals only count included actors.
+        var excludedPotentialTotal = fullModel.Actors
+            .Where(actor => excluded.Contains(actor.ActorId))
+            .Sum(actor => actor.PotentialTotal);
+        Assert.AreEqual(fullModel.PotentialTotal - excludedPotentialTotal, model.PotentialTotal);
+        Assert.AreEqual(model.Actors.Sum(actor => actor.PotentialTotal), model.PotentialTotal);
+        Assert.AreEqual(model.Actors.Sum(actor => actor.PotentialReceived), model.PotentialReceived);
+    }
+
+    [TestMethod]
+    public void FullSeedStillListsEveryCharacterWhenTheIncludedSetIsTheEntitledSet()
+    {
+        var slot = TestFixtures.ParseFixture();
+        var included = new[] { slot.StartingCharacter }.Concat(slot.Characters).ToHashSet();
+
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = slot.LocationIds,
+            LocationKeys = slot.LocationKeys,
+            ItemIds = slot.ItemIds,
+            ItemKeys = slot.ItemKeys,
+            IncludedCharacters = included,
+            Live = true
+        });
+
+        Assert.AreEqual(17, model.Actors.Count);
+        Assert.AreEqual(255, model.ActorTotal);
+    }
+
+    [TestMethod]
     public void RetiredLocationKeysAreAbsent()
     {
         var model = Build(TestFixtures.ParseFixture());
@@ -145,7 +220,7 @@ public sealed class ApProgressPolicyTests
         var locationIds = new Dictionary<long, string> { [1] = "bbee_100201_zone_1" };
         var locationKeys = new Dictionary<string, string>
         {
-            ["Jin Kisaragi — Zone 1"] = "bbee_100201_zone_1"
+            ["Jin Kisaragi - Zone 1"] = "bbee_100201_zone_1"
         };
         var itemIds = new Dictionary<long, string>
         {
@@ -158,8 +233,8 @@ public sealed class ApProgressPolicyTests
         {
             ["Character: Ragna the Bloodedge"] = "bbee_item_character_100101",
             ["Character: Jin Kisaragi"] = "bbee_item_character_100201",
-            ["Ragna the Bloodedge — Attack"] = "bbee_item_potential_100101_1",
-            ["Jin Kisaragi — Inferno Divider"] = "bbee_item_potential_100201_2"
+            ["Ragna the Bloodedge - Attack"] = "bbee_item_potential_100101_1",
+            ["Jin Kisaragi - Inferno Divider"] = "bbee_item_potential_100201_2"
         };
 
         var model = ApProgressPolicy.Build(new ApProgressInput
@@ -231,7 +306,31 @@ public sealed class ApProgressPolicyTests
         Assert.AreEqual(1, model.PotentialMismatches);
         Assert.AreEqual(2, ragna.PotentialReceived);
 
-        Assert.AreEqual("Ragna the Bloodedge — Attack", owned.Name);
+        Assert.AreEqual("Ragna the Bloodedge - Attack", owned.Name);
+    }
+
+    [TestMethod]
+    public void ActorNameFallbackSplitsOnTheAsciiSeparator()
+    {
+        // #155: without a Character item name, the display name comes from a zone
+        // location shaped "<Character> - Zone N"; the separator is the spaced ASCII hyphen.
+        var model = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = new Dictionary<long, string> { [1] = "bbee_100101_zone_1" },
+            LocationKeys = new Dictionary<string, string>
+            {
+                ["Ragna the Bloodedge - Zone 1"] = "bbee_100101_zone_1"
+            },
+            ItemIds = new Dictionary<long, string> { [6201001] = "bbee_item_potential_100101_1" },
+            ItemKeys = new Dictionary<string, string>
+            {
+                ["Ragna the Bloodedge - Attack"] = "bbee_item_potential_100101_1"
+            }
+        });
+
+        var ragna = model.Actors.Single();
+        Assert.AreEqual(Ragna, ragna.ActorId);
+        Assert.AreEqual("Ragna the Bloodedge", ragna.Name);
     }
 
     [TestMethod]
@@ -246,7 +345,7 @@ public sealed class ApProgressPolicyTests
             },
             LocationKeys = new Dictionary<string, string>
             {
-                ["Ragna — Zone 1"] = "bbee_100101_zone_1",
+                ["Ragna - Zone 1"] = "bbee_100101_zone_1",
                 ["Mystery"] = "bbee_unknown_family_1"
             },
             ItemIds = new Dictionary<long, string>
@@ -271,7 +370,7 @@ public sealed class ApProgressPolicyTests
         var model = ApProgressPolicy.Build(new ApProgressInput
         {
             LocationIds = new Dictionary<long, string> { [1] = "bbee_mind_level_2" },
-            LocationKeys = new Dictionary<string, string> { ["Mind Upgrade — Level 2"] = "bbee_mind_level_2" },
+            LocationKeys = new Dictionary<string, string> { ["Mind Upgrade - Level 2"] = "bbee_mind_level_2" },
             IsChecked = id => id == 1,
             IsPending = id => id == 1
         });
@@ -393,6 +492,7 @@ public sealed class ApProgressPolicyTests
         Assert.AreSame(live.Actors, offline.Actors);
         Assert.AreSame(live.Goal, offline.Goal);
         Assert.AreSame(live.ZoneAccess, offline.ZoneAccess);
+        Assert.AreSame(live.MindProgress, offline.MindProgress);
         Assert.AreSame(live.MindLevels, offline.MindLevels);
         Assert.AreEqual(live.SharedSections.Count, offline.SharedSections.Count);
         for (var index = 0; index < live.SharedSections.Count; index++)
@@ -417,6 +517,7 @@ public sealed class ApProgressPolicyTests
 
         var custom = ApProgressPolicy.Build(new ApProgressInput
         {
+            ProgressiveEntropy = true,
             HeatRegulatorCopies = 4,
             HeatRegulatorMaxCopies = 10,
             HeatStartingMinimumEntropy = 50,
@@ -426,6 +527,7 @@ public sealed class ApProgressPolicyTests
 
         var zero = ApProgressPolicy.Build(new ApProgressInput
         {
+            ProgressiveEntropy = true,
             HeatRegulatorCopies = 3,
             HeatRegulatorMaxCopies = 0,
             HeatStartingMinimumEntropy = 50,
@@ -433,6 +535,27 @@ public sealed class ApProgressPolicyTests
         });
         Assert.AreEqual(0, zero.HeatRegulator.Copies);
         Assert.AreEqual(50, zero.HeatRegulator.Floor);
+    }
+
+    [TestMethod]
+    public void NormalSeedHasNoEntropyFloor()
+    {
+        var normal = Build(TestFixtures.ParseFixture());
+        Assert.IsFalse(normal.HeatRegulator.Applies);
+        Assert.AreEqual(0, normal.HeatRegulator.Floor, "a normal seed has no AP minimum Entropy");
+
+        var explicitNormal = ApProgressPolicy.Build(new ApProgressInput
+        {
+            ProgressiveEntropy = false,
+            HeatRegulatorCopies = 0,
+            HeatRegulatorMaxCopies = 0,
+            HeatStartingMinimumEntropy = 100,
+            HeatStep = 10
+        });
+        Assert.IsFalse(explicitNormal.HeatRegulator.Applies);
+        Assert.AreEqual(0, explicitNormal.HeatRegulator.Floor);
+
+        Assert.IsTrue(BuildLadder(0).HeatRegulator.Applies);
     }
 
     [TestMethod]
@@ -461,6 +584,68 @@ public sealed class ApProgressPolicyTests
     }
 
     [TestMethod]
+    public void RebornLifeAndTacticRarityRowsFollowTheLedgerCounts()
+    {
+        var empty = ApProgressPolicy.Build(new ApProgressInput());
+        Assert.AreEqual(0, empty.RebornLife.Copies);
+        Assert.AreEqual(3, empty.RebornLife.MaxCopies);
+        Assert.AreEqual(0, empty.RebornLife.Grant);
+        Assert.AreEqual(0, empty.TacticRarity.Copies);
+        Assert.AreEqual(3, empty.TacticRarity.MaxCopies);
+        Assert.AreEqual(1, empty.TacticRarity.Floor, "0 copies is inert");
+
+        var partial = ApProgressPolicy.Build(new ApProgressInput
+        {
+            RebornLifeCopies = 2,
+            RebornLifeMaxCopies = 3,
+            TacticRarityCopies = 2,
+            TacticRarityMaxCopies = 3
+        });
+        Assert.AreEqual(2, partial.RebornLife.Grant);
+        Assert.AreEqual(3, partial.TacticRarity.Floor);
+
+        var capped = ApProgressPolicy.Build(new ApProgressInput
+        {
+            RebornLifeCopies = 9,
+            RebornLifeMaxCopies = 3,
+            TacticRarityCopies = 9,
+            TacticRarityMaxCopies = 3
+        });
+        Assert.AreEqual(3, capped.RebornLife.Copies);
+        Assert.AreEqual(3, capped.TacticRarity.Copies);
+        Assert.AreEqual(4, capped.TacticRarity.Floor);
+
+        var offline = capped.WithLive(false);
+        Assert.AreSame(capped.RebornLife, offline.RebornLife);
+        Assert.AreSame(capped.TacticRarity, offline.TacticRarity);
+    }
+
+    [TestMethod]
+    public void FillerRowFollowsThePermanentReceivedCounts()
+    {
+        var empty = ApProgressPolicy.Build(new ApProgressInput());
+        Assert.AreEqual(0, empty.Filler.ExchangePoints);
+        Assert.AreEqual(0, empty.Filler.RepairKits);
+        Assert.AreEqual(0, empty.Filler.SessionExchangePoints);
+        Assert.AreEqual(0, empty.Filler.SessionRepairKits);
+
+        var received = ApProgressPolicy.Build(new ApProgressInput
+        {
+            FillerExchangePoints = 3,
+            FillerRepairKits = 2,
+            FillerSessionExchangePoints = 600,
+            FillerSessionRepairKits = 2
+        });
+        Assert.AreEqual(3, received.Filler.ExchangePoints);
+        Assert.AreEqual(2, received.Filler.RepairKits);
+        Assert.AreEqual(600, received.Filler.SessionExchangePoints);
+        Assert.AreEqual(2, received.Filler.SessionRepairKits);
+
+        var offline = received.WithLive(false);
+        Assert.AreSame(received.Filler, offline.Filler);
+    }
+
+    [TestMethod]
     public void RebasedSnapshotKeepsTheSharedDifficultyRows()
     {
         var live = BuildLadder(4);
@@ -470,9 +655,142 @@ public sealed class ApProgressPolicyTests
         Assert.AreSame(live.Difficulties, offline.Difficulties);
     }
 
+    [TestMethod]
+    public void MindProgressFollowsRawLevelAndCopies()
+    {
+        // #177: effective = min(raw, 5 x copies, 50), and the UI never derives it from
+        // the checked Mind-level location count.
+        AssertMind(expectedEffective: 0, raw: 0, copies: 0, expectedCap: 0);
+        AssertMind(expectedEffective: 3, raw: 3, copies: 1, expectedCap: 5);
+        AssertMind(expectedEffective: 5, raw: 10, copies: 1, expectedCap: 5);
+        AssertMind(expectedEffective: 10, raw: 10, copies: 2, expectedCap: 10);
+        AssertMind(expectedEffective: 50, raw: 50, copies: 10, expectedCap: 50);
+        AssertMind(expectedEffective: 0, raw: 52, copies: 0, expectedCap: 0);
+        AssertMind(expectedEffective: 50, raw: 52, copies: 10, expectedCap: 50);
+        AssertMind(expectedEffective: 50, raw: 91, copies: 99, expectedCap: 50, expectedCopies: 10);
+
+        var unavailable = ApProgressPolicy.Build(new ApProgressInput
+        {
+            MindRawLevel = null,
+            MindCopies = 2
+        }).MindProgress;
+        Assert.IsFalse(unavailable.Available);
+        Assert.AreEqual(0, unavailable.EffectiveLevel, "no snapshot is not level 0");
+        Assert.AreEqual(2, unavailable.Copies);
+        Assert.AreEqual(10, unavailable.EffectiveCap);
+    }
+
+    [TestMethod]
+    public void MindProgressIsIndependentOfTheCheckedMindLevelLocations()
+    {
+        var locationIds = new Dictionary<long, string>();
+        var locationKeys = new Dictionary<string, string>();
+        for (var level = 2; level <= 10; level++)
+        {
+            var key = $"bbee_mind_level_{level}";
+            locationIds[level] = key;
+            locationKeys[$"Mind Upgrade - Level {level}"] = key;
+        }
+
+        var allChecked = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = locationIds,
+            LocationKeys = locationKeys,
+            IsChecked = _ => true,
+            MindRawLevel = 10,
+            MindCopies = 1,
+            Live = true
+        });
+        var noneChecked = ApProgressPolicy.Build(new ApProgressInput
+        {
+            LocationIds = locationIds,
+            LocationKeys = locationKeys,
+            IsChecked = _ => false,
+            MindRawLevel = 10,
+            MindCopies = 1,
+            Live = true
+        });
+
+        Assert.AreEqual(9, allChecked.MindLevels.Checked);
+        Assert.AreEqual(0, noneChecked.MindLevels.Checked);
+        Assert.AreEqual(5, allChecked.MindProgress.EffectiveLevel);
+        Assert.AreEqual(5, noneChecked.MindProgress.EffectiveLevel);
+        Assert.AreEqual(10, allChecked.MindProgress.RawLevel);
+        Assert.AreEqual(10, noneChecked.MindProgress.RawLevel);
+    }
+
+    [TestMethod]
+    public void ProgressTabsAreCharactersSharedProgression()
+    {
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                ApProgressTab.Characters,
+                ApProgressTab.Shared,
+                ApProgressTab.Progression
+            },
+            ApProgressTabs.Order.ToArray());
+        Assert.AreEqual(3, ApProgressTabs.Count);
+        Assert.AreEqual(ApProgressTab.Shared, ApProgressTabs.Next(ApProgressTab.Characters));
+        Assert.AreEqual(ApProgressTab.Progression, ApProgressTabs.Next(ApProgressTab.Shared));
+        Assert.AreEqual(ApProgressTab.Characters, ApProgressTabs.Next(ApProgressTab.Progression));
+        Assert.AreEqual(ApProgressTab.Progression, ApProgressTabs.Previous(ApProgressTab.Characters));
+        Assert.AreEqual(ApProgressTab.Characters, ApProgressTabs.Previous(ApProgressTab.Shared));
+        Assert.AreEqual("progress.tab.characters", ApProgressTabs.NameKey(ApProgressTab.Characters));
+        Assert.AreEqual("progress.tab.shared", ApProgressTabs.NameKey(ApProgressTab.Shared));
+        Assert.AreEqual("progress.tab.progression", ApProgressTabs.NameKey(ApProgressTab.Progression));
+    }
+
+    [TestMethod]
+    public void ProgressionRowsHaveUiStrings()
+    {
+        var path = Path.Combine(TestFixtures.Directory, "ui_strings.json");
+        Assert.IsTrue(File.Exists(path), "ui_strings.json is not copied to the test output");
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var english = document.RootElement
+            .GetProperty("strings")
+            .GetProperty("en");
+
+        var keys = new List<string> { ApProgressUiKeys.TabProgression };
+        keys.AddRange(ApProgressUiKeys.ProgressionRows);
+        foreach (var key in keys)
+        {
+            Assert.IsTrue(
+                english.TryGetProperty(key, out var value),
+                $"missing UI string {key}");
+            Assert.IsFalse(
+                string.IsNullOrWhiteSpace(value.GetString()),
+                $"empty UI string {key}");
+        }
+    }
+
+    private static void AssertMind(
+        int expectedEffective,
+        int raw,
+        int copies,
+        int expectedCap,
+        int expectedCopies = -1)
+    {
+        var progress = ApProgressPolicy.Build(new ApProgressInput
+        {
+            MindRawLevel = raw,
+            MindCopies = copies
+        }).MindProgress;
+
+        Assert.IsTrue(progress.Available);
+        Assert.AreEqual(raw, progress.RawLevel);
+        Assert.AreEqual(expectedCopies < 0 ? copies : expectedCopies, progress.Copies);
+        Assert.AreEqual(expectedEffective, progress.EffectiveLevel);
+        Assert.AreEqual(expectedCap, progress.EffectiveCap);
+        Assert.AreEqual(10, progress.MaxCopies);
+        Assert.AreEqual(50, progress.LevelCap);
+    }
+
     private static ApProgressModel BuildLadder(int copies)
         => ApProgressPolicy.Build(new ApProgressInput
         {
+            ProgressiveEntropy = true,
             HeatRegulatorCopies = copies,
             HeatRegulatorMaxCopies = 10,
             HeatStartingMinimumEntropy = 100,
@@ -494,6 +812,7 @@ public sealed class ApProgressPolicyTests
             IsChecked = id => checkedIds != null && checkedIds.Contains(id),
             IsPending = id => pendingIds != null && pendingIds.Contains(id),
             ClearedActors = Array.Empty<int>(),
+            ProgressiveEntropy = slot.Options.IsProgressiveEntropy,
             Live = true
         });
 

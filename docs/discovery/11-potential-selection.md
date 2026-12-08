@@ -398,6 +398,10 @@ list is built is not enough: a direct or modified request can still select a hid
 
 ### 5.1 Recommended: filter the candidate pool inside the sampler
 
+The tactic offer follows the same authority rule — the local JS server model builds the list
+and validates only the index — see
+[Discovery 44 §2](44-tactic-rarity.md#2-authority).
+
 ```js
 const XU = require('Server/Module/XlsxUtils').XlsxUtils;
 const { PotentialUtils } = require('Server/Module/Potential');

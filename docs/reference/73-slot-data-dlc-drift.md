@@ -61,13 +61,13 @@ Actor/option invariants:
 
 * `starting_character` is a known actor, is not in `characters`, and is not an
   unowned DLC actor;
-* `characters` is the N−1 placed set, no duplicates, every actor has a character
-  item key;
-* `characters + starting_character` has the size implied by `dlc_owned` and
-  `include_collab_characters`;
-* `dlc_characters` is exactly the DLC subset of the declared `dlc_owned` tags and is
-  contained in the entitled set;
-* ICEY/The Prisoner are present iff `include_collab_characters` is true;
+* `characters` is the included subset minus the starting character, no duplicates, every
+  actor has a character item key;
+* `characters + starting_character` is a subset of the eligible set implied by
+  `dlc_owned` and `include_collab_characters`, and matches the published
+  `character_selection`/`character_count`/`character_list`;
+* `dlc_characters` is exactly the DLC subset of the included set;
+* ICEY/The Prisoner are absent when `include_collab_characters` is false;
 * `trap_items` is the three trap keys, `zone_access_items` is zones 2..6 and every
   entry maps to the one `bbee_item_progressive_zone_access` key (#140);
 * the mind-crystal item ids and crystal location ids describe the same crystal set.

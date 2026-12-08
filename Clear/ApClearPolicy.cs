@@ -95,17 +95,20 @@ public static class ApClearPolicy
     }
 
     /// <summary>
-    /// The difficulty rank used by the goal filter. The game's ladder is
-    /// Normal (1) &lt; Advanced/Master (2) &lt; Extreme/Expert (4); any other mode is
-    /// rank 0 and only qualifies for an <see cref="ApGoalDifficulty.Any"/> goal.
+    /// The difficulty rank used by the goal filter. <paramref name="dungeonMode"/> is a
+    /// <see cref="DungeonMode"/> value, not a rank: the game ladder is Normal (1) &lt;
+    /// Advanced/Master (2) &lt; Extreme/Expert (4), while the ordered
+    /// <see cref="ApGoalDifficulty"/> rank is Any (0) &lt; Normal (1) &lt; Advanced (2)
+    /// &lt; Extreme (3). Easy (3) and any unknown mode are rank Any and only qualify for
+    /// an <see cref="ApGoalDifficulty.Any"/> goal.
     /// </summary>
-    public static int DifficultyRank(int modeId)
-        => modeId switch
+    public static int DifficultyRank(int dungeonMode)
+        => dungeonMode switch
         {
-            1 => (int)ApGoalDifficulty.Normal,
-            2 => (int)ApGoalDifficulty.Advanced,
-            4 => (int)ApGoalDifficulty.Extreme,
-            _ => 0
+            DungeonMode.Normal => (int)ApGoalDifficulty.Normal,
+            DungeonMode.Advanced => (int)ApGoalDifficulty.Advanced,
+            DungeonMode.Extreme => (int)ApGoalDifficulty.Extreme,
+            _ => (int)ApGoalDifficulty.Any
         };
 
     /// <summary>
@@ -114,11 +117,11 @@ public static class ApClearPolicy
     /// The clear location and its rewards are independent of this decision.
     /// </summary>
     public static bool IsQualified(
-        int modeId,
+        int dungeonMode,
         int heat,
         ApGoalDifficulty minimumDifficulty,
         int minimumHeat)
-        => DifficultyRank(modeId) >= (int)minimumDifficulty
+        => DifficultyRank(dungeonMode) >= (int)minimumDifficulty
            && Math.Max(0, heat) >= Math.Max(0, minimumHeat);
 
     /// <summary>

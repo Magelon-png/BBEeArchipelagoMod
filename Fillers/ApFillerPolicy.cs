@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Items;
 
 namespace BbEeArchipelagoMod.Fillers;
@@ -31,7 +32,7 @@ public static class ApFillerAmountsShared
     public static ApFillerAmounts Current { get; } = new();
 }
 
-/// <summary>One buffered filler receipt pushed to the JS module.</summary>
+/// <summary>One buffered lobby filler receipt pushed to the JS module.</summary>
 public sealed class ApFillerPending
 {
     public int StreamIndex { get; set; }
@@ -50,12 +51,13 @@ public sealed class ApFillerEffect
 {
     public string Kind { get; set; } = string.Empty;
 
-    /// <summary>How many ledger receipts this effect consumes.</summary>
+    /// <summary>How many received copies or ledger receipts this effect covers.</summary>
     public int Charges { get; set; }
 
     /// <summary>
     /// Total resource amount for <c>ep</c>/<c>ap</c>/<c>frag</c>. A Repair Kit is one
-    /// usable run healing-flask charge (<c>1</c>).
+    /// usable run healing-flask charge (<c>1</c>) per <see cref="Charges"/>; the JS caps
+    /// the grant at the native flask maximum.
     /// </summary>
     public long Amount { get; set; }
 }
@@ -71,28 +73,64 @@ public sealed class ApFillerDecision
     public List<string> Errors { get; set; } = new();
 }
 
+/// <summary>Permanent EP/Repair Kit counts found in an applied stream prefix (#165).</summary>
+public readonly record struct ApFillerReceivedCount(int ExchangePoints, int RepairKits);
+
 /// <summary>
-/// Pure filler application rules (#80). The ledger queues one receipt per stream index;
-/// this table decides which receipts may be consumed at a safe game boundary:
+/// Pure filler application rules (#80/#165).
 ///
 /// <list type="bullet">
-/// <item><c>runLoad</c> (before the room player is created): one Repair Kit = +1 run
-/// healing-flask charge, only while the flask count is below its maximum;</item>
-/// <item><c>stageInit</c> (room-start postfix): every pending EP receipt, summed;</item>
-/// <item><c>meta</c> (safe lobby tick): every pending AP/Fragmented Mind receipt (they are
-/// save-level currencies, never consumed mid-run, and a run end does not clear them).</item>
+/// <item><c>runStart</c> (the first room of a new individual Mind Training session):
+/// grants the permanent received EP (<c>ep × 200</c>) and Repair Kit
+/// (<c>min(heal, native flask capacity)</c>) amounts. Nothing is consumed. A restored
+/// session is skipped because its persisted run state already contains the grant.</item>
+/// <item><c>meta</c> (safe lobby tick): every pending AP/Fragmented Mind receipt. These
+/// stay one-shot save-level currencies and are never consumed mid-run.</item>
 /// </list>
 ///
 /// The JS module mirrors the table when the injected bridge is unreachable (the same
-/// environment limitation as #75/#79); a disagreement is harmless because the C# ledger
-/// remains the authority and only removes the stream indexes the JS reports as applied.
+/// environment limitation as #75/#79). The C# ledger only removes the stream indexes the
+/// JS reports as applied; permanent counts are never decremented.
 /// </summary>
 public static class ApFillerPolicy
 {
-    public const string RunLoadBoundary = "runLoad";
-    public const string RunTickBoundary = "runTick";
-    public const string StageInitBoundary = "stageInit";
+    public const string RunStartBoundary = "runStart";
     public const string MetaBoundary = "meta";
+
+    /// <summary>
+    /// Counts the permanent EP/Repair Kit receipts in the first <paramref name="count"/>
+    /// items of an applied stream prefix (#165). The applier uses this once on a
+    /// pre-#165 save; it never mutates game state.
+    /// </summary>
+    public static ApFillerReceivedCount CountReceivedInPrefix(
+        IReadOnlyList<ApItemRecord> items,
+        ApSlotData slotData,
+        int count)
+    {
+        if (items == null || slotData == null)
+            return new ApFillerReceivedCount(0, 0);
+
+        var limit = Math.Clamp(count, 0, items.Count);
+        var ep = 0;
+        var heal = 0;
+        for (var index = 0; index < limit; index++)
+        {
+            var item = items[index];
+            if (!slotData.TryGetItemKey(item.ItemId, out var keyText)
+                || !ApItemKey.TryParse(keyText, out var key)
+                || key.Family != ApItemFamily.Filler)
+            {
+                continue;
+            }
+
+            if (key.FillerKind == ApItemKey.FillerExchangePoints)
+                ep++;
+            else if (key.FillerKind == ApItemKey.FillerRepairKit)
+                heal++;
+        }
+
+        return new ApFillerReceivedCount(ep, heal);
+    }
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -135,13 +173,6 @@ public static class ApFillerPolicy
         };
 
         ReadPending(root, out var pending);
-        var run = ReadObject(root, "run");
-        var inRun = run.ValueKind == JsonValueKind.Object && ReadBool(run, "inRun");
-        var battleClass = run.ValueKind == JsonValueKind.Object ? ReadString(run, "battleClass") : string.Empty;
-        var finished = run.ValueKind == JsonValueKind.Object && ReadBool(run, "finished");
-        var lobby = ReadBool(root, "lobby");
-        var flaskRemain = ReadInt(root, "flaskRemain", -1);
-        var flaskMax = ReadInt(root, "flaskMax", -1);
 
         foreach (var receipt in pending)
         {
@@ -158,87 +189,68 @@ public static class ApFillerPolicy
             }
         }
 
-        if (string.Equals(boundary, RunLoadBoundary, StringComparison.Ordinal))
+        if (string.Equals(boundary, RunStartBoundary, StringComparison.Ordinal))
         {
+            var run = ReadObject(root, "run");
+            var inRun = run.ValueKind == JsonValueKind.Object && ReadBool(run, "inRun");
+            var battleClass = run.ValueKind == JsonValueKind.Object
+                ? ReadString(run, "battleClass")
+                : string.Empty;
+            var finished = run.ValueKind == JsonValueKind.Object && ReadBool(run, "finished");
+            var restored = run.ValueKind == JsonValueKind.Object && ReadBool(run, "restored");
+            var granted = run.ValueKind == JsonValueKind.Object && ReadBool(run, "granted");
+
             if (!inRun || !string.Equals(battleClass, "BattleBreed", StringComparison.Ordinal))
             {
-                decision.Action = "waiting for an individual Breed room load";
+                decision.Action = "waiting for an individual Mind Training session";
                 return decision;
             }
 
             if (finished)
             {
-                decision.Action = "run finished: no filler applied";
+                decision.Action = "session finished: no filler applied";
                 return decision;
             }
 
-            if (pending.Any(receipt => string.Equals(receipt.Kind, ApItemKey.FillerRepairKit, StringComparison.Ordinal)))
+            if (restored)
             {
-                TryAddRepairKit(decision, pending, flaskRemain, flaskMax, "repair kit at room load");
-            }
-            else
-            {
-                decision.Action = "no Repair Kit pending";
-            }
-
-            return decision;
-        }
-
-        if (string.Equals(boundary, RunTickBoundary, StringComparison.Ordinal))
-        {
-            if (!inRun || !string.Equals(battleClass, "BattleBreed", StringComparison.Ordinal))
-            {
-                decision.Action = "waiting for an individual Breed run";
+                decision.Action = "restored session: permanent filler grant skipped";
                 return decision;
             }
 
-            if (finished)
+            if (granted)
             {
-                decision.Action = "run finished: no filler applied";
+                decision.Action = "permanent filler grant already applied";
                 return decision;
             }
 
-            AddGroup(
+            var received = ReadObject(root, "received");
+            var ep = received.ValueKind == JsonValueKind.Object ? ReadInt(received, "ep", 0) : 0;
+            var heal = received.ValueKind == JsonValueKind.Object ? ReadInt(received, "heal", 0) : 0;
+
+            AddPermanentEffect(
                 decision,
-                pending,
                 ApItemKey.FillerExchangePoints,
+                ep,
                 amounts.Ep,
-                "ep at run tick");
-            TryAddRepairKit(decision, pending, flaskRemain, flaskMax, "repair kit at run tick");
+                "ep at session start");
+            AddPermanentEffect(
+                decision,
+                ApItemKey.FillerRepairKit,
+                heal,
+                1,
+                "repair kits at session start");
 
             if (decision.Action.Length == 0)
-                decision.Action = "no run filler pending";
-            return decision;
-        }
-
-        if (string.Equals(boundary, StageInitBoundary, StringComparison.Ordinal))
-        {
-            if (!inRun || !string.Equals(battleClass, "BattleBreed", StringComparison.Ordinal))
-            {
-                decision.Action = "waiting for an individual Breed room start";
-                return decision;
-            }
-
-            if (finished)
-            {
-                decision.Action = "run finished: no filler applied";
-                return decision;
-            }
-
-            AddGroup(
-                decision,
-                pending,
-                ApItemKey.FillerExchangePoints,
-                amounts.Ep,
-                "ep at room start");
-
-            if (decision.Action.Length == 0)
-                decision.Action = "no Exchange Points pending";
+                decision.Action = "no permanent filler received";
             return decision;
         }
 
         if (string.Equals(boundary, MetaBoundary, StringComparison.Ordinal))
         {
+            var run = ReadObject(root, "run");
+            var inRun = run.ValueKind == JsonValueKind.Object && ReadBool(run, "inRun");
+            var lobby = ReadBool(root, "lobby");
             if (!lobby || inRun)
             {
                 decision.Action = "waiting for a safe lobby tick";
@@ -269,53 +281,27 @@ public static class ApFillerPolicy
         return decision;
     }
 
-    private static bool TryAddRepairKit(
+    private static void AddPermanentEffect(
         ApFillerDecision decision,
-        IReadOnlyList<ApFillerPending> pending,
-        int flaskRemain,
-        int flaskMax,
+        string kind,
+        int charges,
+        int perReceipt,
         string action)
     {
-        var heal = pending
-            .Where(receipt => string.Equals(receipt.Kind, ApItemKey.FillerRepairKit, StringComparison.Ordinal))
-            .OrderBy(receipt => receipt.StreamIndex)
-            .FirstOrDefault();
+        var count = Math.Max(0, charges);
+        if (count == 0)
+            return;
 
-        if (heal == null)
-            return false;
-
-        if (flaskRemain < 0 || flaskMax <= 0)
-        {
-            AppendAction(decision, "flask count unavailable: Repair Kit stays queued");
-            return false;
-        }
-
-        if (flaskRemain >= flaskMax)
-        {
-            AppendAction(decision, "flasks are full: Repair Kit stays queued");
-            return false;
-        }
-
-        decision.Consumed.Add(new ApFillerConsumed
-        {
-            StreamIndex = heal.StreamIndex,
-            Kind = ApItemKey.FillerRepairKit
-        });
         decision.Effects.Add(new ApFillerEffect
         {
-            Kind = ApItemKey.FillerRepairKit,
-            Charges = 1,
-            Amount = 1
+            Kind = kind,
+            Charges = count,
+            Amount = CheckedAmount(count, perReceipt, decision)
         });
-        AppendAction(decision, action);
-        return true;
-    }
 
-    private static void AppendAction(ApFillerDecision decision, string text)
-    {
         decision.Action = decision.Action.Length == 0
-            ? text
-            : decision.Action + "; " + text;
+            ? action
+            : decision.Action + "; " + action;
     }
 
     private static void AddGroup(

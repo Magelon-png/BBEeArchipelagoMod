@@ -8,12 +8,11 @@ using BbEeArchipelagoMod.Runtime;
 namespace BbEeArchipelagoMod.Fillers;
 
 /// <summary>
-/// 1 Hz scheduler for the V1 buffered filler module (#80). It pushes the ledger-owned
-/// receipts and per-item amounts into <c>js/bbee_filler.js</c> and asks the module to
-/// apply them on every safe main-thread tick. While a Breed run is active the tick applies
-/// EP and one Repair Kit immediately (refilling a used flask); in the lobby it applies
-/// AP/Fragmented Mind. The room hooks (room-load prefix, stage-init postfix) commit their
-/// consumption through the <c>FillerState</c> event.
+/// 1 Hz scheduler for the filler module (#80/#165). It pushes the permanent received
+/// counts, the per-item amounts and the AP/Fragmented Mind receipts into
+/// <c>js/bbee_filler.js</c> and asks the module to apply them on every safe main-thread
+/// tick. The run-start seam grants EP/Repair once per session; in the lobby the tick
+/// applies AP/Fragmented Mind.
 /// </summary>
 public sealed class ApFillerWatcher : WatcherBase
 {
@@ -83,7 +82,12 @@ public sealed class ApFillerWatcher : WatcherBase
             {
                 _armedOnce = false;
                 _lastPlanSignature = string.Empty;
-                ApFillerBridge.Arm(false, string.Empty, _amounts, Array.Empty<ApLedgerFiller>());
+                ApFillerBridge.Arm(
+                    false,
+                    string.Empty,
+                    _amounts,
+                    new ApLedgerFillerReceived(),
+                    Array.Empty<ApLedgerFiller>());
             }
 
             // Keep F1 useful on a vanilla save: the module reports armed=False.
@@ -95,12 +99,13 @@ public sealed class ApFillerWatcher : WatcherBase
             return;
 
         var pending = ApItemApplier.PendingFillers.ToArray();
+        var received = ApItemApplier.FillerReceived;
         var scope = $"{ApMode.Seed}|{GameGate.SaveSlot}|{GameGate.SaveGeneration}";
-        var signature = BuildSignature(scope, pending);
+        var signature = BuildSignature(scope, received, pending);
 
         if (!_armedOnce || !string.Equals(signature, _lastPlanSignature, StringComparison.Ordinal))
         {
-            if (!ApFillerBridge.Arm(true, scope, _amounts, pending))
+            if (!ApFillerBridge.Arm(true, scope, _amounts, received, pending))
             {
                 // Keep the signature empty so a late module install is retried.
                 _lastPlanSignature = string.Empty;
@@ -111,8 +116,10 @@ public sealed class ApFillerWatcher : WatcherBase
             _lastPlanSignature = signature;
         }
 
-        // The meta-currency tick is cheap and the module gates it on the live lobby state.
-        if (pending.Length > 0)
+        // The tick is cheap: it applies the lobby AP/Fragmented Mind receipts and retries a
+        // session-start grant that could not run at the first room. The module gates both
+        // on the live game state. Skip the call when this save has nothing to apply.
+        if (pending.Length > 0 || received.ExchangePoints > 0 || received.RepairKits > 0)
         {
             var update = ApFillerBridge.Apply();
             if (update != null && update.Consumed.Count > 0)
@@ -131,12 +138,15 @@ public sealed class ApFillerWatcher : WatcherBase
         LastSnapshot = ApFillerBridge.State();
     }
 
-    private static string BuildSignature(string scope, IReadOnlyList<ApLedgerFiller> pending)
+    private static string BuildSignature(
+        string scope,
+        ApLedgerFillerReceived received,
+        IReadOnlyList<ApLedgerFiller> pending)
     {
         var receipts = pending
             .OrderBy(filler => filler.StreamIndex)
             .Select(filler => $"{filler.StreamIndex}:{filler.Kind}");
 
-        return $"{scope}|{string.Join(",", receipts)}";
+        return $"{scope}|r{received.ExchangePoints}/{received.RepairKits}|{string.Join(",", receipts)}";
     }
 }

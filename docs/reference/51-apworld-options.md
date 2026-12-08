@@ -1,4 +1,4 @@
-# AP world options, entitled set and starting character (#51)
+# AP world options, character sets and starting character (#51)
 
 > Issue: [#51](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/51).
 > Status: implemented and verified against Archipelago **0.6.8**.
@@ -20,6 +20,9 @@
 | `accessibility` | `full` | `full` guarantees every check in the seed; `minimal` guarantees only the victory goal |
 | `dlc_owned` | `[]` | player-declared PC DLC packs; valid values: Rachel, Hazama, Bullet, Naoto |
 | `include_collab_characters` | `true` | ICEY 103701 and The Prisoner 103801 |
+| `character_selection` | `all` | 4.0.0 (#153): `all`, `random` or `manual`; only narrows the eligible set |
+| `character_count` | `17` | how many characters `random` includes, starting character included |
+| `character_list` | `[]` | the included characters for `manual`; lowercase keys shared with `starting_character` |
 | `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` (2.1.0) applies the mod-side progressive Entropy setup (#108, #126) |
 | `difficulty_unlocks` | `false` | optional mode ladder (3.0.0, #108): `true` starts on Extreme and item-gates Advanced/Normal; only valid with `progressive_entropy` |
 | `starting_minimum_entropy` | `100` | shared Advanced/Extreme floor before any regulator copy (0..100); only applied with `progressive_entropy` |
@@ -28,7 +31,7 @@
 | `potential_handling` | `auto_grant` | `add_to_pool` offers received Potential lines; `auto_grant` grants them; never logic |
 | `trap_percentage` | `50` | weights traps vs filler; never logic |
 | `victory_condition` | `distinct_characters` | 3.1.0 (#149): `distinct_characters`, `specific_character` or `total_clears` |
-| `goal_character_count` | `3` | distinct clears needed; bounded by the entitled actor count |
+| `goal_character_count` | `3` | distinct clears needed; bounded by the included actor count |
 | `goal_specific_character` | `random` | the character to clear for `specific_character`; resolved and published |
 | `goal_clear_count` | `3` | clears needed for `total_clears`; repeats count (1..99) |
 | `goal_minimum_difficulty` | `any` | `any`, `normal`, `advanced` or `extreme`; client-side filter |
@@ -59,7 +62,7 @@ exposed through `BbEeWorld.web`, which is the metadata the WebHost option creato
 
 | Group | Options |
 |---|---|
-| **Characters** | `dlc_owned`, `include_collab_characters`, `starting_character` |
+| **Characters** | `dlc_owned`, `include_collab_characters`, `character_selection`, `character_count`, `character_list`, `starting_character` |
 | **Victory Goal** | `victory_condition`, `goal_character_count`, `goal_specific_character`, `goal_clear_count`, `goal_minimum_difficulty`, `goal_minimum_heat` |
 | **Difficulty and Entropy** | `difficulty_model`, `difficulty_unlocks`, `starting_minimum_entropy`, `progressive_entropy_step` |
 | **Items and Traps** | `potential_handling`, `trap_percentage` |
@@ -96,14 +99,16 @@ rejected.
 - **`progressive_entropy`** (2.1.0): the same logic, plus the mod-side progressive Entropy
   setup ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
   [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)): the shared
-  Advanced/Extreme floor is the 100 cap at 0 **Progressive entropy reduction** copies and drops by one
+  Advanced/Extreme floor is the 100 cap at 0 **Progressive Entropy Reduction** copies and drops by one
   step per copy (90, 80, … 0 at 10; #108 2.2.0), the preset is composed to that floor,
   a new save starts on Extreme while an existing save keeps its saved unlocked mode
   (3.2.3, #158), and saving the native Entropy menu below the floor is refused. The
   player can still redistribute the options or make the run harder up to the cap.
 
-The two values produce the same locations and logic; the Progressive entropy reduction is `progression` and
-never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
+The two values produce the same locations and access rules; only the regulator pool (and
+therefore the trap/filler split) differs, because a `normal` seed places no regulator
+copies (#170). The Progressive Entropy Reduction is `progression` and never gates a
+location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
 [`108-progressive-entropy.md`](108-progressive-entropy.md).
 
 ### Progressive Entropy settings
@@ -111,10 +116,10 @@ never gates a location. See [`57-difficulty-model.md`](57-difficulty-model.md) a
 `starting_minimum_entropy` (`0..100`, default `100`) and
 `progressive_entropy_step` (`10` default or `5`) shape the shared Advanced/Extreme floor
 for `progressive_entropy` seeds. The floor is `max(0, starting − step × copies)`, and the
-world places `ceil(starting / step)` **Progressive entropy reduction** copies (0 copies
+world places `ceil(starting / step)` **Progressive Entropy Reduction** copies (0 copies
 when `starting_minimum_entropy` is 0). The default 100/10 preserves the 3.0.0 behaviour
-(10 copies, 100 → 0). A `normal` seed ignores both options and keeps the effective
-100/10/10 shape.
+(10 copies, 100 → 0). A `normal` seed ignores both options, publishes the effective
+100/10 defaults, and places **0** copies (#170); those ten slots become traps/filler.
 
 ### Difficulty unlocks
 
@@ -131,6 +136,29 @@ rejected with `OptionError`).
 The items are not in the pool when the option is off, so a default seed's item set is
 unchanged.
 
+### Character selection
+
+`character_selection` (4.0.0, #153) chooses how many and which eligible characters the
+seed includes. Eligibility is unchanged: `dlc_owned` plus
+`include_collab_characters` decide which actors can ever be included.
+
+- **`all`** (default): every eligible character is included. A default seed is
+  byte-identical to 3.x.
+- **`random`**: the world draws exactly `character_count` eligible characters with
+  `world.random`. The same seed always produces the same set. A count above the
+  eligible count stops generation with `OptionError`; it is never silently clamped.
+- **`manual`**: `character_list` is authoritative and `character_count` is ignored. The
+  list uses the same lowercase keys as `starting_character` (`ragna`, `noel`, `icey`,
+  ...); display names are also accepted. An empty list, a duplicate, an unknown name or
+  an ineligible character stops generation with an error naming the problem.
+
+The resolved set drives `regions.py`, `locations.py`, `items.py`, `rules.py` and
+`slot_data`; excluded characters contribute no region, zone/boss/clear location,
+character item or Potential line. `item_ids` and `location_ids` stay the full 244/356
+catalog maps (they are catalog contracts, not per-seed lists). A named
+`starting_character` or `goal_specific_character` must be in the included set; `random`
+draws from it.
+
 ### Victory condition
 
 The victory condition is selectable per slot (#149). The default is byte-identical to the
@@ -138,7 +166,7 @@ previous goal: **three distinct clears, any difficulty, Entropy 0**.
 
 | Value | Meaning | Extra option |
 |---|---|---|
-| `distinct_characters` (default) | Clear with **N different characters**. | `goal_character_count` (1..entitled, default 3) |
+| `distinct_characters` (default) | Clear with **N different characters**. | `goal_character_count` (1..included, default 3) |
 | `specific_character` | **One** clear with a named character. | `goal_specific_character` (actor or `random`) |
 | `total_clears` | A number of clears with **no character requirement**; repeated clears of the same character count. | `goal_clear_count` (1..99, default 3) |
 
@@ -149,16 +177,16 @@ cannot see a run's mode or Entropy, so `goal_minimum_difficulty` and
 filter still sends its own clear location and every normal reward; it only does not
 count towards the goal.
 
-`goal_specific_character: random` draws one entitled actor in `generate_early` and the
+`goal_specific_character: random` draws one included actor in `generate_early` and the
 resolved actor is published in `slot_data.options.goal_specific_character`, so the
 in-game goal row can name the character. An unowned DLC pack or a disabled collab
 character raises an `OptionError` naming the missing option; `goal_character_count`
-above the entitled set raises an `OptionError` naming the requested and entitled counts
+above the included set raises an `OptionError` naming the requested and included counts
 (it is never silently clamped).
 
 See [`149-victory-conditions.md`](149-victory-conditions.md) for the full contract.
 
-## Entitled actor set
+## Eligible and included actor sets
 
 `N = 17` minus unowned DLC and, when disabled, the two collab characters:
 
@@ -169,10 +197,18 @@ See [`149-victory-conditions.md`](149-victory-conditions.md) for the full contra
 | none | yes | 13 | 296 |
 | none | no | 11 | 266 |
 
-`data.entitled_actors(dlc_owned, include_collab_characters)` is the single source of
-truth for the character regions, character items, potential lines and locations
-(discovery 38 §4.5). The set can never be empty with valid options; the defensive
-`OptionError` still exists because an empty set would make a seed unplayable.
+`data.entitled_actors(dlc_owned, include_collab_characters)` is the **eligibility**
+helper: an unowned DLC actor or a disabled collab character can never be included.
+`world.eligible_actors` stores that set, and `world.included_actors` is the seed's
+resolved subset from `character_selection` (4.0.0, #153). The included set is the single
+source of truth for the character regions, character items, Potential lines and
+locations; `world.placed_characters` is `included_actors - starting_actor`. The eligible
+set can never be empty with valid options; the defensive `OptionError` still exists
+because an empty set would make a seed unplayable.
+
+The default `character_selection: all` makes `included_actors == eligible_actors`, so
+the table above still describes the default seed. Any subset keeps the
+`15N + 101` location shape for its own N.
 
 ## Starting-character draw
 
@@ -184,13 +220,14 @@ sentinel:
 - `from_text("random")` / `from_any(0)` resolve to the sentinel;
 - after class creation, the option lookup is given `0 -> "random"` so the generated
   template still shows `random` and `current_key` behaves like a normal choice;
-- `generate_early` draws from the **entitled** set with `world.random`.
+- `generate_early` draws from the **included** set with `world.random`.
 
 Choosing a DLC actor explicitly without its `dlc_owned` entry stops generation with
 an error that names the missing pack; the world never substitutes another actor. The
 same guardrail applies to ICEY/The Prisoner when
-`include_collab_characters` is off. `random` never picks either kind of ineligible
-actor. The draw is deterministic for the same `(seed, slot)` and independent across
+`include_collab_characters` is off. An eligible actor excluded by the seed's selection
+is also rejected, naming `character_list`/the included set. `random` never picks either
+kind of ineligible or excluded actor. The draw is deterministic for the same `(seed, slot)` and independent across
 slots; two slots may draw the same actor (the guarantee is independence, not
 uniqueness).
 
@@ -203,17 +240,19 @@ The starting actor's character item is precollected for logic only:
 - never written to `start_inventory`.
 
 The mod grants the actor from `slot_data.starting_character` at the login seam. The
-other N−1 entitled actors are normal placed character items. This is the shape
+other included-minus-one actors are normal placed character items. This is the shape
 required by Universal Tracker (discovery 37): UT drops coded precollects but keeps
 `code is None` events, so the tracker owns exactly the same starting character.
 
 ## Base `slot_data`
 
 #51 publishes the base fields: `starting_character`, `characters`, `dlc_characters`,
-`options`, `schema_version`, `world_version` and `catalog_version`. `characters`
-contains the **N−1 placed** character actors and must not contain
-`starting_character` (discovery 23 §10.1). The complete maps, types, validation and
-drift rules are in [`63-slot-data.md`](63-slot-data.md).
+`options`, `schema_version`, `world_version` and `catalog_version`. Since 4.0.0
+(#153), `characters` is the **included subset minus the starting character**, not every
+eligible actor; it must not contain `starting_character`. The three selection options
+are published in `options` so the spoiler is auditable and UT restores them. The
+complete maps, types, validation and drift rules are in
+[`63-slot-data.md`](63-slot-data.md).
 
 ## Player template
 
@@ -232,14 +271,19 @@ and both YAML files, and pins `requires.version`/`requires.game` to
 
 ## Verification
 
-- N=17/15/13 are produced from the documented DLC sets.
-- 100 seeds per N never start an unowned DLC actor and always start an entitled actor.
+- N=17/15/13 are produced from the documented DLC sets; a `random`/`manual` subset
+  produces exactly its count (N=1/3/5/13/17 tested) with `15N + 101` locations.
+- 100 seeds per N never start an unowned DLC actor and always start an included actor.
+- `random` is deterministic for a fixed seed; `manual` is exactly its list.
+- An over-large `character_count`, an empty/duplicate/unknown/ineligible
+  `character_list`, a named starting or goal character outside the included set, and a
+  `goal_character_count` above N all raise `OptionError`.
 - The same `(seed, slot)` produces the same starting actor; two slots are reproducible
   per slot.
 - All four DLC actors without their `dlc_owned` tag raise `OptionError` naming the
   pack; an owned DLC actor is accepted.
 - An explicit collab actor with `include_collab_characters: false` raises
-  `OptionError`; an (impossible) empty entitled set also raises.
+  `OptionError`; an (impossible) empty eligible set also raises.
 - The starting item is `code=None`, is absent from `itempool`, and `start_inventory`
   stays empty.
 - `slot_data` is JSON-serializable and matches the schema test.

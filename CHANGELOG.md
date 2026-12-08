@@ -5,6 +5,146 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 4.0.0 - 2026-12-02
+
+Ships with AP world **4.0.0**. This is a **breaking** release: `schema_version` moves to
+**4** and `catalog_version` to **5**. The ids and keys are unchanged.
+
+**ASCII hyphen in names (#155).** The separator in every per-character location and
+Potential-line item is now the spaced ASCII hyphen (`Name - Suffix`) instead of the em
+dash (U+2014). For example `Ragna the Bloodedge - Zone 1`, `Jin Kisaragi - Attack`,
+`Mind Upgrade - Level 2`, `Mind Crystal - Flow State` and `Tactics Collected - 15`.
+Hyphens that are part of a real name (`Zero-gun`, `Λ-No.11-`) are unchanged.
+
+**AP-authored name style (#179).** The one sentence-case outlier is fixed:
+**Progressive Entropy Reduction** (id `6207001`, key `bbee_item_heat_regulator`) replaces
+`Progressive entropy reduction`, matching **Progressive Mind Upgrade** and **Progressive
+Zone Access**. This is the only catalog rename; every game-provided actor, Potential,
+Mind Crystal and boss name is unchanged, including `Λ-No.11-`, `Fubuki /Sekkajin`,
+`Zero-gun: Fenrir/Bullet Rain`, `Universal Enhancement Ⅰ`/`Ⅱ` and `Curse to Boon`. The
+AP-authored set (prefixes, progressive families, mode items, location wrappers) is now
+covered by a world style test and a client fixture guard; ids and keys are unchanged.
+
+**Configurable character selection (#153).** New `character_selection` (`all`/`random`/
+`manual`), `character_count` (1..17, default 17) and `character_list` (lowercase
+character keys) options choose how many and which eligible characters a seed includes.
+`all` is the default and reproduces 3.x exactly. `random` draws the requested count with
+the seed's RNG; `manual` uses the list. An unowned DLC or disabled collab character is
+never eligible. The starting and goal characters are resolved from the included set, and
+`goal_character_count`/`goal_specific_character` are bounded by it.
+
+- `slot_data.characters` is now the **included subset minus the starting character**;
+  `dlc_characters` is the DLC subset of that included set. The three new option fields
+  are published, and `item_ids`/`location_ids` stay the full 244/356 catalog maps.
+- The mod accepts the subset, keeps the goal bounds against it, reports
+  `selection=... eligible=... included=... excluded=...` in the slot-data log, and F2
+  lists only the included characters (#171). Excluded characters are absent from the
+  list, detail pane and totals; the temporary "not in this seed" row is removed.
+- Excluded characters contribute no region, zone/boss/clear location, character item or
+  Potential line. A default `all` seed keeps 356 locations and now 244 item definitions.
+
+**Normal seeds place no Progressive Entropy Reduction copies (#170).** The item only
+affects the `progressive_entropy` Entropy floor, so a `normal` seed now publishes
+`options.progressive_entropy_items: 0` and the ten freed slots become traps/filler. A
+legacy normal payload that still says `10` is accepted and normalized to 0. The item
+definition, id and key are unchanged; a `progressive_entropy` seed keeps the derived
+count (10 for 100/10, 20 for 100/5, 5 for 50/10, 0 for a 0 starting minimum). F2 also
+omits the Progressive Entropy Reduction line for a normal seed, because there is no AP
+minimum Entropy (#170).
+
+**Debuff burst trap, Reborn Life and Tactic Rarity (#159/#162/#163/#164).** Added on
+2026-12-07 while 4.0.0 was still unreleased, so they fold into the same catalog 5.
+
+- `Trap: Zone Curse` (`6204002`, `bbee_item_trap_zone`) is retired and never reused. It is
+  replaced by `Trap: Debuff Burst` (`6204004`, `bbee_item_trap_burst`, 20 copies): one
+  receipt applies 1 to 5 distinct pool-1 debuffs at the same room finish, all lasting five
+  rooms. A pre-4.0.0 ledger's pending/active zone trap still resolves with its legacy
+  phase-boundary expiry. The trap split stays 27 short / 20 burst / 14 run, so the item
+  count is unchanged by this swap.
+- Trap display names now say **Debuff** (`Trap: Short Debuff`, `Trap: Debuff Burst`,
+  `Trap: Run Debuff`) and the player-facing trap text follows (#164). `Curse to Boon`
+  (Mind Crystal 43) is a game-provided name and is unchanged.
+- `Reborn Life` (`6208001`, 3 copies) grants one extra reborn at the start of every
+  individual Mind Training session, permanently, through the game's own
+  `ExtraRebornMax`/`SetExtraRebornCount` path.
+- `Tactic Rarity` (`6208002`, 3 copies) raises the guaranteed tactic rarity floor by one
+  tier per copy (`min(4, copies + 1)`); every selectable card of a new offer is raised,
+  with the native `QualityPoint` delta preserved.
+
+A 4.0.0 normal seed's trap/filler budget becomes `T+F = 14N - 132 + E`: 106 slots at
+N=17, 100 at N=15 and 92 at N=13. The F1/F2 diagnostics add `reborn=` and
+`tacticRarity=` rows. No `slot_data` shape change: the new ids appear in the existing
+`item_ids`/`item_keys` maps.
+
+**Permanent filler session grant and complete new-save bootstrap (#165/#173,
+client-only).**
+
+- **EP and Repair Kit are permanent received counts.** Every individual Mind Training
+  session starts with `EP copies × 200` Exchange Points and up to the game's native flask
+  maximum in Repair Kits. The grant is not consumed, a mid-session receipt applies from
+  the next session, a restored session is skipped, and a pre-4.0.0 save recovers the
+  counts from the applied item stream on the next connected load. AP and Fragmented Mind
+  keep their one-shot lobby behaviour. F1/F2 show the received counts and the session
+  grant.
+- **A new AP save completes every PC tutorial/guide flag and the safe quest subset.** The
+  bootstrap writes the 54 PC guide keys and the 35-quest set (mains through quest 12,
+  the 1001–1012/2000–2007 branches and 3100/3101) as `Reward`, without `HandIn`; dialogues
+  30000 (plot-fragment switch), 90200 (Ocmic wake / Neo mind-level screen) and 90301
+  (`BC_01`) stay finished. Quest 32,
+  the ICEY chain and the final quests are intentionally omitted, so plot fragments and
+  the station are unchanged. The owner's 2026-12-08
+  follow-ups added quests 10 "Power of Mind Crystal", 11 "Abnormal IO" and 12
+  "Unlimited Potential". Quest 10 stays completed, but `bbee_mind.js` v5 drops the native
+  `GetFromNpc` grant of crystal 23 "Domination" on the `PlayerInitialize` path, so a new
+  save no longer gets Domination for free: the crystal must be bought, its location fires
+  on that acquisition, and the AP item keeps gating equipping. Crystals 24/33/45 remain
+  the no-location quest grants. A restart posts nothing and an existing save is never
+  rewritten; an existing save that already received crystal 23 from the earlier build
+  keeps it.
+- No item, location, catalog or `slot_data` shape change; the apworld and mod still pair
+  at 4.0.0.
+
+**F2 Progression tab and effective mind level (#177/#178, client-only).** F2 now has
+**Characters**, **Shared** and **Progression** tabs. Shared lists only the four shared
+location families (Mind levels, Mind Crystals, Tactics, shared bosses); Progression shows
+`Effective mind level: min(raw, 5 × copies, 50)` with the raw level and `copies/10`,
+Zone access, the entropy floor (omitted on a `normal` seed), unlocked difficulties, the
+goal, and the Reborn Life, Tactic Rarity and filler rows. The mind value comes from the
+live raw level and the ledger copies, shows a waiting row instead of `0` before the first
+watcher snapshot, and keeps the last value in the cached model with the existing offline
+marker. F1 `progress=` adds `mind=effective/raw copies=n`. No item, location or
+`slot_data` change.
+
+**Potentials in Co-op and online Team (client-only).** With `potential_handling:
+auto_grant`, the mod now grants the received Potential lines in Co-op and Team runs too.
+Both FesActors are reconciled independently (P1 `ModelBreedDungeon`, P2
+`ModelSecondBreedDungeon`) against each actor's own received `actorId` lines, so a partner
+whose character has no lines in this slot gets nothing. The offer pool is closed in
+`auto_grant` for every Breed context; `add_to_pool` is unchanged and keeps filtering both
+players' offers. No item, location, `slot_data`, catalog or world change. F1 `potential=`
+reports `actors=` for the reconciled set.
+
+**Non-DLC character colours (#176).** On an AP save, every colour that is free without a
+DLC purchase is unlocked for the characters the save owns, through the game's own
+resource path (81 durable rows, including the 16 boss-rush colours). DLC packs, the
+collaboration palette, the NS2 gift row and the quest-gated co-op colours stay locked. Cosmetic only: no AP item, location,
+`slot_data` or wire change, and a vanilla save is untouched. F1/startup reports
+`colours=…`.
+
+### Guards
+
+- `worlds/bbee/data.validate_catalog()` rejects an em dash in any item or location name
+  at world import, and the world catalog test checks both `data.py` and the committed CSV
+  name columns.
+- The mod test suite rejects U+2014 in the shipped `slot_data` fixtures (`item_keys` and
+  `location_keys`) and in `Data/ui_strings.json`.
+- The F2 actor-name fallback now splits on the spaced ASCII `" - "`.
+
+The #155 name change keeps every id and key. The #159 trap swap retires one id/key into
+the retiree lists and adds one, and #162/#163 add two families; the catalog ends at 244
+item definitions and 356 catalog locations, and a default `all` seed keeps the same
+locations and logic.
+
 ## 3.2.3 — 2026-12-05
 
 Ships with AP world **3.2.3**. The world logic is unchanged: `schema_version` stays **3**

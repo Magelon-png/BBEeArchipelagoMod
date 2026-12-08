@@ -311,6 +311,12 @@ Dumped by the probe from `Xlsx.*.All` (§9):
 | **Achievement `9101`** (`FinishNewbieTutorial`) | The only persistent side effect. The vanilla win and skip paths both call `TaskUtil.CheckTask(ETaskScope.All, ETaskType.FinishNewbieTutorial, 1)`; the login bypass branch (`GuideNewbie >= 1`) does **not**. Raw flag writing would leave the Steam/Xbox/PS achievement locked. | `TaskUtil.CheckTask(ETaskScope.All, ETaskType.FinishNewbieTutorial, 1)` |
 | `NewbieTutorial` mirror | Set by `SkipTutorial`/`NewbieTutorialEnd`; the login bypass branch also sets it on the next login. No reader, but keeps the save consistent (and the archive-delete reset meaningful). | `U.SetPlayerData("NewbieTutorial", true)` |
 
+The full guide-flag inventory — 103 `GuideOpen` rows filtered to **54 PC completion keys**, the
+one-shot whole-map write and the side effects (no tasks/rewards; the first-lobby dialogue
+`10000` no longer plays) — is in
+[Discovery 46 §1.4/§2](../discovery/46-complete-tutorial-quests.md#14-guideopen--103-rows--69-pc-rows--55-pc-keys--54-completion-flags-a).
+The #86 path above only needs `GuideNewbie`.
+
 ### 6.3 Not lost (do not "fix")
 
 | Thing | Status |

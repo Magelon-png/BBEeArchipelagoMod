@@ -57,10 +57,10 @@ function includes(text, fragment, message) {
     }
 }
 
-function run() {
+async function run() {
     for (const entry of state.tests) {
         try {
-            entry.body();
+            await entry.body();
             state.passed += 1;
             console.log("  PASS  " + entry.name);
         } catch (error) {

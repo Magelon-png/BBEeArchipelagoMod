@@ -253,7 +253,10 @@ table.
   `GetMusicTrackCount`, `CheckMusicPlayerStatus`. Tracks unlock from actor ownership (5/8),
   DLC/content tags, and quests; mostly a side effect of other progression.
 * Avatars/skins: `avatarPack.avatars`, `skinPack.skins`, `GetOwnAvatarCount`,
-  `ChangeAvatar`/`ChangeSkin`; cosmetic, gacha/DLC-driven.
+  `ChangeAvatar`/`ChangeSkin`; cosmetic, gacha/DLC-driven. Character **colours** are the
+  140 `SkinUnlockConf` rows with `type = 250` and `skinType = 1`; 83 are non-DLC and 65 are
+  safely grantable. They are a separate feature from the 408 avatar-cosmetic rows and are
+  documented in [Discovery 47](47-non-dlc-colours.md).
 * Decorations: `decorationPack`.
 
 A “collect N music tracks” location is feasible but low value: it fires from character/quest

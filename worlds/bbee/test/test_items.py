@@ -24,7 +24,7 @@ def _counts(world) -> Counter[str]:
 
 def _logic_item_names(world) -> list[str]:
     names: list[str] = []
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         if actor != world.starting_actor:
             names.append(data.CHARACTER_ITEM_BY_ACTOR[actor].name)
         names.extend(item.name for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor])
@@ -37,12 +37,14 @@ def _logic_item_names(world) -> list[str]:
     names.extend(
         [data.HEAT_REGULATOR_ITEM.name] * items.heat_regulator_settings(world)[2]
     )
+    names.extend([data.REBORN_LIFE_ITEM.name] * data.REBORN_LIFE_ITEM.max_copies)
+    names.extend([data.TACTIC_RARITY_ITEM.name] * data.TACTIC_RARITY_ITEM.max_copies)
     return names
 
 
 def _excluded_potential_lines(world) -> int:
     return 171 - sum(
-        len(data.POTENTIAL_ITEMS_BY_ACTOR[actor]) for actor in world.entitled_actors
+        len(data.POTENTIAL_ITEMS_BY_ACTOR[actor]) for actor in world.included_actors
     )
 
 
@@ -52,7 +54,7 @@ class BudgetTestMixin:
     expected_remaining: int
 
     def test_counts_and_budget(self) -> None:
-        self.assertEqual(len(self.world.entitled_actors), self.expected_n)
+        self.assertEqual(len(self.world.included_actors), self.expected_n)
         locations = [
             location
             for location in self.multiworld.get_locations(self.player)
@@ -66,10 +68,12 @@ class BudgetTestMixin:
         filler_count = sum(counts[item.name] for item in data.FILLER_ITEMS)
         self.assertEqual(trap_count + filler_count, self.expected_remaining)
 
-        # The dynamic-N budget: T + F = 14N - 126 + E.
+        # The dynamic-N budget: T + F = 14N - 132 + E (a normal seed places no
+        # regulator copies, so the 10 freed slots stay traps/filler; #170). The
+        # six fixed Reborn Life / Tactic Rarity copies reduce the budget (#162/#163).
         self.assertEqual(
             trap_count + filler_count,
-            14 * self.expected_n - 136 + _excluded_potential_lines(self.world),
+            14 * self.expected_n - 132 + _excluded_potential_lines(self.world),
         )
 
         self.assertEqual(
@@ -81,17 +85,17 @@ class BudgetTestMixin:
             data.PROGRESSIVE_ZONE_ACCESS_ITEM.max_copies,
         )
         self.assertEqual(counts[data.MIND_UPGRADE_ITEM.name], 10)
-        self.assertEqual(counts[data.HEAT_REGULATOR_ITEM.name], 10)
+        self.assertEqual(counts[data.HEAT_REGULATOR_ITEM.name], 0)
         self.assertEqual(
             sum(counts[item.name] for item in data.CRYSTAL_ITEM_BY_ID.values()), 42
         )
         self.assertEqual(
             sum(
                 counts[item.name]
-                for actor in self.world.entitled_actors
+                for actor in self.world.included_actors
                 for item in data.POTENTIAL_ITEMS_BY_ACTOR[actor]
             ),
-            sum(len(data.POTENTIAL_ITEMS_BY_ACTOR[a]) for a in self.world.entitled_actors),
+            sum(len(data.POTENTIAL_ITEMS_BY_ACTOR[a]) for a in self.world.included_actors),
         )
 
         self.assertEqual(
@@ -147,6 +151,8 @@ class BudgetTestMixin:
                 self.assertIs(item.classification, ItemClassification.progression, item.name)
             elif item.name in items.MODE_UNLOCK_NAMES:
                 self.assertIs(item.classification, ItemClassification.progression, item.name)
+            elif item.name in items.FIXED_USEFUL_NAMES:
+                self.assertIs(item.classification, ItemClassification.useful, item.name)
             elif item.name in items.POTENTIAL_NAMES:
                 self.assertIs(item.classification, ItemClassification.useful, item.name)
             elif item.name in items.TRAP_NAMES:
@@ -163,23 +169,23 @@ class BudgetTestMixin:
 class N17BudgetTest(BudgetTestMixin, BBeeTestBase):
     expected_n = 17
     expected_locations = 356
-    expected_remaining = 102
+    expected_remaining = 106
 
     def test_n17_default_split(self) -> None:
         counts = _counts(self.world)
-        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 51)
-        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 51)
+        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 53)
+        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 53)
 
 
 class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
     expected_n = 15
     expected_locations = 326
-    expected_remaining = 96
+    expected_remaining = 100
 
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
         for actor in (100401, 103101):
-            self.assertNotIn(actor, self.world.entitled_actors)
+            self.assertNotIn(actor, self.world.included_actors)
             self.assertEqual(counts[data.CHARACTER_ITEM_BY_ACTOR[actor].name], 0)
             for potential in data.POTENTIAL_ITEMS_BY_ACTOR[actor]:
                 self.assertEqual(counts[potential.name], 0)
@@ -189,12 +195,12 @@ class N15BudgetTest(BudgetTestMixin, BBeeN15TestBase):
 class N13BudgetTest(BudgetTestMixin, BBeeN13TestBase):
     expected_n = 13
     expected_locations = 296
-    expected_remaining = 88
+    expected_remaining = 92
 
     def test_excluded_actors_remove_locations_items_and_lines(self) -> None:
         counts = _counts(self.world)
         for actor in data.DLC_ACTORS:
-            self.assertNotIn(actor, self.world.entitled_actors)
+            self.assertNotIn(actor, self.world.included_actors)
             self.assertEqual(counts[data.CHARACTER_ITEM_BY_ACTOR[actor].name], 0)
             for potential in data.POTENTIAL_ITEMS_BY_ACTOR[actor]:
                 self.assertEqual(counts[potential.name], 0)
@@ -310,14 +316,14 @@ class HeatRegulatorSettingsTest(unittest.TestCase):
             0,
         )
 
-    def test_normal_ignores_the_settings(self) -> None:
+    def test_normal_ignores_the_settings_and_places_no_copies(self) -> None:
         self.assertEqual(
             self._settings(
                 difficulty_model="normal",
                 starting_minimum_entropy=50,
                 progressive_entropy_step=5,
             ),
-            (100, 10, 10),
+            (100, 10, 0),
         )
 
 
@@ -349,13 +355,32 @@ class ZeroStartHeatRegulatorPoolTest(BBeeTestBase):
         self.assertEqual(_counts(self.world)[data.HEAT_REGULATOR_ITEM.name], 0)
 
 
+class NormalHeatRegulatorPoolTest(BBeeTestBase):
+    options = options_for(
+        difficulty_model="normal",
+        starting_minimum_entropy=50,
+        progressive_entropy_step=5,
+    )
+
+    def test_no_copies_are_placed_and_the_pool_stays_balanced(self) -> None:
+        # #170: a normal seed ignores the Entropy options and places no regulator.
+        counts = _counts(self.world)
+        self.assertEqual(counts[data.HEAT_REGULATOR_ITEM.name], 0)
+        locations = [
+            location
+            for location in self.multiworld.get_locations(self.player)
+            if location.address is not None
+        ]
+        self.assertEqual(len(_pool(self.world)), len(locations))
+
+
 class TrapPercentageBoundsTest(BBeeTestBase):
     options = options_for(trap_percentage=0)
 
     def test_zero_percent_is_all_filler(self) -> None:
         counts = _counts(self.world)
         self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 0)
-        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 102)
+        self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 106)
 
 
 class FullTrapPercentageTest(BBeeTestBase):
@@ -363,5 +388,49 @@ class FullTrapPercentageTest(BBeeTestBase):
 
     def test_hundred_percent_is_all_traps(self) -> None:
         counts = _counts(self.world)
-        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 102)
+        self.assertEqual(sum(counts[item.name] for item in data.TRAP_ITEMS), 106)
         self.assertEqual(sum(counts[item.name] for item in data.FILLER_ITEMS), 0)
+
+
+class TrapCatalogTest(unittest.TestCase):
+    """#159: the zone trap is retired and replaced by the 5-room debuff burst."""
+
+    def test_trap_family_order_copies_and_names(self) -> None:
+        self.assertEqual(
+            [item.key for item in data.TRAP_ITEMS],
+            [
+                "bbee_item_trap_short",
+                "bbee_item_trap_burst",
+                "bbee_item_trap_run",
+            ],
+        )
+        self.assertEqual(
+            [item.name for item in data.TRAP_ITEMS],
+            ["Trap: Short Debuff", "Trap: Debuff Burst", "Trap: Run Debuff"],
+        )
+        self.assertEqual([item.max_copies for item in data.TRAP_ITEMS], [27, 20, 14])
+        self.assertEqual(sum(item.max_copies for item in data.TRAP_ITEMS), 61)
+
+    def test_retired_zone_trap_is_absent_and_never_reused(self) -> None:
+        self.assertIn(6204002, data.RETIRED_ITEM_IDS)
+        self.assertIn("bbee_item_trap_zone", data.RETIRED_ITEM_KEYS)
+        self.assertNotIn(6204002, {item.item_id for item in data.ITEM_DEFS})
+        self.assertNotIn("bbee_item_trap_zone", data.ITEM_BY_KEY)
+
+
+class FixedUsefulItemsTest(BBeeTestBase):
+    """#162/#163: three Reborn Life and three Tactic Rarity copies, useful only."""
+
+    def test_copies_are_useful_and_in_the_pool(self) -> None:
+        counts = _counts(self.world)
+        for definition in (data.REBORN_LIFE_ITEM, data.TACTIC_RARITY_ITEM):
+            self.assertEqual(counts[definition.name], 3, definition.name)
+            copies = [item for item in _pool(self.world) if item.name == definition.name]
+            for item in copies:
+                self.assertIs(item.classification, ItemClassification.useful)
+                self.assertEqual(item.code, data.ITEM_NAME_TO_ID[item.name])
+
+    def test_no_copies_are_early_items(self) -> None:
+        early = self.world.multiworld.early_items[self.player]
+        for definition in (data.REBORN_LIFE_ITEM, data.TACTIC_RARITY_ITEM):
+            self.assertNotIn(definition.name, early)
