@@ -11,6 +11,36 @@ Rules:
 
 ---
 
+## 2026-12-08 — Co-op / online Team parity design (Discovery 49)
+
+### Why this is a design PR before code
+
+The shared run is the obstacle, not the battle-class gate. Co-op/Team use their own run
+classes (Discovery 02 §7.1/§7.2), so every check and most client modules reject them,
+but simply widening the gate would act for the **partner's** character as well: the AP
+slot and ledger are per player. Checks, traps and DeathLink can also end or alter the
+shared run for both players. Those are policy decisions (local-only checks, shared
+traps, a forced zone-access loss), so the first deliverable is the attribution model and
+a probe plan, not a blind implementation.
+
+### Decisions proposed
+
+- Act only for the local actor; no host-for-both and no cross-slot item routing.
+- Keep DeathLink and the zone-access forced loss out of the first parity release.
+- Skip traps in Co-op/Team until it is known whether the san-debuff list is shared (P7).
+- Apply Reborn Life and Tactic Rarity to the local FesActor/offer only.
+
+### What is already in place
+
+The co-op potentials pass (2026-12-07) is the first parity slice: both FesActors are
+reconciled against each actor's own received lines. A Team run with Rachel and Noel
+granted all 12 Rachel lines, left Noel untouched and completed normally.
+
+The plan is [`docs/discovery/49-coop-team-parity.md`](docs/discovery/49-coop-team-parity.md);
+the branch is `docs/coop-team-parity`, stacked on `staging/4.0.0`.
+
+---
+
 ## 2026-12-07 — Potentials in Co-op and online Team
 
 ### Why apply potentials there when checks stay individual-only
