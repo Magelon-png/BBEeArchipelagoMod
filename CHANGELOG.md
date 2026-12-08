@@ -131,22 +131,6 @@ collaboration palette, the NS2 gift row and the quest-gated co-op colours stay l
 `slot_data` or wire change, and a vanilla save is untouched. F1/startup reports
 `colours=…`.
 
-### Migration from 3.x
-
-- Rewrite every old em-dash name in YAML `start_inventory`, `priority_locations`,
-  `exclude_locations`, `start_hints`, `!hint` and text commands to the new spaced ASCII
-  hyphen form. The old names no longer resolve.
-- Item and location ids and keys are unchanged except the retired zone trap; an existing
-  save still maps by id and a pending zone trap keeps its legacy expiry.
-- `Trap: Zone Curse` no longer resolves as a YAML item name; use `Trap: Debuff Burst`.
-  `Trap: Short Curse`/`Trap: Run Curse` are now `Trap: Short Debuff`/`Trap: Run Debuff`.
-- Old spoilers, hints and cached display names differ; regenerate them if you keep them.
-- A 4.0.0 subset seed intentionally has fewer than every eligible character. The item and
-  location maps still list the full 244/356 catalog, so use `characters` plus
-  `starting_character` to know the seed's roster.
-- A 3.x client cannot play a 4.0.0 seed and a 4.0.0 client cannot play a 3.x seed. Ship
-  the apworld and the mod together.
-
 ### Guards
 
 - `worlds/bbee/data.validate_catalog()` rejects an em dash in any item or location name
