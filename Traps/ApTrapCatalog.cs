@@ -78,6 +78,10 @@ public sealed class ApTrapCatalog
 {
     public const int CurrentVersion = 1;
 
+    /// <summary>Valid <c>severity</c> range in <c>Data/traps.json</c> (1..3).</summary>
+    public const int MinSeverity = 1;
+    public const int MaxSeverity = 3;
+
     private ApTrapCatalog(IReadOnlyList<ApTrapDefinition> traps, IReadOnlyList<string> warnings)
     {
         Traps = traps;
@@ -155,9 +159,9 @@ public sealed class ApTrapCatalog
             }
 
             var severity = ReadInt(element, "severity");
-            if (severity is < 1 or > 3)
+            if (severity < MinSeverity || severity > MaxSeverity)
             {
-                skipped.Add($"skipped trap '{id}': severity {severity} is outside 1..3");
+                skipped.Add($"skipped trap '{id}': severity {severity} is outside {MinSeverity}..{MaxSeverity}");
                 continue;
             }
 

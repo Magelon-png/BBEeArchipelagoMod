@@ -190,12 +190,12 @@ public static class ApItemApplier
     /// Unity thread; the next applier tick commits/saves the ledger.
     /// </summary>
     public static bool QueueGoalClear(
-        int actorId, int modeId, int heat, string? runId, bool adopted)
+        int actorId, int dungeonMode, int heat, string? runId, bool adopted)
     {
         if (_ledger == null || actorId <= 0)
             return false;
 
-        if (!_ledger.QueueGoalClear(actorId, modeId, heat, runId, adopted))
+        if (!_ledger.QueueGoalClear(actorId, dungeonMode, heat, runId, adopted))
             return false;
 
         _dirty = true;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BbEeArchipelagoMod.Dlc;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Potential;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -242,7 +243,7 @@ public sealed class ApSlotOptions
     public int ProgressiveEntropyStep { get; }
 
     /// <summary>
-    /// How many Progressive entropy reduction items this seed places. Always 0 for a
+    /// How many Progressive Entropy Reduction items this seed places. Always 0 for a
     /// <c>normal</c> seed (#170); a legacy normal payload's 10 is accepted but
     /// normalized to 0.
     /// </summary>
@@ -750,15 +751,15 @@ public sealed class ApSlotData
             switch (family)
             {
                 case ItemFamily.Character:
-                    if (!TryParseSuffix(key, CharacterPrefix, out var actor) || actor <= 0)
+                    if (!TryParseSuffix(key, ApItemKey.CharacterPrefix, out var actor) || actor <= 0)
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid character key '{key}'.");
                     if (!knownActors.Add(actor))
                         return Fail(out error, "item_ids", $"duplicate character actor {actor} in item_ids.");
                     break;
 
                 case ItemFamily.Potential:
-                    if (!key.StartsWith(PotentialPrefix, StringComparison.Ordinal)
-                        || !TryParseTwoSuffixes(key, PotentialPrefix, out var potentialActor, out var order)
+                    if (!key.StartsWith(ApItemKey.PotentialPrefix, StringComparison.Ordinal)
+                        || !TryParseTwoSuffixes(key, ApItemKey.PotentialPrefix, out var potentialActor, out var order)
                         || potentialActor <= 0 || order <= 0
                         || !potentialKeys.Add(key))
                     {
@@ -767,60 +768,60 @@ public sealed class ApSlotData
                     break;
 
                 case ItemFamily.Mind:
-                    if (!string.Equals(key, MindUpgradeKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{MindUpgradeKey}'.");
+                    if (!string.Equals(key, ApItemKey.MindUpgradeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.MindUpgradeKey}'.");
                     break;
 
                 case ItemFamily.Crystal:
-                    if (!TryParseSuffix(key, CrystalItemPrefix, out var crystalId) || crystalId <= 0)
+                    if (!TryParseSuffix(key, ApItemKey.MindCrystalPrefix, out var crystalId) || crystalId <= 0)
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid crystal key '{key}'.");
                     if (!crystalIds.Add(crystalId))
                         return Fail(out error, "item_ids", $"duplicate mind crystal {crystalId} in item_ids.");
                     break;
 
                 case ItemFamily.Trap:
-                    if (!key.StartsWith(TrapPrefix, StringComparison.Ordinal))
+                    if (!key.StartsWith(ApItemKey.TrapPrefix, StringComparison.Ordinal))
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid trap key '{key}'.");
                     break;
 
                 case ItemFamily.Filler:
-                    if (!key.StartsWith(FillerPrefix, StringComparison.Ordinal)
-                        || key[FillerPrefix.Length..] is not ("ep" or "heal" or "ap" or "frag"))
+                    if (!key.StartsWith(ApItemKey.FillerPrefix, StringComparison.Ordinal)
+                        || key[ApItemKey.FillerPrefix.Length..] is not ("ep" or "heal" or "ap" or "frag"))
                     {
                         return Fail(out error, "item_ids", $"item id {pair.Key} has an invalid filler key '{key}'.");
                     }
                     break;
 
                 case ItemFamily.ZoneAccess:
-                    if (!string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ProgressiveZoneAccessKey}'.");
+                    if (!string.Equals(key, ApItemKey.ProgressiveZoneAccessKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.ProgressiveZoneAccessKey}'.");
                     if (!zoneAccessKeys.Add(key))
                         return Fail(out error, "item_ids", $"duplicate progressive zone-access key '{key}'.");
                     break;
 
                 case ItemFamily.HeatRegulator:
-                    if (!string.Equals(key, HeatRegulatorKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{HeatRegulatorKey}'.");
+                    if (!string.Equals(key, ApItemKey.HeatRegulatorKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.HeatRegulatorKey}'.");
                     break;
 
                 case ItemFamily.AdvancedMode:
-                    if (!string.Equals(key, AdvancedModeKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{AdvancedModeKey}'.");
+                    if (!string.Equals(key, ApItemKey.AdvancedModeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.AdvancedModeKey}'.");
                     break;
 
                 case ItemFamily.NormalMode:
-                    if (!string.Equals(key, NormalModeKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{NormalModeKey}'.");
+                    if (!string.Equals(key, ApItemKey.NormalModeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.NormalModeKey}'.");
                     break;
 
                 case ItemFamily.RebornLife:
-                    if (!string.Equals(key, RebornLifeKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{RebornLifeKey}'.");
+                    if (!string.Equals(key, ApItemKey.RebornLifeKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.RebornLifeKey}'.");
                     break;
 
                 case ItemFamily.TacticRarity:
-                    if (!string.Equals(key, TacticRarityKey, StringComparison.Ordinal))
-                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{TacticRarityKey}'.");
+                    if (!string.Equals(key, ApItemKey.TacticRarityKey, StringComparison.Ordinal))
+                        return Fail(out error, "item_ids", $"item id {pair.Key} must map to '{ApItemKey.TacticRarityKey}'.");
                     break;
 
                 default:
@@ -1021,8 +1022,8 @@ public sealed class ApSlotData
         var itemCrystalIds = new HashSet<int>();
         foreach (var key in itemIds.Values)
         {
-            if (key.StartsWith(CrystalItemPrefix, StringComparison.Ordinal)
-                && TryParseSuffix(key, CrystalItemPrefix, out var crystalId))
+            if (key.StartsWith(ApItemKey.MindCrystalPrefix, StringComparison.Ordinal)
+                && TryParseSuffix(key, ApItemKey.MindCrystalPrefix, out var crystalId))
             {
                 itemCrystalIds.Add(crystalId);
             }
@@ -1649,7 +1650,7 @@ public sealed class ApSlotData
             return Fail(out error, "trap_items", $"trap_items must contain 3 entries, got {map.Count}.");
 
         var trapKeys = new HashSet<string>(
-            itemIds.Values.Where(key => key.StartsWith(TrapPrefix, StringComparison.Ordinal)),
+            itemIds.Values.Where(key => key.StartsWith(ApItemKey.TrapPrefix, StringComparison.Ordinal)),
             StringComparer.Ordinal);
 
         if (!trapKeys.SetEquals(map.Values))
@@ -1690,12 +1691,12 @@ public sealed class ApSlotData
                 return Fail(out error, "zone_access_items", $"zone_access_items[{zone}] must be a string.");
 
             var key = property.Value.Value<string>() ?? string.Empty;
-            if (!string.Equals(key, ProgressiveZoneAccessKey, StringComparison.Ordinal))
+            if (!string.Equals(key, ApItemKey.ProgressiveZoneAccessKey, StringComparison.Ordinal))
             {
                 return Fail(
                     out error,
                     "zone_access_items",
-                    $"zone {zone} must map to '{ProgressiveZoneAccessKey}', got '{key}'.");
+                    $"zone {zone} must map to '{ApItemKey.ProgressiveZoneAccessKey}', got '{key}'.");
             }
 
             if (!itemIds.Values.Contains(key, StringComparer.Ordinal))
@@ -1714,18 +1715,6 @@ public sealed class ApSlotData
 
     // ---------------------------------------------------------------- primitives
 
-    private const string CharacterPrefix = "bbee_item_character_";
-    private const string PotentialPrefix = "bbee_item_potential_";
-    private const string MindUpgradeKey = "bbee_item_mind_upgrade";
-    private const string CrystalItemPrefix = "bbee_item_mind_crystal_";
-    private const string TrapPrefix = "bbee_item_trap_";
-    private const string FillerPrefix = "bbee_item_filler_";
-    private const string ProgressiveZoneAccessKey = "bbee_item_progressive_zone_access";
-    private const string HeatRegulatorKey = "bbee_item_heat_regulator";
-    private const string AdvancedModeKey = "bbee_item_advanced_mode";
-    private const string NormalModeKey = "bbee_item_normal_mode";
-    private const string RebornLifeKey = "bbee_item_reborn_life";
-    private const string TacticRarityKey = "bbee_item_tactic_rarity";
     private const string CrystalLocationPrefix = "bbee_mind_crystal_";
 
     private enum ItemFamily

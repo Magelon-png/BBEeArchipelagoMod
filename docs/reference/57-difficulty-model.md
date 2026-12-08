@@ -10,7 +10,7 @@
 > **Naming:** `progressive_entropy` is the 2.1.0 model value. It is the same design
 > previously drafted as `forced_max`; the rename is name-only. Historical discovery
 > documents and old CHANGELOG entries keep the old name.
-> Status: 2.1.0 model, 2.2.0 Progressive entropy reduction and the 3.0.0 optional mode
+> Status: 2.1.0 model, 2.2.0 Progressive Entropy Reduction and the 3.0.0 optional mode
 > ladder (`difficulty_unlocks`) implemented and verified against Archipelago **0.6.8**.
 >
 > Sibling documents: [options/starting character](51-apworld-options.md),
@@ -50,7 +50,7 @@ Why `native_heat` was removed:
 | Original model | Why it left the option surface |
 |---|---|
 | `native_heat` | Its zones 5/6 rules were conservative *game-state* proxies ("Advanced after a run record", "Extreme after a clear"). Universal Tracker sees items, not heat state, so the proxies were untrackable ([discovery 37 §5.4](../discovery/37-universal-tracker.md)), and the player can open Advanced/Extreme by normal play, which the proxy never proved. |
-| `progressive_entropy` (drafted as `forced_max`) | Its meaning is *runtime setup*: the shared Progressive entropy reduction floor for **both Advanced and Extreme** (`max(0, starting_minimum_entropy − step × copies)`; default 100 at 0 copies, 90, 80, … 0 at 10; the discovery's 50 Advanced budget and 97/98 sum were corrected by the owner on 2026-12-01), Extreme as the **new-save** default (an existing save keeps its saved unlocked mode, #158) and a guarded heat menu. That is mod work, first reproduced the terminal preset-stuck defect, and moved to 2.1.0/2.2.0 ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)). |
+| `progressive_entropy` (drafted as `forced_max`) | Its meaning is *runtime setup*: the shared Progressive Entropy Reduction floor for **both Advanced and Extreme** (`max(0, starting_minimum_entropy − step × copies)`; default 100 at 0 copies, 90, 80, … 0 at 10; the discovery's 50 Advanced budget and 97/98 sum were corrected by the owner on 2026-12-01), Extreme as the **new-save** default (an existing save keeps its saved unlocked mode, #158) and a guarded heat menu. That is mod work, first reproduced the terminal preset-stuck defect, and moved to 2.1.0/2.2.0 ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108)). |
 
 The decision that makes the simplification safe is that **the goal never needs a
 difficulty gate**: the default victory is three distinct clears, and any character clears a Normal
@@ -76,7 +76,7 @@ The left column restates the original #57 acceptance from the pre-revision desig
 | `native_heat`: zone 5 reachable after the post-first-run proxy, zone 6 after the post-clear proxy | The value does not exist; no rule consults a run/clear milestone for zones 5/6. | **obsolete** |
 | `progressive_entropy`: zones 5/6 and the shared bosses reachable with their access items and no run/clear proxy | `can_use_extreme` always returns `True`; `can_use_advanced` returns `True` unless `difficulty_unlocks` is on. The progressive zone copies + 20 crystals + 4 Progressive Mind Upgrade copies reach zone 5, Susanoo, and the fifth copy reaches zone 6 and Extreme Bosses. The zone 5/6 entrance rules evaluate `True` with both milestone events explicitly uncollected. | **met** |
 | `slot_data.options.difficulty_model` published for the mod and Universal Tracker | `build_slot_data` publishes the chosen key; `validate_slot_data` accepts `normal` and `progressive_entropy` and rejects `native_heat`/`forced_max`; `restore_slot_data` round-trips both (UT path). | **met** |
-| No logic-gating difficulty item by default | 2.2.0 adds exactly one `progression` Progressive entropy reduction (a configured copy count, `6207001`); no location or goal depends on it. 3.0.0's two `progression` unlock items exist but are absent from the pool unless `difficulty_unlocks` is on. | **met (3.0.0)** |
+| No logic-gating difficulty item by default | 2.2.0 adds exactly one `progression` Progressive Entropy Reduction (a configured copy count, `6207001`); no location or goal depends on it. 3.0.0's two `progression` unlock items exist but are absent from the pool unless `difficulty_unlocks` is on. | **met (3.0.0)** |
 | `accessibility` defaults to `full` | `BBeeAccessibility.default == Accessibility.option_full` (key `full`); the owner switched the default from `minimal` on 2026-11-29. | **met** |
 | The player template explains the model without internal jargon | `TemplateYamlTest` and `test_player_text.py` assert the `difficulty_model` block lists Advanced/Extreme "from the start", names both values, never `native_heat`/`forced_max`, and the whole file contains neither internal `Master` nor `Expert`. | **met** |
 | The model is trackable and the region graph is unchanged by it | One `slot_data` string drives the mod and UT; the graph, ids and goal are identical for every model. `test_generation.py::test_difficulty_model_is_logic_neutral` compares locations, pool, spheres and placements for both values at N=17/15/13. | **met** |
@@ -137,9 +137,9 @@ items never hide zone 5/6 checks from an Extreme player.
 so the difficulty model is *availability only*; it is not a substitute for the
 zone-access chain and it never removes a gate.
 
-## 4. Runtime ownership and the 2.2.0 Progressive entropy reduction
+## 4. Runtime ownership and the 2.2.0 Progressive Entropy Reduction
 
-2.2.0 adds **one** difficulty-adjacent item: the **Progressive entropy reduction**
+2.2.0 adds **one** difficulty-adjacent item: the **Progressive Entropy Reduction**
 (`bbee_item_heat_regulator`, id `6207001`, `progression`). No location or goal depends on
 the item; it only lowers the shared Advanced/Extreme Entropy floor. The default is
 100 at 0 copies, 90, 80, … 0 at 10.
@@ -166,7 +166,7 @@ The runtime is the mod's job, and the split is deliberate:
 
 The world-side change keeps the logic unchanged: zones 5/6 and the three shared bosses
 are already reachable with their progressive zone copies. The regulator copies are
-append-only `progression` items, not a new gate; the Progressive entropy reduction ladder from
+append-only `progression` items, not a new gate; the Progressive Entropy Reduction ladder from
 [discovery 20 §5](../discovery/20-difficulty-model.md) is implemented as the 2.2.0
 floor item; the optional 3.0.0 mode ladder adds the two unlock items behind
 `difficulty_unlocks`.

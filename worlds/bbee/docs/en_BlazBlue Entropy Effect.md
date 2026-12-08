@@ -128,7 +128,7 @@ before the game allows it.
 | `Progressive Mind Upgrade` (10 copies) | progression + useful | +5 effective Mind levels per copy, up to 50. |
 | Mind crystals (42) | progression + useful | The crystal unlock itself; also the budget for deep zones. |
 | `Potential` (one set per character) | useful | Extra move/upgrade choices for that character; never required for the goal. |
-| `Progressive entropy reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. A `normal` seed places 0 copies. Never required for a check. |
+| `Progressive Entropy Reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. A `normal` seed places 0 copies. Never required for a check. |
 | `Advanced Mode` (option on) | progression | Unlocks Advanced when `difficulty_unlocks` is on. |
 | `Normal Mode` (option on) | progression | Unlocks Normal when `difficulty_unlocks` is on. |
 | `Reborn Life` (3 copies) | useful | One extra reborn at the start of every Mind Training session, for the whole session. |
@@ -191,10 +191,10 @@ tracked.
 | `character_selection` | `all` | How included characters are chosen: `all`, `random` or `manual`. |
 | `character_count` | `17` | How many characters `random` includes, starting character included. |
 | `character_list` | `[]` | The included characters for `manual`; lowercase keys shared with `starting_character`. |
-| `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive entropy reduction, Extreme selected first, save guard). |
+| `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive Entropy Reduction, Extreme selected first, save guard). |
 | `difficulty_unlocks` | `false` | When `true` (only with `progressive_entropy`), Advanced and Normal start locked behind the Advanced Mode / Normal Mode items. |
-| `starting_minimum_entropy` | `100` | Shared Advanced/Extreme floor before any Progressive entropy reduction copy (0..100); only applied with `progressive_entropy`. `0` places no copies. |
-| `progressive_entropy_step` | `10` | How much one Progressive entropy reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The world places `ceil(starting/step)` copies. |
+| `starting_minimum_entropy` | `100` | Shared Advanced/Extreme floor before any Progressive Entropy Reduction copy (0..100); only applied with `progressive_entropy`. `0` places no copies. |
+| `progressive_entropy_step` | `10` | How much one Progressive Entropy Reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The world places `ceil(starting/step)` copies. |
 | `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from the included set. A named character must be included. |
 | `potential_handling` | `auto_grant` | `auto_grant` grants the whole received Potential line in a Mind Training session; `add_to_pool` offers it in potential rooms, shops and other reward screens, where selecting it grants one level inside the line. |
 | `trap_percentage` | `50` | Percentage of the leftover item slots that become traps; the rest becomes filler. |
@@ -243,7 +243,7 @@ checks each.
 ### `difficulty_model`
 
 Normal, Advanced and Extreme are all available from the start in either model. The only
-difficulty-adjacent item is the **progression Progressive entropy reduction**: each copy
+difficulty-adjacent item is the **progression Progressive Entropy Reduction**: each copy
 lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` from
 `starting_minimum_entropy`; the world places `ceil(starting/step)` copies. The defaults
 are 100 starting and a 10 step, so 0 copies = 100, 1 = 90, … 10 = 0. No check requires
@@ -251,7 +251,7 @@ it. The two values change how the Entropy menu is set up.
 
 - **`normal`** (default): the Entropy menu stays your own choice. Pick any Advanced or
   Extreme Entropy composition you like.
-- **`progressive_entropy`**: the mod composes the preset to the shared Progressive entropy reduction
+- **`progressive_entropy`**: the mod composes the preset to the shared Progressive Entropy Reduction
   floor for both modes, and Extreme is selected first. The native Entropy menu stays open
   so you can redistribute the options or make the run harder, but saving it below the
   floor is refused with a native message. A run that is already in progress keeps the
@@ -277,7 +277,7 @@ Only applied with `progressive_entropy`; a `normal` seed publishes the effective
 values but places 0 copies.
 
 - **`starting_minimum_entropy`** (`0..100`, default `100`): the shared Advanced/Extreme
-  floor before any Progressive entropy reduction copy. `0` places no copies.
+  floor before any Progressive Entropy Reduction copy. `0` places no copies.
 - **`progressive_entropy_step`** (`10` default or `5`): how much one copy lowers the
   floor. The world places `ceil(starting / step)` copies; `100/10` is 10 copies,
   `100/5` is 20, `50/10` is 5. A `normal` seed ignores both settings and places no
@@ -483,7 +483,7 @@ BlazBlue Entropy Effect:
     # Entropy menu stays your own choice.
     # progressive_entropy: the same three modes are available from the start, and the
     # mod applies the progressive Entropy setup: the shared floor is lowered by each
-    # Progressive entropy reduction copy, Extreme is selected first, and saving the
+    # Progressive Entropy Reduction copy, Extreme is selected first, and saving the
     # Entropy menu below the floor is refused.
     normal
 

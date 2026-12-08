@@ -73,7 +73,7 @@ BlazBlue Entropy Effect:
     # Entropy menu stays your own choice.
     # progressive_entropy: the same three modes are available from the start, and the
     # mod applies the progressive Entropy setup: the shared floor is lowered by each
-    # Progressive entropy reduction copy, Extreme is selected first, and saving the
+    # Progressive Entropy Reduction copy, Extreme is selected first, and saving the
     # Entropy menu below the floor is refused.
     normal
 

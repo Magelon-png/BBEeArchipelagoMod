@@ -80,8 +80,12 @@ below-filter clear can still be judged). A clear qualifies when:
 difficultyRank(run mode) >= difficultyRank(goal_minimum_difficulty) AND run heat >= goal_minimum_heat
 ```
 
-The mode ranks follow the game ladder: Normal (1) < Advanced (2) < Extreme (4). An
-unknown/missing mode only qualifies for `any`.
+The game mode ids are not the goal ranks: `EBreedDungeonMode` is None (0), Normal (1),
+Advanced/internal Master (2), Easy (3), Extreme/internal Expert (4), while
+`ApGoalDifficulty` is the ordered rank Any (0) < Normal (1) < Advanced (2) < Extreme (3).
+Easy and an unknown/missing mode are rank Any, so they only qualify for an `any` goal.
+The shared `DungeonMode` table (#169) is the only place those ids live; `ApClearPolicy`
+maps them to the rank.
 
 ### Why the Entropy comes from the server model
 

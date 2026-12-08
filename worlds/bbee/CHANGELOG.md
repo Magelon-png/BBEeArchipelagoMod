@@ -5,9 +5,15 @@
 
 ## 4.0.0 - 2026-12-02
 
-**Breaking** release with two changes (#155, #153). `schema_version` moves to **4** and
-`catalog_version` to **5**; `WORLD_VERSION` is **4.0.0**. Item and location ids and keys
-are unchanged.
+**Breaking** release with the #155/#153 contract changes plus the #179 name fix.
+`schema_version` moves to **4** and `catalog_version` to **5**; `WORLD_VERSION` is
+**4.0.0**. Item and location ids and keys are unchanged.
+
+**AP-authored name style (#179).** The sentence-case outlier becomes **Progressive Entropy
+Reduction** (id `6207001`, key `bbee_item_heat_regulator`), matching **Progressive Mind
+Upgrade** and **Progressive Zone Access**. Game-provided actor, Potential, Mind Crystal
+and boss names are unchanged. `CatalogNameStyleTest` and the client fixture guard
+(`NameStyleGuardTests`) pin the AP-authored set; ids, keys and logic are unchanged.
 
 **Configurable character selection (#153).** New `character_selection`
 (`all`/`random`/`manual`), `character_count` (1..17, default 17) and `character_list`
@@ -65,7 +71,7 @@ the unreleased 4.0.0 catalog on 2026-12-07.
 * Migration: `Trap: Zone Curse` no longer resolves; use `Trap: Debuff Burst`. `Trap:
   Short Curse`/`Trap: Run Curse` are now `Trap: Short Debuff`/`Trap: Run Debuff`.
 
-**Normal seeds place no Progressive entropy reduction copies (#170).** A `normal` seed
+**Normal seeds place no Progressive Entropy Reduction copies (#170).** A `normal` seed
 publishes the effective `starting_minimum_entropy: 100` / `progressive_entropy_step: 10`
 but `progressive_entropy_items: 0`, so the ten freed slots become traps/filler. The item
 definition, id and key are unchanged; a `progressive_entropy` seed keeps the derived

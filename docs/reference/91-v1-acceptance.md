@@ -183,6 +183,14 @@ Status legend:
 | No game asset/DLL/JS/game data committed | PASS | CI packaging guards; `dlls/`, `dist/`, `build/` git-ignored |
 | Release contains no diagnostics | PASS | #122 (Release DLL has no probe types, no `[Diagnostics]` keys) |
 
+### 3.8 Code quality and catalog naming
+
+| Acceptance line | Status | Evidence |
+|---|---|---|
+| One shared game-mode identity (#169) | AUTOMATED | `DungeonMode` owns the `EBreedDungeonMode` ids (None 0, Normal 1, Advanced/internal Master 2, Easy 3, Extreme/internal Expert 4); `ApClearPolicy`, `ApBossPolicy` and `ApDeathLinkPolicy` use it. `DungeonModeTests` pins the ids and the separate `ApGoalDifficulty` rank mapping (`None`/`Easy`/unknown → rank 0). No duplicate mode constants remain; 530 mod tests pass Debug/Release |
+| AP-authored name style and one rename (#179) | AUTOMATED | `Progressive Entropy Reduction` replaces the sentence-case outlier; ids/keys and every game-provided name are unchanged. `CatalogNameStyleTest` (world, 394 tests OK) classifies the AP-authored set and checks the style; `NameStyleGuardTests` checks the three shipped `slot_data` fixtures; `LEXICON.md` records the approved spellings |
+| Follow-up guards | AUTOMATED | `JsParityTests` pins the C#/JS trap constants and the bridge retry; `SlotDataTests` validates against the shared `ApItemKey` constants; `PlayerTextLexiconTests` covers the DeathLink/config/world-README terms; the JS harness now has 109 tests (smoke/arm for every previously untested module plus tactics/clear/deathlink/characters/zones seams); `verify_apworld.py` derives its counts from `worlds.bbee.data` and loads the 4.0.0 apworld |
+
 ## 4. Remaining manual checks (not V1 blockers)
 
 These are the only lines not captured in a real room. They are covered by the pure
@@ -269,7 +277,7 @@ The issue asks for the following topics. All are covered:
 | Archipelago setup (host/port/slot/password/seed, YAML options, world version) | [`docs/guides/playing.md`](../guides/playing.md) §1–2; world page |
 | `Ap/<seed>/` save model, backup/restore, local-only data | [`docs/guides/playing.md`](../guides/playing.md) §4; [`reference/71`](71-save-isolation.md) |
 | DLC ownership and `dlc_owned` | [`docs/guides/playing.md`](../guides/playing.md) §1, §5; [`reference/58`](58-dlc-entitlement.md) |
-| Difficulty model (Normal/Advanced/Extreme; 2.1.0 `progressive_entropy`, 2.2.0 Progressive entropy reduction, 3.0.0 optional `difficulty_unlocks` mode ladder and configurable `starting_minimum_entropy`/`progressive_entropy_step`) | [`docs/guides/playing.md`](../guides/playing.md) §5, §7; [`reference/87`](87-difficulty-lock.md), [`reference/108`](108-progressive-entropy.md) |
+| Difficulty model (Normal/Advanced/Extreme; 2.1.0 `progressive_entropy`, 2.2.0 Progressive Entropy Reduction, 3.0.0 optional `difficulty_unlocks` mode ladder and configurable `starting_minimum_entropy`/`progressive_entropy_step`) | [`docs/guides/playing.md`](../guides/playing.md) §5, §7; [`reference/87`](87-difficulty-lock.md), [`reference/108`](108-progressive-entropy.md) |
 | Traps, filler, DeathLink | [`docs/guides/playing.md`](../guides/playing.md) §5; `reference/79`, `80`, `85` |
 | Universal Tracker pairing / YAML-less | [`docs/guides/playing.md`](../guides/playing.md) §6; [`reference/59`](59-universal-tracker.md) |
 | Known limitations | [`docs/guides/playing.md`](../guides/playing.md) §7 |

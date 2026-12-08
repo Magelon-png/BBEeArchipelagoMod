@@ -126,7 +126,7 @@ BlazBlue Entropy Effect:
     # the Entropy menu stays your own choice.
     # progressive_entropy: the same three modes are available from the start, and the
     # mod also applies the progressive Entropy setup: the shared floor is lowered by
-    # each Progressive entropy reduction copy, Extreme is selected first, and saving the
+    # each Progressive Entropy Reduction copy, Extreme is selected first, and saving the
     # Entropy menu below the floor is refused.
     # Either value leaves every item and check reachable.
     normal: 50
@@ -155,7 +155,7 @@ BlazBlue Entropy Effect:
     50: 0
 
   progressive_entropy_step:
-    # How much one Progressive entropy reduction copy lowers the floor. Used only
+    # How much one Progressive Entropy Reduction copy lowers the floor. Used only
     # with difficulty_model: progressive_entropy; ignored when difficulty_model is
     # normal. The world places ceil(starting_minimum_entropy / step) copies. 10
     # (default) reaches 0 in 10 copies from 100; 5 needs 20.

@@ -116,7 +116,7 @@ generation matrix is the guard. The 6-config acceptance matrix runs with the new
 
 ## Tests
 
-- `test_catalog`: 356 locations, 39 crystal locations, 49 mind levels, 239 items.
+- `test_catalog`: 356 locations, 39 crystal locations, 49 mind levels, 244 items.
 - `test_rules.CrystalZoneRuleTest`: the exact 26-entry rule table, a gated crystal
   unreachable without its copies and reachable with them, zone 1 free, and Giant Slayer
   needing Post First Run + 1 copy.

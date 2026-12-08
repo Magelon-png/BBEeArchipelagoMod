@@ -247,18 +247,20 @@ public sealed class ApBossPolicyTests
         var watcher = ApBossPolicy.Resolve(
             100101, 1, ApBossCatalog.BossRoomType, 350601);
 
-        // EBreedDungeonMode: Normal = 1, Advanced/internal Master = 2, Extreme = 4.
-        Assert.IsFalse(ApBossPolicy.IsRepeatCreditMode(0));
-        Assert.IsFalse(ApBossPolicy.IsRepeatCreditMode(1));
-        Assert.IsTrue(ApBossPolicy.IsRepeatCreditMode(2));
-        Assert.IsFalse(ApBossPolicy.IsRepeatCreditMode(3));
-        Assert.IsTrue(ApBossPolicy.IsRepeatCreditMode(4));
+        // Only the ordered Advanced/Extreme modes credit; Normal, Easy and unknown never.
+        Assert.IsFalse(ApBossPolicy.IsRepeatCreditMode(DungeonMode.None));
+        Assert.IsFalse(ApBossPolicy.IsRepeatCreditMode(DungeonMode.Normal));
+        Assert.IsTrue(ApBossPolicy.IsRepeatCreditMode(DungeonMode.Advanced));
+        Assert.IsFalse(ApBossPolicy.IsRepeatCreditMode(DungeonMode.Easy));
+        Assert.IsTrue(ApBossPolicy.IsRepeatCreditMode(DungeonMode.Extreme));
+        Assert.IsFalse(ApBossPolicy.IsRepeatCreditMode(99));
 
-        Assert.IsFalse(Credit(watcher, 1).Credit);
-        Assert.IsFalse(Credit(watcher, 3).Credit);
-        Assert.AreEqual("repeat-advanced", Credit(watcher, 2).Source);
-        Assert.AreEqual("repeat-extreme", Credit(watcher, 4).Source);
-        Assert.AreEqual(string.Empty, ApBossPolicy.RepeatCreditSource(1));
+        Assert.IsFalse(Credit(watcher, DungeonMode.Normal).Credit);
+        Assert.IsFalse(Credit(watcher, DungeonMode.Easy).Credit);
+        Assert.IsFalse(Credit(watcher, 99).Credit);
+        Assert.AreEqual("repeat-advanced", Credit(watcher, DungeonMode.Advanced).Source);
+        Assert.AreEqual("repeat-extreme", Credit(watcher, DungeonMode.Extreme).Source);
+        Assert.AreEqual(string.Empty, ApBossPolicy.RepeatCreditSource(DungeonMode.Normal));
     }
 
     [TestMethod]
@@ -269,21 +271,21 @@ public sealed class ApBossPolicyTests
 
         // A first-time kill is not a repeat: only the own check is sent.
         Assert.IsFalse(ApBossPolicy.ResolveSiblingCredit(
-            watcher, 2, "BattleBreed",
+            watcher, DungeonMode.Advanced, "BattleBreed",
             ownCollected: false, siblingInSeed: true, siblingCollectedOrPending: false).Credit);
 
         // The sibling already checked or pending is never sent twice.
         Assert.IsFalse(ApBossPolicy.ResolveSiblingCredit(
-            watcher, 2, "BattleBreed",
+            watcher, DungeonMode.Advanced, "BattleBreed",
             ownCollected: true, siblingInSeed: true, siblingCollectedOrPending: true).Credit);
 
         // A seed without the sibling location is a no-op.
         Assert.IsFalse(ApBossPolicy.ResolveSiblingCredit(
-            watcher, 2, "BattleBreed",
+            watcher, DungeonMode.Advanced, "BattleBreed",
             ownCollected: true, siblingInSeed: false, siblingCollectedOrPending: false).Credit);
 
         Assert.IsTrue(ApBossPolicy.ResolveSiblingCredit(
-            watcher, 2, "BattleBreed",
+            watcher, DungeonMode.Advanced, "BattleBreed",
             ownCollected: true, siblingInSeed: true, siblingCollectedOrPending: false).Credit);
     }
 
@@ -292,7 +294,7 @@ public sealed class ApBossPolicyTests
     {
         var credit = Credit(
             ApBossPolicy.Resolve(100101, 1, ApBossCatalog.BossRoomType, 350601),
-            4);
+            DungeonMode.Extreme);
 
         Assert.IsTrue(credit.Credit);
         Assert.AreEqual("bbee_100101_zoneboss_355202", credit.Key);
@@ -305,7 +307,7 @@ public sealed class ApBossPolicyTests
         // Another actor gets its own sibling key.
         var other = Credit(
             ApBossPolicy.Resolve(100201, 4, ApBossCatalog.BossRoomType, 356201),
-            2);
+            DungeonMode.Advanced);
 
         Assert.AreEqual("bbee_100201_zoneboss_356801", other.Key);
         Assert.AreEqual(100201, other.ActorId);
@@ -320,7 +322,7 @@ public sealed class ApBossPolicyTests
                     entry.Zone,
                     ApBossCatalog.BossRoomType,
                     entry.BossId),
-                2);
+                DungeonMode.Advanced);
 
             Assert.IsTrue(decision.Credit, $"boss {entry.BossId} should credit a sibling");
             Assert.AreEqual(entry.Zone, decision.Zone);
@@ -335,12 +337,12 @@ public sealed class ApBossPolicyTests
         // Shared zone-5/6 bosses have no sibling.
         Assert.IsFalse(Credit(
             ApBossPolicy.Resolve(100101, 5, ApBossCatalog.FinalBossRoomType, 503301),
-            4).Credit);
+            DungeonMode.Extreme).Credit);
 
         // A zone boss seen outside its zone is not a location at all.
         Assert.IsFalse(Credit(
             ApBossPolicy.Resolve(100101, 5, ApBossCatalog.BossRoomType, 350601),
-            4).Credit);
+            DungeonMode.Extreme).Credit);
 
         // Co-op and Team share the base run class; the dispatch key excludes them.
         var watcher = ApBossPolicy.Resolve(
@@ -351,10 +353,10 @@ public sealed class ApBossPolicyTests
         Assert.IsTrue(ApBossPolicy.IsIndividualBattle(""));
 
         Assert.IsFalse(ApBossPolicy.ResolveSiblingCredit(
-            watcher, 4, "BattleCoopBreed",
+            watcher, DungeonMode.Extreme, "BattleCoopBreed",
             ownCollected: true, siblingInSeed: true, siblingCollectedOrPending: false).Credit);
         Assert.IsFalse(ApBossPolicy.ResolveSiblingCredit(
-            watcher, 4, "BattleTeamBreed",
+            watcher, DungeonMode.Extreme, "BattleTeamBreed",
             ownCollected: true, siblingInSeed: true, siblingCollectedOrPending: false).Credit);
     }
 
@@ -364,8 +366,8 @@ public sealed class ApBossPolicyTests
         var watcher = ApBossPolicy.Resolve(
             100301, 2, ApBossCatalog.BossRoomType, 353101);
 
-        var first = Credit(watcher, 4);
-        var second = Credit(watcher, 4);
+        var first = Credit(watcher, DungeonMode.Extreme);
+        var second = Credit(watcher, DungeonMode.Extreme);
 
         Assert.IsTrue(first.Credit);
         Assert.AreEqual(first, second);
@@ -522,7 +524,7 @@ public sealed class ApBossPolicyTests
         // #146 must not also fire for a combined kill, even in Extreme.
         Assert.IsFalse(ApBossPolicy.ResolveSiblingCredit(
             gearhulk,
-            ApBossPolicy.ExtremeMode,
+            DungeonMode.Extreme,
             "BattleBreed",
             ownCollected: true,
             siblingInSeed: true,
@@ -548,10 +550,10 @@ public sealed class ApBossPolicyTests
         CollectionAssert.AreEqual(first.Keys.ToArray(), second.Keys.ToArray());
     }
 
-    private static ApBossSiblingCredit Credit(ApBossResolution resolution, int modeId)
+    private static ApBossSiblingCredit Credit(ApBossResolution resolution, int dungeonMode)
         => ApBossPolicy.ResolveSiblingCredit(
             resolution,
-            modeId,
+            dungeonMode,
             "BattleBreed",
             ownCollected: true,
             siblingInSeed: true,

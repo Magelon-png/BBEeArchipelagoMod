@@ -88,7 +88,7 @@ Crystal upgrade currency (+2 per receipt).
 
 | Family | Classification |
 |---|---|
-| characters, Progressive Zone Access, Progressive entropy reduction | `progression` |
+| characters, Progressive Zone Access, Progressive Entropy Reduction | `progression` |
 | Progressive Mind Upgrade, mind crystals | `progression | useful` |
 | potential lines, Reborn Life, Tactic Rarity | `useful` |
 | traps | `trap` |
@@ -100,13 +100,22 @@ Crystal items no longer gate their own locations: the 39 crystal locations are g
 into nine priority-ordered bands, and zones 2–5 count the crystal items (five
 per preceding zone). The items therefore remain `progression | useful` so the fill and
 `full` protect the five-per-zone budget.
-The Progressive entropy reduction copies are `progression` so the fill treats them as
+The Progressive Entropy Reduction copies are `progression` so the fill treats them as
 advancement (owner decision 2026-12-01), but no access rule or goal checks them.
 
 `get_filler_item_name` returns Exchange Points, the first repeatable filler, for
 core-driven pool replacements; the four-way split is used for the generated pool. EP and
 Repair Kit are permanent received counts granted again at every individual session start
 (#165); AP and Fragmented Mind stay one-shot lobby currencies.
+
+## Name ownership and style
+
+Item display names are either **AP-authored** (`Character: `, `Filler: `, `Trap: `, the
+three progressive families, `Advanced Mode`, `Normal Mode`, `Reborn Life`,
+`Tactic Rarity`) or **game-provided** (Potential line and Mind Crystal names). Only AP-authored
+names are rewritten; the game-provided ones keep the game's English localization, even
+when it looks odd. [`LEXICON.md`](../../LEXICON.md) owns the approved spellings and style
+rules (#179); `CatalogNameStyleTest` and `NameStyleGuardTests` enforce them.
 
 ## Verification
 

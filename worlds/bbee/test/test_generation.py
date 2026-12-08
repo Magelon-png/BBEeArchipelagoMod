@@ -151,7 +151,7 @@ class GenerationSmokeTest(unittest.TestCase):
     def test_heat_regulator_copies_are_in_the_progressive_pool(self) -> None:
         multiworld = _generate(1, "full", difficulty_model="progressive_entropy")
         regulators = [
-            item for item in multiworld.itempool if item.name == "Progressive entropy reduction"
+            item for item in multiworld.itempool if item.name == "Progressive Entropy Reduction"
         ]
         self.assertEqual(len(regulators), 10)
         self.assertEqual(len(multiworld.itempool), 356)
@@ -160,7 +160,7 @@ class GenerationSmokeTest(unittest.TestCase):
         # #170: a normal seed never applies the Entropy floor, so it places 0 copies.
         multiworld = _generate(1, "full", difficulty_model="normal")
         regulators = [
-            item for item in multiworld.itempool if item.name == "Progressive entropy reduction"
+            item for item in multiworld.itempool if item.name == "Progressive Entropy Reduction"
         ]
         self.assertEqual(len(regulators), 0)
         self.assertEqual(len(multiworld.itempool), 356)

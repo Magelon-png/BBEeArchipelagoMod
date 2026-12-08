@@ -7,7 +7,7 @@ The mod and world (**4.0.0**) support:
 
 - a configurable character roster (`all`, `random` or `manual`) and one starting character per slot, with all other included characters as items;
 - one shared **Progressive Zone Access** item (5 copies) and a zone-access gate;
-- **Progressive entropy reduction** copies (configurable count) lowering the shared Advanced/Extreme Entropy floor from a configurable starting minimum;
+- **Progressive Entropy Reduction** copies (configurable count) lowering the shared Advanced/Extreme Entropy floor from a configurable starting minimum;
 - 171 potential lines, 10 Progressive Mind Upgrade copies and 42 Mind crystals;
 - zone, 136 zone-boss, 3 shared-boss, clear, 49 Mind-level, 39 Mind-crystal and
   10 Tactics location families (**356 checks** at 17 characters);

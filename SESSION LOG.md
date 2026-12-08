@@ -11,6 +11,74 @@ Rules:
 
 ---
 
+## 2026-12-08 — #169 shared game-mode identity and #179 AP name audit
+
+### Why a static class of constants, not an enum
+
+`EBreedDungeonMode` arrives from JavaScript as a plain JSON integer and stays a plain
+integer in the save ledger (`modeId`). An enum would have forced casts at every bridge
+and ledger boundary while buying no safety, so `DungeonMode` is a static class of
+constants. The important property is not the type but that the numbers exist **once**.
+`ApBossPolicy` already had private duplicates of `1/2/4`, and `ApDeathLinkPolicy` had
+another switch; both could drift independently. The shared type also documents the trap
+that caused the original confusion: the game ids are *not* contiguous (`Easy = 3`,
+`Extreme = 4`) while `ApGoalDifficulty` is an ordered rank (`Any = 0 … Extreme = 3`), so
+a raw `4` is mode Extreme but rank 3. `DungeonModeTests` pins both the ids and the
+mapping, so a future edit to either table fails on a real value change, not just on a
+compile error.
+
+The same pass named the remaining policy magic numbers where the value had a meaning
+(trap seed mix, the two severity budgets, the catalog severity range, the qualified-clear
+cap and the run-id length). The JS trap mirror received the same names so C# and the
+fallback cannot disagree on "short/burst may use severity 3, zone/run only 2".
+
+### Why the rename is folded into the unreleased 4.0.0
+
+Display names are catalog data, so any rename is normally a major catalog change. 4.0.0
+is still unreleased and already carries `catalog_version 5` for the #155 ASCII-hyphen
+rename, so folding `Progressive entropy reduction` → **Progressive Entropy Reduction**
+into the same catalog 5 keeps the release honest: the published 4.0.0 catalog is the one
+with the new spelling, and no extra version exists for a name that never shipped. Ids and
+keys stay unchanged (`6207001` / `bbee_item_heat_regulator`), so a 4.0.0 seed and a 4.0.0
+client still pair exactly; only the human-readable side moves.
+
+### Why the guard is a classifier, not a list
+
+A hand-maintained list of 600 names would rot on the next item. The world guard classifies
+ownership structurally: prefixes (`Character: `, `Filler: `, `Trap: `), the confirmed
+progressive/mode/fixed item names, and the location wrappers (Zone / Clear / Mind Upgrade
+/ Mind Crystal / Tactics). Everything else is game-provided and is deliberately exempt,
+so `Λ-No.11-`, `Fubuki /Sekkajin`, `Zero-gun: Fenrir/Bullet Rain`, the Roman-numeral
+`Universal Enhancement Ⅰ/Ⅱ` and the quoted `Type:Slasher "…"` names can never be
+"corrected" by a well-meaning cleanup. The C# fixture guard repeats the classifier on the
+shipped `slot_data` maps, because a regenerated fixture is where a wrong name first
+reaches players. Both tests assert that the old sentence-case name is absent.
+
+### Follow-up: drift guards and the frozen reference world
+
+The audit that produced these two issues also found drift that no test covered, so the
+follow-up closes it rather than leaving a list: `ApSlotData` now validates against the
+public `ApItemKey` constants (the private copies could diverge silently), a C#/JS parity
+test reads `js/bbee_traps.js` and compares its room/burst/severity/`effectRound` values
+with `ApTrapPolicy`, and every module's bridge-retry literal is compared with
+`ApJsBridge.FailedEnvRetryMs`. The JS harness now arms every previously untested module
+and adds additional seam tests for tactics, clear, DeathLink, characters and zones; the
+remaining difficulty/bosses/adoption seams stay covered by the C# policies and the
+in-game matrix rather than a synthetic model that would test the mock instead of the game.
+
+Two "broken tools" were not the same problem. `verify_apworld.py` was a stale hard-coded
+item count and is fixed by deriving the count from the installed world data.
+`tools/seed_simulation` is a **frozen pre-2.0 reference world**: it still models the five
+per-zone access items, so importing it against the 4.x catalog cannot work. Rather than
+rewrite a historical harness (which would invalidate the #44 measured bands), it now
+fails with an explicit "frozen" message and points at `run_generation_tests.py`.
+
+The only player-visible text change is the DeathLink cause: `Breed run` → **Mind Training
+session** per `LEXICON.md`. `PlayerTextLexiconTests` covers the DeathLink cause, the
+BepInEx config description and the world README, and the world README also stops
+documenting the retired per-zone items. Four unused UI strings were removed (v19); no key
+that the code reads was touched.
+
 ## 2026-12-08 — #177 effective mind level and #178 F2 Progression tab
 
 ### Why the mind line is a data model, not a location count

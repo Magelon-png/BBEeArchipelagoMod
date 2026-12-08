@@ -153,25 +153,21 @@ public static class ApBossPolicy
             actorId);
     }
 
-    /// <summary>EBreedDungeonMode: Normal = 1, Advanced/internal Master = 2, Extreme/internal Expert = 4.</summary>
-    public const int NormalMode = 1;
-    public const int AdvancedMode = 2;
-    public const int ExtremeMode = 4;
-
     private const string IndividualBattleClass = "BattleBreed";
 
     /// <summary>
-    /// The #146 mode gate: only an Advanced or Extreme repeat credits the sibling. Normal
-    /// and any unknown mode never do.
+    /// The #146 mode gate: only an Advanced or Extreme repeat credits the sibling. Normal,
+    /// Easy and any unknown mode never do. <paramref name="dungeonMode"/> is a
+    /// <see cref="DungeonMode"/> value, not an <c>ApGoalDifficulty</c> rank.
     /// </summary>
-    public static bool IsRepeatCreditMode(int modeId)
-        => modeId is AdvancedMode or ExtremeMode;
+    public static bool IsRepeatCreditMode(int dungeonMode)
+        => dungeonMode is DungeonMode.Advanced or DungeonMode.Extreme;
 
     /// <summary>The F1/log source token for a credited sibling.</summary>
-    public static string RepeatCreditSource(int modeId)
-        => modeId == ExtremeMode
+    public static string RepeatCreditSource(int dungeonMode)
+        => dungeonMode == DungeonMode.Extreme
             ? "repeat-extreme"
-            : modeId == AdvancedMode
+            : dungeonMode == DungeonMode.Advanced
                 ? "repeat-advanced"
                 : string.Empty;
 
@@ -193,7 +189,7 @@ public static class ApBossPolicy
     /// </summary>
     public static ApBossSiblingCredit ResolveSiblingCredit(
         ApBossResolution resolution,
-        int modeId,
+        int dungeonMode,
         string battleClass,
         bool ownCollected,
         bool siblingInSeed,
@@ -202,7 +198,7 @@ public static class ApBossPolicy
         if (resolution.Family != ApBossFamily.ZoneBoss)
             return ApBossSiblingCredit.None;
 
-        if (!IsRepeatCreditMode(modeId) || !IsIndividualBattle(battleClass))
+        if (!IsRepeatCreditMode(dungeonMode) || !IsIndividualBattle(battleClass))
             return ApBossSiblingCredit.None;
 
         if (!ownCollected || siblingCollectedOrPending || !siblingInSeed)
@@ -221,7 +217,7 @@ public static class ApBossPolicy
             resolution.Zone,
             resolution.BossId,
             siblingBossId,
-            RepeatCreditSource(modeId));
+            RepeatCreditSource(dungeonMode));
     }
 
     /// <summary>The diagnostic source token for a combined-boss credit (#154).</summary>

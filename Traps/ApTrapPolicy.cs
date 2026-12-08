@@ -82,6 +82,30 @@ public static class ApTrapPolicy
     /// <summary>Maximum distinct debuffs one burst receipt applies (#159).</summary>
     public const int BurstMaxCount = 5;
 
+    /// <summary>
+    /// Per-room/per-phase RNG mix factors. They are arbitrary odd multipliers whose only
+    /// job is to keep the stream for a seed distinct across rooms and phases; the result is
+    /// not a game balance value, so changing them reshuffles which debuff a receipt picks.
+    /// </summary>
+    private const int SeedRoomFactor = 397;
+    private const int SeedPhaseFactor = 31;
+
+    /// <summary>
+    /// Severity budget by duration (discovery 23 §6.2 / reference 79): short and burst
+    /// receipts may draw any catalog severity (1..3); zone and run receipts, which live
+    /// longer, stop at severity 2. The JS mirror uses the same values; `JsParityTests`
+    /// keeps the two tables in sync.
+    /// </summary>
+    public const int ShortAndBurstMaxSeverity = 3;
+    public const int ZoneAndRunMaxSeverity = 2;
+
+    /// <summary>
+    /// Native <c>BuffRound.effectRound</c> value written by <c>js/bbee_traps.js</c>: high
+    /// enough that the game never expires the row by rounds; the C# room/phase budget is
+    /// the only expiry. Kept here so the JS/C# contract has one named value.
+    /// </summary>
+    public const int EffectRoundNeverExpires = 999;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -275,7 +299,10 @@ public static class ApTrapPolicy
         if (pending.Count == 0)
             return 0;
 
-        var random = new Random(unchecked(seed ^ (decision.RoomCounter * 397) ^ (phaseIndex * 31)));
+        var random = new Random(
+            unchecked(seed
+                      ^ (decision.RoomCounter * SeedRoomFactor)
+                      ^ (phaseIndex * SeedPhaseFactor)));
         var applied = 0;
 
         foreach (var receipt in pending.OrderBy(trap => trap.StreamIndex))
@@ -288,7 +315,9 @@ public static class ApTrapPolicy
                 continue;
             }
 
-            var cap = tier is ApTrapTier.Short or ApTrapTier.Burst ? 3 : 2;
+            var cap = tier is ApTrapTier.Short or ApTrapTier.Burst
+                ? ShortAndBurstMaxSeverity
+                : ZoneAndRunMaxSeverity;
             var candidates = catalog.Traps
                 .Where(trap => !trap.Disabled)
                 .Where(trap => trap.Severity <= cap && trap.Allows(tier))

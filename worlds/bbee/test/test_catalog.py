@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -125,6 +126,117 @@ class CatalogNamePunctuationTest(unittest.TestCase):
                     self.assertNotIn(
                         "\u2014", row[column], f"{file_name} row {row.get('key') or row}"
                     )
+
+
+class CatalogNameStyleTest(unittest.TestCase):
+    """#179: AP-authored item/location names use one consistent title style.
+
+    Game-provided names (actors, Potential lines, Mind Crystals, bosses) are never
+    rewritten, even when the source localization looks odd, so they are excluded from
+    the style checks. The classifier in this class is the ownership contract for the
+    audit; the confirmed set below is the approved spelling for the AP-authored names.
+    """
+
+    AP_ITEM_PREFIXES = ("Character: ", "Filler: ", "Trap: ")
+    AP_ITEM_NAMES = frozenset(
+        {
+            "Progressive Mind Upgrade",
+            "Progressive Zone Access",
+            "Progressive Entropy Reduction",
+            "Advanced Mode",
+            "Normal Mode",
+            "Reborn Life",
+            "Tactic Rarity",
+        }
+    )
+    AP_LOCATION_PATTERNS = tuple(
+        re.compile(pattern)
+        for pattern in (
+            r"^Mind Upgrade - Level \d+$",
+            r"^Tactics Collected - \d+$",
+            r"^Mind Crystal - .+$",
+            r"^.+ - Zone \d+$",
+            r"^.+ - Zone \d+: .+$",
+            r"^.+ - Clear$",
+        )
+    )
+    # The wrapper prefix is AP-authored; the actor/boss/crystal suffix is not.
+    WRAPPER_PATTERN = re.compile(r"^.+ - (Zone \d+(: .+)?|Clear)$|^Mind Crystal - .+$")
+
+    GAME_PROVIDED_EXAMPLES = (
+        "Character: Λ-No.11-",
+        "Jin Kisaragi - Fubuki /Sekkajin",
+        "Noel Vermillion - Zero-gun: Fenrir/Bullet Rain",
+        "Jin Kisaragi - Universal Enhancement Ⅰ",
+        "Jin Kisaragi - Universal Enhancement Ⅱ",
+        'Es - Type:Assaulter "Tristan',
+        "Mind Crystal - Curse to Boon",
+    )
+
+    @classmethod
+    def _is_ap_item(cls, name: str) -> bool:
+        return name.startswith(cls.AP_ITEM_PREFIXES) or name in cls.AP_ITEM_NAMES
+
+    @classmethod
+    def _is_ap_location(cls, name: str) -> bool:
+        return any(pattern.match(name) for pattern in cls.AP_LOCATION_PATTERNS)
+
+    def _assert_ap_style(self, name: str, label: str, *, wrapper: bool) -> None:
+        self.assertTrue(name[0].isupper(), f"{label} must start with a capital: {name!r}")
+        self.assertNotIn("  ", name, f"{label} has a double space: {name!r}")
+        self.assertEqual(name, name.strip(), f"{label} has surrounding whitespace: {name!r}")
+        self.assertNotIn(name[-1], ".,;:", f"{label} has trailing punctuation: {name!r}")
+        if wrapper:
+            self.assertEqual(
+                name.count(" - "),
+                1,
+                f"{label} must use exactly one ' - ' separator: {name!r}",
+            )
+        else:
+            self.assertNotIn('"', name, f'{label} contains a double quote: {name!r}')
+
+    def test_ap_authored_item_names_follow_the_style(self) -> None:
+        names = [
+            item.name for item in data.ITEM_DEFS if self._is_ap_item(item.name)
+        ]
+        self.assertGreaterEqual(
+            len(names), len(self.AP_ITEM_NAMES), "the AP-authored item classifier matched too few"
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self._assert_ap_style(name, "item", wrapper=False)
+
+    def test_ap_authored_location_names_follow_the_style(self) -> None:
+        names = [
+            location.name
+            for location in data.LOCATION_DEFS
+            if self._is_ap_location(location.name)
+        ]
+        self.assertGreaterEqual(
+            len(names), 200, "the AP-authored location classifier matched too few"
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self._assert_ap_style(
+                    name,
+                    "location",
+                    wrapper=bool(self.WRAPPER_PATTERN.match(name)),
+                )
+
+    def test_confirmed_ap_item_names_are_exact(self) -> None:
+        names = {item.name for item in data.ITEM_DEFS}
+        for name in self.AP_ITEM_NAMES:
+            with self.subTest(name=name):
+                self.assertIn(name, names)
+        self.assertNotIn("Progressive entropy reduction", names)
+
+    def test_game_provided_names_are_not_rewritten(self) -> None:
+        names = {item.name for item in data.ITEM_DEFS} | {
+            location.name for location in data.LOCATION_DEFS
+        }
+        for name in self.GAME_PROVIDED_EXAMPLES:
+            with self.subTest(name=name):
+                self.assertIn(name, names)
 
 
 class CatalogMatchesCommittedCsvTest(unittest.TestCase):

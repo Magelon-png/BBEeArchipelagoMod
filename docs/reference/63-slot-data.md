@@ -159,7 +159,7 @@ Version rules:
   value. No field, id, catalog or count changes; `schema_version` and `catalog_version`
   stay `2`, and the three fixtures were regenerated for `world_version` only. The client
   validates the value exactly, so an older client blocks it.
-* **2.2.0** (#108) adds the 10-copy `Progressive entropy reduction` item (`6207001`). The catalog is
+* **2.2.0** (#108) adds the 10-copy `Progressive Entropy Reduction` item (`6207001`). The catalog is
   **240 definitions** and `catalog_version` is **3**; `schema_version` stays **2**. The
   item is `useful` and the placed pool still equals the location count (the 10 copies
   absorb 10 trap/filler slots). Fixtures are regenerated at 240 items.

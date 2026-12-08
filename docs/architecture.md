@@ -58,8 +58,8 @@ Plugin.cs
 
 Dependency rules:
 
-1. **Pure policies and catalogs** (`*Policy`, `*Catalog`, `ApItemKey`, `ApItemLedger`,
-   `ApItemStream`, `ApItemApplyEngine`, `ApSlotData`, `ApDrift`, `ApHint`,
+1. **Pure policies and catalogs** (`*Policy`, `*Catalog`, `DungeonMode`, `ApItemKey`,
+   `ApItemLedger`, `ApItemStream`, `ApItemApplyEngine`, `ApSlotData`, `ApDrift`, `ApHint`,
    `ApMessageColor`, `ApChatCommands`, `ApUiLog`, `ApProgressPolicy`) must not touch
    Unity, IL2CPP or the AP socket. The MSTest project compiles a selected list of these
    files without game DLLs; this is the fast contract suite.

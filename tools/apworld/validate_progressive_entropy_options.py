@@ -7,7 +7,7 @@ For every configuration the script writes a player YAML, installs the built
 extracts the spoiler and checks:
 
 * the spoiler header shows the requested starting minimum and step;
-* the number of ``Progressive entropy reduction`` placements equals
+* the number of ``Progressive Entropy Reduction`` placements equals
   ``ceil(starting / step)`` (0 when starting is 0);
 * the placement count equals the spoiler's ``Location Count``;
 * a ``normal`` seed keeps the effective 100/10 defaults but places **0** copies,
@@ -38,7 +38,7 @@ DEFAULT_AP_PATH = Path(os.environ.get("AP_PATH", "/tmp/opencode/Archipelago"))
 DEFAULT_APWORLD = REPO_ROOT / "dist" / "bbee.apworld"
 DEFAULT_OUT = REPO_ROOT / "build" / "progressive-entropy-options"
 GAME = "BlazBlue Entropy Effect"
-REGULATOR = "Progressive entropy reduction"
+REGULATOR = "Progressive Entropy Reduction"
 
 
 @dataclass(frozen=True)

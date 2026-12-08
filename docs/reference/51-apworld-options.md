@@ -99,7 +99,7 @@ rejected.
 - **`progressive_entropy`** (2.1.0): the same logic, plus the mod-side progressive Entropy
   setup ([#108](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/108),
   [#126](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/126)): the shared
-  Advanced/Extreme floor is the 100 cap at 0 **Progressive entropy reduction** copies and drops by one
+  Advanced/Extreme floor is the 100 cap at 0 **Progressive Entropy Reduction** copies and drops by one
   step per copy (90, 80, … 0 at 10; #108 2.2.0), the preset is composed to that floor,
   a new save starts on Extreme while an existing save keeps its saved unlocked mode
   (3.2.3, #158), and saving the native Entropy menu below the floor is refused. The
@@ -107,7 +107,7 @@ rejected.
 
 The two values produce the same locations and access rules; only the regulator pool (and
 therefore the trap/filler split) differs, because a `normal` seed places no regulator
-copies (#170). The Progressive entropy reduction is `progression` and never gates a
+copies (#170). The Progressive Entropy Reduction is `progression` and never gates a
 location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
 [`108-progressive-entropy.md`](108-progressive-entropy.md).
 
@@ -116,7 +116,7 @@ location. See [`57-difficulty-model.md`](57-difficulty-model.md) and
 `starting_minimum_entropy` (`0..100`, default `100`) and
 `progressive_entropy_step` (`10` default or `5`) shape the shared Advanced/Extreme floor
 for `progressive_entropy` seeds. The floor is `max(0, starting − step × copies)`, and the
-world places `ceil(starting / step)` **Progressive entropy reduction** copies (0 copies
+world places `ceil(starting / step)` **Progressive Entropy Reduction** copies (0 copies
 when `starting_minimum_entropy` is 0). The default 100/10 preserves the 3.0.0 behaviour
 (10 copies, 100 → 0). A `normal` seed ignores both options, publishes the effective
 100/10 defaults, and places **0** copies (#170); those ten slots become traps/filler.

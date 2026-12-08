@@ -168,7 +168,7 @@ adoption.
   `potential_handling: auto_grant` both players' characters are granted the lines your
   slot received for them, and the Potential offer pool stays filtered.
 - **Difficulty:** by default Normal, Advanced and Extreme are available from the start in
-  either model. There is one **Progressive entropy reduction** progression item: each
+  either model. There is one **Progressive Entropy Reduction** progression item: each
   copy lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step`
   from `starting_minimum_entropy` (default 100/10 → 10 copies, 100, 90, … 0). No check
   requires it. With `difficulty_model: normal` (the default) the Entropy menu

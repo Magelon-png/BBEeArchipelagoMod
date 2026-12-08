@@ -183,7 +183,7 @@ The desired state is ledger-owned and idempotent:
 | Progressive Mind Upgrade | `mindUpgradeCopies = min(10, copies + 1)`; the 11th is a no-op |
 | Mind crystal | add id to `mindCrystals` |
 | Progressive Zone Access (#140) | `progressiveZoneAccess = min(5, copies + 1)`; the zones 2..count+1 are derived, never stored |
-| Progressive entropy reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
+| Progressive Entropy Reduction (#108 2.2.0) | `heatRegulators = min(20, copies + 1)`; the shared Advanced/Extreme floor is derived from the seed's `starting_minimum_entropy`/`progressive_entropy_step`, never stored |
 | Reborn Life (#162) | `rebornLives = min(3, copies + 1)`: a received-copy counter, never consumed; the JS sets `EAttrType.ExtraRebornMax` to that count at the next `breedSelfPlayerLoad` ([Discovery 43](../discovery/43-reborn-life.md)) |
 | Progressive Tactic Rarity (#163) | `tacticRarity = min(3, copies + 1)`; the offer floor `min(4, copies + 1)` is derived, never stored ([Discovery 44](../discovery/44-tactic-rarity.md)) |
 | Clear / victory (#83) | `clearedActors` is the distinct clear set; `victorySent` is the one-shot goal guard |

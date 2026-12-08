@@ -29,7 +29,7 @@ entropy, difficulties and goal.
 | `ApClient/IApClient.cs`, `ApClient/ApClient.cs` | Read-only `IsLocationPending(id)`; the per-session `CheckedLocationsUpdated` feed merges the server's confirmed ids into the checked mirror. The sender is unchanged. |
 | `Potential/ApPotentialBridge.cs` | `ReadHistory()` around the new `potential.history` entry point. |
 | `js/bbee_potential.js` | Read-only `potential.history` (`@version 2`): expands the save’s stored potential row ids to AP order ids. |
-| `Data/ui_strings.json` | v17 English strings; no player-facing text is hardcoded in C#. |
+| `Data/ui_strings.json` | v19 English strings; no player-facing text is hardcoded in C#. |
 
 ## Data model
 

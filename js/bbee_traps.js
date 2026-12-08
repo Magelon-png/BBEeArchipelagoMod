@@ -28,6 +28,13 @@
         var SHORT_ROOMS = 5;
         var BURST_MAX = 5;
         var MAX_CONSUMED = 1024;
+        // Severity budget by duration (reference 79): short/burst may draw 1..3, the
+        // longer-lived zone/run receipts stop at 2. Mirrors ApTrapPolicy in C#.
+        var SHORT_BURST_MAX_SEVERITY = 3;
+        var LONG_LIVED_MAX_SEVERITY = 2;
+        // The native BuffRound row must outlive every room; the C# budget owns the real
+        // expiry, so a row created here gets the game's "never expires by rounds" value.
+        var TRAP_EFFECT_ROUND = 999;
 
         var state = {
             version: "3",
@@ -578,7 +585,7 @@
                     if (buffId <= 0 || present[String(buffId)] === true) {
                         continue;
                     }
-                    list.push(P.BuffRound.create({ buffId: buffId, effectRound: 999 }));
+                    list.push(P.BuffRound.create({ buffId: buffId, effectRound: TRAP_EFFECT_ROUND }));
                     present[String(buffId)] = true;
                 }
             }
@@ -901,7 +908,9 @@
                     continue;
                 }
 
-                var cap = (tier === "short" || tier === "burst") ? 3 : 2;
+                var cap = (tier === "short" || tier === "burst")
+                    ? SHORT_BURST_MAX_SEVERITY
+                    : LONG_LIVED_MAX_SEVERITY;
                 var eligible = [];
                 for (var catalogIndex = 0; catalogIndex < state.catalog.length; catalogIndex++) {
                     var entry = state.catalog[catalogIndex];

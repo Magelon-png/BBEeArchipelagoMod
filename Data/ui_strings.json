@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 19,
   "default": "en",
   "strings": {
     "en": {
@@ -12,9 +12,7 @@
       "status.backoff_seconds": "AP: reconnecting in {seconds}s",
       "status.blocked": "AP: blocked",
       "status.adoption_required": "AP: adoption required",
-      "status.error": "AP: error",
       "status.seed_slot_team": "Seed {seed} | Slot {slot} | Team {team}",
-      "status.items": "{items} items | {checks} checks",
       "status.items_checks": "{items} items | {checks} checks",
       "toast.item": "Item: {item}",
       "toast.item_from": "Item: {item} from {player}",
@@ -40,7 +38,6 @@
       "toast.adopt_declined": "Adoption declined. AP state will not be applied to this save.",
       "toast.adopt_pending": "Adoption consented. Progression will be rebuilt by the adoption flow.",
       "toast.adoption_required": "Save adoption required.",
-      "toast.victory": "Victory! Cleared with {count} characters.",
       "dialog.adopt": "Existing save without an AP ledger. Adopt it? Progression will be rebuilt; effects will not be replayed.",
       "dialog.adopt_foreign": "This save folder has no Archipelago session record. Adopt this save folder? AP state will only be applied to this save.",
       "dialog.adopt_mismatch": "Adoption stopped: {reason}",
@@ -124,7 +121,6 @@
       "panel.replay": "Replay in progress",
       "panel.tracker_hint": "Use Universal Tracker next to the game for reachability.",
       "panel.footer": "{key}: close",
-      "hotkey.details": "{key}: details",
       "hotkey.bar": "{details}: details | {log}: log | {chat}: chat | {login}: login",
       "hotkey.bar.panel": "{details}: details | {progress}: progress | {log}: log | {chat}: chat | {login}: login",
       "log.title": "Archipelago log",
@@ -244,7 +240,7 @@
       "progress.progression.mind.waiting": "Effective mind level: waiting for the save's raw level ({copies}/{max} copies received)",
       "progress.progression.zone_access": "Zone access: {copies}/{max} copies - zones: {zones}",
       "progress.progression.zone_access.none": "none (zone 1 only)",
-      "progress.progression.heat_regulator": "Progressive entropy reduction: {copies}/{max} copies - minimum Entropy {floor}",
+      "progress.progression.heat_regulator": "Progressive Entropy Reduction: {copies}/{max} copies - minimum Entropy {floor}",
       "progress.progression.difficulties": "Unlocked difficulties: {modes}",
       "progress.progression.items": "Item upgrades",
       "progress.progression.reborn_life": "Reborn Life: {copies}/{max} copies - {grant} extra reborn(s) each Mind Training session",

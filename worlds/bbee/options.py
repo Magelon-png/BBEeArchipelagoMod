@@ -206,7 +206,7 @@ class DifficultyUnlocks(Toggle):
 
 
 class StartingMinimumEntropy(Range):
-    """The shared Entropy floor before any Progressive entropy reduction copy.
+    """The shared Entropy floor before any Progressive Entropy Reduction copy.
 
     Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
     when **Difficulty Model** is ``normal``: the seed publishes the effective 100/10
@@ -224,7 +224,7 @@ class StartingMinimumEntropy(Range):
 
 
 class ProgressiveEntropyStep(Choice):
-    """How much one Progressive entropy reduction copy lowers the floor.
+    """How much one Progressive Entropy Reduction copy lowers the floor.
 
     Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
     when **Difficulty Model** is ``normal``, which places no copies. ``10`` (default)

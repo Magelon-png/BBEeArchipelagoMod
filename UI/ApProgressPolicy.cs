@@ -250,7 +250,7 @@ public sealed class ApZoneAccessProgress
 }
 
 /// <summary>
-/// The shared Progressive entropy reduction ladder (#108): received copies and the
+/// The shared Progressive Entropy Reduction ladder (#108): received copies and the
 /// minimum Entropy floor they allow (1 copy = 90, … 10 copies = 0). A `normal` seed
 /// has no AP Entropy floor (#170), so <see cref="Applies"/> is false and the screen
 /// omits the line.
@@ -507,7 +507,7 @@ public sealed class ApProgressModel
     /// <summary>Shared Progressive Zone Access copies, unlocked zones and clear requirement (#140).</summary>
     public ApZoneAccessProgress ZoneAccess { get; }
 
-    /// <summary>Shared Progressive entropy reduction copies and the minimum Entropy (#108).</summary>
+    /// <summary>Shared Progressive Entropy Reduction copies and the minimum Entropy (#108).</summary>
     public ApHeatRegulatorProgress HeatRegulator { get; }
 
     /// <summary>Shared Reborn Life copies and the per-session extra reborns (#162).</summary>
@@ -637,7 +637,7 @@ public sealed class ApProgressInput
     /// <summary>Ledger-owned Progressive Mind Upgrade copies (#177).</summary>
     public int MindCopies { get; init; }
 
-    /// <summary>Ledger-owned Progressive entropy reduction copies and the Entropy cap (#108).</summary>
+    /// <summary>Ledger-owned Progressive Entropy Reduction copies and the Entropy cap (#108).</summary>
     public int HeatRegulatorCopies { get; init; }
     public int HeatRegulatorMaxCopies { get; init; } = 10;
     public int HeatStartingMinimumEntropy { get; init; } = 100;

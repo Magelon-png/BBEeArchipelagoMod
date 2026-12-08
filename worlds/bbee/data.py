@@ -367,7 +367,7 @@ ITEM_ROWS: tuple[tuple[int, str, str, str, int], ...] = (
     (6205003, 'bbee_item_filler_ap', 'Filler: AP', 'filler', 14),
     (6205004, 'bbee_item_filler_frag', 'Filler: Fragmented Mind', 'filler', 14),
     (6206006, 'bbee_item_progressive_zone_access', 'Progressive Zone Access', 'progression', 5),
-    (6207001, 'bbee_item_heat_regulator', 'Progressive entropy reduction', 'progression', 20),
+    (6207001, 'bbee_item_heat_regulator', 'Progressive Entropy Reduction', 'progression', 20),
     (6207002, 'bbee_item_advanced_mode', 'Advanced Mode', 'progression', 1),
     (6207003, 'bbee_item_normal_mode', 'Normal Mode', 'progression', 1),
     (6208001, 'bbee_item_reborn_life', 'Reborn Life', 'useful', 3),
@@ -1217,11 +1217,11 @@ def validate_catalog() -> None:
         )
     if HEAT_REGULATOR_ITEM.max_copies != 20:
         raise CatalogError(
-            "Progressive entropy reduction needs 20 copies (100 starting / 5 step max)"
+            "Progressive Entropy Reduction needs 20 copies (100 starting / 5 step max)"
         )
     if HEAT_REGULATOR_ITEM.category != "progression":
         raise CatalogError(
-            "Progressive entropy reduction must be progression (advancement for fill); "
+            "Progressive Entropy Reduction must be progression (advancement for fill); "
             "no rule may gate on it"
         )
     if ADVANCED_MODE_ITEM.max_copies != 1 or ADVANCED_MODE_ITEM.category != "progression":

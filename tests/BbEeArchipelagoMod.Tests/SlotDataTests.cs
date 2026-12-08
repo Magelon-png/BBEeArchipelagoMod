@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Potential;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
@@ -353,6 +354,31 @@ public sealed class SlotDataTests
         ids["6205001"] = characterKey;
 
         AssertRejected(root, "item_ids");
+    }
+
+    [DataTestMethod]
+    [DataRow(6202001, ApItemKey.MindUpgradeKey)]
+    [DataRow(6203001, ApItemKey.MindCrystalPrefix)]
+    [DataRow(6204001, ApItemKey.TrapPrefix)]
+    [DataRow(6205001, ApItemKey.FillerPrefix)]
+    [DataRow(6206006, ApItemKey.ProgressiveZoneAccessKey)]
+    [DataRow(6207001, ApItemKey.HeatRegulatorKey)]
+    [DataRow(6207002, ApItemKey.AdvancedModeKey)]
+    [DataRow(6207003, ApItemKey.NormalModeKey)]
+    [DataRow(6208001, ApItemKey.RebornLifeKey)]
+    [DataRow(6208002, ApItemKey.TacticRarityKey)]
+    public void FixedFamilyKeysUseTheCanonicalItemKeyConstants(int itemId, string expected)
+    {
+        // ApSlotData validates against ApItemKey (#169 follow-up); this pins the fixture
+        // side so a key rename cannot pass because both sides moved independently.
+        var itemIds = (JObject)TestFixtures.Slot()["item_ids"]!;
+        var actual = itemIds[itemId.ToString(System.Globalization.CultureInfo.InvariantCulture)]!
+            .Value<string>();
+
+        if (expected.EndsWith('_'))
+            StringAssert.StartsWith(actual, expected, $"item {itemId}");
+        else
+            Assert.AreEqual(expected, actual, $"item {itemId}");
     }
 
     [TestMethod]

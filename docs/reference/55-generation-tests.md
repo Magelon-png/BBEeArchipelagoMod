@@ -188,7 +188,7 @@ checks. UT is **6/6**.
 
 `tools/apworld/validate_progressive_entropy_options.py` runs the real generator for
 seven configurations and validates each spoiler: the header options, the number of
-`Progressive entropy reduction` placements and the location total.
+`Progressive Entropy Reduction` placements and the location total.
 
 | Config | Model | Starting | Step | Copies | Spoiler |
 |---|---|---:|---:|---:|---|
@@ -209,7 +209,7 @@ validation.
 ### 2.2.0 measurement (2026-12-01)
 
 `python3 tools/apworld/run_generation_tests.py --seeds 100` on the 2.2.0 world (10-copy
-Progressive entropy reduction): 610 rows, 0 generation/fill errors, **hard assertions PASS**. The ten
+Progressive Entropy Reduction): 610 rows, 0 generation/fill errors, **hard assertions PASS**. The ten
 `useful` regulators absorb ten trap/filler slots, so the spheres shift slightly while the
 logic is unchanged.
 

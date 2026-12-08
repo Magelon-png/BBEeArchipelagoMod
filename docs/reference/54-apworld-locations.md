@@ -49,6 +49,15 @@ a catalog location would be added twice.
 never in `slot_data.location_ids`. They gate crystals, Mind tier 1, tactics and the
 Extreme unlock rule (see [regions/rules](52-apworld-regions.md)).
 
+## Name ownership and style
+
+The AP layer only wraps game data: `<Actor> - Zone N`, `<Actor> - Zone N: <Boss>`,
+`<Actor> - Clear`, `Mind Upgrade - Level N`, `Mind Crystal - <Crystal>` and
+`Tactics Collected - N` are AP-authored wrappers, while the actor, boss and Crystal
+names are game-provided. Shared boss names (`Susanoo`, `Take-Mikazuchi`, `Izanami`)
+are game-provided too. [`LEXICON.md`](../../LEXICON.md) owns the approved spellings and
+style rules (#179); `CatalogNameStyleTest` and `NameStyleGuardTests` enforce them.
+
 ## Verification
 
 The location tests build N=17/15/13 worlds and assert:

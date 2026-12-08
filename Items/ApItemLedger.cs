@@ -21,6 +21,15 @@ public sealed class ApItemLedger
     public const string CustomDataKey = "bbee_ap";
     public const int MindUpgradeCap = 10;
 
+    /// <summary>
+    /// Upper bound for the monotonic <c>qualifiedClears</c> counter. It only guards the
+    /// persisted integer against a corrupt/overflowing input; no real seed needs this many.
+    /// </summary>
+    private const int QualifiedClearsCap = 9999;
+
+    /// <summary>Maximum persisted run id length (truncated beyond this).</summary>
+    private const int RunIdMaxLength = 96;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -590,7 +599,7 @@ public sealed class ApItemLedger
     /// no run id: the watcher passes true only when the actor's clear was already
     /// recorded (the poll normally wins the race against the <c>Quit</c> edge).
     /// </summary>
-    public bool QueueGoalClear(int actorId, int modeId, int heat, string? runId, bool adopted)
+    public bool QueueGoalClear(int actorId, int dungeonMode, int heat, string? runId, bool adopted)
     {
         PendingGoalClears ??= new List<ApLedgerGoalClear>();
         if (actorId <= 0)
@@ -606,7 +615,7 @@ public sealed class ApItemLedger
         PendingGoalClears.Add(new ApLedgerGoalClear
         {
             ActorId = actorId,
-            ModeId = modeId,
+            ModeId = dungeonMode,
             Heat = Math.Max(0, heat),
             RunId = key,
             Adopted = adopted
@@ -647,7 +656,7 @@ public sealed class ApItemLedger
             : !string.Equals(key, LastGoalRun, StringComparison.Ordinal);
         if (counts)
         {
-            QualifiedClears = Math.Clamp(QualifiedClears + 1, 0, 9999);
+            QualifiedClears = Math.Clamp(QualifiedClears + 1, 0, QualifiedClearsCap);
             LastGoalRun = key;
             changed = true;
         }
@@ -677,7 +686,7 @@ public sealed class ApItemLedger
     /// </summary>
     public bool RaiseQualifiedClears(int minimum)
     {
-        var target = Math.Clamp(minimum, 0, 9999);
+        var target = Math.Clamp(minimum, 0, QualifiedClearsCap);
         if (target <= QualifiedClears)
             return false;
 
@@ -849,7 +858,7 @@ public sealed class ApItemLedger
         QualifiedActors ??= new List<int>();
         QualifiedActors.RemoveAll(actorId => actorId <= 0);
         QualifiedActors = QualifiedActors.Distinct().OrderBy(actorId => actorId).ToList();
-        QualifiedClears = Math.Clamp(QualifiedClears, 0, 9999);
+        QualifiedClears = Math.Clamp(QualifiedClears, 0, QualifiedClearsCap);
         LastGoalRun = TrimRunId(LastGoalRun);
 
         PendingGoalClears ??= new List<ApLedgerGoalClear>();
@@ -990,7 +999,7 @@ public sealed class ApItemLedger
             return string.Empty;
 
         var value = runId.Trim();
-        return value.Length <= 96 ? value : value[..96];
+        return value.Length <= RunIdMaxLength ? value : value[..RunIdMaxLength];
     }
 }
 

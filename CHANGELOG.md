@@ -16,6 +16,15 @@ dash (U+2014). For example `Ragna the Bloodedge - Zone 1`, `Jin Kisaragi - Attac
 `Mind Upgrade - Level 2`, `Mind Crystal - Flow State` and `Tactics Collected - 15`.
 Hyphens that are part of a real name (`Zero-gun`, `Λ-No.11-`) are unchanged.
 
+**AP-authored name style (#179).** The one sentence-case outlier is fixed:
+**Progressive Entropy Reduction** (id `6207001`, key `bbee_item_heat_regulator`) replaces
+`Progressive entropy reduction`, matching **Progressive Mind Upgrade** and **Progressive
+Zone Access**. This is the only catalog rename; every game-provided actor, Potential,
+Mind Crystal and boss name is unchanged, including `Λ-No.11-`, `Fubuki /Sekkajin`,
+`Zero-gun: Fenrir/Bullet Rain`, `Universal Enhancement Ⅰ`/`Ⅱ` and `Curse to Boon`. The
+AP-authored set (prefixes, progressive families, mode items, location wrappers) is now
+covered by a world style test and a client fixture guard; ids and keys are unchanged.
+
 **Configurable character selection (#153).** New `character_selection` (`all`/`random`/
 `manual`), `character_count` (1..17, default 17) and `character_list` (lowercase
 character keys) options choose how many and which eligible characters a seed includes.
@@ -34,13 +43,13 @@ never eligible. The starting and goal characters are resolved from the included 
 - Excluded characters contribute no region, zone/boss/clear location, character item or
   Potential line. A default `all` seed keeps 356 locations and now 244 item definitions.
 
-**Normal seeds place no Progressive entropy reduction copies (#170).** The item only
+**Normal seeds place no Progressive Entropy Reduction copies (#170).** The item only
 affects the `progressive_entropy` Entropy floor, so a `normal` seed now publishes
 `options.progressive_entropy_items: 0` and the ten freed slots become traps/filler. A
 legacy normal payload that still says `10` is accepted and normalized to 0. The item
 definition, id and key are unchanged; a `progressive_entropy` seed keeps the derived
 count (10 for 100/10, 20 for 100/5, 5 for 50/10, 0 for a 0 starting minimum). F2 also
-omits the Progressive entropy reduction line for a normal seed, because there is no AP
+omits the Progressive Entropy Reduction line for a normal seed, because there is no AP
 minimum Entropy (#170).
 
 **Debuff burst trap, Reborn Life and Tactic Rarity (#159/#162/#163/#164).** Added on
