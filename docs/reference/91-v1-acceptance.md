@@ -51,7 +51,7 @@ Family breakdown at N=17:
 | 360 locations | **356** | #115, #116, #117 |
 | 50 Mind levels | **49** (levels 2..50; level 1 is the save start) | #116 |
 | 42 crystal locations | **39** (24/33/45 are quest-granted at login) | #115 |
-| 42 crystals | 42 **items**, 39 checks | #115 |
+| 42 crystals | 42 **items**, 39 checks | #115; the #173 bootstrap completes quest 10 but `bbee_mind.js` v5 drops its free grant of crystal 23, so it is bought normally and its check fires on that acquisition |
 | 241 item definitions | **244**: #80 added the AP and Fragmented Mind fillers, #140 retired the five distinct zone keys, #159 swapped the zone trap for the debuff burst, and #162/#163 added Reborn Life and Tactic Rarity | #80, #140, #159, #162, #163 |
 | Five early `Zone N Access` items | **One `Progressive Zone Access` item, 5 copies**; only the first copy is an early item, the other four are normal fill | #140 |
 | Giant Slayer only followed its band | **Giant Slayer (crystal 4) needs 1 progressive copy** on top of the band-1 milestone | #142 |
@@ -86,6 +86,8 @@ Status legend:
 |---|---|---|
 | Fresh `Ap/<seed>/` save created by the server seed | PASS | #71 (`Ap/test71`, namespace ready, left-known-good); #89 (server seed switch) |
 | Tutorial skipped on a fresh save | PASS | #86 (`tutorial=done lobby=open`, no tutorial battle) |
+| Every PC guide flag and the safe 35-quest subset completed on a new save (#173) | AUTOMATED | `ApBootstrapPolicy` plan tests (54 guides / 35 of 71 quests / 36 omitted) + the `bootstrap_plan` JS harness (one whole-map post, no `HandIn`, idempotent restart, existing/vanilla save untouched); owner in-game row below |
+| Lobby mind-level widget next to Neo | AUTOMATED | `battlelobby.js` gates the Ocmic wake on `Misc.dialogMisc.ocmicWakeDialogId` (= `90200`, asset `LC_NEO_03`); the bootstrap completes it (plus `30000`/`90301`) on a new save and repairs an existing AP save on the next login. Owner visual check pending. |
 | Lobby fully open (quests, dialogue, mode select, pedestal) | PASS | #86 (quest 8/2000, dialogue 30000, `lock=[]`, `IModeSelect`) |
 | Starting character granted at the login seam | PASS | #75 (fresh slot 2 `grant actor=102901`, `owned=1`; no natural unlock leak) |
 | Non-DLC character colours granted on an AP save | PASS (unit/harness) | #176 (synthetic-table filter + idempotent login/ensure; owner colour-menu pass pending) |
@@ -112,7 +114,7 @@ Status legend:
 | Item families: 42 crystals | PARTIAL | #77 item handler/catalog + #115 quest-granted set; full equip flow listed as remaining |
 | Item family: Progressive Zone Access (5 copies) | PASS (unit) | #140 (copy count 0..5, derived zones, idempotent ledger, legacy receipt migration); in-game copy → next-zone transition is the #140 matrix item below |
 | Traps (3 tiers) | PASS | #79 (buffer, multiple in one room, duplicate reroll, short/run expiry, reload); #159 replaces zone with the 1–5 debuff burst (policy/JS harness; in-game row below) |
-| Fillers (EP, Repair Kit, AP, Fragmented Mind) | PASS | #80 (all four, run/lobby boundaries, reload) |
+| Fillers (EP, Repair Kit, AP, Fragmented Mind) | AUTOMATED | #80/#165: permanent EP/Repair session grant (ledger counts, stream migration, JS `filler_session` harness), AP/Fragmented Mind lobby buffering unchanged; owner in-game row below |
 | Reborn Life (3 copies) | AUTOMATED | #162 ledger cap/round-trip, `ApRebornLifeItemHandler`, and the JS grant harness (pre/post seam, restored room, set-not-add, Co-op and finished exclusion); owner in-game row below |
 | Tactic Rarity (3 copies) | AUTOMATED | #163 ledger cap/round-trip, `ApTacticRarityItemHandler`, and the JS override harness (every selectable card, locks, delta, inert/reroll); owner in-game row below |
 
@@ -166,7 +168,7 @@ Status legend:
 | Native item/location toasts | PASS | #74/#88 (native toast confirmed) |
 | F3 log panel (Received/Sent/Server/Hints) | PASS | #101 (all four tabs, uncapped history) |
 | F4 chat and commands | PARTIAL | #103 (panel validated; hint/command round trips listed as remaining) |
-| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain. #162/#163 add the Reborn Life and Tactic rarity shared rows |
+| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain. #162/#163 add the Reborn Life and Tactic rarity shared rows; #165 adds the filler received/session row |
 | F1 rows for the new families | AUTOMATED | `reborn=` (lives/calls/grants/player) and `tacticRarity=` (floor/offers/raised/skipped); Debug keeps the #160 probe as `rebornProbe=` |
 | Login screen | PASS | #89 (tests 1–9) |
 | Dialogs do not softlock the game | PASS | #73/#88/#89 (DLC, fatal, login, adoption) |
@@ -205,6 +207,8 @@ artifact.
 | #159 burst | In-game room-clear HUD shows 1–5 debuffs from one receipt and they expire together on the fifth later room | The pure policy and JS mirror are covered; the notice and expiry reuse the #79 recorded path |
 | #162 reborn | In-game session start shows the extra reborn, it revives once, the next session grants the same count and F1 `reborn=` matches | The postfix `SetExtraRebornCount` is probe-proven; the prefix attr write is the first-frame path |
 | #163 rarity | In-game offer before/after one copy and F1 `tacticRarity=` show every selectable card at the floor | Discovery 44's build-seam is code-read; the local authority is the JS server model |
+| #165 fillers | In-game: receive several EP/kits, start two sessions (both start with `epCount × 200` and the flask grant), receive one mid-run (applies only on the next session), reload a restored run (no double grant) | Ledger/policy/harness cover the counts, migration, cap, restore and mid-run freeze; the game write uses the recorded `addResource`/`ExtraHealthFlaskCount` seams |
+| #173 bootstrap | In-game new save: `guides=54/54 quests=35/71 crystals=0 item4001=0`, no claim prompts, no tutorial battle, restart posts nothing, an existing save is unchanged; the next login grants crystals 24/33/45 (`crystals=3`) but not Domination (23), whose location fires on the real purchase | The plan and write mechanics are unit/harness tested; the owner records the real new-save pass |
 | #74 | Crash exactly between mutation and `ManualSave` | Design is atomic per batch; pure tests cover the cursor/hash gate |
 
 Known V1 limitations (intentional, documented in
@@ -283,7 +287,7 @@ remains the gameplay/options reference shipped inside `bbee.apworld`.
 | `BbEeArchipelagoMod.dll` | Built by `dotnet build -c Release` |
 | `Archipelago.MultiClient.Net.dll` | Package 6.7.1, copied by the build |
 | Matching `Newtonsoft.Json.dll` | Bundled by the MultiClient package |
-| `js/` | All 15 external scripts, copied by the build |
+| `js/` | All 18 external scripts, copied by the build |
 | Embedded data | `traps.json`, `ui_strings.json`, `dlc.json` inside the DLL |
 | Version pins | manifest: plugin/world/schema/catalog/min AP/MultiClient |
 | Reproducible build instructions | [`tools/release/README.md`](../../tools/release/README.md) |

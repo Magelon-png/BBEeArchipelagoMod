@@ -243,6 +243,30 @@ public sealed class ApRebornLifeProgress
 }
 
 /// <summary>
+/// The shared filler status (#165): permanent EP/Repair Kit received counts and the amount
+/// granted at every individual Mind Training session start.
+/// </summary>
+public sealed class ApFillerProgress
+{
+    public ApFillerProgress(
+        int exchangePoints,
+        int repairKits,
+        int sessionExchangePoints,
+        int sessionRepairKits)
+    {
+        ExchangePoints = Math.Max(0, exchangePoints);
+        RepairKits = Math.Max(0, repairKits);
+        SessionExchangePoints = Math.Max(0, sessionExchangePoints);
+        SessionRepairKits = Math.Max(0, sessionRepairKits);
+    }
+
+    public int ExchangePoints { get; }
+    public int RepairKits { get; }
+    public int SessionExchangePoints { get; }
+    public int SessionRepairKits { get; }
+}
+
+/// <summary>
 /// The shared progressive Tactic Rarity status (#163): received copies and the guaranteed
 /// rarity floor (<c>min(4, copies + 1)</c>).
 /// </summary>
@@ -316,6 +340,7 @@ public sealed class ApProgressModel
         ApHeatRegulatorProgress heatRegulator,
         ApRebornLifeProgress rebornLife,
         ApTacticRarityProgress tacticRarity,
+        ApFillerProgress filler,
         ApDifficultyProgress difficulties,
         bool live,
         DateTimeOffset capturedAt,
@@ -331,6 +356,7 @@ public sealed class ApProgressModel
         HeatRegulator = heatRegulator;
         RebornLife = rebornLife;
         TacticRarity = tacticRarity;
+        Filler = filler;
         Difficulties = difficulties;
         Live = live;
         CapturedAt = capturedAt;
@@ -370,6 +396,9 @@ public sealed class ApProgressModel
     /// <summary>Shared progressive Tactic Rarity copies and the guaranteed floor (#163).</summary>
     public ApTacticRarityProgress TacticRarity { get; }
 
+    /// <summary>Shared permanent EP/Repair Kit counts and the per-session grant (#165).</summary>
+    public ApFillerProgress Filler { get; }
+
     /// <summary>Currently unlocked difficulties (#108 mode ladder).</summary>
     public ApDifficultyProgress Difficulties { get; }
 
@@ -395,6 +424,7 @@ public sealed class ApProgressModel
                 HeatRegulator,
                 RebornLife,
                 TacticRarity,
+                Filler,
                 Difficulties,
                 live,
                 CapturedAt,
@@ -490,6 +520,12 @@ public sealed class ApProgressInput
     /// <summary>Ledger-owned progressive Tactic Rarity copies (#163).</summary>
     public int TacticRarityCopies { get; init; }
     public int TacticRarityMaxCopies { get; init; } = 3;
+
+    /// <summary>Permanent EP/Repair Kit received counts and the per-session grant (#165).</summary>
+    public int FillerExchangePoints { get; init; }
+    public int FillerRepairKits { get; init; }
+    public int FillerSessionExchangePoints { get; init; }
+    public int FillerSessionRepairKits { get; init; }
 
     /// <summary>
     /// True when the seed applies the progressive Entropy floor (#108). A `normal`
@@ -728,6 +764,11 @@ public static class ApProgressPolicy
             new ApTacticRarityProgress(
                 input.TacticRarityCopies,
                 input.TacticRarityMaxCopies),
+            new ApFillerProgress(
+                input.FillerExchangePoints,
+                input.FillerRepairKits,
+                input.FillerSessionExchangePoints,
+                input.FillerSessionRepairKits),
             new ApDifficultyProgress(
                 input.ModeLadder,
                 input.NormalModeUnlocked,

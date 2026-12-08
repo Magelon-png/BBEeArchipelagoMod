@@ -203,8 +203,12 @@ The `mind=` row also reports `questGranted=3 skipped=N`: the three NPC quest-gra
 - Raw 52 + 0 copies: checks `2..50`, effective 0; + 10 copies: checks stay `2..50`,
   never `1/51/52`.
 - A fresh save shows no `bbee_mind_level_1` and F1 `sent=levels:0` until raw level 2.
-- The three quest-granted crystals (24/33/45) are owned at login and send no location;
-  F1 shows `questGranted=3 skipped=3` and no `unknown location key` warning.
+- The three quest-granted crystals (24/33/45) are owned at login and send no location.
+  The #173 new-save bootstrap also completes quest 10, but `bbee_mind.js` v5 drops the
+  native `GetFromNpc` grant of crystal 23 "Domination" on the `PlayerInitialize`
+  `AddResource` path, so **Domination is not owned at login**; it must be bought, and its
+  location fires on that acquisition. F1 shows `questGranted=3 skipped=3`,
+  `patchParts=…,questGrant`, and no `unknown location key` warning.
 - A crystal purchased without its AP item stays visibly unlocked but is not equippable,
   shows `AP item required to equip`, and has no effect; after the item it is usable. The
   unlock location fires once.

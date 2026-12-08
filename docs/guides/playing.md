@@ -128,6 +128,15 @@ adoption.
 
 ## 5. What the mod changes in a run
 
+- **A new AP save starts ready to play:** the tutorial and all 54 PC guide completion
+  flags are completed, and a safe 35-quest subset is written as already rewarded (main
+  quests through quest 12, plus the 1001–1012, 2000–2007 and 3100–3101 branches). No quest
+  reward is handed in, so `Item 4001`, currency, decorations and the ICEY chain stay
+  untouched; quest 32 and the four ICEY quests are intentionally not written. Quest 10
+  stays completed, but its free `GetFromNpc` grant of crystal 23 "Domination" is filtered
+  out, so Domination must be bought normally; its location fires on that purchase and the
+  AP item still gates equipping. The lobby opens normally, and a restart does not rewrite
+  anything. A progressed save is never rewritten.
 - **Characters:** only characters received as items (plus the one starting character)
   can start a run. Natural unlocks and the character-token conversion are blocked.
 - **Character colours:** on an AP save, every colour that is free without a DLC purchase is
@@ -185,9 +194,13 @@ adoption.
   screen guarantees, up to the highest tier. Every selectable card of a new offer is
   raised; locked cards and the native offer count are unchanged. The F2 Shared tab shows
   the received copies and the guaranteed floor.
-- **Filler:** Exchange Points, Repair Kit, AP and Fragmented Mind. EP and Repair Kit are
-  applied inside a run (a kit waits for a used flask); AP and Fragmented Mind are
-  applied in the lobby.
+- **Filler:** Exchange Points and Repair Kit are permanent received counts. Every
+  individual Mind Training session starts with `EP copies × 200` Exchange Points and up
+  to the game's native flask maximum in Repair Kits; the grant is not consumed, so the
+  next session receives it again. A copy received mid-session applies from the next
+  session. AP and Fragmented Mind remain one-shot currencies applied in the lobby. A save
+  from before this rule recovers its received counts from the item stream on the next
+  connected load.
 - **DeathLink:** if the world option is on, your death is sent to the other linked
   players and an incoming link kills you in your current run. Your own link never
   echoes back to you.

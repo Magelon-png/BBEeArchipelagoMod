@@ -189,10 +189,20 @@ public static class ApAdoptionPolicy
                 continue;
             }
 
+            if (key.Family == ApItemFamily.Filler
+                && ApItemKey.IsPermanentFillerKind(key.FillerKind))
+            {
+                // EP/Repair Kit are permanent received counts (#165): adoption rebuilds
+                // them from the prefix like the other desired-state families.
+                ledger.ApplyDesiredState(key, index);
+                continue;
+            }
+
             if (IsOneShotEffect(key.Family))
             {
-                // Traps and fillers are historical effects; adoption must not re-apply
-                // them and must not queue them for a later boundary either.
+                // Traps and the AP/Fragmented Mind fillers are historical effects;
+                // adoption must not re-apply them and must not queue them for a later
+                // boundary either.
                 effects += 1;
                 continue;
             }
@@ -201,6 +211,7 @@ public static class ApAdoptionPolicy
         }
 
         ledger.SetCursor(count, stream.PrefixHashText(count));
+        ledger.FillerReceivedMigrated = true;
         ledger.Adopted = true;
         ledger.Touch();
 

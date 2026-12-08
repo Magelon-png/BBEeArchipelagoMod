@@ -645,6 +645,14 @@ never plays. Keep the ids; no removal is warranted.
 (54 guide keys + the 32 quests above). Full 71 remains no-go until #115 grows and the quest-32
 regression is resolved.
 
+**Owner follow-up (2026-12-08):** quests **10** ("Power of Mind Crystal"), **11**
+("Abnormal IO") and **12** ("Unlimited Potential") are added to the implemented set, so
+the live bootstrap writes **35 of 71** quests and omits **36**. Quest 10's reward would
+make crystal **23** quest-granted as well; unlike 24/33/45 it has an AP location, so
+`bbee_mind.js` v5 drops that `PlayerInitialize` grant and the crystal must be bought
+normally (the location then fires on that acquisition). Quests 11/12 grant only currency
+and add no crystal. The analysis above is left as the original 32-quest recommendation.
+
 ---
 
 ## Appendix A — 71 PC quests

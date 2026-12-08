@@ -149,6 +149,22 @@ public sealed class ApItemLedger
     public int TacticRarityFloor
         => Math.Clamp(TacticRarity, 0, TacticRarityCap) + 1;
 
+    /// <summary>
+    /// Permanent EP/Repair Kit counts for this save+slot (#165). They are the number of
+    /// copies ever received, never consumed; the session-start seam grants the whole
+    /// amount again on every individual Mind Training session.
+    /// </summary>
+    [JsonPropertyName("fillerReceived")]
+    public ApLedgerFillerReceived? FillerReceived { get; set; }
+
+    /// <summary>
+    /// True once the permanent counts are known to cover the whole applied prefix. A
+    /// pre-#165 ledger has no counts; the applier seeds them from the server item stream
+    /// on the first connected load and sets this flag.
+    /// </summary>
+    [JsonPropertyName("fillerReceivedMigrated")]
+    public bool FillerReceivedMigrated { get; set; }
+
     [JsonPropertyName("fillerBalances")]
     public ApLedgerFillerBalances FillerBalances { get; set; } = new();
 
@@ -241,6 +257,8 @@ public sealed class ApItemLedger
             StartingCharacter = startingCharacter,
             LastAppliedIndex = 0,
             AppliedHash = ApItemHash.EmptyHashText,
+            FillerReceived = new ApLedgerFillerReceived(),
+            FillerReceivedMigrated = true,
             UpdatedAt = UtcNow()
         };
 
@@ -498,6 +516,19 @@ public sealed class ApItemLedger
                 break;
 
             case ApItemFamily.Filler:
+                // EP and Repair Kit are permanent received counts (#165): every copy is
+                // granted again at the start of each session and is never consumed.
+                if (ApItemKey.IsPermanentFillerKind(key.FillerKind))
+                {
+                    FillerReceived ??= new ApLedgerFillerReceived();
+                    if (key.FillerKind == ApItemKey.FillerExchangePoints)
+                        FillerReceived.ExchangePoints++;
+                    else
+                        FillerReceived.RepairKits++;
+                    RecomputeFillerBalances();
+                    break;
+                }
+
                 if (BufferedFillers.Any(filler => filler.StreamIndex == streamIndex))
                     return false;
 
@@ -685,17 +716,58 @@ public sealed class ApItemLedger
         return removed;
     }
 
-    /// <summary>Filler balances are derived from the buffered receipts (never drifted).</summary>
+    /// <summary>
+    /// Derives the diagnostic balances: EP/Repair Kit are the permanent received counts
+    /// (#165), AP/Fragmented Mind are the pending lobby receipts (#80).
+    /// </summary>
     public void RecomputeFillerBalances()
     {
-        FillerBalances.ExchangePoints = BufferedFillers.Count(
-            filler => filler.Kind == ApItemKey.FillerExchangePoints);
-        FillerBalances.RepairKits = BufferedFillers.Count(
-            filler => filler.Kind == ApItemKey.FillerRepairKit);
+        FillerReceived ??= new ApLedgerFillerReceived();
+        FillerReceived.Normalize();
+        FillerBalances.ExchangePoints = FillerReceived.ExchangePoints;
+        FillerBalances.RepairKits = FillerReceived.RepairKits;
         FillerBalances.AbilityPoints = BufferedFillers.Count(
             filler => filler.Kind == ApItemKey.FillerAbilityPoints);
         FillerBalances.Fragments = BufferedFillers.Count(
             filler => filler.Kind == ApItemKey.FillerFragments);
+    }
+
+    /// <summary>
+    /// Seeds the permanent EP/Repair counts from the applied stream prefix (#165) and
+    /// marks the migration complete. The values only move forward, so a live receipt that
+    /// was already counted is never lost and a replay cannot double-count. Returns true
+    /// when the ledger changed.
+    /// </summary>
+    public bool SetFillerReceivedFromStream(int exchangePoints, int repairKits)
+    {
+        FillerReceived ??= new ApLedgerFillerReceived();
+        var changed = false;
+
+        if (exchangePoints > FillerReceived.ExchangePoints)
+        {
+            FillerReceived.ExchangePoints = exchangePoints;
+            changed = true;
+        }
+
+        if (repairKits > FillerReceived.RepairKits)
+        {
+            FillerReceived.RepairKits = repairKits;
+            changed = true;
+        }
+
+        if (!FillerReceivedMigrated)
+        {
+            FillerReceivedMigrated = true;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            RecomputeFillerBalances();
+            Touch();
+        }
+
+        return changed;
     }
 
     public string Describe()
@@ -711,6 +783,7 @@ public sealed class ApItemLedger
            $"fillers={BufferedFillers.Count} " +
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
            $"/ap{FillerBalances.AbilityPoints}/frag{FillerBalances.Fragments} " +
+           $"fillerReceivedMigrated={FillerReceivedMigrated} " +
            $"clears={ClearedActors.Count} victorySent={VictorySent} " +
            $"qualified={QualifiedActors.Count}/{QualifiedClears} " +
            $"goalQueue={PendingGoalClears.Count} " +
@@ -768,6 +841,7 @@ public sealed class ApItemLedger
         BufferedFillers.RemoveAll(filler => filler == null);
         foreach (var filler in BufferedFillers)
             filler.Normalize();
+        MigrateLegacyFillerReceipts();
 
         ClearedActors.RemoveAll(actorId => actorId <= 0);
         ClearedActors = ClearedActors.Distinct().OrderBy(actorId => actorId).ToList();
@@ -826,6 +900,36 @@ public sealed class ApItemLedger
         LegacyZoneAccess = null;
         ProgressiveZoneAccess = Math.Clamp(
             ProgressiveZoneAccess, 0, ProgressiveZoneAccessCap);
+    }
+
+    /// <summary>
+    /// Migrates a pre-#165 ledger (#165). A save written before the permanent counts
+    /// existed may still hold pending EP/Repair Kit receipts; they become the initial
+    /// received counts, which is the best offline lower bound. The migration flag stays
+    /// false so the connected applier can raise the counts from the full item stream.
+    /// </summary>
+    private void MigrateLegacyFillerReceipts()
+    {
+        if (FillerReceived != null)
+        {
+            FillerReceived.Normalize();
+            return;
+        }
+
+        var received = new ApLedgerFillerReceived
+        {
+            ExchangePoints = BufferedFillers.Count(
+                filler => filler.Kind == ApItemKey.FillerExchangePoints),
+            RepairKits = BufferedFillers.Count(
+                filler => filler.Kind == ApItemKey.FillerRepairKit)
+        };
+
+        BufferedFillers.RemoveAll(
+            filler => filler.Kind is ApItemKey.FillerExchangePoints
+                or ApItemKey.FillerRepairKit);
+
+        FillerReceived = received;
+        FillerReceivedMigrated = false;
     }
 
     private bool Validate(out string error)
@@ -997,9 +1101,28 @@ public sealed class ApLedgerFiller
 }
 
 /// <summary>
-/// Grant-once totals derived from the buffered receipts. They are AP ledger counters,
-/// not the live game balance (#80): EP/Repair are run-scoped, AP/Fragmented Mind are the
-/// save-level mind currencies.
+/// Permanent received EP/Repair Kit counts (#165). They are AP ledger counters, not the
+/// live game balance: every session start grants the whole amount again and the counts
+/// are never decremented.
+/// </summary>
+public sealed class ApLedgerFillerReceived
+{
+    [JsonPropertyName("ep")]
+    public int ExchangePoints { get; set; }
+
+    [JsonPropertyName("heal")]
+    public int RepairKits { get; set; }
+
+    internal void Normalize()
+    {
+        ExchangePoints = Math.Max(0, ExchangePoints);
+        RepairKits = Math.Max(0, RepairKits);
+    }
+}
+
+/// <summary>
+/// Diagnostic filler balances: EP/Repair Kit are the permanent received counts (#165),
+/// AP/Fragmented Mind are the pending lobby receipts (#80).
 /// </summary>
 public sealed class ApLedgerFillerBalances
 {

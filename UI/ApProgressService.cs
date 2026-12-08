@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Clear;
+using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Potential;
 
@@ -144,6 +145,8 @@ public static class ApProgressService
         bool live)
     {
         var slot = session.SlotDataModel;
+        var filler = ApItemApplier.FillerReceived;
+        var fillerAmounts = ApFillerAmountsShared.Current;
 
         return ApProgressPolicy.Build(new ApProgressInput
         {
@@ -181,6 +184,10 @@ public static class ApProgressService
             RebornLifeMaxCopies = ApItemLedger.RebornLifeCap,
             TacticRarityCopies = ApItemApplier.TacticRarity,
             TacticRarityMaxCopies = ApItemLedger.TacticRarityCap,
+            FillerExchangePoints = filler.ExchangePoints,
+            FillerRepairKits = filler.RepairKits,
+            FillerSessionExchangePoints = filler.ExchangePoints * Math.Max(0, fillerAmounts.Ep),
+            FillerSessionRepairKits = filler.RepairKits,
             ProgressiveEntropy = slot?.Options.IsProgressiveEntropy == true,
             ModeLadder = slot?.Options.IsModeLadder == true,
             AdvancedModeUnlocked = ApItemApplier.AdvancedModeUnlocked,

@@ -78,9 +78,11 @@ Stored as a JSON object under `ModelClientCustomData.customData["bbee_ap"]`:
   "lastGoalRun": "4985231",
   "pendingGoalClears": [{ "actorId": 100301, "modeId": 4, "heat": 100, "runId": "4985232", "adopted": false }],
   "fillerBalances": { "ep": 3, "heal": 1, "ap": 2, "frag": 1 },
+  "fillerReceived": { "ep": 3, "heal": 1 },
+  "fillerReceivedMigrated": true,
   "pendingTraps": [{ "streamIndex": 8, "trapId": "bbee_item_trap_short", "tier": "short", "state": "pending" }],
   "activeTraps": [],
-  "bufferedFillers": [{ "streamIndex": 9, "kind": "ep", "amount": 1, "state": "buffered" }],
+  "bufferedFillers": [{ "streamIndex": 9, "kind": "ap", "amount": 1, "state": "buffered" }],
   "unmappedItems": [{ "itemId": 6209999, "name": "Item 6209999", "firstIndex": 10, "count": 1 }],
   "adopted": false,
   "updatedAt": "2026-11-26T..."
@@ -102,8 +104,14 @@ Decisions:
 * A legacy POC `schema` field is accepted as an alias of `schemaVersion`; any other
   schema value is a blocking read.
 * `fillerBalances.ap` / `.frag` and `kind: "ap"` / `"frag"` are implemented (#80;
-  AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency). The
-  four balances are derived from the buffered receipts on every change and on load.
+  AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency). `ep` and
+  `heal` in `fillerBalances` are derived from the permanent `fillerReceived` counts
+  (#165), not from the queue. The AP/Fragmented Mind balances are derived from the
+  buffered receipts on every change and on load.
+* `fillerReceived` is the permanent EP/Repair Kit received count (#165). A pre-feature
+  ledger has no field; `Normalize` seeds it from the pending EP/Repair receipts (the
+  offline lower bound) and the applier raises it from the applied stream prefix on the
+  first connected load. `fillerReceivedMigrated` records that the stream scan ran.
 * `unmappedItems` is the append-only repair queue. A repeated retry at the same
   stream position does not increment `count`; a later occurrence does.
 * The full item list is never persisted. The server replay is the list.
@@ -183,7 +191,7 @@ The desired state is ledger-owned and idempotent:
 | Advanced Mode (#108 3.0.0) | `advancedMode = true` (one-shot; a second copy is a no-op) |
 | Normal Mode (#108 3.0.0) | `normalMode = true` (one-shot; a second copy is a no-op) |
 | Trap | append `{streamIndex, trapId, tier, state:"pending"}` |
-| Filler | append `{streamIndex, kind, amount}`; kinds `ep`, `heal`, `ap`, `frag`; the four balances are derived from the queue |
+| Filler (#80/#165) | `ep`/`heal` increment the permanent `fillerReceived` counts (never consumed); `ap`/`frag` append `{streamIndex, kind, amount}` to `bufferedFillers` |
 
 One-shot items are never re-enqueued from an `index: 0` replay: the ledger cursor
 skips items before it, and the queue entries are keyed by stream index.
@@ -243,8 +251,8 @@ dirty=False mirror=ok adopted=False error=none
 ```
 
 The F1 filler row shows the ledger totals (`Exchange Points (EP)` / `Repair Kits` /
-`AP` / `Fragmented Mind`) plus the live JS state (`fillers=…`); the totals are the
-buffered receipts, not the live game balance.
+`AP` / `Fragmented Mind`) plus the live JS state (`fillers=…`). EP/Repair are the
+permanent received counts; AP/Fragmented Mind are the pending lobby receipts.
 
 ## Tests
 

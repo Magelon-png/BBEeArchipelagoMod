@@ -377,12 +377,12 @@ public static class ApJsBridge
         {
             ApLog.Error(
                 "JS",
-                $"{FillerRuntimeFile} is missing or unreadable; buffered filler items stay " +
-                $"queued: {exception.Message}");
+                $"{FillerRuntimeFile} is missing or unreadable; filler items stay " +
+                $"unapplied: {exception.Message}");
             ApEventBus.Publish(
                 ApEventType.Error,
                 "js",
-                "The filler script is missing; Archipelago filler items stay queued.",
+                "The filler script is missing; Archipelago filler items stay unapplied.",
                 key: "js-fillers-missing");
         }
 

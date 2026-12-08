@@ -63,7 +63,8 @@ crystal whose quest is in `EQuestState.Reward` when the save loads without it. T
 The owner decision in #115 keeps that vanilla behaviour (the crystals stay visibly
 unlocked, no firewall, no save rewrite) and stops emitting their locations instead. The
 other four `GetFromNpc` pool crystals (15, 23, 34, 43) are out of scope until their own
-quests reach `Reward`. [Discovery 46 §5.4](../discovery/46-complete-tutorial-quests.md#54-checkcrystalstatus-a-ids-from-b)
+quests reach `Reward`. The #173 bootstrap completes quest 10, so crystal **23** can also
+be owned from the quest path; unlike 24/33/45 it keeps its location and check. [Discovery 46 §5.4](../discovery/46-complete-tutorial-quests.md#54-checkcrystalstatus-a-ids-from-b)
 identifies those quests (18/10/14/22) and confirms that writing them would grant four
 located crystals, which is why the full 71-quest completion is a no-go.
 

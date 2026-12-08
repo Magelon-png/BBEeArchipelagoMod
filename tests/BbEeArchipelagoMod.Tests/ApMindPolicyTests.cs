@@ -140,6 +140,22 @@ public sealed class ApMindPolicyTests
     }
 
     [TestMethod]
+    public void DominationIsTheOnlySuppressedQuestGrant()
+    {
+        CollectionAssert.AreEqual(
+            new[] { 23 },
+            ApMindCatalog.QuestGrantSuppressedCrystalIds.ToArray());
+
+        Assert.IsTrue(ApMindCatalog.IsKnownCrystal(23));
+        Assert.IsTrue(ApMindCatalog.IsQuestGrantSuppressedCrystal(23));
+        // It keeps its location and is not one of the #115 no-location grants.
+        Assert.IsTrue(ApMindCatalog.HasLocation(23));
+        Assert.IsFalse(ApMindCatalog.IsQuestGrantedCrystal(23));
+        Assert.IsFalse(ApMindCatalog.IsQuestGrantSuppressedCrystal(24));
+        Assert.IsFalse(ApMindCatalog.IsQuestGrantSuppressedCrystal(2));
+    }
+
+    [TestMethod]
     public void AdvancedBossTaskCrystalsMatchTheRuleModeMasterRows()
     {
         // #152: the frozen set pushed with mind.arm must stay the CSV's authoritative

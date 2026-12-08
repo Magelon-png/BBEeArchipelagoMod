@@ -71,6 +71,15 @@ but `progressive_entropy_items: 0`, so the ten freed slots become traps/filler. 
 definition, id and key are unchanged; a `progressive_entropy` seed keeps the derived
 count. `validate_slot_data` accepts the legacy normal payload with `10` during restore.
 
+**Client-only behaviour (#165/#173).** The world is unchanged: EP and Repair Kit fillers
+are permanent received counts granted again at every individual session start, and a new
+AP save completes all 54 PC guide flags plus the safe 35-of-71 quest set (including quests
+10 "Power of Mind Crystal", 11 "Abnormal IO" and 12 "Unlimited Potential"; the quest-10
+grant of crystal 23 "Domination" is suppressed, so it is bought normally), plot dialogue
+90200 (the Ocmic wake that shows the Neo mind-level screen) and 90301 (`BC_01`).
+No item, location, option, `slot_data` field or rule changed; the apworld and mod still
+pair at 4.0.0.
+
 ## 3.2.3 — 2026-12-05
 
 Client-only release (#158). The world, its logic, items, locations and `slot_data` are

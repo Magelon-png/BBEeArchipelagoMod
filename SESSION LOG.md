@@ -11,6 +11,126 @@ Rules:
 
 ---
 
+## 2026-12-08 — #165 permanent filler session grant and #173 complete new-save bootstrap
+
+### Why EP and Repair Kit became permanent counts instead of buffered receipts
+
+The old #80 model consumed each EP/Repair receipt once at the next boundary, so a second
+Mind Training session started with nothing. The owner wanted the received amount to be a
+per-session bonus (#165), which makes the two kinds **desired state**, not one-shot
+effects. Keeping them in `bufferedFillers` would have meant either consuming them again
+or duplicating the queue, so the ledger now stores `fillerReceived { ep, heal }` and
+never decrements it. AP and Fragmented Mind are save-level currencies and stay one-shot,
+so they keep the buffer. The derived `fillerBalances` now takes EP/Repair from the
+permanent counts and AP/Frag from the queue.
+
+### Why the migration is split into an offline lower bound and an online stream scan
+
+A save written before #165 has no permanent counts. The pending EP/Repair receipts are a
+lower bound that is available offline, so `Normalize` seeds the counts from them and
+leaves `fillerReceivedMigrated=false`. Once the client is connected and the cursor/hash
+gate has validated the replay, the applier counts every EP/Repair in the applied prefix
+and raises the counts to that value. The values only move forward, so a live receipt that
+was already counted is never lost and `index: 0` cannot double-count. Adoption rebuilds
+the counts from its own prefix; a copied save cannot inherit another save's history.
+The offline limitation is documented rather than guessed.
+
+### Why the session grant uses the run object, not the game seed
+
+Discovery 40 showed that single-player `baseInfo.seed` is never populated and there is no
+stable cross-restart run id. The module therefore marks a new run in
+`BattleBreedRun.SetStartData` (the enter request is non-null) and a restore in
+`NotifyServerForRestore` / `SetStartData(null, …)`, and freezes the received amounts in a
+per-run session object. A re-arm during the run cannot change the amount; a restored run
+is skipped because its persisted fesActor/resource state already contains any grant. A
+late install falls back to `DB.BreedDungeon.Value` (only populated on a restore). This is
+the smallest correct rule without inventing a persisted run key.
+
+### Why the Repair Kit cap is `HealthFlaskCountMax`
+
+The native room reward `HealthFlask` adds `min(HealthFlaskCountMax - (count - use), s)` to
+`HealthFlaskCount`. #165 asks for the same "native flask maximum" clamp, so the session
+grant writes `ExtraHealthFlaskCount` (the active attr the game already uploads/restores)
+up to that cap. Extra copies beyond the cap are dropped for that session, exactly as the
+issue specifies. The live-retry path updates the player attr too, and the next room upload
+persists it.
+
+### Why the guide/quest plan lives in C#
+
+The issue names `ApBootstrapPolicy.cs` as the plan owner. The 54 guide keys, the 35-quest
+write set, the 71-quest audit list and the 36 omitted ids are data contracts that the
+tests can pin without launching the game. JS receives them in `bootstrap.arm`; an empty
+plan fails closed instead of silently resurrecting the old partial chain. The quest write
+stays the Discovery 46 safe subset: mains through quest 9 in `MainQuestList` order plus
+the 1001–1012/2000–2007/3100–3101 branches. Quest 32, the ICEY chain and the final quests
+are omitted because they re-lock plot fragments, unlock `ICEY_PHASE_*`, or are
+`PassFinalBoss`-gated. The `Reward` terminal state + `needFinishPrompt=false` is the only
+state that is both stable and reward-free; `HandIn` is never called.
+
+### Follow-up 2026-12-08: quests 10–12
+
+The owner asked to add **"Power of Mind Crystal"**, **"Abnormal IO"** and **"Unlimited
+Potential"** to the pre-completed set. The offline localization table stores only key
+hashes, so the titles were mapped by the owner to the next main quests:
+
+* **10** — `BreedWithCrystalMtimes(1)`, reward `Item 4001` + crystal 23 "Domination";
+* **11** — `NpcDialog≥1`, reward Currency ×100;
+* **12** — `GetPotential≥5`, reward Currency ×300.
+
+The plan is now **35 of 71** and omits **36**. Quests 11 and 12 are written in
+`MainQuestList` order after quest 10, so the `CheckQuestStatus` cascade sees every earlier
+main as `Reward` and never hands in a reward. Quests 11/12 grant only currency (never
+handed in) and add no crystal.
+
+Quest 10 would make crystal 23 "Domination" quest-granted at the next login
+(`CheckCrystalStatus` grants every `GetFromNpc` crystal whose quest is `Reward`). Unlike
+24/33/45, crystal 23 **has** an AP location, so that free grant would send the location
+without the AP item mattering. The owner asked to stop it. `bbee_mind.js` v5 wraps
+`ModelPlayer.AddResource` and drops `ConsciousCrystal` id 23 only when the reason is
+`PlayerInitialize`; the quest stays `Reward`, the crystal remains purchasable, and the
+location fires on that real acquisition. Crystals 24/33/45 are untouched because they have
+no location. C# owns the frozen id list (`ApMindCatalog.QuestGrantSuppressedCrystalIds`)
+and pushes it through `mind.arm`/`mind.apply`; the JS fallback keeps the filter active at
+first login. Existing saves created before v5 already own crystal 23 and keep it.
+
+The vanilla `Save/1` (`AutoSave`) check on 2026-12-08 found completed quests **1–10, 11
+(Finished), 61 and 3100**, with `1001` Unlock and `3000`/`3101` InProgress. The implemented
+35-quest plan is a superset of that completed set, so no further default was needed. Quest
+3000 (ICEY chain) remains excluded because it unlocks `ICEY_PHASE_*`.
+
+The normal save also has plot dialogue **90200** finished. `battlelobby.js` gates the
+Ocmic wake on `Misc.dialogMisc.ocmicWakeDialogId`; the table value is **90200**, whose
+asset is `LC_NEO_03`. While it is unfinished the lobby plays `BornMachine_NewComing` and
+the Ocmic machine (the `capitaldecoration/ocmic` prefab that holds `SWConsciousInfo`) stays
+in its newborn state, so the mind-level screen next to Neo is missing. 90301 turned out to
+be `BC_01`, not the gate. The bootstrap now completes **90200**, **30000** and **90301** on
+a fresh save, and repairs 90200/90301 (never 30000) on an existing AP save.
+
+### Why the guide map is a direct `CurProgs` write
+
+`SetAndSendGuideProg` is monotonic but only takes one key. The discovery's whole-map
+writer is `CurProgs[key]=value` followed by one `ForceSendStatus`. A direct assignment
+does not fire `DB.GuideProgressChanged`, whose only consumer is the lobby-lock refresh, so
+the module invokes it once after the POST. The tutorial skip keeps its own POST; the lobby
+pass posts again for the remaining keys. Both posts carry the whole map, so the second
+cannot erase the first.
+
+### Why the JS harness runner is now async
+
+The bootstrap login seam is an `async` postfix; a synchronous harness would assert before
+the pass finished. `run()` now awaits each test body and `run.js` awaits the runner. The
+existing synchronous tests are unchanged.
+
+### Validation
+
+Mod **495 passed** in Debug and Release; JS harness **76 passed** (new `filler_session`,
+`bootstrap_plan` and `mind_quest_grant` suites); `node --check` all 18 modules. No catalog, `slot_data`,
+world-logic or version change: both features fold into the unreleased 4.0.0 and the
+apworld/mod still pair. The in-game pass (two sessions, a mid-run receipt, a restored run,
+a new save) remains owner-run.
+
+---
+
 ## 2026-12-08 — Co-op / online Team parity design (Discovery 49)
 
 ### Why this is a design PR before code

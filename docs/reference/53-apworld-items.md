@@ -104,7 +104,9 @@ The Progressive entropy reduction copies are `progression` so the fill treats th
 advancement (owner decision 2026-12-01), but no access rule or goal checks them.
 
 `get_filler_item_name` returns Exchange Points, the first repeatable filler, for
-core-driven pool replacements; the four-way split is used for the generated pool.
+core-driven pool replacements; the four-way split is used for the generated pool. EP and
+Repair Kit are permanent received counts granted again at every individual session start
+(#165); AP and Fragmented Mind stay one-shot lobby currencies.
 
 ## Verification
 

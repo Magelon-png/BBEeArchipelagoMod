@@ -618,6 +618,31 @@ public sealed class ApProgressPolicyTests
     }
 
     [TestMethod]
+    public void FillerRowFollowsThePermanentReceivedCounts()
+    {
+        var empty = ApProgressPolicy.Build(new ApProgressInput());
+        Assert.AreEqual(0, empty.Filler.ExchangePoints);
+        Assert.AreEqual(0, empty.Filler.RepairKits);
+        Assert.AreEqual(0, empty.Filler.SessionExchangePoints);
+        Assert.AreEqual(0, empty.Filler.SessionRepairKits);
+
+        var received = ApProgressPolicy.Build(new ApProgressInput
+        {
+            FillerExchangePoints = 3,
+            FillerRepairKits = 2,
+            FillerSessionExchangePoints = 600,
+            FillerSessionRepairKits = 2
+        });
+        Assert.AreEqual(3, received.Filler.ExchangePoints);
+        Assert.AreEqual(2, received.Filler.RepairKits);
+        Assert.AreEqual(600, received.Filler.SessionExchangePoints);
+        Assert.AreEqual(2, received.Filler.SessionRepairKits);
+
+        var offline = received.WithLive(false);
+        Assert.AreSame(received.Filler, offline.Filler);
+    }
+
+    [TestMethod]
     public void RebasedSnapshotKeepsTheSharedDifficultyRows()
     {
         var live = BuildLadder(4);

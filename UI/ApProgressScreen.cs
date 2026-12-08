@@ -1047,6 +1047,16 @@ public sealed class ApProgressScreen : IDisposable
             : rarity.Copies > 0 ? PendingColor
             : TextNormal));
 
+        var filler = _model.Filler;
+        _sharedLines.Add(new ApProgressLine(
+            _strings.Format(
+                "progress.shared.filler",
+                ("ep", filler.ExchangePoints),
+                ("repair", filler.RepairKits),
+                ("grant", filler.SessionExchangePoints),
+                ("repairGrant", filler.SessionRepairKits)),
+            filler.ExchangePoints > 0 || filler.RepairKits > 0 ? PendingColor : TextNormal));
+
         _sharedLines.Add(new ApProgressLine(
             _strings.Format(
                 "progress.shared.difficulties",

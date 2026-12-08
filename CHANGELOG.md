@@ -67,6 +67,34 @@ N=17, 100 at N=15 and 92 at N=13. The F1/F2 diagnostics add `reborn=` and
 `tacticRarity=` rows. No `slot_data` shape change: the new ids appear in the existing
 `item_ids`/`item_keys` maps.
 
+**Permanent filler session grant and complete new-save bootstrap (#165/#173,
+client-only).**
+
+- **EP and Repair Kit are permanent received counts.** Every individual Mind Training
+  session starts with `EP copies × 200` Exchange Points and up to the game's native flask
+  maximum in Repair Kits. The grant is not consumed, a mid-session receipt applies from
+  the next session, a restored session is skipped, and a pre-4.0.0 save recovers the
+  counts from the applied item stream on the next connected load. AP and Fragmented Mind
+  keep their one-shot lobby behaviour. F1/F2 show the received counts and the session
+  grant.
+- **A new AP save completes every PC tutorial/guide flag and the safe quest subset.** The
+  bootstrap writes the 54 PC guide keys and the 35-quest set (mains through quest 12,
+  the 1001–1012/2000–2007 branches and 3100/3101) as `Reward`, without `HandIn`; dialogues
+  30000 (plot-fragment switch), 90200 (Ocmic wake / Neo mind-level screen) and 90301
+  (`BC_01`) stay finished. Quest 32,
+  the ICEY chain and the final quests are intentionally omitted, so plot fragments and
+  the station are unchanged. The owner's 2026-12-08
+  follow-ups added quests 10 "Power of Mind Crystal", 11 "Abnormal IO" and 12
+  "Unlimited Potential". Quest 10 stays completed, but `bbee_mind.js` v5 drops the native
+  `GetFromNpc` grant of crystal 23 "Domination" on the `PlayerInitialize` path, so a new
+  save no longer gets Domination for free: the crystal must be bought, its location fires
+  on that acquisition, and the AP item keeps gating equipping. Crystals 24/33/45 remain
+  the no-location quest grants. A restart posts nothing and an existing save is never
+  rewritten; an existing save that already received crystal 23 from the earlier build
+  keeps it.
+- No item, location, catalog or `slot_data` shape change; the apworld and mod still pair
+  at 4.0.0.
+
 **Potentials in Co-op and online Team (client-only).** With `potential_handling:
 auto_grant`, the mod now grants the received Potential lines in Co-op and Team runs too.
 Both FesActors are reconciled independently (P1 `ModelBreedDungeon`, P2

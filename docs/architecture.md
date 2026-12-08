@@ -178,7 +178,8 @@ The save-resident ledger (`ModelClientCustomData.customData["bbee_ap"]`, schema 
 - exactly-once state: `lastAppliedIndex`, FNV-1a prefix hash, `unmappedItems`;
 - desired state: characters, potential lines, Mind crystals, progressive zone copies, Mind
   copies;
-- one-shot queues: pending/active traps, buffered fillers;
+- one-shot queues: pending/active traps, AP/Fragmented Mind buffered fillers; the
+  permanent EP/Repair Kit received counts are desired state (#165);
 - progress: cleared actors, qualified goal progress (`qualifiedActors`/`qualifiedClears`), `victorySent`, adoption flag.
 
 `ApItemApplyEngine` is pure. It refuses to rewind (`BlockedAhead`), refuses a changed

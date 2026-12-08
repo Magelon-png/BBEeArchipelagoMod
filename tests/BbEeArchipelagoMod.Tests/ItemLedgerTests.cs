@@ -30,9 +30,8 @@ public sealed class ItemLedgerTests
             TrapId = "bbee_item_trap_short",
             Tier = "short"
         });
-        ledger.BufferedFillers.Add(new ApLedgerFiller { StreamIndex = 1, Kind = "ep" });
-        ledger.BufferedFillers.Add(new ApLedgerFiller { StreamIndex = 2, Kind = "ep" });
-        ledger.BufferedFillers.Add(new ApLedgerFiller { StreamIndex = 3, Kind = "heal" });
+        ledger.BufferedFillers.Add(new ApLedgerFiller { StreamIndex = 1, Kind = "ap" });
+        ledger.FillerReceived = new ApLedgerFillerReceived { ExchangePoints = 2, RepairKits = 1 };
         ledger.RecomputeFillerBalances();
         ledger.SetCursor(6, ApItemHash.Format(123));
 
@@ -61,8 +60,11 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(4, parsed.TacticRarityFloor);
         Assert.AreEqual(2, parsed.FillerBalances.ExchangePoints);
         Assert.AreEqual(1, parsed.FillerBalances.RepairKits);
+        Assert.AreEqual(2, parsed.FillerReceived!.ExchangePoints);
+        Assert.AreEqual(1, parsed.FillerReceived.RepairKits);
+        Assert.IsTrue(parsed.FillerReceivedMigrated);
         Assert.AreEqual(1, parsed.PendingTraps.Count);
-        Assert.AreEqual(3, parsed.BufferedFillers.Count);
+        Assert.AreEqual(1, parsed.BufferedFillers.Count);
     }
 
     [TestMethod]
@@ -416,7 +418,6 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(2, ledger.PendingTraps.Count);
 
         Assert.IsTrue(Apply(ledger, "bbee_item_filler_ep", 5));
-        Assert.IsFalse(Apply(ledger, "bbee_item_filler_ep", 5));
         Assert.IsTrue(Apply(ledger, "bbee_item_filler_heal", 6));
         Assert.IsTrue(Apply(ledger, "bbee_item_filler_ap", 7));
         Assert.IsTrue(Apply(ledger, "bbee_item_filler_frag", 8));
@@ -425,7 +426,9 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(1, ledger.FillerBalances.RepairKits);
         Assert.AreEqual(1, ledger.FillerBalances.AbilityPoints);
         Assert.AreEqual(1, ledger.FillerBalances.Fragments);
-        Assert.AreEqual(4, ledger.BufferedFillers.Count);
+        Assert.AreEqual(1, ledger.FillerReceived!.ExchangePoints);
+        Assert.AreEqual(1, ledger.FillerReceived.RepairKits);
+        Assert.AreEqual(2, ledger.BufferedFillers.Count);
     }
 
     [TestMethod]
@@ -438,32 +441,83 @@ public sealed class ItemLedgerTests
         Assert.IsTrue(Apply(ledger, "bbee_item_filler_heal", 3));
         Assert.IsTrue(Apply(ledger, "bbee_item_filler_ap", 4));
 
-        Assert.AreEqual(3, ledger.ConsumeFillers(new[] { 1, 3, 4, 99 }));
-        Assert.AreEqual(1, ledger.BufferedFillers.Count);
-        Assert.AreEqual(2, ledger.BufferedFillers[0].StreamIndex);
-
-        Assert.AreEqual(1, ledger.FillerBalances.ExchangePoints);
-        Assert.AreEqual(0, ledger.FillerBalances.RepairKits);
+        Assert.AreEqual(1, ledger.ConsumeFillers(new[] { 1, 3, 4, 99 }));
+        Assert.AreEqual(0, ledger.BufferedFillers.Count);
+        Assert.AreEqual(2, ledger.FillerBalances.ExchangePoints);
+        Assert.AreEqual(1, ledger.FillerBalances.RepairKits);
         Assert.AreEqual(0, ledger.FillerBalances.AbilityPoints);
         Assert.AreEqual(0, ledger.FillerBalances.Fragments);
 
-        // A duplicate/stale report is a no-op and never re-applies a charge.
+        // A duplicate/stale report is a no-op and never re-applies a charge. The
+        // permanent EP/Repair counts are never decremented by a consumption.
         Assert.AreEqual(0, ledger.ConsumeFillers(new[] { 1, 3, 4 }));
+        Assert.AreEqual(2, ledger.FillerReceived!.ExchangePoints);
+        Assert.AreEqual(1, ledger.FillerReceived.RepairKits);
     }
 
     [TestMethod]
     public void FillerBalancesAreDerivedOnLoad()
     {
         var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
-        Assert.IsTrue(Apply(ledger, "bbee_item_filler_ap", 0));
-        Assert.IsTrue(Apply(ledger, "bbee_item_filler_frag", 1));
+        Assert.IsTrue(Apply(ledger, "bbee_item_filler_ep", 0));
+        Assert.IsTrue(Apply(ledger, "bbee_item_filler_heal", 1));
+        Assert.IsTrue(Apply(ledger, "bbee_item_filler_ap", 2));
+        Assert.IsTrue(Apply(ledger, "bbee_item_filler_frag", 3));
 
         var json = ledger.Serialize();
         Assert.IsTrue(ApItemLedger.TryParse(json, out var loaded, out var error), error);
 
+        Assert.AreEqual(1, loaded.FillerBalances.ExchangePoints);
+        Assert.AreEqual(1, loaded.FillerBalances.RepairKits);
         Assert.AreEqual(1, loaded.FillerBalances.AbilityPoints);
         Assert.AreEqual(1, loaded.FillerBalances.Fragments);
         Assert.AreEqual(2, loaded.BufferedFillers.Count);
+    }
+
+    [TestMethod]
+    public void PreFeatureLedgerMigratesPendingFillerReceiptsOffline()
+    {
+        var json = """
+        {
+          "schemaVersion": 1,
+          "seed": "seed",
+          "team": 0,
+          "slot": 1,
+          "slotName": "Player",
+          "startingCharacter": 100101,
+          "lastAppliedIndex": 4,
+          "appliedHash": "fnv1a64:cbf29ce484222325",
+          "bufferedFillers": [
+            { "streamIndex": 1, "kind": "ep", "amount": 1, "state": "buffered" },
+            { "streamIndex": 2, "kind": "ep", "amount": 1, "state": "buffered" },
+            { "streamIndex": 3, "kind": "heal", "amount": 1, "state": "buffered" },
+            { "streamIndex": 4, "kind": "ap", "amount": 1, "state": "buffered" }
+          ]
+        }
+        """;
+
+        Assert.IsTrue(ApItemLedger.TryParse(json, out var ledger, out var error), error);
+        Assert.AreEqual(2, ledger.FillerReceived!.ExchangePoints);
+        Assert.AreEqual(1, ledger.FillerReceived.RepairKits);
+        Assert.IsFalse(ledger.FillerReceivedMigrated, "the stream scan must still run online");
+        Assert.AreEqual(1, ledger.BufferedFillers.Count);
+        Assert.AreEqual(ApItemKey.FillerAbilityPoints, ledger.BufferedFillers[0].Kind);
+    }
+
+    [TestMethod]
+    public void StreamMigrationOnlyMovesThePermanentCountsForward()
+    {
+        var ledger = ApItemLedger.Create("seed", 0, 1, "Player", 100101);
+        ledger.FillerReceived = new ApLedgerFillerReceived { ExchangePoints = 1, RepairKits = 1 };
+        ledger.FillerReceivedMigrated = false;
+
+        Assert.IsTrue(ledger.SetFillerReceivedFromStream(3, 0));
+        Assert.AreEqual(3, ledger.FillerReceived.ExchangePoints);
+        Assert.AreEqual(1, ledger.FillerReceived.RepairKits);
+        Assert.IsTrue(ledger.FillerReceivedMigrated);
+
+        Assert.IsFalse(ledger.SetFillerReceivedFromStream(2, 0));
+        Assert.AreEqual(3, ledger.FillerReceived.ExchangePoints);
     }
 
     [TestMethod]
