@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
+using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.Traps;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -63,6 +64,19 @@ public sealed class JsParityTests
             ApTacticRarity.MaxCopies,
             int.Parse(clamp.Groups[1].Value),
             "the JS copies clamp must match the C# Tactic Rarity cap");
+    }
+
+    [TestMethod]
+    public void MindConstantsMatchTheJavaScriptMirror()
+    {
+        // #177: the effective mind level `min(raw, 5 x copies, 50)` is enforced twice —
+        // once in the pure policy and once in `bbee_mind.js` (the JS mirror gates the
+        // live slot/effect writes). The constants must not drift.
+        var text = File.ReadAllText(RepoFile("js", "bbee_mind.js"));
+
+        Assert.AreEqual(ApMindPolicy.LevelsPerCopy, ReadInt(text, "LEVELS_PER_COPY"));
+        Assert.AreEqual(ApMindPolicy.LevelCap, ReadInt(text, "LEVEL_CAP"));
+        Assert.AreEqual(ApMindPolicy.MaxCopies, ReadInt(text, "MAX_COPIES"));
     }
 
     [TestMethod]

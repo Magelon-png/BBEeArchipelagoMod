@@ -167,6 +167,22 @@ suite("tactic rarity", () => {
         equal(api.state().skippedAlready, 1, "already-at-floor recorded");
     });
 
+    test("a reroll builds a fresh offer that raises again", () => {
+        // The already-at-floor guard matches the SAME offer; a reroll is a fresh array
+        // with fresh ids and must be evaluated and raised independently.
+        const { sandbox, api } = raritySandbox({ floor: 3 });
+        const model = newModel(sandbox);
+
+        model.BuildDungeonBlessReward([makeReward(1101, 1), makeReward(1102, 2)]);
+        equal(JSON.stringify(qualities(model)), JSON.stringify([3, 3]), "first offer raised");
+        const raisedAfterFirst = api.state().raisedCards;
+
+        model.BuildDungeonBlessReward([makeReward(1201, 1), makeReward(1202, 1)]);
+        equal(JSON.stringify(qualities(model)), JSON.stringify([3, 3]), "the reroll raises again");
+        equal(api.state().raisedCards, raisedAfterFirst + 2, "both reroll cards raised");
+        equal(api.state().raisedOffers, 2, "two raised offers");
+    });
+
     test("state reports floor, copies and the last offer", () => {
         const { sandbox } = raritySandbox({ copies: 2, floor: 3 });
         const model = newModel(sandbox);

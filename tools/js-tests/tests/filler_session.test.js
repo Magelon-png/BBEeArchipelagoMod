@@ -276,6 +276,30 @@ suite("filler / permanent session grant", () => {
         equal(attrValue(setup.fes, ATTR.ExtraHealthFlaskCount, true), 0, "no kit on restore");
     });
 
+    test("the real NotifyServerForRestore reload path is skipped", async () => {
+        const { sandbox, setup } = fillerSandbox({
+            count: 2,
+            capacity: 10,
+            received: { ep: 5, heal: 5 }
+        });
+
+        // A live session starts and grants once.
+        setup.run.SetStartData({ breedDungeonId: 1001 });
+        const battle = newBattle(sandbox);
+        battle.breedSelfPlayerLoad();
+        equal(setup.model.resourceInfo.count[5], 1000, "live session EP");
+        equal(attrValue(setup.fes, ATTR.ExtraHealthFlaskCount, true), 5, "live session kit");
+
+        // The game reloads mid-run: the real restore wrapper (not a hand-fed flag)
+        // marks the same run object restored with a fresh session token.
+        await setup.BattleBreedRun.NotifyServerForRestore();
+        equal(setup.run.__bbeeFillerRestored, true, "the restore wrapper marked the run");
+
+        battle.breedSelfPlayerLoad();
+        equal(setup.model.resourceInfo.count[5], 1000, "no second EP after the reload");
+        equal(attrValue(setup.fes, ATTR.ExtraHealthFlaskCount, true), 5, "no second kit");
+    });
+
     test("the kit grant is capped by the native flask maximum", () => {
         const { sandbox, setup } = fillerSandbox({
             count: 2,

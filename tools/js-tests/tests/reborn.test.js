@@ -161,6 +161,29 @@ suite("reborn", () => {
             "the postfix must not correct an already-correct count");
     });
 
+    test("a mid-run re-arm sets the new count on the next room", () => {
+        // The watcher re-arms when a live receipt raises the ledger count mid-run; the
+        // next room must SET the new value (never keep the stale arm, never add).
+        const fes = makeFesActor(0);
+        const run = makeRun({ fes });
+        const { sandbox, api } = rebornSandbox(run, { lives: 1 });
+
+        const first = newBattle(sandbox);
+        first.breedSelfPlayerLoad();
+        equal(fesExtra(fes), 1, "first room count");
+
+        api.arm({ enabled: true, scope: "test", lives: 2 });
+
+        run.curPhaseInfo.currentStageIndex = 1;
+        const second = newBattle(sandbox);
+        second.breedSelfPlayerLoad();
+
+        equal(fesExtra(fes), 2, "the next room sets the new count");
+        equal(second.Battle.PlayerSelf.Attr.ExtraRebornCount, 2, "player sees the new count");
+        equal(second.Battle.PlayerSelf.Attr.sets.length, 0,
+            "an already-correct count is not corrected again");
+    });
+
     test("zero copies never writes the attr", () => {
         const fes = makeFesActor(0);
         const run = makeRun({ fes });
