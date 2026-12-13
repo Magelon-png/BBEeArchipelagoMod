@@ -5,6 +5,7 @@ using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Mind;
 using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.Tactics;
 
 namespace BbEeArchipelagoMod.UI;
 
@@ -415,8 +416,6 @@ public enum ApTacticRarityTier
 /// </summary>
 public sealed class ApTacticRarityProgress
 {
-    private const int MaxFloor = 4;
-
     public ApTacticRarityProgress(int copies, int maxCopies)
     {
         MaxCopies = Math.Max(0, maxCopies);
@@ -427,7 +426,7 @@ public sealed class ApTacticRarityProgress
     public int MaxCopies { get; }
 
     /// <summary>The guaranteed tactic rarity floor; 1 at 0 copies.</summary>
-    public int Floor => Math.Min(MaxFloor, Copies + 1);
+    public int Floor => ApTacticRarity.Floor(Copies);
 
     /// <summary>The guaranteed tier named by the F2 row; white at 0 copies.</summary>
     public ApTacticRarityTier FloorTier => (ApTacticRarityTier)Floor;
@@ -467,9 +466,14 @@ public sealed class ApGoalProgress
 
     public bool Reached => Cleared >= Required;
 
-    /// <summary>True when the seed accepts every clear regardless of mode and Entropy.</summary>
-    public bool AcceptsEveryClear
-        => MinimumDifficulty == ApGoalDifficulty.Any && MinimumHeat == 0;
+    /// <summary>
+    /// True when the F2 goal line must use the "Any difficulty" filter template. The line
+    /// keys on the difficulty, not on the accepts-every-clear goal decision: an
+    /// <see cref="ApGoalDifficulty.Any"/> seed with a minimum Entropy still accepts only
+    /// hot-enough clears and must never render "Minimum Any".
+    /// </summary>
+    public bool UsesAnyDifficultyFilter
+        => MinimumDifficulty == ApGoalDifficulty.Any;
 }
 
 /// <summary>Everything the #131 screen renders. Built purely from <c>slot_data</c> and live state.</summary>

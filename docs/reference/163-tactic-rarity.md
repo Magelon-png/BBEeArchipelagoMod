@@ -15,7 +15,9 @@
 
 Each copy raises the guaranteed tactic rarity floor by one tier:
 `floor = min(4, copies + 1)`. 0 copies is inert (every offer already satisfies quality 1);
-3 copies guarantee quality 4. The ledger keeps `tacticRarity` (0..3).
+3 copies guarantee quality 4. The ledger keeps `tacticRarity` (0..3). The formula lives once
+in `Tactics/ApTacticRarity.cs` (`ApTacticRarity.Floor`): the ledger property, the F2 row and
+the parity-pinned JS mirror (`MAX_FLOOR`, the copies clamp) all delegate to it.
 
 **Owner decision (2026-12-07): every selectable card is raised to the floor.** The
 remaining native distribution is untouched.

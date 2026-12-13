@@ -206,10 +206,8 @@ public static class ApTrapPolicy
                 includeShort: false,
                 out var removedAtStage);
             foreach (var trap in removedAtStage)
-            {
                 decision.RemoveBuffIds.Add(trap.BuffId);
-                decision.Notices.Add(ExpiredNotice(trap));
-            }
+            AddExpiredNotices(decision.Notices, removedAtStage);
 
             decision.Action = removedAtStage.Count == 0
                 ? "stage init: no expired trap"
@@ -247,8 +245,8 @@ public static class ApTrapPolicy
         {
             if (!decision.RemoveBuffIds.Contains(trap.BuffId))
                 decision.RemoveBuffIds.Add(trap.BuffId);
-            decision.Notices.Add(ExpiredNotice(trap));
         }
+        AddExpiredNotices(decision.Notices, removedActive);
 
         var applied = TryApplyPending(
             decision,
@@ -516,6 +514,50 @@ public static class ApTrapPolicy
             BuffId = trap.BuffId,
             Message = "Trap expired: " + display
         };
+    }
+
+    /// <summary>The player-facing trap name of a tier, mirroring the applied notices.</summary>
+    private static (string Trap, string Display) TierDisplayName(ApTrapTier tier)
+        => tier switch
+        {
+            ApTrapTier.Short => ("Trap: Short Debuff", "Short Debuff"),
+            ApTrapTier.Burst => ("Trap: Debuff Burst", "Debuff Burst"),
+            ApTrapTier.Zone => ("Trap: Zone Debuff", "Zone Debuff"),
+            ApTrapTier.Run => ("Trap: Run Debuff", "Run Debuff"),
+            _ => (string.Empty, string.Empty)
+        };
+
+    /// <summary>
+    /// One notice per expiring tier group (#159 follow-up): a burst receipt applies several
+    /// debuffs at once and they expire together as one aggregated toast, not one per row.
+    /// A single row keeps the historical per-debuff notice.
+    /// </summary>
+    private static void AddExpiredNotices(List<ApTrapNotice> notices, IReadOnlyList<ApTrapActive> removed)
+    {
+        foreach (var group in removed.GroupBy(trap => trap.ParsedTier))
+        {
+            var count = group.Count();
+            if (count == 1)
+            {
+                notices.Add(ExpiredNotice(group.First()));
+                continue;
+            }
+
+            var (trapName, display) = TierDisplayName(group.Key);
+            if (trapName.Length == 0)
+                trapName = display = $"{group.Count()} active trap(s)";
+            notices.Add(new ApTrapNotice
+            {
+                Kind = "expired",
+                Trap = trapName,
+                Display = display,
+                Tier = ApTrapCatalog.TierName(group.Key),
+                Rooms = 0,
+                BuffId = 0,
+                Count = count,
+                Message = $"Trap expired: {trapName} - {count} debuffs"
+            });
+        }
     }
 
     public static string FormatMessage(ApTrapDefinition definition, ApTrapTier tier)

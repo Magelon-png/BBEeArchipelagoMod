@@ -653,5 +653,81 @@ public sealed class ApTrapPolicyTests
         CollectionAssert.AreEquivalent(
             applied.Active.Select(trap => trap.BuffId).ToArray(),
             expired.RemoveBuffIds.ToArray());
+
+        // The burst's rows expire as ONE aggregated notice naming the trap, not one
+        // notice per debuff (#159 follow-up).
+        Assert.AreEqual(1, expired.Notices.Count, "one aggregated expiry notice");
+        var notice = expired.Notices.Single();
+        Assert.AreEqual("expired", notice.Kind);
+        Assert.AreEqual(applied.Active.Count, notice.Count);
+        Assert.AreEqual("Trap: Debuff Burst", notice.Trap);
+        StringAssert.Contains(notice.Message, "Trap expired: Trap: Debuff Burst");
+        StringAssert.Contains(notice.Message, $"- {applied.Active.Count} debuffs");
+    }
+
+    [TestMethod]
+    public void ASingleExpiredRowKeepsThePerDebuffNotice()
+    {
+        var catalog = LoadCatalog();
+        var active = new object[]
+        {
+            new { streamIndex = 1, trapId = "mp_drought", tier = "short", buffId = 8002, expiresAt = 1, severity = 1, display = "MP Recovery Down" }
+        };
+
+        var expired = Evaluate(catalog, Request(
+            "roomFinish",
+            roomCounter: 1,
+            lastRoomKey: "1:1",
+            active: active,
+            valid: new[] { 8002 },
+            phaseIndex: 1,
+            stageIndex: 2));
+
+        Assert.AreEqual(0, expired.Active.Count);
+        Assert.AreEqual(1, expired.Notices.Count);
+        var notice = expired.Notices.Single();
+        Assert.AreEqual("MP Recovery Down", notice.Trap);
+        Assert.AreEqual(8002, notice.BuffId);
+        Assert.AreEqual(1, notice.Count);
+        Assert.AreEqual("Trap expired: MP Recovery Down", notice.Message);
+    }
+
+    [TestMethod]
+    public void CatalogParseFailsClosedOnBrokenPayloads()
+    {
+        // The runtime loader retries every poll; every failure mode must throw a
+        // readable FormatException so the watcher stays disarmed instead of guessing.
+        string[] broken =
+        {
+            "",
+            "[]",
+            "{\"version\": 0, \"traps\": []}",
+            "{\"version\": 1}",
+            "{\"version\": 1, \"traps\": []}"
+        };
+        string[] expected =
+        {
+            "empty",
+            "not a JSON object",
+            "not supported",
+            "no traps array",
+            "no valid trap entries"
+        };
+
+        for (var index = 0; index < broken.Length; index++)
+        {
+            var threw = false;
+            try
+            {
+                ApTrapCatalog.Parse(broken[index], out _);
+            }
+            catch (FormatException exception)
+            {
+                threw = true;
+                StringAssert.Contains(exception.Message, expected[index]);
+            }
+
+            Assert.IsTrue(threw, $"payload {index} must fail closed");
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
+using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.Traps;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -43,6 +44,25 @@ public sealed class JsParityTests
         // The catalog accepts every severity the short/burst budget can draw.
         Assert.AreEqual(ApTrapCatalog.MaxSeverity, ApTrapPolicy.ShortAndBurstMaxSeverity);
         Assert.AreEqual(ApTrapCatalog.MinSeverity, 1);
+    }
+
+    [TestMethod]
+    public void TacticRarityConstantsMatchTheJavaScriptMirror()
+    {
+        var text = File.ReadAllText(RepoFile("js", "bbee_tactic_rarity.js"));
+
+        Assert.AreEqual(ApTacticRarity.MaxFloor, ReadInt(text, "MAX_FLOOR"));
+
+        // floorOf clamps the copies before the +1; the clamp literal is the C# copy cap.
+        var clamp = Regex.Match(
+            text,
+            @"Math\.min\((\d+),\s*asInt\(copies",
+            RegexOptions.CultureInvariant);
+        Assert.IsTrue(clamp.Success, "could not find the floorOf copies clamp");
+        Assert.AreEqual(
+            ApTacticRarity.MaxCopies,
+            int.Parse(clamp.Groups[1].Value),
+            "the JS copies clamp must match the C# Tactic Rarity cap");
     }
 
     [TestMethod]

@@ -149,6 +149,10 @@ Goal: Clear with Mai Natsume (0/1) | Minimum Advanced, min Entropy 50 | Victory 
 Goal: 3/10 clears | Minimum Extreme, min Entropy 75 | Victory not sent
 ```
 
+An `any` seed always uses the "Any difficulty" filter template — including
+`goal_minimum_difficulty: any` with a non-zero `goal_minimum_heat`
+("Any difficulty, min Entropy 50"); "Minimum Any" never renders.
+
 The character name comes from the seed's own item names, never an actor id. The F1
 `clear=` row reports `qualified=N/M`, `goal=<condition>:<progress>/<required>`,
 `min=<tier>`, `minHeat=<n>` and the last clear's decision

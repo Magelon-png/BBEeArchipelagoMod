@@ -179,6 +179,18 @@ suite("traps / burst", () => {
         model.UpdateBuffInfo();
         equal(model.buffInfo.sanDebuffsRound.length, 0, "expired on the fifth later room");
         equal(sandbox.api("traps").state().active, 0, "active cleared");
+
+        // v4: the burst's rows expire as ONE aggregated notice naming the trap, not one
+        // notice per debuff.
+        stageInit(sandbox);
+        const events = appliedEvents(sandbox);
+        const expiredEvents = events.filter((notice) => notice.expired);
+        equal(expiredEvents.length, 1, "one aggregated expiry notice");
+        equal(expiredEvents[0].trap, "Trap: Debuff Burst", "trap-level name");
+        equal(expiredEvents[0].count, added, "count matches the applied debuffs");
+        ok(
+            String(expiredEvents[0].message).indexOf("debuffs") >= 0,
+            "aggregated message: " + String(expiredEvents[0].message));
     });
 
     test("a foreign model debuff is never reused", () => {

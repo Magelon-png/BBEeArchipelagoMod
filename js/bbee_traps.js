@@ -1,11 +1,12 @@
-// @version 3
+// @version 4
 // bbee_traps.js — V1 trap application (#79).
 //
 // The AP world sends one of three effect items (`trap_short`, `trap_burst`,
 // `trap_run`). C# queues each receipt in the save ledger; this module injects the debuffs
 // at a room-finish boundary, expires them from an AP-owned budget, and never touches the
 // game from the socket callback or a menu. A burst receipt applies one to five distinct
-// pool-1 debuffs that all share the same five-room budget (#159).
+// pool-1 debuffs that all share the same five-room budget (#159). v4 expires a tier's
+// rows as ONE aggregated notice, so a burst toast happens once instead of once per debuff.
 //
 // The model's `buffInfo.sanDebuffsRound` is authoritative. Entries are added once by
 // `buffId`; the run copy is assigned the same array when the objects differ, and removal
@@ -37,7 +38,7 @@
         var TRAP_EFFECT_ROUND = 999;
 
         var state = {
-            version: "3",
+            version: "4",
             armed: false,
             scope: "",
             loaded: false,
@@ -737,8 +738,63 @@
                 tier: trap.tier || "",
                 rooms: 0,
                 buffId: asInt(trap.buffId, 0),
+                count: 1,
                 message: "Trap expired: " + display
             };
+        }
+
+        // The player-facing trap name of a tier, mirroring the applied notices.
+        function tierTrapName(tier) {
+            if (tier === "short") {
+                return { trap: "Trap: Short Debuff", display: "Short Debuff" };
+            }
+            if (tier === "burst") {
+                return { trap: "Trap: Debuff Burst", display: "Debuff Burst" };
+            }
+            if (tier === "zone") {
+                return { trap: "Trap: Zone Debuff", display: "Zone Debuff" };
+            }
+            if (tier === "run") {
+                return { trap: "Trap: Run Debuff", display: "Run Debuff" };
+            }
+            return null;
+        }
+
+        // One notice per expiring tier group (#159 follow-up): a burst receipt applies
+        // several debuffs at once and they expire together as one aggregated toast. A
+        // single row keeps the historical per-debuff notice.
+        function pushExpiredNotices(notices, removed) {
+            var groups = {};
+            var order = [];
+            for (var index = 0; index < removed.length; index++) {
+                var tier = String(removed[index].tier || "");
+                if (!groups[tier]) {
+                    groups[tier] = [];
+                    order.push(tier);
+                }
+                groups[tier].push(removed[index]);
+            }
+            for (var groupIndex = 0; groupIndex < order.length; groupIndex++) {
+                var tier = order[groupIndex];
+                var rows = groups[tier];
+                if (rows.length === 1) {
+                    notices.push(expiredNotice(rows[0]));
+                    continue;
+                }
+                var names = tierTrapName(tier) ||
+                    { trap: String(rows.length) + " active trap(s)", display: tier };
+                notices.push({
+                    kind: "expired",
+                    trap: names.trap,
+                    display: names.display,
+                    tier: tier,
+                    rooms: 0,
+                    buffId: 0,
+                    count: rows.length,
+                    message: "Trap expired: " + names.trap + " - " + String(rows.length) +
+                        " debuffs"
+                });
+            }
         }
 
         function isDisabledTrap(trap) {
@@ -842,8 +898,8 @@
                 for (var stageIndex = 0; stageIndex < atStage.removed.length; stageIndex++) {
                     var removedTrap = atStage.removed[stageIndex];
                     decision.removeBuffIds.push(asInt(removedTrap.buffId, 0));
-                    decision.notices.push(expiredNotice(removedTrap));
                 }
+                pushExpiredNotices(decision.notices, atStage.removed);
                 decision.action = atStage.removed.length === 0
                     ? "stage init: no expired trap"
                     : "stage init: expired " + String(atStage.removed.length) + " trap(s)";
@@ -874,8 +930,8 @@
                 if (decision.removeBuffIds.indexOf(expiredBuffId) < 0) {
                     decision.removeBuffIds.push(expiredBuffId);
                 }
-                decision.notices.push(expiredNotice(expiredTrap));
             }
+            pushExpiredNotices(decision.notices, atRoom.removed);
 
             var pending = (request.pending || []).slice(0).sort(function (left, right) {
                 return asInt(left.streamIndex, 0) - asInt(right.streamIndex, 0);

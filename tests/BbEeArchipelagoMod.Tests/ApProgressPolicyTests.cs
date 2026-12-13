@@ -5,7 +5,9 @@ using System.Linq;
 using System.Text.Json;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.Tactics;
 using BbEeArchipelagoMod.UI;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -393,7 +395,7 @@ public sealed class ApProgressPolicyTests
         Assert.AreEqual(2, model.Goal.Cleared);
         Assert.AreEqual(3, model.Goal.Required);
         Assert.AreEqual(ApGoalCondition.DistinctCharacters, model.Goal.Condition);
-        Assert.IsTrue(model.Goal.AcceptsEveryClear);
+        Assert.IsTrue(model.Goal.UsesAnyDifficultyFilter);
         Assert.IsTrue(model.Goal.VictorySent);
     }
 
@@ -410,7 +412,7 @@ public sealed class ApProgressPolicyTests
         });
         Assert.AreEqual(1, specific.Goal.Cleared);
         Assert.AreEqual(1, specific.Goal.Required);
-        Assert.IsFalse(specific.Goal.AcceptsEveryClear);
+        Assert.IsFalse(specific.Goal.UsesAnyDifficultyFilter);
 
         var total = ApProgressPolicy.Build(new ApProgressInput
         {
@@ -420,6 +422,37 @@ public sealed class ApProgressPolicyTests
         });
         Assert.AreEqual(2, total.Goal.Cleared);
         Assert.AreEqual(5, total.Goal.Required);
+    }
+
+    [TestMethod]
+    public void AnyDifficultyAlwaysUsesTheAnyFilterTemplate()
+    {
+        // #149 follow-up: `goal_minimum_difficulty: any` with a minimum Entropy is a legal
+        // seed; its F2 line must use the "Any difficulty" template and never render
+        // "Minimum Any".
+        var hot = ApProgressPolicy.Build(new ApProgressInput
+        {
+            GoalCondition = ApGoalCondition.TotalClears,
+            GoalClearCount = 2,
+            GoalMinimumDifficulty = ApGoalDifficulty.Any,
+            GoalMinimumHeat = 50
+        });
+        Assert.IsTrue(hot.Goal.UsesAnyDifficultyFilter);
+        Assert.AreEqual(50, hot.Goal.MinimumHeat);
+
+        var cold = ApProgressPolicy.Build(new ApProgressInput
+        {
+            GoalMinimumDifficulty = ApGoalDifficulty.Any,
+            GoalMinimumHeat = 0
+        });
+        Assert.IsTrue(cold.Goal.UsesAnyDifficultyFilter);
+
+        var tiered = ApProgressPolicy.Build(new ApProgressInput
+        {
+            GoalMinimumDifficulty = ApGoalDifficulty.Advanced,
+            GoalMinimumHeat = 10
+        });
+        Assert.IsFalse(tiered.Goal.UsesAnyDifficultyFilter);
     }
 
     [TestMethod]
@@ -635,6 +668,28 @@ public sealed class ApProgressPolicyTests
         });
 
         Assert.AreEqual(tier, progress.TacticRarity.FloorTier);
+    }
+
+    [TestMethod]
+    public void TacticRarityFloorIsSingleSourced()
+    {
+        // The floor formula lives in ApTacticRarity; the ledger and this screen delegate,
+        // and JsParityTests pins the JS mirror to the same constants.
+        CollectionAssert.AreEqual(
+            new[] { 1, 2, 3, 4 },
+            new[]
+            {
+                ApTacticRarity.Floor(0),
+                ApTacticRarity.Floor(1),
+                ApTacticRarity.Floor(2),
+                ApTacticRarity.Floor(3)
+            });
+        Assert.AreEqual(ApTacticRarity.MaxFloor, ApTacticRarity.Floor(9));
+        Assert.AreEqual(1, ApTacticRarity.Floor(-5));
+        Assert.AreEqual(ApTacticRarity.MaxCopies, ApItemLedger.TacticRarityCap);
+
+        var ledger = new ApItemLedger { TacticRarity = 2 };
+        Assert.AreEqual(ApTacticRarity.Floor(2), ledger.TacticRarityFloor);
     }
 
     [TestMethod]

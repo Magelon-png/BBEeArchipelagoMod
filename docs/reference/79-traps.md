@@ -150,7 +150,8 @@ survive. The game's own `clear()` already resets `buffInfo`.
   debuffs are distinct within the receipt.
 - Notice: one aggregated `applied` notice per burst receipt (`Trap: Debuff Burst`,
   `rooms = 5`, `count = N`) instead of one toast per debuff; one aggregated `expired`
-  notice per debuff row when the budget ends.
+  notice per expiring tier group when the budget ends (a burst's rows share the trap-level
+  name and expire as one toast; a single row keeps the historical per-debuff notice).
 - A model debuff that is not AP-owned (`foreignBuffIds`) is never selected, adopted or
   removed.
 - The game can remove a debuff early: the zone-clear/rest-room `RemoveSanDebuff` device

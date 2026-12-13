@@ -58,7 +58,9 @@ minimum Entropy (#170).
 - `Trap: Zone Curse` (`6204002`, `bbee_item_trap_zone`) is retired and never reused. It is
   replaced by `Trap: Debuff Burst` (`6204004`, `bbee_item_trap_burst`, 20 copies): one
   receipt applies 1 to 5 distinct pool-1 debuffs at the same room finish, all lasting five
-  rooms. A pre-4.0.0 ledger's pending/active zone trap still resolves with its legacy
+  rooms. The applied **and** expired notices are aggregated — one toast when the burst
+  lands and one when the tier's budget ends, never one per debuff. A pre-4.0.0 ledger's
+  pending/active zone trap still resolves with its legacy
   phase-boundary expiry. The trap split stays 27 short / 20 burst / 14 run, so the item
   count is unchanged by this swap.
 - **Intermittent Butterflies** (pool-1 debuff 8040) is selectable again, so all 15
@@ -81,7 +83,9 @@ minimum Entropy (#170).
 - Player-facing UI copy capitalises the first word of every section after a spaced `-` or
   `|` (`... - Minimum Entropy 0`, `Zones: ...`, `... | Victory not sent`, the footer
   bars), and the unknown-Potential fallback uses the ASCII ` - ` separator
-  (`<actorId> - Potential <orderId>`).
+  (`<actorId> - Potential <orderId>`). An `any` goal difficulty always renders the
+  "Any difficulty" filter (including with a minimum Entropy, e.g.
+  `... | Any difficulty, min Entropy 50 | ...`); "Minimum Any" never appears.
 
 A 4.0.0 normal seed's trap/filler budget becomes `T+F = 14N - 132 + E`: 106 slots at
 N=17, 100 at N=15 and 92 at N=13. The F1/F2 diagnostics add `reborn=` and

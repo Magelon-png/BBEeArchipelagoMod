@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.Tactics;
 
 namespace BbEeArchipelagoMod.Items;
 
@@ -151,12 +152,12 @@ public sealed class ApItemLedger
     [JsonPropertyName("tacticRarity")]
     public int TacticRarity { get; set; }
 
-    public const int TacticRarityCap = 3;
+    public const int TacticRarityCap = ApTacticRarity.MaxCopies;
 
     /// <summary>The tactic rarity floor: 1 at 0 copies, 4 at the cap.</summary>
     [JsonIgnore]
     public int TacticRarityFloor
-        => Math.Clamp(TacticRarity, 0, TacticRarityCap) + 1;
+        => ApTacticRarity.Floor(TacticRarity);
 
     /// <summary>
     /// Permanent EP/Repair Kit counts for this save+slot (#165). They are the number of

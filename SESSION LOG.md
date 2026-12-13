@@ -77,15 +77,51 @@ modules). The artifact stayed correct only because the directory scan packs ever
 the guards now cover all 18 shipped modules so a copy regression fails the build
 instead of surfacing at runtime as a silent module gap.
 
-### Validation
+### Validation (audit commits `e3612b4`/`21d57ba`)
 
 Mod **557 passed** Debug/Release; JS harness **124 passed** (new: Co-op vanilla roll,
 must-pool order, FinalBoss pool order, bootstrap restart; the difficulty hold extends the
 arm-normalisation case); `node --check` all modules; Debug/Release builds clean. No
 catalog, `slot_data`, world or version change — everything folds into the unreleased
-4.0.0. `bbee_bosses.js` is now v6 and must be re-copied to the game plugin folder.
+4.0.0. `bbee_bosses.js` is now v6 and was re-copied to the game plugin folder.
 
----
+### Follow-up (same day): the four owner-decision items
+
+The owner asked for all four audit findings left open. Two of them turned out to be
+restorations of documented intent rather than new choices: `79-traps.md` had promised
+"one aggregated `expired` notice" but its own sentence ended "per debuff row", and the
+code did per-row — so the aggregation (per expiring tier group, a single row keeping the
+historical shape) just delivers the documented behaviour, with the doc sentence fixed and
+both sides of the C#/JS mirror changed together. The traps-catalog failure keeps
+F1-only visibility (`catalogUnavailable` + `LastError`); only the un-rated 1 Hz
+`ApLog.Exception` is rate-limited, because a broken local override is a persistent
+condition, not an event worth a toast.
+
+The "Minimum Any" fix separates two concepts the screen had conflated: the **goal
+decision** (`ApGoalSettings.AcceptsEveryClear`, Any and no heat — unchanged, the clear
+policy still uses it) and the **filter template choice** (presentation). They diverge
+exactly at `any` + a minimum Entropy, a legal seed that rendered "Minimum Any". The new
+`ApGoalProgress.UsesAnyDifficultyFilter` keys the template on the difficulty, reuses the
+existing `progress.goal.filter.any` string (no new player-facing wording invented), and
+is pure-testable because the screen itself is Unity-bound.
+
+The tactic-rarity floor went into a new pure `Tactics/ApTacticRarity.cs` for the same
+reason the mind formula lives in `ApMindPolicy`: three implementations (ledger, F2, JS)
+agreed only because each hard-coded the cap. The ledger and F2 now delegate; the JS
+cannot import C#, so a `JsParityTests` case pins its `MAX_FLOOR` and copies clamp to the
+C# constants — the project's established parity pattern.
+
+The two remaining release gates also ran: **UT regeneration** (fresh AP 0.6.8 +
+Tracker_v0.3.8 checkouts and throwaway venvs under `/tmp/opencode`) compares **10/10
+configs** including the N=1/3 random subsets, and the **release artifact** builds and
+`--verify`-passes on the audit tip. The artifact is a candidate: the PR's own merge gate
+still waits on the owner's in-game matrix.
+
+Follow-up validation: mod **562 passed** Debug/Release (expiry aggregation, the
+single-row notice, the catalog parse failures, the any-filter matrix, the floor
+single-source and its JS parity); JS harness **124 passed** with the expiry case now
+asserting the aggregated notice; `bbee_traps.js` is **v4** and the DLL/`js` re-copy waits
+for the commit approval.
 
 ## 2026-12-13 — #186 zone boss route pinned at session start
 

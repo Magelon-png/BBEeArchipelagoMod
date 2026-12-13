@@ -1241,7 +1241,7 @@ public sealed class ApProgressScreen : IDisposable
 
     private string GoalLine(ApGoalProgress goal)
     {
-        var filter = goal.AcceptsEveryClear
+        var filter = goal.UsesAnyDifficultyFilter
             ? _strings.Format("progress.goal.filter.any", ("heat", goal.MinimumHeat))
             : _strings.Format(
                 "progress.goal.filter.tier",
