@@ -12,7 +12,10 @@ or catalog change.
 
 - Individual Mind Training sessions only: the prepared-phases model belongs to a
   single-player dungeon (`BreedDungeonConf.tag == "single"`; the newbie tutorial is also
-  accepted) and AP must be armed. Vanilla/offline play and Co-op/Team are untouched.
+  accepted) and AP must be armed. Vanilla/offline play and Co-op/Team are untouched — the
+  compute path gates on the dungeon tag, and **the pin path applies the same gate**
+  (`adoptRoute` refuses any model whose `conf.tag` is not `single`/`newbie`), because the
+  Co-op/Team second model inherits the wrapped `randomStageIdx`.
 - Zones **1–4** only: the two-boss pool of each zone, including the optional zone-3
   Gearhulk when its theme branch is selected.
 - **Excluded:** Susanoo (`503301`), Take-Mikazuchi (`503601`) and Izanami (`503401`). The
@@ -27,11 +30,17 @@ reads the room's `BreedDungeonRoomConf` row (applying the native `PhemeReplace` 
 reproduces `randomStageIdx` for the boss branch:
 
 ```text
-candidates = stageList rows (mustStageList when stageList is empty)
+Boss room: candidates = mustStageList rows (stageList when mustStageList is empty)
+FinalBoss room: candidates = stageList rows (mustStageList when stageList is empty)
 remove bosses already killed in the run
 rng = PseudoRandomGenerator(seed * phaseIndex)
 rng.ShuffleArray(candidates); chosen = rng.RandomChoice(candidates)
 ```
+
+The pool order mirrors vanilla's boss branch (`ModelBreedDungeon.randomStageIdx`): the
+room-placement call passes a "no Boss room placed yet" flag, so the **first** Boss room of
+a phase rolls `mustStageList` and only falls back to `stageList` when that list is empty;
+a `FinalBoss` room is placed through the plain call and rolls `stageList` first.
 
 `phaseIndex` mirrors `this.phases.length` at the boss-room boundary. A positive
 `baseInfo.seed` is used directly. In this build single-player `baseInfo.seed` is 0
@@ -58,7 +67,7 @@ entry in `ApBossRouteUpdate` and stores `bossRoute` in the `bbee_ap` save ledger
 
 ```json
 {
-  "runId": "1700000000",
+  "runId": "run-1700000000-100101-872297698",
   "actorId": 100101,
   "dungeonId": 1001,
   "modeId": 1,
@@ -91,7 +100,7 @@ in memory when the save changes.
 
 | File | Responsibility |
 |---|---|
-| `js/bbee_bosses.js` (v5) | Route computation, `randomStageIdx` pin, commit/fallback, snapshot. |
+| `js/bbee_bosses.js` (v6) | Route computation, `randomStageIdx` pin (individual sessions only), commit/fallback, snapshot. |
 | `Bosses/ApBossRoutePolicy.cs` | Pure range checks, arm signature and F2 grouping. |
 | `Bosses/ApBossRouteUpdate.cs` | Pure parser for the JS route payload. |
 | `Items/ApItemLedger.cs` | `bossRoute` persistence. |
@@ -102,11 +111,13 @@ in memory when the save changes.
 
 ## Tests
 
-- `BossRoutePolicyTests`: parser ranges/dedupe/run identity, signature, F2 grouping.
+- `BossRoutePolicyTests`: parser ranges/dedupe, signature, F2 grouping and the mod-owned
+  `run-<timestamp>-<actor>-<random>` key shape.
 - `tools/js-tests/tests/boss_route.test.js`: session-start computation, a session that
   starts before the first arm, pinned `randomStageIdx`, vanilla fallback when disarmed,
   persisted restore without a new start, a full restart from a fresh JS environment, a
   save switch clearing the old route, a new session replacing the old route, zones 1–4
-  only, determinism and theme-specific entries.
+  only, determinism, theme-specific entries, a Co-op/Team model keeping the vanilla roll,
+  and the vanilla `mustStageList`/`stageList` pool order per room type.
 - `ItemLedgerTests`: `bossRoute` round-trip.
 - `ApProgressPolicyTests`: four-tab order and the Bosses UI strings.

@@ -11,7 +11,7 @@ public sealed class BossRoutePolicyTests
     private const string ValidRoute = """
     {
       "outcome": "route",
-      "runId": "1700000000",
+      "runId": "run-1700000000-100101-872297698",
       "actorId": 100101,
       "dungeonId": 1001,
       "modeId": 1,
@@ -28,7 +28,7 @@ public sealed class BossRoutePolicyTests
     {
         Assert.IsTrue(ApBossRouteUpdate.TryParse(ValidRoute, out var route, out var error), error);
 
-        Assert.AreEqual("1700000000", route!.RunId);
+        Assert.AreEqual("run-1700000000-100101-872297698", route!.RunId);
         Assert.AreEqual(100101, route.ActorId);
         Assert.AreEqual(1001, route.DungeonId);
         Assert.AreEqual(1, route.ModeId);
@@ -87,7 +87,7 @@ public sealed class BossRoutePolicyTests
         var first = ApBossRoutePolicy.PlanSignature(true, route);
         var second = ApBossRoutePolicy.PlanSignature(true, route);
         Assert.AreEqual(first, second);
-        StringAssert.Contains(first, "1700000000");
+        StringAssert.Contains(first, "run-1700000000-100101-872297698");
 
         route!.Entries.RemoveAt(1);
         Assert.AreNotEqual(first, ApBossRoutePolicy.PlanSignature(true, route));
@@ -112,13 +112,5 @@ public sealed class BossRoutePolicyTests
         Assert.AreEqual(2, rows.Count);
         Assert.AreEqual("Watcher", rows[0].Bosses);
         Assert.AreEqual("Sand Serpent / Tree of Origin", rows[1].Bosses);
-    }
-
-    [TestMethod]
-    public void IsCurrentRunComparesTheReloadStableIdentity()
-    {
-        Assert.IsTrue(ApBossRouteUpdate.TryParse(ValidRoute, out var route, out var error), error);
-        Assert.IsTrue(ApBossRoutePolicy.IsCurrentRun(route, "1700000000"));
-        Assert.IsFalse(ApBossRoutePolicy.IsCurrentRun(route, "1700000001"));
     }
 }

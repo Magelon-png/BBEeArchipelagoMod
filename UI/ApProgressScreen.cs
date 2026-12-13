@@ -436,6 +436,7 @@ public sealed class ApProgressScreen : IDisposable
         _tab = tab;
         _dirty = true;
         ApplyTabVisibility();
+        ApLog.Info("UI", $"progress screen tab={tab}");
     }
 
     // ------------------------------------------------------------------ build
@@ -1403,6 +1404,7 @@ public sealed class ApProgressScreen : IDisposable
         {
             ApProgressTab.Characters => "Characters",
             ApProgressTab.Shared => "Shared",
+            ApProgressTab.Bosses => "Bosses",
             _ => "Progression"
         };
 
@@ -1459,6 +1461,9 @@ public sealed class ApProgressScreen : IDisposable
         for (var index = 0; index < SharedRows; index++)
             _sharedLabels[index] = null;
 
+        for (var index = 0; index < BossRows; index++)
+            _bossLabels[index] = null;
+
         for (var index = 0; index < ProgressionRows; index++)
             _progressionLabels[index] = null;
 
@@ -1472,6 +1477,7 @@ public sealed class ApProgressScreen : IDisposable
         _leftPane = null;
         _rightPane = null;
         _sharedPane = null;
+        _bossPane = null;
         _progressionPane = null;
         _canvas = null;
         _scaler = null;

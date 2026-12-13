@@ -1097,7 +1097,11 @@ public sealed class ApLedgerTrap
 /// </summary>
 public sealed class ApLedgerBossRoute
 {
-    /// <summary>Reload-stable run identity (<c>baseInfo.beginTimestamp</c>).</summary>
+    /// <summary>
+    /// Mod-owned run key (<c>run-&lt;timestamp&gt;-&lt;actor&gt;-&lt;random&gt;</c>, #186). The game has no
+    /// stable cross-restart run identity: <c>baseInfo.seed</c> is 0 for single-player and
+    /// <c>baseInfo.beginTimestamp</c> is rewritten on load and after every room (discovery 40).
+    /// </summary>
     [JsonPropertyName("runId")]
     public string RunId { get; set; } = string.Empty;
 

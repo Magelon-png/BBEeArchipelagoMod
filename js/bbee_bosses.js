@@ -1,4 +1,4 @@
-// @version 5
+// @version 6
 // bbee_bosses.js — V1 boss completion checks (#82), the #146 sibling credit, the #154
 // combined zone-3 boss credit, the #152 Extreme→Advanced crystal credit and the #186
 // per-run zone 1–4 boss route pin.
@@ -38,6 +38,12 @@
 // `randomStageIdx` returns the pinned stage key when the room is entered. The phase-3
 // theme branch is precomputed per theme; the selected theme uses its own entry. The phase
 // 5/6 shared bosses (Susanoo, Take-Mikazuchi, Izanami) are deliberately excluded.
+//
+// v6 narrows the pin to the same individual-session gate as the compute path: a
+// Co-op/Team (or any non single/newbie) model inherits the wrapped `randomStageIdx` and
+// must keep the vanilla roll even while an individual route is armed. The first Boss room
+// of a phase now mirrors vanilla's `mustStageList` pool order (vanilla only rolls
+// `stageList` when that list is empty).
 
 "use strict";
 
@@ -59,7 +65,7 @@
         var MODE_EXPERT = 4;
 
         var state = {
-            version: "5",
+            version: "6",
             armed: false,
             shared: {},
             zoneBosses: {},
@@ -81,6 +87,7 @@
             routeCommits: 0,
             routePins: 0,
             routeMisses: 0,
+            lastRoutePinKey: "",
             lastRouteAction: "",
             currentActor: 0,
             dungeonId: 0,
@@ -536,9 +543,23 @@
                 return null;
             }
 
-            var candidates = stageRowsOf(row.stageList);
-            if (candidates.length === 0) {
+            // Vanilla's boss branch rolls the FIRST Boss room of a phase from
+            // `mustStageList` (the room-placement call passes a "no boss room placed yet"
+            // flag) and only uses `stageList` when that list is empty; a FinalBoss room
+            // is placed through the plain call and rolls `stageList` first
+            // (`ModelBreedDungeon.randomStageIdx`). Mirror that order so the pinned
+            // route draws from the same pool vanilla would.
+            var candidates;
+            if (roomType === BOSS_ROOM) {
                 candidates = stageRowsOf(row.mustStageList);
+                if (candidates.length === 0) {
+                    candidates = stageRowsOf(row.stageList);
+                }
+            } else {
+                candidates = stageRowsOf(row.stageList);
+                if (candidates.length === 0) {
+                    candidates = stageRowsOf(row.mustStageList);
+                }
             }
             if (candidates.length === 0) {
                 return null;
@@ -770,6 +791,20 @@
                 return null;
             }
 
+            // #186 scope: the pin path sees every `ModelBreedDungeon`-derived instance
+            // (the Co-op/Team second model inherits the wrapped `randomStageIdx`), so the
+            // same single/newbie dungeon gate as the compute path keeps those sessions on
+            // the vanilla roll even while an individual route is armed.
+            var conf = null;
+            try {
+                conf = model.conf;
+            } catch (error) {
+                conf = null;
+            }
+            if (!conf || (conf.tag !== "single" && conf.tag !== "newbie")) {
+                return null;
+            }
+
             // A restored run has no live start moment to match against; the ledger route is
             // the only source and single-player has one active run. A new run replaces it in
             // `onSessionStart` before any boss room can be entered.
@@ -819,6 +854,7 @@
             state.route = route;
             state.routeSource = "computed";
             state.routeDirty = false;
+            state.lastRoutePinKey = "";
             commitRoute(route);
             state.lastRouteAction = "route: pinned " + route.entries.length +
                 " zone boss(es) run=" + route.runId + " seed=" + route.seed;
@@ -1291,6 +1327,12 @@
                                     state.lastRouteAction = "route: pinned zone " + entry.phase +
                                         " stage " + entry.stageIndex + " -> " + entry.stageIdx +
                                         " (" + entry.bossId + ")";
+                                    var pinKey = entry.phase + ":" + entry.stageIndex + ":" +
+                                        entry.roomType + ":" + entry.theme;
+                                    if (state.lastRoutePinKey !== pinKey) {
+                                        state.lastRoutePinKey = pinKey;
+                                        log("info", state.lastRouteAction);
+                                    }
                                     return mobileStageIdx(entry.stageIdx);
                                 }
                                 if (entry) {

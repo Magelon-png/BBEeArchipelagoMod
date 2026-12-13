@@ -97,15 +97,6 @@ public static class ApBossRoutePolicy
         return rows;
     }
 
-    /// <summary>True when a persisted route belongs to the supplied live run identity.</summary>
-    public static bool IsCurrentRun(ApLedgerBossRoute? route, string? runId)
-    {
-        if (route == null || string.IsNullOrEmpty(route.RunId))
-            return false;
-
-        return string.Equals(route.RunId, runId ?? string.Empty, StringComparison.Ordinal);
-    }
-
     /// <summary>Compact F1 text: <c>runId/source:zone-entries</c>.</summary>
     public static string Describe(ApLedgerBossRoute? route)
     {

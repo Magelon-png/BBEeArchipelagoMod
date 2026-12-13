@@ -13,8 +13,24 @@ function stage(idx, bossId) {
     return { Idx: idx, BossId: bossId, RelatedSceneName: "" };
 }
 
-function roomConfig(stageIndex, stageList) {
-    return { roomType: 6, stageIndex: stageIndex, stageList: stageList, mustStageList: [] };
+function roomConfig(stageIndex, stageList, mustStageList) {
+    return {
+        roomType: 6,
+        stageIndex: stageIndex,
+        stageList: stageList,
+        mustStageList: mustStageList || []
+    };
+}
+
+function preparedFinalBossPhase(stageIndex) {
+    return {
+        phaseIndex: 1,
+        theme: 0,
+        currentStageIndex: 0,
+        roomRandomed: {
+            [String(stageIndex)]: { rooms: [{ roomType: 21 }] }
+        }
+    };
 }
 
 function preparedPhase(stageIndex, stageList) {
@@ -342,5 +358,76 @@ suite("boss route", () => {
         equal(entries.find((entry) => entry.phase === 1).theme, 101, "phase 1 theme");
         equal(entries.find((entry) => entry.phase === 2).theme, 202, "phase 2 theme");
         equal(entries.find((entry) => entry.phase === 2).bossId, 358101, "theme-specific boss");
+    });
+
+    test("a Co-op or Team session keeps the vanilla roll", async () => {
+        const inputs = baseInputs();
+        inputs.rooms[5] = roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"]);
+        const { api, model, Model } = routeSetup(inputs);
+
+        // The individual session has a ledger route (the post-restart state).
+        armed(api, { route: persistedSweeper() });
+        model.currentPhaseInfo = { phaseIndex: 1, theme: 101 };
+
+        // The Co-op/Team second model inherits the wrapped `randomStageIdx` but its
+        // dungeon is not an individual session; it must keep the vanilla roll.
+        const coop = new Model();
+        coop.conf = { tag: "team", maxPhase: 6 };
+        coop.currentPhaseInfo = { phaseIndex: 1, theme: 101 };
+
+        equal(
+            coop.randomStageIdx(roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"])),
+            "vanilla:5",
+            "co-op rolls vanilla");
+        equal(api.state().routePins, 0, "no pin outside an individual session");
+
+        // The individual model on the same live route still pins.
+        equal(
+            model.randomStageIdx(roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"])),
+            "Stage01/boss_b",
+            "the individual session keeps its route");
+    });
+
+    test("the first Boss room mirrors vanilla's mustStageList pool", async () => {
+        const inputs = baseInputs();
+        // Vanilla rolls the first Boss room of a phase from mustStageList and only
+        // uses stageList when that list is empty (breeddungeon.js randomStageIdx).
+        inputs.rooms[5] = roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"], ["Stage01/boss_b"]);
+        const { api, model } = routeSetup(inputs);
+
+        armed(api);
+        await model.BreedDungeonEnter();
+
+        const entries = api.state().routeEntries;
+        equal(entries.length, 2, "both zones pinned");
+        ok(
+            entries.every((entry) => entry.stageIdx === "Stage01/boss_b"),
+            "the must pool wins for a Boss room");
+
+        model.currentPhaseInfo = { phaseIndex: 1, theme: 101 };
+        equal(
+            model.randomStageIdx(roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"], ["Stage01/boss_b"])),
+            "Stage01/boss_b",
+            "the pinned stage comes from the must pool");
+    });
+
+    test("a FinalBoss room keeps vanilla's stageList pool order", async () => {
+        const inputs = baseInputs();
+        inputs.phases = [preparedFinalBossPhase(5)];
+        inputs.rooms[5] = {
+            roomType: 21,
+            stageIndex: 5,
+            stageList: ["Stage01/boss_a"],
+            mustStageList: ["Stage01/boss_b"]
+        };
+        const { api, model } = routeSetup(inputs);
+
+        armed(api);
+        await model.BreedDungeonEnter();
+
+        const entries = api.state().routeEntries;
+        equal(entries.length, 1, "one entry");
+        equal(entries[0].roomType, 21, "FinalBoss room");
+        equal(entries[0].stageIdx, "Stage01/boss_a", "stageList pool wins for a FinalBoss room");
     });
 });

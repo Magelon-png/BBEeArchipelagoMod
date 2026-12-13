@@ -96,6 +96,15 @@ reloads and is exposed in F1 and a new **Bosses** tab in F2. The phase-3 theme b
 precomputed per theme. Susanoo, Take-Mikazuchi and Izanami (the phase 5/6 shared bosses) are
 excluded and keep vanilla behavior. No item, location, catalog or `slot_data` change.
 
+- The pin path applies the same individual-session gate as the compute path
+  (`BreedDungeonConf.tag` single/newbie): a Co-op/Team model inherits the wrapped
+  `randomStageIdx` and always keeps the vanilla roll (`bbee_bosses.js` v6).
+- The route mirrors vanilla's boss-branch pool order: the first `Boss` room of a phase
+  rolls `mustStageList` (falling back to `stageList`), a `FinalBoss` room rolls
+  `stageList` first. The route's run key is mod-owned (`run-<timestamp>-<actor>-<random>`)
+  because the game rewrites `baseInfo.beginTimestamp` on load and after every room
+  (discovery 40).
+
 **Permanent filler session grant and complete new-save bootstrap (#165/#173,
 client-only).**
 

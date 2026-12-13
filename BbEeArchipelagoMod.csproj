@@ -201,14 +201,20 @@
                Text="js/bbee_bosses.js was not copied to $(OutDir); the boss checks would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_tactics.js')"
                Text="js/bbee_tactics.js was not copied to $(OutDir); the tactics threshold checks would be missing."/>
+        <Error Condition="!Exists('$(OutDir)js/bbee_tactic_rarity.js')"
+               Text="js/bbee_tactic_rarity.js was not copied to $(OutDir); the guaranteed tactic rarity would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_traps.js')"
                Text="js/bbee_traps.js was not copied to $(OutDir); trap effects would be missing."/>
+        <Error Condition="!Exists('$(OutDir)js/bbee_reborn.js')"
+               Text="js/bbee_reborn.js was not copied to $(OutDir); the Escape death grant would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_filler.js')"
                Text="js/bbee_filler.js was not copied to $(OutDir); buffered filler items would stay queued."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_deathlink.js')"
                Text="js/bbee_deathlink.js was not copied to $(OutDir); DeathLink would be missing."/>
         <Error Condition="!Exists('$(OutDir)js/bbee_clear.js')"
                Text="js/bbee_clear.js was not copied to $(OutDir); run clears and victory would be missing."/>
+        <Error Condition="!Exists('$(OutDir)js/bbee_adoption.js')"
+               Text="js/bbee_adoption.js was not copied to $(OutDir); the existing-save adoption snapshot would be missing."/>
         <Error Condition="Exists('$(OutDir)Assembly-CSharp.dll')"
                Text="A game interop assembly was copied to $(OutDir); every game reference must use Private=false."/>
         <Error Condition="Exists('$(OutDir)NOAH.*.dll')"
