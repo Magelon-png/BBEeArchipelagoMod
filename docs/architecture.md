@@ -378,7 +378,7 @@ through `potential.history` at 1 Hz only while the screen is open.
 | `Potential/` | Breed potential offer-pool gate and history | `ApPotentialWatcher` |
 | `Mind/` | Raw vs effective Mind level, crystal usability, Extreme → Advanced boss-kill credit (#152) | `ApMindWatcher` |
 | `Zones/` | Zone completion checks and shared zone-access gate | `ApZonesWatcher` |
-| `Bosses/` | 136 zone-boss and 3 shared-boss checks, the combined Gearhulk credit and the #152 mind hand-off | `ApBossesWatcher` |
+| `Bosses/` | 136 zone-boss and 3 shared-boss checks, the combined Gearhulk credit, the #152 mind hand-off and the #186 zone 1–4 route pin | `ApBossesWatcher` |
 | `Tactics/` | 10 live tactics thresholds | `ApTacticsWatcher` |
 | `Clear/` | Per-character clear checks, the configurable victory condition and the qualified-clear filters (#149) | `ApClearWatcher` |
 | `Traps/` | Trap tier policy, room lifecycle, commit | `ApTrapsWatcher` |

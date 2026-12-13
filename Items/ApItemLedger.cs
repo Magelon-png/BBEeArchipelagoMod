@@ -191,6 +191,13 @@ public sealed class ApItemLedger
     [JsonPropertyName("trapRoomKey")]
     public string TrapRoomKey { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The zone 1–4 boss route pinned at the start of the current run (#186). It survives a
+    /// save/reload so the remaining boss rooms use the same stage choices.
+    /// </summary>
+    [JsonPropertyName("bossRoute")]
+    public ApLedgerBossRoute? BossRoute { get; set; }
+
     [JsonPropertyName("bufferedFillers")]
     public List<ApLedgerFiller> BufferedFillers { get; set; } = new();
 
@@ -789,6 +796,7 @@ public sealed class ApItemLedger
            $"advancedMode={AdvancedModeUnlocked} normalMode={NormalModeUnlocked} " +
            $"rebornLives={RebornLives} tacticRarity={TacticRarity}/{TacticRarityFloor} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
+           $"bossRoute={(BossRoute == null ? "none" : BossRoute.Entries.Count.ToString())} " +
            $"fillers={BufferedFillers.Count} " +
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
            $"/ap{FillerBalances.AbilityPoints}/frag{FillerBalances.Fragments} " +
@@ -832,6 +840,7 @@ public sealed class ApItemLedger
         FillerBalances ??= new ApLedgerFillerBalances();
         PendingTraps ??= new List<ApLedgerTrap>();
         ActiveTraps ??= new List<ApLedgerTrap>();
+        BossRoute?.Normalize();
         BufferedFillers ??= new List<ApLedgerFiller>();
         ClearedActors ??= new List<int>();
         UnmappedItems ??= new List<ApLedgerUnmappedItem>();
@@ -1080,6 +1089,82 @@ public sealed class ApLedgerTrap
     }
 
     public override string ToString() => $"{TrapId}@{StreamIndex}({State})";
+}
+
+/// <summary>
+/// The per-run zone 1–4 boss route (#186). The route is computed once at session start
+/// from the game's own deterministic sequence; it is not a location or an item.
+/// </summary>
+public sealed class ApLedgerBossRoute
+{
+    /// <summary>Reload-stable run identity (<c>baseInfo.beginTimestamp</c>).</summary>
+    [JsonPropertyName("runId")]
+    public string RunId { get; set; } = string.Empty;
+
+    [JsonPropertyName("actorId")]
+    public int ActorId { get; set; }
+
+    [JsonPropertyName("dungeonId")]
+    public int DungeonId { get; set; }
+
+    [JsonPropertyName("modeId")]
+    public int ModeId { get; set; }
+
+    /// <summary>The dungeon seed the route was computed from (0 when the build omits it).</summary>
+    [JsonPropertyName("seed")]
+    public long Seed { get; set; }
+
+    [JsonPropertyName("entries")]
+    public List<ApLedgerBossRouteEntry> Entries { get; set; } = new();
+
+    internal void Normalize()
+    {
+        RunId ??= string.Empty;
+        Entries ??= new List<ApLedgerBossRouteEntry>();
+        Entries.RemoveAll(entry => entry == null);
+        foreach (var entry in Entries)
+            entry.Normalize();
+    }
+
+    public override string ToString() => $"route:{RunId}({Entries.Count})";
+}
+
+/// <summary>One pinned boss room: zone, stage index, room type and theme.</summary>
+public sealed class ApLedgerBossRouteEntry
+{
+    [JsonPropertyName("phase")]
+    public int Phase { get; set; }
+
+    [JsonPropertyName("stageIndex")]
+    public int StageIndex { get; set; }
+
+    [JsonPropertyName("roomType")]
+    public int RoomType { get; set; }
+
+    [JsonPropertyName("theme")]
+    public int Theme { get; set; }
+
+    [JsonPropertyName("stageIdx")]
+    public string StageIdx { get; set; } = string.Empty;
+
+    [JsonPropertyName("bossId")]
+    public int BossId { get; set; }
+
+    /// <summary>Game-provided localized boss name for the F2 tab.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    internal void Normalize()
+    {
+        StageIdx ??= string.Empty;
+        Name ??= string.Empty;
+        Phase = Math.Clamp(Phase, 0, 6);
+        StageIndex = Math.Clamp(StageIndex, 0, 64);
+        Theme = Math.Max(0, Theme);
+        BossId = Math.Max(0, BossId);
+    }
+
+    public override string ToString() => $"z{Phase}/s{StageIndex}/{StageIdx}#{BossId}";
 }
 
 /// <summary>One queued filler receipt. It is consumed at a run boundary by #80.</summary>

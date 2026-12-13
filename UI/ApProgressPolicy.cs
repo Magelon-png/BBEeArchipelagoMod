@@ -33,11 +33,12 @@ public enum ApProgressKind
     SharedBosses
 }
 
-/// <summary>The three F2 tabs (#178). The order is the click/keyboard cycle order.</summary>
+/// <summary>The F2 tabs (#178/#186). The order is the click/keyboard cycle order.</summary>
 public enum ApProgressTab
 {
     Characters,
     Shared,
+    Bosses,
     Progression
 }
 
@@ -48,6 +49,7 @@ public static class ApProgressTabs
     {
         ApProgressTab.Characters,
         ApProgressTab.Shared,
+        ApProgressTab.Bosses,
         ApProgressTab.Progression
     };
 
@@ -59,6 +61,7 @@ public static class ApProgressTabs
         {
             ApProgressTab.Characters => ApProgressUiKeys.TabCharacters,
             ApProgressTab.Shared => ApProgressUiKeys.TabShared,
+            ApProgressTab.Bosses => ApProgressUiKeys.TabBosses,
             _ => ApProgressUiKeys.TabProgression
         };
 
@@ -80,6 +83,7 @@ public static class ApProgressUiKeys
 {
     public const string TabCharacters = "progress.tab.characters";
     public const string TabShared = "progress.tab.shared";
+    public const string TabBosses = "progress.tab.bosses";
     public const string TabProgression = "progress.tab.progression";
 
     public const string Mind = "progress.progression.mind";
@@ -93,6 +97,12 @@ public static class ApProgressUiKeys
     public const string RebornLife = "progress.progression.reborn_life";
     public const string TacticRarity = "progress.progression.tactic_rarity";
     public const string Filler = "progress.progression.filler";
+
+    public const string BossRoute = "progress.boss.heading";
+    public const string BossNote = "progress.boss.note";
+    public const string BossWaiting = "progress.boss.waiting";
+    public const string BossRow = "progress.boss.row";
+    public const string BossUnknown = "progress.boss.unknown";
 
     /// <summary>Every row key the Progression tab can format (offline/empty states included).</summary>
     public static IReadOnlyList<string> ProgressionRows { get; } = new[]
@@ -108,6 +118,16 @@ public static class ApProgressUiKeys
         RebornLife,
         TacticRarity,
         Filler
+    };
+
+    /// <summary>Every key the Bosses tab can format (#186).</summary>
+    public static IReadOnlyList<string> BossRows { get; } = new[]
+    {
+        BossRoute,
+        BossNote,
+        BossWaiting,
+        BossRow,
+        BossUnknown
     };
 }
 

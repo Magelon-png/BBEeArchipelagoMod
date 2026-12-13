@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Runtime;
 
 namespace BbEeArchipelagoMod.Bosses;
@@ -34,6 +35,18 @@ public sealed class ApBossCompletion
     public string Source { get; init; } = string.Empty;
 }
 
+/// <summary>One pinned zone boss in the JS module's route snapshot (#186).</summary>
+public sealed class ApBossRouteSnapshotEntry
+{
+    public int Phase { get; init; }
+    public int StageIndex { get; init; }
+    public int RoomType { get; init; }
+    public int Theme { get; init; }
+    public string StageIdx { get; init; } = string.Empty;
+    public int BossId { get; init; }
+    public string Name { get; init; } = string.Empty;
+}
+
 /// <summary>One snapshot of the JS boss module (#82).</summary>
 public sealed class ApBossesSnapshot
 {
@@ -62,6 +75,15 @@ public sealed class ApBossesSnapshot
     public IReadOnlyList<ApBossCompletion> Completed { get; init; } =
         Array.Empty<ApBossCompletion>();
 
+    /// <summary>True when the module installed its route-compute/pin wrappers (#186).</summary>
+    public bool RoutePatched { get; init; }
+
+    /// <summary><c>computed</c>, <c>persisted</c>, <c>none</c> or <c>stale</c>.</summary>
+    public string RouteSource { get; init; } = "none";
+    public string RouteRunId { get; init; } = string.Empty;
+    public IReadOnlyList<ApBossRouteSnapshotEntry> RouteEntries { get; init; } =
+        Array.Empty<ApBossRouteSnapshotEntry>();
+
     public int Errors { get; init; }
     public string LastError { get; init; } = string.Empty;
     public string LastAction { get; init; } = string.Empty;
@@ -75,6 +97,8 @@ public sealed class ApBossesSnapshot
            $"max:{MaxPhase}/mode:{ModeId}/runId:{(RunId.Length == 0 ? "none" : RunId)}/" +
            $"runSeq:{RunSeq} class:{(BattleClass.Length == 0 ? "none" : BattleClass)} " +
            $"emitted={Emitted} kills={Kills} completed={Completed.Count} " +
+           $"routePatched={RoutePatched} route={(RouteSource.Length == 0 ? "none" : RouteSource)}/" +
+           $"{(RouteRunId.Length == 0 ? "none" : RouteRunId)}/entries:{RouteEntries.Count} " +
            $"errors={Errors} lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
 
@@ -96,7 +120,8 @@ public static class ApBossesBridge
         bool enabled,
         IReadOnlyCollection<int> sharedBossIds,
         IReadOnlyCollection<ApZoneBossEntry> zoneBosses,
-        IReadOnlyCollection<ApCombinedBossEntry>? combinedBosses = null)
+        IReadOnlyCollection<ApCombinedBossEntry>? combinedBosses = null,
+        ApLedgerBossRoute? route = null)
     {
         var shared = (sharedBossIds ?? Array.Empty<int>())
             .Where(id => id > 0)
@@ -123,7 +148,27 @@ public static class ApBossesBridge
             enabled,
             shared,
             zoneBosses = zone,
-            combined
+            combined,
+            route = route == null
+                ? null
+                : new
+                {
+                    runId = route.RunId,
+                    actorId = route.ActorId,
+                    dungeonId = route.DungeonId,
+                    modeId = route.ModeId,
+                    seed = route.Seed,
+                    entries = route.Entries.Select(entry => new
+                    {
+                        phase = entry.Phase,
+                        stageIndex = entry.StageIndex,
+                        roomType = entry.RoomType,
+                        theme = entry.Theme,
+                        stageIdx = entry.StageIdx,
+                        bossId = entry.BossId,
+                        name = entry.Name
+                    }).ToArray()
+                }
         });
 
         return TryCall("bosses.arm", args, out var root, out _)
@@ -158,6 +203,10 @@ public static class ApBossesBridge
             Emitted = GetInt(root, "emitted"),
             Kills = GetInt(root, "kills"),
             Completed = GetCompletions(root, "completed"),
+            RoutePatched = GetBool(root, "routePatched"),
+            RouteSource = GetString(root, "routeSource"),
+            RouteRunId = GetString(root, "routeRunId"),
+            RouteEntries = GetRouteEntries(root, "routeEntries"),
             Errors = GetInt(root, "errors"),
             LastError = GetString(root, "lastError"),
             LastAction = GetString(root, "lastAction")
@@ -305,6 +354,34 @@ public static class ApBossesBridge
                 Key = GetString(element, "key"),
                 Finished = GetBool(element, "finished"),
                 Source = GetString(element, "source")
+            });
+        }
+        return items;
+    }
+
+    private static IReadOnlyList<ApBossRouteSnapshotEntry> GetRouteEntries(
+        JsonElement root,
+        string property)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty(property, out var value)
+            || value.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<ApBossRouteSnapshotEntry>();
+        }
+
+        var items = new List<ApBossRouteSnapshotEntry>();
+        foreach (var element in value.EnumerateArray())
+        {
+            items.Add(new ApBossRouteSnapshotEntry
+            {
+                Phase = GetInt(element, "phase"),
+                StageIndex = GetInt(element, "stageIndex"),
+                RoomType = GetInt(element, "roomType"),
+                Theme = GetInt(element, "theme"),
+                StageIdx = GetString(element, "stageIdx"),
+                BossId = GetInt(element, "bossId"),
+                Name = GetString(element, "name")
             });
         }
         return items;

@@ -737,24 +737,27 @@ public sealed class ApProgressPolicyTests
     }
 
     [TestMethod]
-    public void ProgressTabsAreCharactersSharedProgression()
+    public void ProgressTabsAreCharactersSharedBossesProgression()
     {
         CollectionAssert.AreEqual(
             new[]
             {
                 ApProgressTab.Characters,
                 ApProgressTab.Shared,
+                ApProgressTab.Bosses,
                 ApProgressTab.Progression
             },
             ApProgressTabs.Order.ToArray());
-        Assert.AreEqual(3, ApProgressTabs.Count);
+        Assert.AreEqual(4, ApProgressTabs.Count);
         Assert.AreEqual(ApProgressTab.Shared, ApProgressTabs.Next(ApProgressTab.Characters));
-        Assert.AreEqual(ApProgressTab.Progression, ApProgressTabs.Next(ApProgressTab.Shared));
+        Assert.AreEqual(ApProgressTab.Bosses, ApProgressTabs.Next(ApProgressTab.Shared));
+        Assert.AreEqual(ApProgressTab.Progression, ApProgressTabs.Next(ApProgressTab.Bosses));
         Assert.AreEqual(ApProgressTab.Characters, ApProgressTabs.Next(ApProgressTab.Progression));
         Assert.AreEqual(ApProgressTab.Progression, ApProgressTabs.Previous(ApProgressTab.Characters));
         Assert.AreEqual(ApProgressTab.Characters, ApProgressTabs.Previous(ApProgressTab.Shared));
         Assert.AreEqual("progress.tab.characters", ApProgressTabs.NameKey(ApProgressTab.Characters));
         Assert.AreEqual("progress.tab.shared", ApProgressTabs.NameKey(ApProgressTab.Shared));
+        Assert.AreEqual("progress.tab.bosses", ApProgressTabs.NameKey(ApProgressTab.Bosses));
         Assert.AreEqual("progress.tab.progression", ApProgressTabs.NameKey(ApProgressTab.Progression));
     }
 
@@ -771,6 +774,8 @@ public sealed class ApProgressPolicyTests
 
         var keys = new List<string> { ApProgressUiKeys.TabProgression };
         keys.AddRange(ApProgressUiKeys.ProgressionRows);
+        keys.Add(ApProgressUiKeys.TabBosses);
+        keys.AddRange(ApProgressUiKeys.BossRows);
         foreach (var key in keys)
         {
             Assert.IsTrue(

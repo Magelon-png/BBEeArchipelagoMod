@@ -24,6 +24,27 @@ public sealed class ItemLedgerTests
         ledger.NormalModeUnlocked = true;
         ledger.RebornLives = 2;
         ledger.TacticRarity = 3;
+        ledger.BossRoute = new ApLedgerBossRoute
+        {
+            RunId = "1700000000",
+            ActorId = 100101,
+            DungeonId = 1001,
+            ModeId = 1,
+            Seed = 12345,
+            Entries =
+            {
+                new ApLedgerBossRouteEntry
+                {
+                    Phase = 1,
+                    StageIndex = 5,
+                    RoomType = 6,
+                    Theme = 111,
+                    StageIdx = "Stage01/boss_mountain",
+                    BossId = 350601,
+                    Name = "Watcher"
+                }
+            }
+        };
         ledger.PendingTraps.Add(new ApLedgerTrap
         {
             StreamIndex = 4,
@@ -58,6 +79,9 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(2, parsed.RebornLives);
         Assert.AreEqual(3, parsed.TacticRarity);
         Assert.AreEqual(4, parsed.TacticRarityFloor);
+        Assert.AreEqual("1700000000", parsed.BossRoute!.RunId);
+        Assert.AreEqual(12345, parsed.BossRoute.Seed);
+        Assert.AreEqual(350601, parsed.BossRoute.Entries.Single().BossId);
         Assert.AreEqual(2, parsed.FillerBalances.ExchangePoints);
         Assert.AreEqual(1, parsed.FillerBalances.RepairKits);
         Assert.AreEqual(2, parsed.FillerReceived!.ExchangePoints);

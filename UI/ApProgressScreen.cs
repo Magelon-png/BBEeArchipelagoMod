@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Clear;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Config;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Potential;
 using BbEeArchipelagoMod.Runtime;
 using TMPro;
@@ -31,6 +34,7 @@ public sealed class ApProgressScreen : IDisposable
     private const int MaxActorRows = 17;
     private const int DetailRows = 16;
     private const int SharedRows = 16;
+    private const int BossRows = 12;
     private const int ProgressionRows = 16;
 
     private const float PanelTop = -134f;
@@ -62,6 +66,7 @@ public sealed class ApProgressScreen : IDisposable
 
     private readonly List<ApProgressLine> _detailLines = new();
     private readonly List<ApProgressLine> _sharedLines = new();
+    private readonly List<ApProgressLine> _bossLines = new();
     private readonly List<ApProgressLine> _progressionLines = new();
 
     private ApUiTheme? _theme;
@@ -73,6 +78,7 @@ public sealed class ApProgressScreen : IDisposable
     private GameObject? _leftPane;
     private GameObject? _rightPane;
     private GameObject? _sharedPane;
+    private GameObject? _bossPane;
     private GameObject? _progressionPane;
     private TextMeshProUGUI? _title;
     private TextMeshProUGUI? _subtitle;
@@ -90,6 +96,7 @@ public sealed class ApProgressScreen : IDisposable
 
     private readonly TextMeshProUGUI?[] _detailLabels = new TextMeshProUGUI?[DetailRows];
     private readonly TextMeshProUGUI?[] _sharedLabels = new TextMeshProUGUI?[SharedRows];
+    private readonly TextMeshProUGUI?[] _bossLabels = new TextMeshProUGUI?[BossRows];
     private readonly TextMeshProUGUI?[] _progressionLabels = new TextMeshProUGUI?[ProgressionRows];
 
     private RectTransform? _leftRect;
@@ -101,6 +108,7 @@ public sealed class ApProgressScreen : IDisposable
     private int _actorScroll;
     private int _detailScroll;
     private int _sharedScroll;
+    private int _bossScroll;
     private int _progressionScroll;
     private ApProgressTab _tab;
     private int _lastUnknownKeys = -1;
@@ -381,6 +389,16 @@ public sealed class ApProgressScreen : IDisposable
             return;
         }
 
+        if (_tab == ApProgressTab.Bosses)
+        {
+            var max = Math.Max(0, _bossLines.Count - BossRows);
+            var before = _bossScroll;
+            _bossScroll = Math.Clamp(before + lines, 0, max);
+            if (before != _bossScroll)
+                _dirty = true;
+            return;
+        }
+
         if (_tab == ApProgressTab.Progression)
         {
             var max = Math.Max(0, _progressionLines.Count - ProgressionRows);
@@ -571,6 +589,17 @@ public sealed class ApProgressScreen : IDisposable
             new Vector2(24f, PanelTop),
             new Vector2(PanelWidth - 48f, PanelHeightPx));
 
+        _bossPane = _theme.CreateUi("Bosses", panel);
+        var bossRect = _bossPane.GetComponent<RectTransform>();
+        _theme.AddImage(_bossPane, PaneColor).raycastTarget = false;
+        ApUiTheme.SetRect(
+            bossRect,
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            new Vector2(24f, PanelTop),
+            new Vector2(PanelWidth - 48f, PanelHeightPx));
+
         _progressionPane = _theme.CreateUi("Progression", panel);
         var progressionRect = _progressionPane.GetComponent<RectTransform>();
         _theme.AddImage(_progressionPane, PaneColor).raycastTarget = false;
@@ -585,6 +614,7 @@ public sealed class ApProgressScreen : IDisposable
         BuildActorRows(_leftPane.transform);
         BuildLineRows(_rightPane.transform, _detailLabels, RightWidth - 20f);
         BuildLineRows(_sharedPane.transform, _sharedLabels, PanelWidth - 68f);
+        BuildLineRows(_bossPane.transform, _bossLabels, PanelWidth - 68f);
         BuildLineRows(_progressionPane.transform, _progressionLabels, PanelWidth - 68f);
     }
 
@@ -701,6 +731,8 @@ public sealed class ApProgressScreen : IDisposable
             _rightPane.SetActive(characters);
         if (_sharedPane != null)
             _sharedPane.SetActive(_tab == ApProgressTab.Shared);
+        if (_bossPane != null)
+            _bossPane.SetActive(_tab == ApProgressTab.Bosses);
         if (_progressionPane != null)
             _progressionPane.SetActive(_tab == ApProgressTab.Progression);
 
@@ -733,6 +765,9 @@ public sealed class ApProgressScreen : IDisposable
                 break;
             case ApProgressTab.Shared:
                 RenderShared();
+                break;
+            case ApProgressTab.Bosses:
+                RenderBosses();
                 break;
             default:
                 RenderProgression();
@@ -983,10 +1018,54 @@ public sealed class ApProgressScreen : IDisposable
         RenderLines(_sharedLabels, _sharedLines, ref _sharedScroll);
     }
 
+    private void RenderBosses()
+    {
+        BuildBossLines();
+        RenderLines(_bossLabels, _bossLines, ref _bossScroll);
+    }
+
     private void RenderProgression()
     {
         BuildProgressionLines();
         RenderLines(_progressionLabels, _progressionLines, ref _progressionScroll);
+    }
+
+    private void BuildBossLines()
+    {
+        _bossLines.Clear();
+
+        var route = ApItemApplier.BossRoute;
+        if (route == null || route.Entries.Count == 0)
+        {
+            _bossLines.Add(new ApProgressLine(
+                _strings.Get(ApProgressUiKeys.BossWaiting),
+                TextDim));
+            return;
+        }
+
+        _bossLines.Add(new ApProgressLine(
+            _strings.Get(ApProgressUiKeys.BossRoute),
+            TextHeader));
+        _bossLines.Add(new ApProgressLine(
+            _strings.Get(ApProgressUiKeys.BossNote),
+            TextDim));
+
+        var rows = ApBossRoutePolicy.Rows(route);
+        for (var zone = ApBossRoutePolicy.FirstZone;
+             zone <= ApBossRoutePolicy.LastZone;
+             zone++)
+        {
+            var row = rows.FirstOrDefault(candidate => candidate.Zone == zone);
+            var bosses = row == null || row.Bosses.Length == 0
+                ? _strings.Get(ApProgressUiKeys.BossUnknown)
+                : ApUiTheme.Escape(row.Bosses);
+            _bossLines.Add(new ApProgressLine(
+                _strings.Format(
+                    ApProgressUiKeys.BossRow,
+                    ("zone", zone),
+                    ("bosses", bosses)),
+                row == null ? TextDim : TextNormal));
+        }
     }
 
     private void BuildProgressionLines()
@@ -1403,10 +1482,12 @@ public sealed class ApProgressScreen : IDisposable
         _model = null;
         _detailLines.Clear();
         _sharedLines.Clear();
+        _bossLines.Clear();
         _progressionLines.Clear();
         _actorScroll = 0;
         _detailScroll = 0;
         _sharedScroll = 0;
+        _bossScroll = 0;
         _progressionScroll = 0;
     }
 

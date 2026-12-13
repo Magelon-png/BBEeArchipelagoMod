@@ -7,6 +7,7 @@ using System.Threading;
 using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Fillers;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using Il2CppInterop.Runtime.Injection;
@@ -1515,6 +1516,13 @@ public sealed class ApJsBridgeResult : Il2CppSystem.Object
     /// </summary>
     public static bool TrapCommit(string stateJson)
         => ApTrapPolicyBridge.Commit(stateJson);
+
+    /// <summary>
+    /// Synchronous boss-route commit used by <c>js/bbee_bosses.js</c> at session start
+    /// (#186). The JS module also publishes a <c>BossRoute</c> event as the fallback path.
+    /// </summary>
+    public static bool BossRouteCommit(string routeJson)
+        => ApItemApplier.ApplyBossRoute(routeJson, out _);
 
     /// <summary>
     /// Synchronous filler decision used by <c>js/bbee_filler.js</c> when the injected

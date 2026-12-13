@@ -62,7 +62,8 @@ public sealed class ApBossesWatcher : WatcherBase
         var state = snapshot == null ? "state=unavailable" : snapshot.Describe();
         var lastSibling = LastSibling;
         var lastCombined = LastCombined;
-        return $"{state} sent={Sent} siblings={SiblingsSent} " +
+        return $"{state} {ApBossRoutePolicy.Describe(ApItemApplier.BossRoute)} " +
+               $"sent={Sent} siblings={SiblingsSent} " +
                $"lastSibling={(lastSibling.Length == 0 ? "none" : lastSibling)} " +
                $"combined={CombinedSent} " +
                $"lastCombined={(lastCombined.Length == 0 ? "none" : lastCombined)}";
@@ -104,12 +105,32 @@ public sealed class ApBossesWatcher : WatcherBase
     /// </summary>
     public static void HandleEvent(ApEvent apEvent)
     {
-        if (apEvent == null || apEvent.Type != ApEventType.Boss)
+        if (apEvent == null
+            || (apEvent.Type != ApEventType.Boss && apEvent.Type != ApEventType.BossRoute)
+            || string.IsNullOrEmpty(apEvent.Json))
+        {
             return;
+        }
 
         var watcher = Sentinel;
-        if (watcher == null || string.IsNullOrEmpty(apEvent.Json))
+        if (watcher == null)
             return;
+
+        if (apEvent.Type == ApEventType.BossRoute)
+        {
+            // Fallback for an environment where the synchronous bridge type is not visible.
+            // The range checks live in ApBossRouteUpdate, not in the event payload.
+            if (!ApItemApplier.ApplyBossRoute(apEvent.Json, out var routeError))
+            {
+                ApLog.RateLimited(
+                    "bosses-route-event",
+                    TimeSpan.FromSeconds(10),
+                    LogCategory,
+                    $"the boss route event was not committed: {routeError}");
+            }
+
+            return;
+        }
 
         try
         {
@@ -191,7 +212,8 @@ public sealed class ApBossesWatcher : WatcherBase
 
     private bool SyncPlan(bool enabled)
     {
-        var signature = ApBossPolicy.PlanSignature(enabled);
+        var route = enabled ? ApItemApplier.BossRoute : null;
+        var signature = ApBossPolicy.PlanSignature(enabled, route);
         if (string.Equals(signature, _lastPlanSignature, StringComparison.Ordinal))
             return enabled;
 
@@ -200,7 +222,8 @@ public sealed class ApBossesWatcher : WatcherBase
                 true,
                 ApBossCatalog.SharedBossIds,
                 ApBossCatalog.ZoneBossEntries,
-                ApBossCatalog.CombinedBossEntries)
+                ApBossCatalog.CombinedBossEntries,
+                route)
             : ApBossesBridge.Arm(
                 false,
                 Array.Empty<int>(),
@@ -223,7 +246,8 @@ public sealed class ApBossesWatcher : WatcherBase
             enabled
                 ? $"bosses armed shared=[{string.Join(",", ApBossCatalog.SharedBossIds)}] " +
                   $"zoneBosses={ApBossCatalog.ZoneBossIds.Count} " +
-                  $"combined={ApBossCatalog.CombinedBossEntries.Count}"
+                  $"combined={ApBossCatalog.CombinedBossEntries.Count} " +
+                  (route == null ? "route=none" : $"route={route.RunId}/{route.Entries.Count}")
                 : "bosses disarmed (Archipelago inactive)");
         return enabled;
     }

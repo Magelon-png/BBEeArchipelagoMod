@@ -21,6 +21,10 @@ stable identity is the full `SceneStageBase.BossId` resolved through
 
 The world already owns all 139 numeric ids; the mod never allocates or guesses one.
 
+The same module also owns the **per-run zone 1–4 boss route** pin (#186, v5); that is a
+separate gameplay feature and does not change any boss location, check or catalog entry. See
+[`186-boss-route.md`](186-boss-route.md).
+
 ## Repeat-kill sibling credit (#146)
 
 A zone has two bosses. The game can present the same one again across runs (especially at
@@ -131,6 +135,8 @@ as defence in depth. Co-op/Team are already excluded by the `BattleBreed` gate.
 |---|---|
 | `Bosses/ApBossCatalog.cs` | The frozen 3 shared + 8 zone-boss ids, their zones, the combined Gearhulk entry (358101 → 351601/352101), the 17 actors and the canonical key format. Pure; advertises the 139 handled keys for #73 drift. |
 | `Bosses/ApBossPolicy.cs` | Pure resolution table (`Shared`/`ZoneBoss`/`CombinedZoneBoss`/`None`), the #146 sibling and #154 combined credit resolvers, and the stable arm signature. Unit-tested. |
+| `Bosses/ApBossRoutePolicy.cs` | Pure #186 route range checks, arm signature and F2 grouping. |
+| `Bosses/ApBossRouteUpdate.cs` | Pure parser for the JS route payload before it enters the ledger. |
 | `Bosses/ApBossesBridge.cs` | C# wrapper for `bosses.arm` / `bosses.state`; parses the completion list and run facts. |
 | `Bosses/ApBossesWatcher.cs` | 1 Hz scheduler and the only location sender. Sends on the `Boss` event drain and re-sends the module's completion list as the fallback. |
 | `js/bbee_bosses.js` | The game override: observe-only wrappers, `SceneStageBase` resolution, the emit function, the logging-only cross-check and the #152 Extreme edge hand-off to the mind module. |

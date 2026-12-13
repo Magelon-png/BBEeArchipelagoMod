@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using BbEeArchipelagoMod.Items;
 
 namespace BbEeArchipelagoMod.Bosses;
 
@@ -279,6 +280,13 @@ public static class ApBossPolicy
     /// (the #76 regression that left a JS module inert).
     /// </summary>
     public static string PlanSignature(bool enabled)
+        => PlanSignature(enabled, null);
+
+    /// <summary>
+    /// Stable arm signature including the per-run zone 1–4 boss route (#186). A route
+    /// change re-arms the module; the observer-only values are unchanged.
+    /// </summary>
+    public static string PlanSignature(bool enabled, ApLedgerBossRoute? route)
     {
         if (!enabled)
             return "disabled";
@@ -301,6 +309,7 @@ public static class ApBossPolicy
                 .ThenBy(entry => entry.BossId)
                 .Select(entry => entry.BossId.ToString(CultureInfo.InvariantCulture)));
 
-        return $"bosses:shared={shared};zone={zone};combined={combined}";
+        var routeSignature = ApBossRoutePolicy.PlanSignature(true, route);
+        return $"bosses:shared={shared};zone={zone};combined={combined};{routeSignature}";
     }
 }

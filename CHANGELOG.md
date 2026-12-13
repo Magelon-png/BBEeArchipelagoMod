@@ -88,6 +88,14 @@ N=17, 100 at N=15 and 92 at N=13. The F1/F2 diagnostics add `reborn=` and
 `tacticRarity=` rows. No `slot_data` shape change: the new ids appear in the existing
 `item_ids`/`item_keys` maps.
 
+**Zone 1–4 boss route pinned at session start (#186, client-only).** An AP-armed individual
+Mind Training session now computes the complete zone 1–4 boss route when the run starts and
+uses it for every zone boss room instead of rolling each boss on entry. The route mirrors
+vanilla's deterministic selection for the run seed, is persisted in the save ledger across
+reloads and is exposed in F1 and a new **Bosses** tab in F2. The phase-3 theme branch is
+precomputed per theme. Susanoo, Take-Mikazuchi and Izanami (the phase 5/6 shared bosses) are
+excluded and keep vanilla behavior. No item, location, catalog or `slot_data` change.
+
 **Permanent filler session grant and complete new-save bootstrap (#165/#173,
 client-only).**
 

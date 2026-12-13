@@ -1,6 +1,7 @@
-// @version 4
+// @version 5
 // bbee_bosses.js — V1 boss completion checks (#82), the #146 sibling credit, the #154
-// combined zone-3 boss credit and the #152 Extreme→Advanced crystal credit.
+// combined zone-3 boss credit, the #152 Extreme→Advanced crystal credit and the #186
+// per-run zone 1–4 boss route pin.
 //
 // A boss is a room, not an enemy. The observer wraps the two documented room-finish
 // seams (`RequestFinishStageData`, `RequestSelectBlessReward`) and, after the call
@@ -30,6 +31,13 @@
 // to the mind module, which advances the matching Advanced-mode (internal `Master`) crystal
 // task through the native TaskUtil path. The 1 Hz poll is excluded so a restored finished
 // boss room cannot credit twice; the per-run boss dedupe is kept for the edge calls.
+//
+// v5 (#186) pins the zone 1–4 boss route at the start of an AP-armed individual Mind
+// Training session. `BreedDungeonEnter` post computes every zone `Boss` room choice from
+// the game's own `PseudoRandomGenerator` sequence, commits the route to the save ledger and
+// `randomStageIdx` returns the pinned stage key when the room is entered. The phase-3
+// theme branch is precomputed per theme; the selected theme uses its own entry. The phase
+// 5/6 shared bosses (Susanoo, Take-Mikazuchi, Izanami) are deliberately excluded.
 
 "use strict";
 
@@ -51,7 +59,7 @@
         var MODE_EXPERT = 4;
 
         var state = {
-            version: "4",
+            version: "5",
             armed: false,
             shared: {},
             zoneBosses: {},
@@ -60,8 +68,19 @@
             patches: {
                 finishStage: false,
                 reward: false,
-                bossRecord: false
+                bossRecord: false,
+                routeEnter: false,
+                routeStage: false
             },
+            route: null,
+            persistedRoute: null,
+            routeSource: "none",
+            routePatched: false,
+            routeDirty: false,
+            routeCommits: 0,
+            routePins: 0,
+            routeMisses: 0,
+            lastRouteAction: "",
             currentActor: 0,
             dungeonId: 0,
             currentPhase: 0,
@@ -173,13 +192,13 @@
             log("error", state.lastError);
         }
 
-        function emitEvent(message, key, json) {
+        function emitEvent(message, key, json, type) {
             if (!runtime || typeof runtime.push !== "function") {
                 return false;
             }
 
             try {
-                runtime.push("Boss", message, key, JSON.stringify(json));
+                runtime.push(type || "Boss", message, key, JSON.stringify(json));
                 return true;
             } catch (error) {
                 recordError("bosses.push", error);
@@ -272,6 +291,603 @@
                 recordError("bosses.bossId", error);
                 return 0;
             }
+        }
+
+        // ------------------------------------------------------------ boss route (#186)
+
+        function asNumber(value, fallback) {
+            if (typeof value === "number" && isFinite(value))
+                return value;
+            if (typeof value === "string" && value.length > 0) {
+                var parsed = Number(value);
+                return isFinite(parsed) ? parsed : fallback;
+            }
+            return fallback;
+        }
+
+        function pbdef() {
+            var module = tryRequire("Gen/pbdef");
+            return module || null;
+        }
+
+        function coreUtil() {
+            var module = tryRequire("Core/Util");
+            if (!module) {
+                return null;
+            }
+            return module.U || (module.default && module.default.U) || null;
+        }
+
+        function breedDungeonClass() {
+            var module = tryRequire("Server/Model/BreedDungeon");
+            if (!module) {
+                return null;
+            }
+            return module.ModelBreedDungeon
+                || (module.default && module.default.ModelBreedDungeon)
+                || null;
+        }
+
+        function preparePhases() {
+            var module = tryRequire("Server/Model/BreedDungeonPreparePhases");
+            if (!module) {
+                return null;
+            }
+            var Type = module.ModelBreedDungeonPreparePhases
+                || (module.default && module.default.ModelBreedDungeonPreparePhases)
+                || null;
+            return Type && Type.Instance && Type.Instance.Data
+                ? Type.Instance.Data.preparePhases
+                : null;
+        }
+
+        function liveDungeonModel() {
+            var Type = breedDungeonClass();
+            if (!Type || !Type.Instance) {
+                return null;
+            }
+            return Type.Instance;
+        }
+
+        function routeRunIdOf(model) {
+            var base = model && model.baseInfo;
+            if (!base) {
+                return "";
+            }
+            var started = asInt(base.beginTimestamp, 0);
+            if (started > 0) {
+                return String(started);
+            }
+            var seed = asInt(base.seed, 0);
+            return seed > 0 ? "seed:" + seed : "";
+        }
+
+        function routeSeedOf(model) {
+            var base = model && model.baseInfo;
+            var seed = asNumber(base && base.seed, 0);
+            if (seed > 0) {
+                return seed;
+            }
+            // Vanilla's PseudoRandomGenerator seeds from the clock when the dungeon seed is
+            // absent. An AP run must still be stable across the room-finish boundary, so use
+            // the run start identity instead and log it once.
+            var fallback = asNumber(base && base.beginTimestamp, 0);
+            if (fallback > 0) {
+                return fallback;
+            }
+            return Math.max(1, asNumber(base && base.actorId, 1) * 1000003 + 17);
+        }
+
+        function isBossRoomType(roomType) {
+            return roomType === BOSS_ROOM || roomType === FINAL_BOSS_ROOM;
+        }
+
+        function roomConfigOf(model, roomType, theme, stageIndex) {
+            var X = xlsx();
+            var conf = X && X.BreedDungeonRoomConf;
+            if (!conf || typeof conf.Get !== "function") {
+                return null;
+            }
+
+            var row = null;
+            try {
+                row = conf.Get(roomType, theme, stageIndex);
+            } catch (error) {
+                return null;
+            }
+            if (!row) {
+                return null;
+            }
+
+            // Mirror the native PhemeReplace pass (`refreshRoomsBaseInfo`).
+            var P = pbdef();
+            var replaceType = P && P.EBreedDungeonFunction
+                ? P.EBreedDungeonFunction.PhemeReplace
+                : undefined;
+            if (replaceType === undefined || !model || typeof model.dungeonFunctions !== "function") {
+                return row;
+            }
+
+            try {
+                var functions = model.dungeonFunctions(replaceType) || [];
+                for (var index = 0; index < functions.length; index++) {
+                    var replace = functions[index] && functions[index].phemeReplace;
+                    if (!replace || replace.roomType !== roomType || replace.oldTheme !== theme) {
+                        continue;
+                    }
+                    var replaced = conf.Get(roomType, replace.newTheme, row.stageIndex);
+                    if (replaced) {
+                        return replaced;
+                    }
+                }
+            } catch (error) {
+                // A missing function table is a late-load state; the base row is enough.
+            }
+
+            return row;
+        }
+
+        function stageRowsOf(ids) {
+            var X = xlsx();
+            var table = X && X.SceneStageBase;
+            var rows = [];
+            if (!table || typeof table.Get !== "function" || !ids) {
+                return rows;
+            }
+
+            for (var index = 0; index < ids.length; index++) {
+                var id = ids[index];
+                if (id === undefined || id === null) {
+                    continue;
+                }
+                try {
+                    var row = table.Get(String(id));
+                    if (row) {
+                        rows.push(row);
+                    }
+                } catch (error) {
+                    // Skip a stage id the installed build does not know.
+                }
+            }
+
+            return rows;
+        }
+
+        function bossIdOfRow(row) {
+            var X = xlsx();
+            var table = X && X.SceneStageBase;
+            if (!row || !table || typeof table.Get !== "function") {
+                return 0;
+            }
+
+            try {
+                var resolved = row;
+                if (row.RelatedSceneName && String(row.RelatedSceneName).length > 0) {
+                    var related = table.Get(String(row.RelatedSceneName));
+                    if (related) {
+                        resolved = related;
+                    }
+                }
+                return asInt(resolved.BossId, 0);
+            } catch (error) {
+                return 0;
+            }
+        }
+
+        function killedBossIds(model) {
+            var result = [];
+            var killed = model && model.rewardInfo ? model.rewardInfo.dungeonBossKilled : null;
+            if (!killed || !killed.length) {
+                return result;
+            }
+
+            for (var index = 0; index < killed.length; index++) {
+                var bossId = bossIdOf(killed[index]);
+                if (bossId > 0 && result.indexOf(bossId) < 0) {
+                    result.push(bossId);
+                }
+            }
+            return result;
+        }
+
+        function bossNameOf(bossId) {
+            var U = coreUtil();
+            if (U && typeof U.GetLocale === "function") {
+                try {
+                    var text = U.GetLocale("Monster_" + String(bossId));
+                    var value = text === undefined || text === null ? "" : String(text);
+                    if (value.length > 0 && value !== "Monster_" + String(bossId)) {
+                        return value;
+                    }
+                } catch (error) {
+                }
+            }
+            return "Boss " + String(bossId);
+        }
+
+        // The game's ServerUtils.PseudoRandomGenerator: a 1664525/1013904223 LCG with
+        // float normalisation. `randomStageIdx` creates a fresh instance per boss room and
+        // calls ShuffleArray then RandomChoice; reproducing that order is what makes the
+        // pinned route mirror vanilla.
+        function RouteRandom(seed) {
+            this.seed = seed || 1;
+        }
+
+        RouteRandom.prototype.next = function () {
+            this.seed = (1664525 * this.seed + 1013904223) % 4294967295;
+            return this.seed / 4294967295;
+        };
+
+        RouteRandom.prototype.shuffle = function (values) {
+            for (var index = values.length - 1; index > 0; index--) {
+                var pick = Math.floor(this.next() * (index + 1));
+                var swap = values[pick];
+                values[pick] = values[index];
+                values[index] = swap;
+            }
+        };
+
+        RouteRandom.prototype.choice = function (values) {
+            return values[Math.floor(this.next() * values.length)];
+        };
+
+        function chooseRouteEntry(model, phase, stageIndex, roomType, theme, seed) {
+            var row = roomConfigOf(model, roomType, theme, stageIndex);
+            if (!row) {
+                return null;
+            }
+
+            var candidates = stageRowsOf(row.stageList);
+            if (candidates.length === 0) {
+                candidates = stageRowsOf(row.mustStageList);
+            }
+            if (candidates.length === 0) {
+                return null;
+            }
+
+            // Vanilla removes bosses already killed in this run before choosing. Zone 1–4
+            // pools are disjoint, so this is a no-op at session start and still correct if
+            // the model is rebuilt mid-run.
+            var killed = killedBossIds(model);
+            var fresh = candidates.filter(function (candidate) {
+                return killed.indexOf(bossIdOfRow(candidate)) < 0;
+            });
+            if (fresh.length > 0) {
+                candidates = fresh;
+            }
+
+            var random = new RouteRandom(seed * phase);
+            random.shuffle(candidates);
+            var chosen = random.choice(candidates);
+            if (!chosen || chosen.Idx === undefined || chosen.Idx === null) {
+                return null;
+            }
+
+            var stageIdx = String(chosen.Idx);
+            var bossId = bossIdOf(stageIdx);
+            if (bossId <= 0) {
+                return null;
+            }
+
+            return {
+                phase: phase,
+                stageIndex: stageIndex,
+                roomType: roomType,
+                theme: theme,
+                stageIdx: stageIdx,
+                bossId: bossId,
+                name: bossNameOf(bossId)
+            };
+        }
+
+        function computeRoute(model) {
+            if (!model || !model.baseInfo) {
+                return null;
+            }
+
+            var X = xlsx();
+            var dungeonConf = X && X.BreedDungeonConf;
+            var phaseConf = X && X.BreedDungeonPhaseConf;
+            var prepared = preparePhases();
+            if (!dungeonConf || !phaseConf || !prepared || prepared.length === 0) {
+                return null;
+            }
+
+            var dungeonId = asInt(model.Id, 0) || asInt(model.baseInfo.id, 0);
+            var conf = null;
+            try {
+                conf = dungeonConf.Get(dungeonId);
+            } catch (error) {
+                return null;
+            }
+            if (!conf) {
+                return null;
+            }
+
+            var maxPhase = asInt(conf.maxPhase, 0);
+            var lastPhase = Math.min(4, maxPhase);
+            if (lastPhase < 1) {
+                return null;
+            }
+
+            var seed = routeSeedOf(model);
+            var entries = [];
+            var seen = {};
+
+            for (var phase = 1; phase <= lastPhase; phase++) {
+                var preparedPhase = prepared[phase - 1];
+                if (!preparedPhase || !preparedPhase.roomRandomed) {
+                    continue;
+                }
+
+                var phaseRow = null;
+                try {
+                    phaseRow = phaseConf.Get(dungeonId, phase);
+                } catch (error) {
+                    phaseRow = null;
+                }
+                var themes = phaseRow && phaseRow.themes && phaseRow.themes.length
+                    ? phaseRow.themes
+                    : [0];
+
+                var stages = Object.keys(preparedPhase.roomRandomed);
+                for (var stageCursor = 0; stageCursor < stages.length; stageCursor++) {
+                    var stageIndex = parseInt(stages[stageCursor], 10);
+                    if (!isFinite(stageIndex) || stageIndex <= 0) {
+                        continue;
+                    }
+
+                    var roomList = preparedPhase.roomRandomed[stages[stageCursor]];
+                    var rooms = roomList && roomList.rooms ? roomList.rooms : [];
+                    for (var roomCursor = 0; roomCursor < rooms.length; roomCursor++) {
+                        var roomType = asInt(rooms[roomCursor] && rooms[roomCursor].roomType, 0);
+                        if (!isBossRoomType(roomType)) {
+                            continue;
+                        }
+
+                        for (var themeCursor = 0; themeCursor < themes.length; themeCursor++) {
+                            var theme = asInt(themes[themeCursor], 0);
+                            var entry = chooseRouteEntry(
+                                model,
+                                phase,
+                                stageIndex,
+                                roomType,
+                                theme,
+                                seed);
+                            if (!entry) {
+                                continue;
+                            }
+
+                            var key = entry.phase + ":" + entry.stageIndex + ":" +
+                                entry.roomType + ":" + entry.theme;
+                            if (seen[key]) {
+                                continue;
+                            }
+                            seen[key] = true;
+                            entries.push(entry);
+                        }
+                    }
+                }
+            }
+
+            if (entries.length === 0) {
+                return null;
+            }
+
+            return {
+                runId: routeRunIdOf(model),
+                actorId: asInt(model.baseInfo.actorId, 0),
+                dungeonId: dungeonId,
+                modeId: asInt(model.baseInfo.mode, 0),
+                seed: seed,
+                entries: entries,
+                source: "computed"
+            };
+        }
+
+        function normalizeRoute(route) {
+            if (!route || !route.runId || !Array.isArray(route.entries)) {
+                return null;
+            }
+
+            var entries = [];
+            for (var index = 0; index < route.entries.length; index++) {
+                var entry = route.entries[index];
+                if (!entry || asInt(entry.phase, 0) < 1 || asInt(entry.phase, 0) > 4) {
+                    continue;
+                }
+                entries.push({
+                    phase: asInt(entry.phase, 0),
+                    stageIndex: asInt(entry.stageIndex, 0),
+                    roomType: asInt(entry.roomType, 0),
+                    theme: asInt(entry.theme, 0),
+                    stageIdx: String(entry.stageIdx || ""),
+                    bossId: asInt(entry.bossId, 0),
+                    name: String(entry.name || "")
+                });
+            }
+
+            if (entries.length === 0) {
+                return null;
+            }
+
+            return {
+                runId: String(route.runId),
+                actorId: asInt(route.actorId, 0),
+                dungeonId: asInt(route.dungeonId, 0),
+                modeId: asInt(route.modeId, 0),
+                seed: asNumber(route.seed, 0),
+                entries: entries,
+                source: "persisted"
+            };
+        }
+
+        function routePayload(route) {
+            return {
+                outcome: "route",
+                runId: route.runId,
+                actorId: route.actorId,
+                dungeonId: route.dungeonId,
+                modeId: route.modeId,
+                seed: route.seed,
+                entries: route.entries
+            };
+        }
+
+        function commitRoute(route) {
+            if (!route || !route.entries || route.entries.length === 0) {
+                return false;
+            }
+
+            var json = JSON.stringify(routePayload(route));
+            var target = bridge();
+            if (target && typeof target.BossRouteCommit === "function") {
+                try {
+                    if (target.BossRouteCommit(json)) {
+                        state.routeDirty = false;
+                        state.routeCommits += 1;
+                        return true;
+                    }
+                } catch (error) {
+                    recordError("bosses.routeCommit", error);
+                }
+            }
+
+            state.routeDirty = true;
+            if (emitEvent(
+                "boss route " + route.runId,
+                "boss-route:" + route.runId,
+                routePayload(route),
+                "BossRoute")) {
+                state.routeDirty = false;
+                state.routeCommits += 1;
+                return true;
+            }
+            return false;
+        }
+
+        function adoptRoute(model) {
+            if (!state.armed || !model) {
+                return null;
+            }
+
+            var live = routeRunIdOf(model);
+            if (state.route && live && state.route.runId !== live) {
+                state.route = null;
+                state.routeSource = "none";
+            }
+
+            if (!state.route && state.persistedRoute) {
+                if (!live || state.persistedRoute.runId === live) {
+                    state.route = state.persistedRoute;
+                    state.routeSource = "persisted";
+                }
+            }
+
+            return state.route;
+        }
+
+        function onSessionStart(model) {
+            if (!state.armed || !model) {
+                return;
+            }
+
+            var conf = null;
+            try {
+                conf = model.conf;
+            } catch (error) {
+                conf = null;
+            }
+            if (!conf || (conf.tag !== "single" && conf.tag !== "newbie")) {
+                return;
+            }
+
+            var live = routeRunIdOf(model);
+            if (state.route && live && state.route.runId === live) {
+                if (state.routeDirty) {
+                    commitRoute(state.route);
+                }
+                return;
+            }
+
+            var route = computeRoute(model);
+            if (!route) {
+                state.lastRouteAction = "route: no boss room in the prepared phases";
+                return;
+            }
+
+            state.route = route;
+            state.routeSource = "computed";
+            state.routeDirty = false;
+            commitRoute(route);
+            state.lastRouteAction = "route: pinned " + route.entries.length +
+                " zone boss(es) run=" + route.runId + " seed=" + route.seed;
+            log("info", state.lastRouteAction);
+        }
+
+        function mobileStageIdx(stageIdx) {
+            var csharp = tryRequire("csharp");
+            var predef = csharp && csharp.NOAH ? csharp.NOAH.Predefine : null;
+            var mobile = predef && (predef.IsMobile || predef.IsOhos);
+            return mobile ? stageIdx + "_M" : stageIdx;
+        }
+
+        function routeEntryFor(model, roomConfig) {
+            var route = adoptRoute(model);
+            if (!route || !route.entries || route.entries.length === 0) {
+                return null;
+            }
+
+            var phaseInfo = model && model.currentPhaseInfo ? model.currentPhaseInfo : null;
+            var phase = asInt(phaseInfo && phaseInfo.phaseIndex, asInt(model && model.currentPhase, 0));
+            var theme = asInt(phaseInfo && phaseInfo.theme, 0);
+            var stageIndex = asInt(roomConfig && roomConfig.stageIndex, 0);
+            var roomType = asInt(roomConfig && roomConfig.roomType, 0);
+
+            var fallback = null;
+            for (var index = 0; index < route.entries.length; index++) {
+                var entry = route.entries[index];
+                if (entry.phase !== phase
+                    || entry.stageIndex !== stageIndex
+                    || entry.roomType !== roomType) {
+                    continue;
+                }
+                if (entry.theme === theme) {
+                    return entry;
+                }
+                if (!fallback) {
+                    fallback = entry;
+                }
+            }
+
+            // A single entry for the room is unambiguous even when the theme field is not
+            // populated yet; two theme variants must match exactly or vanilla runs.
+            var count = 0;
+            for (var cursor = 0; cursor < route.entries.length; cursor++) {
+                var candidate = route.entries[cursor];
+                if (candidate.phase === phase
+                    && candidate.stageIndex === stageIndex
+                    && candidate.roomType === roomType) {
+                    count += 1;
+                }
+            }
+            return count === 1 ? fallback : null;
+        }
+
+        function stageListContains(roomConfig, stageIdx) {
+            var lists = [roomConfig && roomConfig.stageList, roomConfig && roomConfig.mustStageList];
+            for (var listIndex = 0; listIndex < lists.length; listIndex++) {
+                var list = lists[listIndex];
+                if (!list) {
+                    continue;
+                }
+                for (var index = 0; index < list.length; index++) {
+                    if (String(list[index]) === String(stageIdx)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         // ------------------------------------------------------------ run facts
@@ -627,6 +1243,71 @@
             var proto = B && B.prototype;
             var U = breedRunUtil();
             var ModelPlayer = modelPlayerClass();
+            var Dungeon = breedDungeonClass();
+            var dungeonProto = Dungeon && Dungeon.prototype;
+
+            // -- #186: compute the route once the run's prepared phases exist.
+            state.patches.routeEnter = wrapMethod(
+                dungeonProto,
+                "BreedDungeonEnter",
+                "__bbeeBossesRouteEnter",
+                function (original) {
+                    return function () {
+                        var self = this;
+                        var result = original.apply(this, arguments);
+
+                        function afterEnter() {
+                            try {
+                                onSessionStart(self);
+                            } catch (error) {
+                                recordError("bosses.routeEnter", error);
+                            }
+                        }
+
+                        if (result && typeof result.then === "function") {
+                            return result.then(function (value) {
+                                afterEnter();
+                                return value;
+                            });
+                        }
+
+                        afterEnter();
+                        return result;
+                    };
+                });
+
+            // -- #186: return the pinned stage key for a zone Boss room instead of rolling.
+            state.patches.routeStage = wrapMethod(
+                dungeonProto,
+                "randomStageIdx",
+                "__bbeeBossesRouteStage",
+                function (original) {
+                    return function (roomConfig) {
+                        try {
+                            if (state.armed) {
+                                var entry = routeEntryFor(this, roomConfig);
+                                if (entry && stageListContains(roomConfig, entry.stageIdx)) {
+                                    state.routePins += 1;
+                                    state.lastRouteAction = "route: pinned zone " + entry.phase +
+                                        " stage " + entry.stageIndex + " -> " + entry.stageIdx +
+                                        " (" + entry.bossId + ")";
+                                    return mobileStageIdx(entry.stageIdx);
+                                }
+                                if (entry) {
+                                    state.routeMisses += 1;
+                                    state.lastRouteAction = "route: pinned stage " +
+                                        entry.stageIdx + " is not in the room's stage list";
+                                }
+                            }
+                        } catch (error) {
+                            recordError("bosses.routeStage", error);
+                        }
+
+                        return original.apply(this, arguments);
+                    };
+                });
+
+            state.routePatched = state.patches.routeEnter && state.patches.routeStage;
 
             // -- observer: room finish (the boss room is finished here).
             state.patches.finishStage = wrapMethod(
@@ -690,13 +1371,20 @@
             var B = breedRunClass();
             var proto = B && B.prototype;
             var U = breedRunUtil();
+            var D = breedDungeonClass();
+            var dungeonProto = D && D.prototype;
 
             return !!(proto
                 && proto.RequestFinishStageData
                 && proto.RequestFinishStageData.__bbeeBossesFinishStage
                 && U
                 && U.RequestSelectBlessReward
-                && U.RequestSelectBlessReward.__bbeeBossesReward);
+                && U.RequestSelectBlessReward.__bbeeBossesReward
+                && dungeonProto
+                && dungeonProto.BreedDungeonEnter
+                && dungeonProto.BreedDungeonEnter.__bbeeBossesRouteEnter
+                && dungeonProto.randomStageIdx
+                && dungeonProto.randomStageIdx.__bbeeBossesRouteStage);
         }
 
         function bossRecordPatchPending() {
@@ -766,11 +1454,22 @@
                 }
             }
 
+            state.persistedRoute = normalizeRoute(args && args.route);
+            if (!state.armed) {
+                state.route = null;
+                state.routeSource = "none";
+                state.routeDirty = false;
+                state.persistedRoute = null;
+            } else {
+                adoptRoute(liveDungeonModel());
+            }
+
             var patched = installPatches();
             state.lastAction = state.armed
                 ? "armed shared=" + Object.keys(state.shared).length +
                   " zoneBosses=" + Object.keys(state.zoneBosses).length +
-                  " combined=" + Object.keys(state.combined).length
+                  " combined=" + Object.keys(state.combined).length +
+                  " route=" + state.routeSource
                 : "disarmed";
             log("info", state.lastAction);
 
@@ -779,6 +1478,10 @@
                 armed: state.armed,
                 patched: patched,
                 patchParts: patchParts(),
+                routePatched: state.routePatched,
+                routeSource: state.routeSource,
+                routeRunId: state.route ? state.route.runId : "",
+                routeEntries: state.route ? state.route.entries.slice(0) : [],
                 shared: Object.keys(state.shared).map(function (value) {
                     return asInt(value, 0);
                 }).sort(function (left, right) {
@@ -803,7 +1506,8 @@
             if (state.armed
                 && (!state.patched
                     || !patchesStillInstalled()
-                    || bossRecordPatchPending())) {
+                    || bossRecordPatchPending()
+                    || !state.routePatched)) {
                 try {
                     installPatches();
                 } catch (error) {
@@ -812,6 +1516,14 @@
             }
 
             if (state.armed) {
+                if (state.routeDirty && state.route) {
+                    try {
+                        commitRoute(state.route);
+                    } catch (error) {
+                        recordError("bosses.routeRetry", error);
+                    }
+                }
+
                 try {
                     observeRun("poll");
                 } catch (error) {
@@ -855,6 +1567,14 @@
                 lastMindCredit: state.lastMindCredit,
                 completed: state.completed.slice(0),
                 lastBoss: state.lastBoss,
+                routePatched: state.routePatched,
+                routeSource: state.routeSource,
+                routeRunId: state.route ? state.route.runId : "",
+                routeEntries: state.route ? state.route.entries.slice(0) : [],
+                routeCommits: state.routeCommits,
+                routePins: state.routePins,
+                routeMisses: state.routeMisses,
+                lastRouteAction: state.lastRouteAction,
                 errors: state.errors,
                 lastError: state.lastError,
                 lastAction: state.lastAction

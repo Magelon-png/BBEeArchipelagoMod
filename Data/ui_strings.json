@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "default": "en",
   "strings": {
     "en": {
@@ -209,6 +209,7 @@
       "progress.subtitle": "Seed {seed} | Slot {slot} | Team {team}",
       "progress.tab.characters": "Characters",
       "progress.tab.shared": "Shared",
+      "progress.tab.bosses": "Bosses",
       "progress.tab.progression": "Progression",
       "progress.source.live": "Live progress",
       "progress.source.waiting": "Connect to load progress.",
@@ -260,6 +261,11 @@
       "progress.shared.summary": "{name}: {checked}/{total} checked, {pending} pending",
       "progress.shared.row": "{marker}  {name}",
       "progress.shared.empty": "This seed has no {name} locations.",
+      "progress.boss.heading": "Boss route",
+      "progress.boss.note": "Fixed when this Mind Training session starts.",
+      "progress.boss.waiting": "No boss route yet. Start an individual Mind Training session.",
+      "progress.boss.row": "Zone {zone}: {bosses}",
+      "progress.boss.unknown": "Not pinned",
       "progress.goal.distinct": "Goal: {cleared}/{required} distinct characters | {filter} | Victory {state}",
       "progress.goal.specific": "Goal: Clear with {name} ({cleared}/{required}) | {filter} | Victory {state}",
       "progress.goal.total": "Goal: {cleared}/{required} clears | {filter} | Victory {state}",

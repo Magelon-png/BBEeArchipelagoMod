@@ -47,6 +47,8 @@
         <Compile Include="../../Zones/ApZoneAccessItemHandler.cs" Link="Source/ApZoneAccessItemHandler.cs"/>
         <Compile Include="../../Bosses/ApBossCatalog.cs" Link="Source/ApBossCatalog.cs"/>
         <Compile Include="../../Bosses/ApBossPolicy.cs" Link="Source/ApBossPolicy.cs"/>
+        <Compile Include="../../Bosses/ApBossRoutePolicy.cs" Link="Source/ApBossRoutePolicy.cs"/>
+        <Compile Include="../../Bosses/ApBossRouteUpdate.cs" Link="Source/ApBossRouteUpdate.cs"/>
         <Compile Include="../../Tactics/ApTacticsCatalog.cs" Link="Source/ApTacticsCatalog.cs"/>
         <Compile Include="../../Tactics/ApTacticsPolicy.cs" Link="Source/ApTacticsPolicy.cs"/>
         <Compile Include="../../DeathLink/ApDeathLinkPolicy.cs" Link="Source/ApDeathLinkPolicy.cs"/>

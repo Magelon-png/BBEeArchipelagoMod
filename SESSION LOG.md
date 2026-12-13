@@ -11,6 +11,43 @@ Rules:
 
 ---
 
+## 2026-12-13 — #186 zone boss route pinned at session start
+
+### Why precompute instead of observing the first roll
+
+The game already picks a deterministic stage for a `Boss` room, but it does so in
+`randomStageIdx` when the room is about to be entered. That is late enough that a save
+cannot show the future route and late enough that any change to the prepared phase or the
+run seed changes what the player will face. The owner wants the route to be a run property,
+not a room-entry side effect. Computing it in the `BreedDungeonEnter` post-call is the first
+point where `fillPhase()` has built every prepared phase and `baseInfo.beginTimestamp`
+exists.
+
+### Why mirror the vanilla PRNG
+
+The route is intentionally not a new random source. Reusing the same LCG sequence
+(`seed * phase`, `ShuffleArray`, `RandomChoice`) keeps the distribution, the seed identity
+and the existing expectations intact; only the timing changes. The phase-3 theme branch is
+the one case where the future room config is not known at session start, so the route
+stores one entry per theme and the selected theme uses its own entry. That keeps the
+"fixed at start" promise without taking the theme choice away from the player.
+
+### Why the ledger and not the game's prepared phases
+
+The prepared phases are rebuilt by `fillPhase()` and are not a safe place for a mod-owned
+decision: a restore can regenerate them, and the client copy does not carry the full
+model. The `bbee_ap` ledger already survives the save boundary, so the route is stored
+there and pushed back through `bosses.arm`. The run key is `beginTimestamp` because the
+dungeon seed is absent in some builds; a route with a different run key is ignored rather
+than applied to the wrong session.
+
+### Scope decision
+
+Susanoo, Take-Mikazuchi and Izanami are deliberately out of scope. The phase 5/6 rooms are
+the shared-boss finale and already have their own deterministic/quest-gated behavior
+(#182); pinning them here would blur that contract. Zones 1–4 are the eight per-character
+bosses, plus the zone-3 Gearhulk when its theme branch is active.
+
 ## 2026-12-08 — #169 shared game-mode identity and #179 AP name audit
 
 ### Why a static class of constants, not an enum

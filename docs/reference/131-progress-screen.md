@@ -29,7 +29,7 @@ entropy, difficulties and goal.
 | `ApClient/IApClient.cs`, `ApClient/ApClient.cs` | Read-only `IsLocationPending(id)`; the per-session `CheckedLocationsUpdated` feed merges the server's confirmed ids into the checked mirror. The sender is unchanged. |
 | `Potential/ApPotentialBridge.cs` | `ReadHistory()` around the new `potential.history` entry point. |
 | `js/bbee_potential.js` | Read-only `potential.history` (`@version 2`): expands the save’s stored potential row ids to AP order ids. |
-| `Data/ui_strings.json` | v19 English strings; no player-facing text is hardcoded in C#. |
+| `Data/ui_strings.json` | v20 English strings; no player-facing text is hardcoded in C#. |
 
 ## Data model
 
@@ -148,7 +148,7 @@ game keeps running behind it).
   example
   `Goal: 2/5 distinct characters | Minimum Advanced, min Entropy 50`. All rows are client
   state, so they also render from the offline snapshot.
-- **Tabs**: click a tab header; `Tab` cycles Characters → Shared → Progression →
+- **Tabs**: click a tab header; `Tab` cycles Characters → Shared → Bosses → Progression →
   Characters and Left/Right select the previous/next tab.
 - **Scroll**: mouse wheel over the character list scrolls that list, otherwise the
   active pane; Up/Down and PageUp/PageDown scroll the active pane.
@@ -198,7 +198,7 @@ reads JavaScript.
   snapshot’s data but stops claiming "live" after a disconnect.
   #177 adds the `(raw, copies, effective)` matrix, the no-snapshot unavailable state, the
   copy cap and a case proving the value is independent of the checked Mind-level count.
-  #178 adds the three-tab order/cycle/name test and a UI-string existence guard for every
+  #178/#186 add the four-tab order/cycle/name test and a UI-string existence guard for every
   Progression row key.
 - `DiagnosticsReleaseGuardTests.ProgressHotkeyIsProductionOnlyAndDebugProbeLeftF2`:
   the binding defaults and the single production registrar.

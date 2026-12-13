@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using BbEeArchipelagoMod.Adoption;
+using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Potential;
@@ -154,6 +155,9 @@ public static class ApItemApplier
     public static IReadOnlyList<ApLedgerTrap> ActiveTraps
         => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.ActiveTraps;
 
+    /// <summary>The per-run zone 1–4 boss route (#186); null before the first armed session.</summary>
+    public static ApLedgerBossRoute? BossRoute => _ledger?.BossRoute;
+
     /// <summary>Queued filler receipts (#80); applied by the JS boundary module.</summary>
     public static IReadOnlyList<ApLedgerFiller> PendingFillers
         => _ledger == null ? Array.Empty<ApLedgerFiller>() : _ledger.BufferedFillers;
@@ -289,6 +293,39 @@ public static class ApItemApplier
                 .ToList();
             _ledger.RoomCounter = Math.Max(0, update.RoomCounter);
             _ledger.TrapRoomKey = update.LastRoomKey ?? string.Empty;
+            _ledger.Touch();
+            _dirty = true;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Persists the zone 1–4 boss route computed by <c>js/bbee_bosses.js</c> at session start
+    /// (#186). The parser validates every range; a new run replaces the previous route. The
+    /// caller must be on the Unity thread and the next applier tick commits/saves the ledger.
+    /// </summary>
+    public static bool ApplyBossRoute(string? json, out string error)
+    {
+        error = string.Empty;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            error = "the boss route update was not on the Unity thread";
+            return false;
+        }
+
+        if (!ApBossRouteUpdate.TryParse(json, out var route, out error))
+            return false;
+
+        lock (Sync)
+        {
+            if (_ledger == null)
+            {
+                error = "the boss route arrived before the save ledger was loaded";
+                return false;
+            }
+
+            _ledger.BossRoute = route;
             _ledger.Touch();
             _dirty = true;
             return true;

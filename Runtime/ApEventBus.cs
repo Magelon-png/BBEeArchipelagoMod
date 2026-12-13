@@ -26,6 +26,7 @@ public enum ApEventType
     Error,
     Adopted,
     Boss,
+    BossRoute,
     Zone,
     Clear,
     SaveLoaded,
