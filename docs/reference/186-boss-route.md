@@ -34,8 +34,9 @@ rng.ShuffleArray(candidates); chosen = rng.RandomChoice(candidates)
 ```
 
 `phaseIndex` mirrors `this.phases.length` at the boss-room boundary. A positive
-`baseInfo.seed` is used directly. When a build omits the seed, the run start timestamp
-(`baseInfo.beginTimestamp`) is the stable fallback so a save/reload keeps the same route.
+`baseInfo.seed` is used directly. In this build single-player `baseInfo.seed` is 0
+(discovery 40), so the route is generated from the run's start timestamp and the
+mod-owned run key; the persisted route, not the seed, is what survives a reload.
 
 The phase-3 theme branch is player-chosen. The route stores one entry per theme row of the
 phase; the selected theme uses its own entry, so the boss is still fixed before the room is
@@ -69,9 +70,14 @@ entry in `ApBossRouteUpdate` and stores `bossRoute` in the `bbee_ap` save ledger
 }
 ```
 
-The run identity is `baseInfo.beginTimestamp`; it survives the save/reload. `bosses.arm`
-pushes the persisted route and the JS module adopts it only when the live run id matches.
-A new session computes a new route and replaces the old one.
+The game has **no stable cross-restart run id**: `baseInfo.seed` is 0 for single-player
+and `baseInfo.beginTimestamp` is rewritten on load and after every room (discovery 40).
+The module therefore generates a mod-owned run key (`run-<timestamp>-<actor>-<random>`)
+when the session starts, commits it with the route and reuses it on restore. `bosses.arm`
+pushes the persisted route; the JS module adopts it without comparing it to an unstable
+game field. A new session always computes a new key and replaces the old route before any
+boss room can be entered. The arm scope (`seed|slot|saveGeneration`) clears a route left
+in memory when the save changes.
 
 ## Surfaces
 
@@ -97,8 +103,10 @@ A new session computes a new route and replaces the old one.
 ## Tests
 
 - `BossRoutePolicyTests`: parser ranges/dedupe/run identity, signature, F2 grouping.
-- `tools/js-tests/tests/boss_route.test.js`: session-start computation, pinned
-  `randomStageIdx`, vanilla fallback when disarmed, persisted restore, zones 1–4 only,
-  determinism and theme-specific entries.
+- `tools/js-tests/tests/boss_route.test.js`: session-start computation, a session that
+  starts before the first arm, pinned `randomStageIdx`, vanilla fallback when disarmed,
+  persisted restore without a new start, a full restart from a fresh JS environment, a
+  save switch clearing the old route, a new session replacing the old route, zones 1–4
+  only, determinism and theme-specific entries.
 - `ItemLedgerTests`: `bossRoute` round-trip.
 - `ApProgressPolicyTests`: four-tab order and the Bosses UI strings.

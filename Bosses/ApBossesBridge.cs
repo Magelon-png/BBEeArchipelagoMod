@@ -121,7 +121,8 @@ public static class ApBossesBridge
         IReadOnlyCollection<int> sharedBossIds,
         IReadOnlyCollection<ApZoneBossEntry> zoneBosses,
         IReadOnlyCollection<ApCombinedBossEntry>? combinedBosses = null,
-        ApLedgerBossRoute? route = null)
+        ApLedgerBossRoute? route = null,
+        string scope = "")
     {
         var shared = (sharedBossIds ?? Array.Empty<int>())
             .Where(id => id > 0)
@@ -146,6 +147,7 @@ public static class ApBossesBridge
         var args = JsonSerializer.Serialize(new
         {
             enabled,
+            scope = scope ?? string.Empty,
             shared,
             zoneBosses = zone,
             combined,

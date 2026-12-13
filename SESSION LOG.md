@@ -20,8 +20,7 @@ The game already picks a deterministic stage for a `Boss` room, but it does so i
 cannot show the future route and late enough that any change to the prepared phase or the
 run seed changes what the player will face. The owner wants the route to be a run property,
 not a room-entry side effect. Computing it in the `BreedDungeonEnter` post-call is the first
-point where `fillPhase()` has built every prepared phase and `baseInfo.beginTimestamp`
-exists.
+point where `fillPhase()` has built every prepared phase and the run start timestamp exists.
 
 ### Why mirror the vanilla PRNG
 
@@ -37,9 +36,19 @@ stores one entry per theme and the selected theme uses its own entry. That keeps
 The prepared phases are rebuilt by `fillPhase()` and are not a safe place for a mod-owned
 decision: a restore can regenerate them, and the client copy does not carry the full
 model. The `bbee_ap` ledger already survives the save boundary, so the route is stored
-there and pushed back through `bosses.arm`. The run key is `beginTimestamp` because the
-dungeon seed is absent in some builds; a route with a different run key is ignored rather
-than applied to the wrong session.
+there and pushed back through `bosses.arm`.
+
+### Why the run key is mod-owned
+
+The first implementation used `baseInfo.beginTimestamp` as the run id. Discovery 40 already
+warned that it is rewritten on load and after every room, and that single-player
+`baseInfo.seed` is always 0. That made the persisted route fail its own match after a game
+restart or a title reload, so the remaining bosses fell back to a fresh vanilla roll. The
+route now carries a mod-generated `run-<timestamp>-<actor>-<random>` key. A restore adopts
+the ledger route because single-player has only one active run; a new session computes a
+new key and replaces it before the first boss room. The arm scope
+(`seed|slot|saveGeneration`) clears an in-memory route when the save changes, so a route
+from another save cannot leak into the new one.
 
 ### Scope decision
 

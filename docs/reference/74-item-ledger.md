@@ -113,8 +113,9 @@ Decisions:
 * A legacy POC `schema` field is accepted as an alias of `schemaVersion`; any other
   schema value is a blocking read.
 * `bossRoute` is the zone 1–4 route pinned at the start of the current run (#186). Its
-  `runId` is `baseInfo.beginTimestamp`; a new run replaces it. It is not an AP check or an
-  item, and a mismatched run id is ignored by the JS pin.
+  `runId` is a mod-owned `run-<timestamp>-<actor>-<random>` key (the game has no stable run
+  id; discovery 40). A new run replaces it. It is not an AP check or an item; a restore
+  adopts the ledger route without comparing it to an unstable game field.
 * `fillerBalances.ap` / `.frag` and `kind: "ap"` / `"frag"` are implemented (#80;
   AP = Mind Upgrade currency, Fragmented Mind = Mind Crystal upgrade currency). `ep` and
   `heal` in `fillerBalances` are derived from the permanent `fillerReceived` counts

@@ -153,6 +153,20 @@ suite("boss route", () => {
             "route committed through the fallback event");
     });
 
+    test("a run that starts before the first arm is pinned when the arm arrives", async () => {
+        const inputs = baseInputs();
+        const { api, model } = routeSetup(inputs);
+
+        // The game can start the session before the 1 Hz watcher arms the module.
+        await model.BreedDungeonEnter();
+        equal(api.state().routeEntries.length, 0, "no route while disarmed");
+
+        armed(api);
+        const state = api.state();
+        equal(state.routeSource, "computed", "computed on the first arm");
+        equal(state.routeEntries.length, 2, "route computed from the pending start");
+    });
+
     test("randomStageIdx returns the pinned stage instead of a vanilla roll", async () => {
         const inputs = baseInputs();
         inputs.rooms[5] = roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"]);
@@ -181,13 +195,9 @@ suite("boss route", () => {
         equal(model.calls, 1, "vanilla called once");
     });
 
-    test("the persisted route wins on a restore", async () => {
-        const inputs = baseInputs();
-        inputs.rooms[5] = roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"]);
-        const { api, model } = routeSetup(inputs);
-
-        const persisted = {
-            runId: RUN_ID,
+    function persistedSweeper() {
+        return {
+            runId: "run-restored-1",
             actorId: 100101,
             dungeonId: DUNGEON,
             modeId: 1,
@@ -204,16 +214,75 @@ suite("boss route", () => {
                 }
             ]
         };
+    }
 
-        armed(api, { route: persisted });
-        await model.BreedDungeonEnter();
+    test("the persisted route wins on a restore without a new session start", () => {
+        const inputs = baseInputs();
+        inputs.rooms[5] = roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"]);
+        const { api, model } = routeSetup(inputs);
+
+        // Restore path: BreedDungeonEnter is never called; the ledger route is adopted.
+        armed(api, { route: persistedSweeper() });
         model.currentPhaseInfo = { phaseIndex: 1, theme: 101 };
 
+        equal(api.state().routeSource, "persisted", "persisted source");
         equal(api.state().routeEntries[0].stageIdx, "Stage01/boss_b", "persisted entry");
         equal(
             model.randomStageIdx(roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"])),
             "Stage01/boss_b",
             "persisted pin");
+    });
+
+    test("a full restart adopts the ledger route from a fresh JS environment", () => {
+        const inputs = baseInputs();
+        const { api, model } = routeSetup(inputs);
+
+        // Fresh process: no computed route exists in memory, only the armed ledger route.
+        armed(api, { route: persistedSweeper() });
+        model.currentPhaseInfo = { phaseIndex: 1, theme: 101 };
+
+        equal(api.state().routeSource, "persisted", "adopted after restart");
+        equal(
+            model.randomStageIdx(roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"])),
+            "Stage01/boss_b",
+            "restart pin");
+    });
+
+    test("a save switch clears the in-memory route", async () => {
+        const inputs = baseInputs();
+        inputs.rooms[5] = roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"]);
+        const { api, model } = routeSetup(inputs);
+
+        armed(api, { scope: "save-1" });
+        await model.BreedDungeonEnter();
+        const first = api.state().routeRunId;
+
+        // Return to title and load a different save: the arm scope changes and the old
+        // in-memory route must not pin the new run.
+        armed(api, { scope: "save-2", route: persistedSweeper() });
+        model.currentPhaseInfo = { phaseIndex: 1, theme: 101 };
+
+        equal(api.state().routeSource, "persisted", "new save route adopted");
+        equal(
+            model.randomStageIdx(roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"])),
+            "Stage01/boss_b",
+            "new save route pinned");
+        ok(first !== "run-restored-1", "old route was replaced");
+    });
+
+    test("a new session replaces the persisted route before the boss room", async () => {
+        const inputs = baseInputs();
+        inputs.rooms[5] = roomConfig(5, ["Stage01/boss_a", "Stage01/boss_b"]);
+        const { api, model } = routeSetup(inputs);
+
+        armed(api, { route: persistedSweeper() });
+        await model.BreedDungeonEnter();
+        model.currentPhaseInfo = { phaseIndex: 1, theme: 101 };
+
+        const state = api.state();
+        equal(state.routeSource, "computed", "new route computed");
+        ok(state.routeRunId !== "run-restored-1", "new mod-owned run key");
+        ok(state.routeEntries.length === 2, "full new route");
     });
 
     test("phase 5 and 6 boss rooms are never pinned", async () => {

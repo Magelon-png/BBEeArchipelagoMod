@@ -213,6 +213,7 @@ public sealed class ApBossesWatcher : WatcherBase
     private bool SyncPlan(bool enabled)
     {
         var route = enabled ? ApItemApplier.BossRoute : null;
+        var scope = $"{ApMode.Seed}|{GameGate.SaveSlot}|{GameGate.SaveGeneration}";
         var signature = ApBossPolicy.PlanSignature(enabled, route);
         if (string.Equals(signature, _lastPlanSignature, StringComparison.Ordinal))
             return enabled;
@@ -223,7 +224,8 @@ public sealed class ApBossesWatcher : WatcherBase
                 ApBossCatalog.SharedBossIds,
                 ApBossCatalog.ZoneBossEntries,
                 ApBossCatalog.CombinedBossEntries,
-                route)
+                route,
+                scope)
             : ApBossesBridge.Arm(
                 false,
                 Array.Empty<int>(),

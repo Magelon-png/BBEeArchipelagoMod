@@ -74,6 +74,7 @@
             },
             route: null,
             persistedRoute: null,
+            routeScope: "",
             routeSource: "none",
             routePatched: false,
             routeDirty: false,
@@ -349,17 +350,15 @@
             return Type.Instance;
         }
 
-        function routeRunIdOf(model) {
+        // The game has no stable cross-restart run id: `baseInfo.seed` is 0 for
+        // single-player and `beginTimestamp` is rewritten on load and every room finish
+        // (discovery 40). The route therefore owns a mod-generated key that is committed
+        // with it and reused by the restore arm.
+        function newRunKey(model) {
             var base = model && model.baseInfo;
-            if (!base) {
-                return "";
-            }
-            var started = asInt(base.beginTimestamp, 0);
-            if (started > 0) {
-                return String(started);
-            }
-            var seed = asInt(base.seed, 0);
-            return seed > 0 ? "seed:" + seed : "";
+            var actorId = asInt(base && base.actorId, 0);
+            var random = Math.floor(Math.random() * 1000000000);
+            return "run-" + String(Date.now()) + "-" + String(actorId) + "-" + String(random);
         }
 
         function routeSeedOf(model) {
@@ -580,7 +579,7 @@
             };
         }
 
-        function computeRoute(model) {
+        function computeRoute(model, runId) {
             if (!model || !model.baseInfo) {
                 return null;
             }
@@ -675,7 +674,7 @@
             }
 
             return {
-                runId: routeRunIdOf(model),
+                runId: runId,
                 actorId: asInt(model.baseInfo.actorId, 0),
                 dungeonId: dungeonId,
                 modeId: asInt(model.baseInfo.mode, 0),
@@ -771,26 +770,30 @@
                 return null;
             }
 
-            var live = routeRunIdOf(model);
-            if (state.route && live && state.route.runId !== live) {
-                state.route = null;
-                state.routeSource = "none";
-            }
-
+            // A restored run has no live start moment to match against; the ledger route is
+            // the only source and single-player has one active run. A new run replaces it in
+            // `onSessionStart` before any boss room can be entered.
             if (!state.route && state.persistedRoute) {
-                if (!live || state.persistedRoute.runId === live) {
-                    state.route = state.persistedRoute;
-                    state.routeSource = "persisted";
-                }
+                state.route = state.persistedRoute;
+                state.routeSource = "persisted";
             }
 
             return state.route;
         }
 
         function onSessionStart(model) {
-            if (!state.armed || !model) {
+            if (!model) {
                 return;
             }
+
+            if (!state.armed) {
+                // The run can start before the first `bosses.arm`; remember it so the arm
+                // can compute the route while the prepared phases are still available.
+                model.__bbeeBossRoutePending = true;
+                return;
+            }
+
+            model.__bbeeBossRoutePending = false;
 
             var conf = null;
             try {
@@ -802,16 +805,13 @@
                 return;
             }
 
-            var live = routeRunIdOf(model);
-            if (state.route && live && state.route.runId === live) {
-                if (state.routeDirty) {
-                    commitRoute(state.route);
-                }
-                return;
-            }
-
-            var route = computeRoute(model);
+            // A new run always gets a new mod-owned key and a fresh route; a restore never
+            // reaches this hook and uses the persisted route from `bosses.arm`.
+            var route = computeRoute(model, newRunKey(model));
             if (!route) {
+                state.route = null;
+                state.routeSource = "none";
+                state.routeDirty = false;
                 state.lastRouteAction = "route: no boss room in the prepared phases";
                 return;
             }
@@ -1454,6 +1454,14 @@
                 }
             }
 
+            var scope = String(args && args.scope ? args.scope : "");
+            if (state.routeScope !== scope) {
+                state.routeScope = scope;
+                state.route = null;
+                state.routeSource = "none";
+                state.routeDirty = false;
+            }
+
             state.persistedRoute = normalizeRoute(args && args.route);
             if (!state.armed) {
                 state.route = null;
@@ -1461,7 +1469,20 @@
                 state.routeDirty = false;
                 state.persistedRoute = null;
             } else {
-                adoptRoute(liveDungeonModel());
+                var liveModel = liveDungeonModel();
+                adoptRoute(liveModel);
+                if (liveModel && liveModel.__bbeeBossRoutePending) {
+                    onSessionStart(liveModel);
+                }
+
+                // The first commit can land before the ledger is loaded; retry until the
+                // arm plan carries the same route.
+                if (state.route
+                    && state.routeSource === "computed"
+                    && (!state.persistedRoute
+                        || state.persistedRoute.runId !== state.route.runId)) {
+                    commitRoute(state.route);
+                }
             }
 
             var patched = installPatches();
