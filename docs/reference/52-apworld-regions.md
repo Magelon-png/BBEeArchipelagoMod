@@ -40,10 +40,11 @@ and no empty victory region. The topology is otherwise the §3.3 graph.
 | Edge / region | Rule |
 |---|---|
 | `Menu -> char_A_zone_1` | `has(character_item(A))` |
-| `char_A_zone_n -> char_A_zone_n+1` | `has("Progressive Zone Access", n)`; target zones 2–5 also require `5 × (target zone − 1)` crystals and effective mind levels; zone 5 also `can_use_advanced`; zone 6 also `can_use_extreme` |
+| `char_A_zone_n -> char_A_zone_n+1` | `has("Progressive Zone Access", n)`; target zones 2–5 also require `5 × (target zone − 1)` crystals and effective mind levels; zone 6 also `can_use_extreme`. Zone 5 stays open to an Extreme-only seed (the mode ladder may lock Advanced); the difficulty gate is on the Susanoo edge instead |
 | any `zone_1 -> Post First Run` | no rule; event item |
 | any `zone_4 -> Post Clear` | no rule; event item |
-| any `zone_5 -> Susanoo` | no additional rule |
+| any `zone_5 -> Susanoo` | `can_use_advanced` (Susanoo is the phase-5 final boss on Advanced) |
+| any `zone_6 -> Susanoo` | `not can_use_advanced` (Extreme-only route: Susanoo can be the phase-6 final boss) |
 | any `zone_6 -> Extreme Bosses` | no additional rule |
 | `Menu -> Mind Zone 1` | `Post First Run` |
 | `Mind Zone k-1 -> Mind Zone k` | `has("Progressive Zone Access", k - 1)`; the copy count is contiguous, so a lower count can never skip a tier |

@@ -25,7 +25,7 @@ Per seed:
 + 42 mind crystals
 + ceil(starting_minimum_entropy / progressive_entropy_step) regulator copies (#108)
 + 2 mode unlock items when difficulty_unlocks is on (#108 3.0.0)
-+ 3 Reborn Life copies (#162)
++ 3 Escape death copies (#162; internal `Reborn`)
 + 3 progressive Tactic Rarity copies (#163)
 + traps + filler = 14N - 132 + E - regulator_copies
 ```
@@ -45,7 +45,7 @@ All five progressive copies are ordinary pool items; only the first is registere
 `early_items` (one count). The four later copies are placed by the normal fill and the
 access rules, so the itempool always equals the location count.
 
-Reborn Life and Tactic Rarity are fixed `useful` families: all copies are always placed,
+Escape death and Tactic Rarity are fixed `useful` families: all copies are always placed,
 one copy replaces one trap/filler slot, and no access rule, goal or location depends on
 them (Discovery 43/44). A 4.0.0 normal seed therefore has six fewer trap/filler slots than
 the pre-#162 budget.
@@ -90,7 +90,7 @@ Crystal upgrade currency (+2 per receipt).
 |---|---|
 | characters, Progressive Zone Access, Progressive Entropy Reduction | `progression` |
 | Progressive Mind Upgrade, mind crystals | `progression | useful` |
-| potential lines, Reborn Life, Tactic Rarity | `useful` |
+| potential lines, Escape death, Tactic Rarity | `useful` |
 | traps | `trap` |
 | filler | `filler` |
 
@@ -111,7 +111,7 @@ Repair Kit are permanent received counts granted again at every individual sessi
 ## Name ownership and style
 
 Item display names are either **AP-authored** (`Character: `, `Filler: `, `Trap: `, the
-three progressive families, `Advanced Mode`, `Normal Mode`, `Reborn Life`,
+three progressive families, `Advanced Mode`, `Normal Mode`, `Escape death`,
 `Tactic Rarity`) or **game-provided** (Potential line and Mind Crystal names). Only AP-authored
 names are rewritten; the game-provided ones keep the game's English localization, even
 when it looks odd. [`LEXICON.md`](../../LEXICON.md) owns the approved spellings and style
@@ -123,7 +123,7 @@ The item tests build N=17/15/13 worlds and assert:
 
 - the item pool equals the real location count (356/326/296);
 - `T + F = 14N − 132 + E` and the default trap/filler splits;
-- three Reborn Life and three Tactic Rarity copies are `useful`, always present and never
+- three Escape death and three Tactic Rarity copies are `useful`, always present and never
   early items;
 - excluding an actor removes its character item and potential lines;
 - every pool name is a catalog definition with the catalog id;

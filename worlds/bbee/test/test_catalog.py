@@ -145,7 +145,7 @@ class CatalogNameStyleTest(unittest.TestCase):
             "Progressive Entropy Reduction",
             "Advanced Mode",
             "Normal Mode",
-            "Reborn Life",
+            "Escape death",
             "Tactic Rarity",
         }
     )
@@ -229,6 +229,7 @@ class CatalogNameStyleTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(name, names)
         self.assertNotIn("Progressive entropy reduction", names)
+        self.assertNotIn("Reborn Life", names)
 
     def test_game_provided_names_are_not_rewritten(self) -> None:
         names = {item.name for item in data.ITEM_DEFS} | {

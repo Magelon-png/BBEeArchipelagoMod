@@ -4,7 +4,7 @@ using BbEeArchipelagoMod.Runtime;
 
 namespace BbEeArchipelagoMod.Reborn;
 
-/// <summary>One snapshot of the JS Reborn Life module (#162).</summary>
+/// <summary>One snapshot of the JS Escape death module (#162).</summary>
 public sealed class ApRebornSnapshot
 {
     public bool Ok { get; init; }

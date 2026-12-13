@@ -67,7 +67,7 @@ UTF-8, computes a SHA-256 and parses an optional `// @version N` marker from the
 | 11 | `bbee_tactic_rarity.js` | `tactic_rarity` | Guaranteed tactic rarity floor on new offers (#163). |
 | 12 | `bbee_traps.js` | `traps` | Trap room lifecycle and effects (short/burst/legacy zone/run). |
 | 13 | `bbee_filler.js` | `filler` | Buffered EP/AP/Repair Kit/Fragmented Mind. |
-| 14 | `bbee_reborn.js` | `reborn` | Reborn Life per-session grant (#162). |
+| 14 | `bbee_reborn.js` | `reborn` | Escape death (internal `Reborn`) per-session grant (#162). |
 | 15 | `bbee_deathlink.js` | `deathlink` | Outgoing death, received-link gate. |
 | 16 | `bbee_clear.js` | `clear` | Run-clear checks, the run Entropy (`ModelBreedDungeon.baseInfo.heat`, `heatSource=model|run`), the run id/`runSeq` for the goal filters and the one-shot goal (#83, #149). |
 | 17 | `bbee_adoption.js` | `adoption` | Read-only existing-save snapshot. |

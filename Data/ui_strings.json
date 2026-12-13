@@ -243,7 +243,7 @@
       "progress.progression.heat_regulator": "Progressive Entropy Reduction: {copies}/{max} copies - minimum Entropy {floor}",
       "progress.progression.difficulties": "Unlocked difficulties: {modes}",
       "progress.progression.items": "Item upgrades",
-      "progress.progression.reborn_life": "Reborn Life: {copies}/{max} copies - {grant} extra reborn(s) each Mind Training session",
+      "progress.progression.reborn_life": "Escape death: {copies}/{max} copies - {grant} per Mind Training session",
       "progress.progression.tactic_rarity": "Tactic rarity: {copies}/{max} copies - guaranteed floor {floor}",
       "progress.progression.filler": "Filler: EP received {ep} ({grant} per session) | Repair Kits received {repair} (up to {repairGrant} per session)",
       "progress.difficulty.normal": "Normal",

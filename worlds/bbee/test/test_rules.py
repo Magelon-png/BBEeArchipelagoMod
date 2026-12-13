@@ -440,6 +440,55 @@ class ModeLadderRulesTest(BBeeTestBase):
         _collect_zone_access(self.world, state, 6)
         self.assertTrue(rules.clear_rule(self.world)(state))
 
+    def test_susanoo_needs_advanced_or_the_zone_six_route(self) -> None:
+        # Extreme-only seed: zone 5 is reachable (the maximal chain), but the
+        # phase-5 Susanoo needs Advanced access. Zone 6 opens the Extreme phase-6
+        # route instead.
+        state = _state(self.world)
+        starting = self.world.starting_actor
+        _collect_zone_access(self.world, state, 2, 3, 4, 5)
+        _collect_crystals(self.world, state, 20)
+        _collect_mind_copies(self.world, state, 4)
+
+        self.assertTrue(
+            _region_reachable(
+                self.world, state, data.region_zone_name(starting, 5)
+            )
+        )
+        self.assertFalse(
+            _region_reachable(self.world, state, "Susanoo"),
+            "without the Advanced Mode item the phase-5 Susanoo is not available",
+        )
+        self.assertFalse(
+            _region_reachable(
+                self.world, state, data.region_zone_name(starting, 6)
+            )
+        )
+
+        _collect_zone_access(self.world, state, 6)
+        self.assertTrue(
+            _region_reachable(
+                self.world, state, data.region_zone_name(starting, 6)
+            )
+        )
+        self.assertTrue(_region_reachable(self.world, state, "Susanoo"))
+
+    def test_advanced_mode_opens_the_zone_five_susanoo_route(self) -> None:
+        state = _state(self.world)
+        starting = self.world.starting_actor
+        _collect_zone_access(self.world, state, 2, 3, 4, 5)
+        _collect_crystals(self.world, state, 20)
+        _collect_mind_copies(self.world, state, 4)
+        self.assertFalse(_region_reachable(self.world, state, "Susanoo"))
+
+        _collect(self.world, state, data.ADVANCED_MODE_ITEM.name)
+        self.assertTrue(
+            _region_reachable(
+                self.world, state, data.region_zone_name(starting, 5)
+            )
+        )
+        self.assertTrue(_region_reachable(self.world, state, "Susanoo"))
+
     def test_normal_clear_needs_the_normal_item_and_four_copies(self) -> None:
         state = _state(self.world)
         clear = rules.clear_rule(self.world)

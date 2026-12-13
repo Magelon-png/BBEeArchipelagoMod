@@ -78,7 +78,7 @@ Rules:
   only these location families; progression state lives on the Progression tab (#178).
 - **Progression state**: the effective mind level (#177), Zone access, Progressive
   entropy reduction (omitted on a `normal` seed, #170), unlocked difficulties and the goal
-  (`cleared N/3`, victory sent). Reborn Life, Tactic Rarity and the permanent filler
+  (`cleared N/3`, victory sent). Escape death, Tactic Rarity and the permanent filler
   counts are shown as item-upgrade rows on the same tab. These rows are client/ledger
   state, not seed locations.
 
@@ -131,7 +131,7 @@ game keeps running behind it).
   rows are not duplicated here (#178).
 - **Progression tab**: the effective mind level, Zone access, Progressive entropy
   reduction (only for a `progressive_entropy` seed), unlocked difficulties, the goal, and
-  the item-upgrade rows (Reborn Life, Tactic Rarity, filler). The mind line is
+  the item-upgrade rows (Escape death, Tactic Rarity, filler). The mind line is
   `Effective mind level: 5 (raw 10, 1/10 copies, cap 5/50)`; with zero copies it explains
   that raw-level checks still fire while attributes do not, and before the watcher has a
   snapshot it says waiting instead of claiming 0. The Zone access line shows the ledger's

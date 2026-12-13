@@ -70,7 +70,7 @@ class BudgetTestMixin:
 
         # The dynamic-N budget: T + F = 14N - 132 + E (a normal seed places no
         # regulator copies, so the 10 freed slots stay traps/filler; #170). The
-        # six fixed Reborn Life / Tactic Rarity copies reduce the budget (#162/#163).
+        # six fixed Escape death / Tactic Rarity copies reduce the budget (#162/#163).
         self.assertEqual(
             trap_count + filler_count,
             14 * self.expected_n - 132 + _excluded_potential_lines(self.world),
@@ -419,7 +419,7 @@ class TrapCatalogTest(unittest.TestCase):
 
 
 class FixedUsefulItemsTest(BBeeTestBase):
-    """#162/#163: three Reborn Life and three Tactic Rarity copies, useful only."""
+    """#162/#163: three Escape death and three Tactic Rarity copies, useful only."""
 
     def test_copies_are_useful_and_in_the_pool(self) -> None:
         counts = _counts(self.world)

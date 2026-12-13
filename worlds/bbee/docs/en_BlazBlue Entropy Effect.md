@@ -131,7 +131,7 @@ before the game allows it.
 | `Progressive Entropy Reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. A `normal` seed places 0 copies. Never required for a check. |
 | `Advanced Mode` (option on) | progression | Unlocks Advanced when `difficulty_unlocks` is on. |
 | `Normal Mode` (option on) | progression | Unlocks Normal when `difficulty_unlocks` is on. |
-| `Reborn Life` (3 copies) | useful | One extra reborn at the start of every Mind Training session, for the whole session. |
+| `Escape death` (3 copies) | useful | One extra Escape death at the start of every Mind Training session, for the whole session. |
 | `Tactic Rarity` (3 copies) | useful | Each copy raises the minimum tactic rarity the selection screen guarantees. |
 | `Trap: Short Debuff`, `Trap: Debuff Burst`, `Trap: Run Debuff` | trap | See [What do traps do?](#what-do-traps-do) |
 | `Filler: Exchange Points` | filler | Run currency. |

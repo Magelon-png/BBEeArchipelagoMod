@@ -6,7 +6,7 @@ using BbEeArchipelagoMod.Runtime;
 namespace BbEeArchipelagoMod.Reborn;
 
 /// <summary>
-/// 1 Hz owner of the Reborn Life grant (#162). It arms <c>js/bbee_reborn.js</c> with the
+/// 1 Hz owner of the Escape death grant (#162). It arms <c>js/bbee_reborn.js</c> with the
 /// permanent received copy count; the module grants the count at every individual Mind
 /// Training session start. This class never mutates the game and never sends an AP packet.
 ///

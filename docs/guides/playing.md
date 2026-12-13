@@ -65,7 +65,7 @@ The login screen stays open with the error. Common refusals:
 | Key | Default | What it does |
 |---|---|---|
 | **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
-| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials. **Shared** lists the shared location families (Mind levels, Mind Crystals, Tactics, shared bosses). **Progression** shows the effective mind level, Zone access, entropy floor, unlocked difficulties, goal, Reborn Life, Tactic Rarity and filler counts. Works offline with the last snapshot. |
+| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials. **Shared** lists the shared location families (Mind levels, Mind Crystals, Tactics, shared bosses). **Progression** shows the effective mind level, Zone access, entropy floor, unlocked difficulties, goal, Escape death, Tactic Rarity and filler counts. Works offline with the last snapshot. |
 | **F3** | Event log | Received items, sent checks, server events and hints. |
 | **F4** | Chat | Archipelago chat and commands. |
 | **F11** | Log tabs | Cycle the log tabs while the panel is open. |
@@ -188,9 +188,9 @@ adoption.
 - **Traps:** the game's own negative effects for a short, burst or run duration. A burst
   trap applies 1 to 5 different debuffs at once, all lasting five rooms. Traps never remove
   a check.
-- **Reborn Life (3 copies):** each copy is one extra reborn at the start of every
+- **Escape death (3 copies):** each copy is one extra Escape death at the start of every
   individual Mind Training session. The copy is permanent, so every session (including a
-  restored one) grants the same count; the reborn is spent like a native one.
+  restored one) grants the same count; the Escape death is spent like a native one.
 - **Tactic Rarity (3 copies):** each copy raises the minimum rarity the tactic selection
   screen guarantees, up to the highest tier. Every selectable card of a new offer is
   raised; locked cards and the native offer count are unchanged. The F2 **Progression**

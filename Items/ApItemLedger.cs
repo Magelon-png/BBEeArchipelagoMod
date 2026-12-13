@@ -136,7 +136,7 @@ public sealed class ApItemLedger
     public bool NormalModeUnlocked { get; set; }
 
     /// <summary>
-    /// Reborn Life copies received (#162). The count is permanent and never consumed;
+    /// Escape death copies received (#162). The count is permanent and never consumed;
     /// the JS run-start seam sets <c>ExtraRebornMax</c> to it on every session.
     /// </summary>
     [JsonPropertyName("rebornLives")]

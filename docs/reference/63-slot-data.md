@@ -210,7 +210,7 @@ Version rules:
   traps/filler. (#171) F2 lists only `starting_character + characters`. (#159) the
   `Trap: Zone Curse` row is retired (`6204002`, key `bbee_item_trap_zone`) and replaced by
   `Trap: Debuff Burst` (`6204004`, `bbee_item_trap_burst`), and the trap names say
-  **Debuff** (#164); the retiree lists keep the old id/key. (#162) `Reborn Life`
+  **Debuff** (#164); the retiree lists keep the old id/key. (#162) `Escape death` (internal `Reborn`)
   (`6208001`, 3 copies) and (#163) `Tactic Rarity` (`6208002`, 3 copies) are new `useful`
   families. `schema_version` is **4** and `catalog_version` is **5**; the full 244/356 maps
   and locations are otherwise unchanged. Existing saves still map by id. The fixtures are

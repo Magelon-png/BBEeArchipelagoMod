@@ -22,6 +22,11 @@ In **Breed battles only**:
 It does **not** touch enemies' damage numbers, hitstop, statistics, achievements or the game
 save. It changes actual HP loss, so the fight ends faster and the player survives.
 
+**Known vanilla limit:** clearing a room very fast under God mode can leave the room
+uncompleted (the next room never opens) until the player returns to the main menu. This
+reproduces without any Archipelago trap or effect active; it is a game bug, not a mod or
+trap-catalog fault. Do not disable catalog entries because of it.
+
 ## 2. The two traps that broke the first version
 
 ### 2.1 Every actor is a `PlayerObj`

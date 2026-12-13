@@ -338,7 +338,7 @@ public sealed class ApDifficultyProgress
 }
 
 /// <summary>
-/// The shared Reborn Life status (#162): received copies and the extra reborns granted at
+/// The shared Escape death status (#162): received copies and the extra reborns granted at
 /// every Mind Training session start.
 /// </summary>
 public sealed class ApRebornLifeProgress
@@ -510,7 +510,7 @@ public sealed class ApProgressModel
     /// <summary>Shared Progressive Entropy Reduction copies and the minimum Entropy (#108).</summary>
     public ApHeatRegulatorProgress HeatRegulator { get; }
 
-    /// <summary>Shared Reborn Life copies and the per-session extra reborns (#162).</summary>
+    /// <summary>Shared Escape death copies and the per-session extra revives (#162).</summary>
     public ApRebornLifeProgress RebornLife { get; }
 
     /// <summary>Shared progressive Tactic Rarity copies and the guaranteed floor (#163).</summary>
@@ -643,7 +643,7 @@ public sealed class ApProgressInput
     public int HeatStartingMinimumEntropy { get; init; } = 100;
     public int HeatStep { get; init; } = 10;
 
-    /// <summary>Ledger-owned Reborn Life copies (#162).</summary>
+    /// <summary>Ledger-owned Escape death copies (#162).</summary>
     public int RebornLifeCopies { get; init; }
     public int RebornLifeMaxCopies { get; init; } = 3;
 

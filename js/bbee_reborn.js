@@ -1,7 +1,7 @@
 // @version 1
-// bbee_reborn.js — Reborn Life grant (#162).
+// bbee_reborn.js — Escape death grant (#162; internal `Reborn`).
 //
-// Discovery 43 owns this contract. Each received Reborn Life copy grants one extra
+// Discovery 43 owns this contract. Each received Escape death copy grants one extra
 // reborn at the start of every individual Mind Training session, for the whole session,
 // without being consumed. The count is a permanent ledger value pushed in by the watcher;
 // this module never adds one per room.

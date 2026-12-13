@@ -52,7 +52,7 @@ Family breakdown at N=17:
 | 50 Mind levels | **49** (levels 2..50; level 1 is the save start) | #116 |
 | 42 crystal locations | **39** (24/33/45 are quest-granted at login) | #115 |
 | 42 crystals | 42 **items**, 39 checks | #115; the #173 bootstrap completes quest 10 but `bbee_mind.js` v5 drops its free grant of crystal 23, so it is bought normally and its check fires on that acquisition |
-| 241 item definitions | **244**: #80 added the AP and Fragmented Mind fillers, #140 retired the five distinct zone keys, #159 swapped the zone trap for the debuff burst, and #162/#163 added Reborn Life and Tactic Rarity | #80, #140, #159, #162, #163 |
+| 241 item definitions | **244**: #80 added the AP and Fragmented Mind fillers, #140 retired the five distinct zone keys, #159 swapped the zone trap for the debuff burst, and #162/#163 added Escape death and Tactic Rarity | #80, #140, #159, #162, #163 |
 | Five early `Zone N Access` items | **One `Progressive Zone Access` item, 5 copies**; only the first copy is an early item, the other four are normal fill | #140 |
 | Giant Slayer only followed its band | **Giant Slayer (crystal 4) needs 1 progressive copy** on top of the band-1 milestone | #142 |
 | A clear needed the zone-4 entry (3 copies) | **Clear condition needs 4 copies**, one above zone 4; the goal follows | #140 |
@@ -115,7 +115,7 @@ Status legend:
 | Item family: Progressive Zone Access (5 copies) | PASS (unit) | #140 (copy count 0..5, derived zones, idempotent ledger, legacy receipt migration); in-game copy → next-zone transition is the #140 matrix item below |
 | Traps (3 tiers) | PASS | #79 (buffer, multiple in one room, duplicate reroll, short/run expiry, reload); #159 replaces zone with the 1–5 debuff burst (policy/JS harness; in-game row below) |
 | Fillers (EP, Repair Kit, AP, Fragmented Mind) | AUTOMATED | #80/#165: permanent EP/Repair session grant (ledger counts, stream migration, JS `filler_session` harness), AP/Fragmented Mind lobby buffering unchanged; owner in-game row below |
-| Reborn Life (3 copies) | AUTOMATED | #162 ledger cap/round-trip, `ApRebornLifeItemHandler`, and the JS grant harness (pre/post seam, restored room, set-not-add, Co-op and finished exclusion); owner in-game row below |
+| Escape death (3 copies, internal `Reborn`) | AUTOMATED | #162 ledger cap/round-trip, `ApRebornLifeItemHandler`, and the JS grant harness (pre/post seam, restored room, set-not-add, Co-op and finished exclusion); owner in-game row below |
 | Tactic Rarity (3 copies) | AUTOMATED | #163 ledger cap/round-trip, `ApTacticRarityItemHandler`, and the JS override harness (every selectable card, locks, delta, inert/reroll); owner in-game row below |
 
 ### 3.3 Locations
@@ -168,7 +168,7 @@ Status legend:
 | Native item/location toasts | PASS | #74/#88 (native toast confirmed) |
 | F3 log panel (Received/Sent/Server/Hints) | PASS | #101 (all four tabs, uncapped history) |
 | F4 chat and commands | PARTIAL | #103 (panel validated; hint/command round trips listed as remaining) |
-| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain. #177/#178 add the three-tab layout (Characters/Shared/Progression), the effective mind level (`min(raw, 5 × copies, 50)`) and the Progression rows (Zone access, entropy, difficulties, goal, Reborn Life, Tactic Rarity, filler); F1 `progress= mind=effective/raw copies=n`. Owner F2 pass 2026-12-08: F2 built/opened with no UI errors or missing strings; `mind=10/24 copies=2` matched raw 24 + 2 copies |
+| F2 progress screen | PASS | #131 (live/cache/pending→checked, modal precedence); Release/glyph checks remain. #177/#178 add the three-tab layout (Characters/Shared/Progression), the effective mind level (`min(raw, 5 × copies, 50)`) and the Progression rows (Zone access, entropy, difficulties, goal, Escape death, Tactic Rarity, filler); F1 `progress= mind=effective/raw copies=n`. Owner F2 pass 2026-12-08: F2 built/opened with no UI errors or missing strings; `mind=10/24 copies=2` matched raw 24 + 2 copies |
 | F1 rows for the new families | AUTOMATED | `reborn=` (lives/calls/grants/player) and `tacticRarity=` (floor/offers/raised/skipped); Debug keeps the #160 probe as `rebornProbe=` |
 | Login screen | PASS | #89 (tests 1–9) |
 | Dialogs do not softlock the game | PASS | #73/#88/#89 (DLC, fatal, login, adoption) |

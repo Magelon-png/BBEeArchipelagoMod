@@ -79,7 +79,8 @@ public sealed class ApTrapPolicyTests
         Assert.IsTrue(catalog.TryGet("mp_drought", out var trap));
         Assert.IsTrue(trap.Allows(ApTrapTier.Run));
         Assert.IsTrue(catalog.TryGet("intermittent_butterflies", out var butterflies));
-        Assert.IsTrue(butterflies.Disabled);
+        Assert.IsFalse(butterflies.Disabled);
+        Assert.IsFalse(catalog.Traps.Any(trap => trap.Disabled));
         Assert.IsFalse(catalog.TryGet("unknown", out _));
         Assert.AreEqual("for 5 rooms", ApTrapCatalog.DurationText(ApTrapTier.Burst));
         Assert.AreEqual(ApTrapTier.Burst, ApTrapCatalog.ParseTier("burst"));
@@ -89,8 +90,17 @@ public sealed class ApTrapPolicyTests
     [TestMethod]
     public void DisabledTrapIsNeverSelectedAndIsRemovedFromActive()
     {
-        var catalog = LoadCatalog();
-        var butterflies = catalog.Traps.Single(trap => trap.Id == "intermittent_butterflies");
+        const string json = """
+        {
+          "version": 1,
+          "traps": [
+            { "id": "enabled_trap", "display": "Enabled", "severity": 1, "tiers": ["short", "run"], "effects": [{ "kind": "san_debuff", "buffId": 9101 }] },
+            { "id": "disabled_trap", "display": "Disabled", "severity": 1, "tiers": ["short", "run"], "disabled": true, "effects": [{ "kind": "san_debuff", "buffId": 9102 }] }
+          ]
+        }
+        """;
+        var catalog = ApTrapCatalog.Parse(json, out var warnings);
+        Assert.AreEqual(0, warnings.Count, string.Join("; ", warnings));
 
         var pending = new object[]
         {
@@ -99,7 +109,7 @@ public sealed class ApTrapPolicyTests
         var noSelection = Evaluate(catalog, Request(
             "roomFinish",
             pending: pending,
-            valid: new[] { butterflies.BuffId }));
+            valid: new[] { 9102 }));
         Assert.AreEqual(0, noSelection.Active.Count);
         Assert.AreEqual(0, noSelection.Consumed.Count);
 
@@ -108,12 +118,12 @@ public sealed class ApTrapPolicyTests
             new
             {
                 streamIndex = 31,
-                trapId = "intermittent_butterflies",
+                trapId = "disabled_trap",
                 tier = "run",
-                buffId = 8040,
+                buffId = 9102,
                 expiresAt = 0,
                 severity = 1,
-                display = "Intermittent Butterflies"
+                display = "Disabled"
             }
         };
         var stage = Evaluate(catalog, Request(
@@ -123,7 +133,7 @@ public sealed class ApTrapPolicyTests
             phaseIndex: 2));
 
         Assert.AreEqual(0, stage.Active.Count);
-        CollectionAssert.Contains(stage.RemoveBuffIds, 8040);
+        CollectionAssert.Contains(stage.RemoveBuffIds, 9102);
         Assert.AreEqual("expired", stage.Notices.Single().Kind);
     }
 

@@ -1,8 +1,25 @@
 # STATUS
 
-_Last updated: 2026-12-08 - **#169 and #179 plus their follow-up guards are implemented on `staging/4.0.0`** (folded into the unreleased 4.0.0): one shared `DungeonMode` identity replaces the duplicated game-mode constants, and the one AP-authored name outlier is now **Progressive Entropy Reduction** (catalog rename inside the existing catalog 5). The follow-up pass removes the duplicated `slot_data` item keys, pins the C#/JS trap constants, broadens the JS harness, fixes the player-facing terminology and the stale release-tool counts, and drops four dead UI strings. `WORLD_VERSION`/plugin stay **4.0.0**, `catalog_version` **5**, `schema_version` **4**. Mod **530 passed** Debug/Release; world suite **394 OK**; JS harness **109 passed**; `check_versions.py --check` clean; `verify_apworld.py` loads the 4.0.0 artifact. The in-game matrix is still pending.
+_Last updated: 2026-12-13 - **Intermittent Butterflies re-enabled for the unreleased 4.0.0.** `intermittent_butterflies` (8040) is selectable again, so all 15 individual debuffs are in the random pool. The V1 exclusion blamed its spawned actors, but the room-completion block was a vanilla fast-clear bug that also reproduces under God mode with no trap active. `Data/traps.json` no longer disables it; the `disabled` flag stays in the parser for local overrides and future safety findings. No catalog/`slot_data` change: `WORLD_VERSION`/plugin stay **4.0.0**, `catalog_version` **5**, `schema_version` **4**. Mod tests **530 passed** Debug. The remaining in-game matrix is unchanged and still pending. Also in the working tree: the **Escape death** terminology rename (#179) and the Susanoo access-rule hardening._
 
-## Now — #169 shared game-mode identity and #179 AP name audit: IMPLEMENTED; automated gates green.
+## Now — Intermittent Butterflies re-enabled (folded into 4.0.0): IMPLEMENTED; automated tests green.
+
+- **Catalog:** `Data/traps.json` drops `"disabled": true` and `disabledReason` from `intermittent_butterflies` (8040). All 15 pool-1 entries are selectable; `disabled` remains a general safety/local-override mechanism and no shipped entry uses it.
+- **Root cause:** the V1 exclusion blamed the butterfly-spawned actors (`AI357201_empty`). The block is a **vanilla bug**: clearing a room very fast can leave the room uncompleted until the player returns to the main menu, and it reproduces under God mode with no trap active. Documented in `docs/reference/79-traps.md`, `docs/reference/god-mode.md` and `docs/discovery/13-traps.md`.
+- **Tests:** `ApTrapPolicyTests` asserts that no shipped catalog entry is disabled; the disabled-entry behaviour (never selected, expired from an active save) is still covered through an inline two-entry catalog.
+- **Files:** `Data/traps.json`, `Traps/ApTrapCatalog.cs` (doc comment), `tests/BbEeArchipelagoMod.Tests/ApTrapPolicyTests.cs`, `docs/reference/79-traps.md`, `docs/reference/god-mode.md`, `docs/discovery/13-traps.md`, `CHANGELOG.md`, `STATUS.md`.
+- **Git:** uncommitted on `staging/4.0.0`; commit/push and the PR #181 update wait for owner approval.
+
+## Also (2026-12-13) — Escape death terminology and Susanoo rule (#179 scope addendum): IMPLEMENTED; tests green.
+
+- **Lexicon:** the game's English UI name for internal `Reborn` / `RebornMax` / `ExtraRebornMax` / `RebornRemain` is **Escape death** (owner-confirmed 2026-12-13). `LEXICON.md` moves it to the confirmed table and forbids `Reborn` / `Reborn Life` on player-facing surfaces.
+- **Item:** `6208001` (`bbee_item_reborn_life`) is renamed from `Reborn Life` to **Escape death**; the key, id, ledger field `rebornLives` and the internal `Reborn/` code are unchanged. The catalog CSV, `worlds/bbee/data.py`, the three fixtures, the F2 string, the player page, `playing.md`, the reference tables and both CHANGELOGs are updated.
+- **#179 scope:** the issue now also covers this rename and the Susanoo access-rule hardening (zone 5 needs `can_use_advanced`; zone 6 provides the Extreme-only route).
+- **Validation:** world **396 OK**; mod **530 passed** Debug/Release; JS **109 passed**; `check_versions.py` 4.0.0/schema 4/catalog 5/244/356; `generate_world_data.py --check` clean; 100-seed generation matrix PASS (rule change). Uncommitted on `staging/4.0.0`.
+
+## Previously — #169 shared game-mode identity and #179 AP name audit: IMPLEMENTED; automated gates green.
+
+_One shared `DungeonMode` identity replaces the duplicated game-mode constants, and the one AP-authored name outlier is now **Progressive Entropy Reduction** (catalog rename inside the existing catalog 5). The follow-up pass removes the duplicated `slot_data` item keys, pins the C#/JS trap constants, broadens the JS harness, fixes the player-facing terminology and the stale release-tool counts, and drops four dead UI strings. `WORLD_VERSION`/plugin stay **4.0.0**, `catalog_version` **5**, `schema_version` **4**. Mod **530 passed** Debug/Release; world suite **394 OK**; JS harness **109 passed**; `check_versions.py --check` clean; `verify_apworld.py` loads the 4.0.0 artifact. The in-game matrix is still pending._
 
 - **#169 game modes:** new root `DungeonMode` holds the only copy of the game ids (`None` 0, `Normal` 1, `Advanced`/internal Master 2, `Easy` 3, `Extreme`/internal Expert 4) and documents that these are **mode ids**, not `ApGoalDifficulty` ranks (`Any` 0 … `Extreme` 3). `ApClearPolicy`, `ApBossPolicy` and `ApDeathLinkPolicy` use it; the duplicate `NormalMode`/`AdvancedMode`/`ExtremeMode` constants are gone. Pure-policy magic numbers were named: trap seed mix `397`/`31`, short/burst severity cap 3 / zone/run cap 2, catalog severity 1..3, qualified-clear cap 9999 and run-id length 96. The JS trap mirror got `SHORT_BURST_MAX_SEVERITY`, `LONG_LIVED_MAX_SEVERITY` and `TRAP_EFFECT_ROUND` (999). Internal `modeId` parameters became `dungeonMode`; the `modeId` JSON/ledger contract is unchanged.
 - **#179 name audit:** the only AP-authored outlier was `Progressive entropy reduction` → **Progressive Entropy Reduction** (`6207001`, key `bbee_item_heat_regulator`). Every game-provided actor/Potential/Mind Crystal/boss name is unchanged (including `Λ-No.11-`, `Fubuki /Sekkajin`, `Zero-gun: Fenrir/Bullet Rain`, `Universal Enhancement Ⅰ`/`Ⅱ`, `Curse to Boon`). The CSVs, `worlds/bbee/data.py`, the three `slot_data` fixtures, the template/sample, the player page, the reference tables, the F2 string and `LEXICON.md` were updated. `CatalogNameStyleTest` classifies the AP-authored set and checks the style; `NameStyleGuardTests` does the same on the shipped fixtures.
@@ -1154,7 +1171,8 @@ _Last updated: 2026-12-08 - **#169 and #179 plus their follow-up guards are impl
   clear; reconnect restore (`traps=0/1 roomCounter=16`, replay skipped); zone-clear and
   shop removal reconciliation; no duplicate model `buffId`; no Xlsx/localization errors.
   F1 reports `valid:13/invalid:1/disabled:1` (`chance_high_hp` skipped,
-  `intermittent_butterflies` disabled for the room-completion soft-lock).
+  `intermittent_butterflies` disabled for the room-completion soft-lock; later re-enabled
+  on 2026-12-13 when the soft-lock was traced to the vanilla fast-clear bug).
 - Docs: [`docs/reference/79-traps.md`](docs/reference/79-traps.md), `js/README.md`,
   [`docs/reference/69-plugin-foundation.md`](docs/reference/69-plugin-foundation.md).
 - Next: in-game #77 pass; #86 restart duplicate check; #82/#80 remaining families;

@@ -21,7 +21,7 @@ Breed**, not only in individual Mind Training sessions:
 
 - checks: zones, zone bosses, shared bosses, clear;
 - goal: the selected victory condition;
-- client effects: traps, fillers, Reborn Life, Tactic Rarity, potentials;
+- client effects: traps, fillers, Escape death (internal `Reborn`), Tactic Rarity, potentials;
 - DeathLink and the zone-access gate.
 
 **Already working:** login/ledger/item stream, difficulty/heat, character firewall,
@@ -29,7 +29,7 @@ non-DLC colours, F2/F3/F4, and — since the co-op potentials change — `potent
 for both FesActors. A Team run with Rachel and Noel granted all 12 Rachel lines, left
 Noel (no received lines in that slot) untouched and completed normally.
 
-**Gated today:** every check, the goal, DeathLink, traps, fillers, Reborn Life, Tactic
+**Gated today:** every check, the goal, DeathLink, traps, fillers, Escape death (internal `Reborn`), Tactic
 Rarity and the zone-access gate. The common cause is the same pair of gates:
 
 ```js
@@ -58,7 +58,7 @@ which events belong to the local player's slot, and which shared effects are saf
 | DeathLink | JS `BattleBreed.NotifyPlayerDie` + class | blocked | `bbee_deathlink.js` |
 | Traps | `BattleBreed.breedStageInit` + `BattleBreedRun` | blocked | `bbee_traps.js` |
 | Fillers | `BattleBreed.breedSelfPlayerLoad` + `BattleBreedRun` | blocked | `bbee_filler.js` |
-| Reborn Life | `BattleBreed.breedSelfPlayerLoad` | blocked | the seam is not on the Co-op/Team classes |
+| Escape death (internal `Reborn`) | `BattleBreed.breedSelfPlayerLoad` | blocked | the seam is not on the Co-op/Team classes |
 | Tactic Rarity | `battleClassNow() === BattleBreed` | blocked | the model patch is shared |
 | Zone access / forced loss | JS zones + C# `GameGate.IsIndividualBreedRun` | blocked | forcing a shared loss is a policy question |
 | F2 progress | slot data + ledger | **works** | per included actor |
@@ -174,7 +174,7 @@ Split by currency:
   (local-only vs team-wide). The existing filler module already resolves the player from
   the model; no run-class gate is strictly needed for the lobby path.
 
-### 4.7 Reborn Life
+### 4.7 Escape death (internal `Reborn`)
 The seam `BattleBreed.prototype.breedSelfPlayerLoad` does not exist on the Co-op/Team
 classes. Plan: patch the common player-load seam (or each Breed class) and write
 `ExtraRebornMax` on the **local** FesActor; the second model's actor must not receive the
@@ -222,7 +222,7 @@ Probes are Debug-only, compiled out of Release, and follow the existing
    accepts individual, Co-op and Team and exposes the local actor. Replace the ad-hoc
    `BattleBreedRun.SilentInstance && BattleClassName === "BattleBreed"` checks module by
    module; no behaviour change for individual runs.
-3. **Phase 2 — client gameplay parity.** Reborn Life (local FesActor), Tactic Rarity
+3. **Phase 2 — client gameplay parity.** Escape death (local FesActor), Tactic Rarity
    (local offer), fillers (local/save split), traps per the §4.5 decision. Potentials
    are done.
 4. **Phase 3 — checks.** Zones, zone bosses, shared bosses for the local actor; P4.

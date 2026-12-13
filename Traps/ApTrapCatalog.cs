@@ -57,9 +57,10 @@ public sealed class ApTrapDefinition
     public int BuffId { get; }
 
     /// <summary>
-    /// Kept in the catalog for documentation/diagnostics but never selected. The first
-    /// user is <c>intermittent_butterflies</c>, whose spawned actors can keep a Breed
-    /// room's enemy count nonzero and soft-lock room completion.
+    /// Kept in the catalog for documentation/diagnostics but never selected; an active
+    /// row is expired at the next safe boundary. No shipped entry sets it. It exists for
+    /// local overrides and for disabling a debuff after a safety finding (for example, an
+    /// effect whose spawned actors can block room completion).
     /// </summary>
     public bool Disabled { get; }
 

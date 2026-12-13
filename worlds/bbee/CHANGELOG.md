@@ -53,7 +53,7 @@ resolved from the included set, and the goal count/specific character are bounde
 * `data.validate_catalog()` rejects U+2014 in any item or location name, and the catalog
   test also checks the committed CSV name columns.
 
-**Debuff burst trap, Reborn Life and Tactic Rarity (#159/#162/#163/#164).** Folded into
+**Debuff burst trap, Escape death and Tactic Rarity (#159/#162/#163/#164).** Folded into
 the unreleased 4.0.0 catalog on 2026-12-07.
 
 * The `Trap: Zone Curse` row (`6204002`) is retired into `RETIRED_ITEM_IDS` /
@@ -62,7 +62,7 @@ the unreleased 4.0.0 catalog on 2026-12-07.
   with the legacy phase expiry.
 * Trap names use **Debuff** (`Trap: Short Debuff`, `Trap: Debuff Burst`,
   `Trap: Run Debuff`); `Curse to Boon` is unchanged (#164).
-* New `useful` families: `Reborn Life` (`6208001`, 3 copies) and `Tactic Rarity`
+* New `useful` families: `Escape death` (`6208001`, 3 copies; internal `Reborn`) and `Tactic Rarity`
   (`6208002`, 3 copies). They are always placed and replace six trap/filler slots:
   `T+F = 14N - 132 + E` (106 at N=17, 100 at N=15, 92 at N=13).
 * The catalog now has **244** definitions. `catalog_version` stays **5** and

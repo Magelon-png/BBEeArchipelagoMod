@@ -370,7 +370,7 @@ ITEM_ROWS: tuple[tuple[int, str, str, str, int], ...] = (
     (6207001, 'bbee_item_heat_regulator', 'Progressive Entropy Reduction', 'progression', 20),
     (6207002, 'bbee_item_advanced_mode', 'Advanced Mode', 'progression', 1),
     (6207003, 'bbee_item_normal_mode', 'Normal Mode', 'progression', 1),
-    (6208001, 'bbee_item_reborn_life', 'Reborn Life', 'useful', 3),
+    (6208001, 'bbee_item_reborn_life', 'Escape death', 'useful', 3),
     (6208002, 'bbee_item_tactic_rarity', 'Tactic Rarity', 'useful', 3),
     # END GENERATED ITEM_ROWS
 )

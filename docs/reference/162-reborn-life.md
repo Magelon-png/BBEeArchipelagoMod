@@ -1,4 +1,4 @@
-# Reborn Life item (#162)
+# Escape death item (#162; internal `Reborn`)
 
 > Issue: [#162](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/162).
 > Discovery: [`43-reborn-life.md`](../discovery/43-reborn-life.md).
@@ -7,13 +7,13 @@
 
 | Field | Value |
 |---|---|
-| Name | **Reborn Life** |
+| Name | **Escape death** (game UI; internal `Reborn`) |
 | Key | `bbee_item_reborn_life` |
 | Id | `6208001` |
 | Category | `useful` |
 | Copies | `3` (fixed, `mandatory`) |
 
-Each received copy grants one extra reborn at the **start of every individual Mind
+Each received copy grants one extra Escape death at the **start of every individual Mind
 Training session**, for the whole session, and is never consumed. The ledger keeps the
 permanent received-copy count `rebornLives` (0..3).
 
@@ -34,7 +34,7 @@ A copy received mid-run applies at the next room, never retroactively.
 
 Scope: the seam exists only on `BattleBreed`, so Co-op/Team/Explore/Challenge/Boss
 Rush/PvP and the lobby never reach it; a finished session and a non-`BattleBreed` class
-are skipped. An AP reborn consumes exactly like a native one, so it delays DeathLink the
+are skipped. An AP Escape death consumes exactly like a native one, so it delays DeathLink the
 same way (the first HP-zero revives and sends nothing).
 
 ## Files
@@ -53,11 +53,10 @@ same way (the first HP-zero revives and sends nothing).
 
 F1 `reborn=` reports `armed`, `patched`, `lives`, `calls`, `grants`, `rooms`, `fes`,
 `player`, `errors`, `lastAction`. The Debug-only `BreedRebornProbe` keeps its own
-`rebornProbe=` line. F2 shows `Reborn Life: copies/3 - N extra reborn(s) each Mind
-Training session`.
+`rebornProbe=` line. F2 shows `Escape death: copies/3 - N per Mind Training session`.
 
 ## Versioning
 
-One new catalog row → `catalog_version` 5 (folded into the unreleased 4.0.0). No
+The display name was changed from `Reborn Life` to **Escape death** on 2026-12-13 (key and id unchanged) as part of the #179 terminology pass; `catalog_version` stays 5 under the unreleased 4.0.0. No
 `slot_data` shape change; the id appears in the existing maps and the budget becomes
 `T + F = 14N - 132 + E - regulator_copies`.

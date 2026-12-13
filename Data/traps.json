@@ -97,8 +97,6 @@
       "display": "Intermittent Butterflies",
       "severity": 1,
       "tiers": ["short", "burst", "zone", "run"],
-      "disabled": true,
-      "disabledReason": "spawns extra enemy actors that can keep a room's enemy count nonzero and soft-lock room completion; excluded from V1",
       "message": "Trap: butterflies attack periodically {duration}.",
       "effects": [{ "kind": "san_debuff", "buffId": 8040 }]
     },

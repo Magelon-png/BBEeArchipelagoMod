@@ -397,12 +397,12 @@ public static class ApJsBridge
         {
             ApLog.Error(
                 "JS",
-                $"{RebornRuntimeFile} is missing or unreadable; the Reborn Life grant is " +
+                $"{RebornRuntimeFile} is missing or unreadable; the Escape death grant is " +
                 $"disabled: {exception.Message}");
             ApEventBus.Publish(
                 ApEventType.Error,
                 "js",
-                "The reborn script is missing; Reborn Life copies grant no extra reborn.",
+                "The reborn script is missing; Escape death copies grant no extra revive.",
                 key: "js-reborn-missing");
         }
 

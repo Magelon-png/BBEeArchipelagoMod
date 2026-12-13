@@ -237,6 +237,33 @@ a new save) remains owner-run.
 
 ---
 
+## 2026-12-13 — Escape death terminology and #179 scope
+
+### Why the item name changed
+
+The owner confirmed the game's English UI name for the internal `Reborn` resource is
+**Escape death**. The AP item still used the internal name (`Reborn Life`), which
+violated the lexicon's player-facing rule. The display name is now **Escape death**;
+the key (`bbee_item_reborn_life`), id (`6208001`), ledger field (`rebornLives`) and the
+internal `Reborn/` code stay, because ids/keys/data-table names are stable contracts.
+
+### Why this is part of #179
+
+#179 is the AP name audit, but its original body excluded logic changes. The Susanoo
+access-rule hardening (zone 5 needs Advanced access; an Extreme-only seed reaches
+Susanoo from zone 6) is now included in its scope, together with this rename. The issue
+body carries a 2026-12-13 addendum; the item rename is a catalog-name change inside the
+unreleased catalog 5, with the fixtures and reference tables regenerated.
+
+### Validation
+
+World suite **396 OK**; mod **530 passed** Debug/Release; JS harness **109 passed**;
+`check_versions.py` 4.0.0/schema 4/catalog 5/244/356; `generate_world_data.py --check`
+clean; 100-seed generation matrix PASS. All changes are uncommitted on
+`staging/4.0.0`.
+
+---
+
 ## 2026-12-08 — Co-op / online Team parity design (Discovery 49)
 
 ### Why this is a design PR before code

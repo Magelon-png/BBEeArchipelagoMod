@@ -137,7 +137,7 @@ public static class ApItemApplier
     /// <summary>True when Normal Mode was received (#108 optional mode ladder).</summary>
     public static bool NormalModeUnlocked => _ledger?.NormalModeUnlocked == true;
 
-    /// <summary>Reborn Life copies received (#162), 0..3; never consumed.</summary>
+    /// <summary>Escape death copies received (#162), 0..3; never consumed.</summary>
     public static int RebornLives => _ledger?.RebornLives ?? 0;
 
     /// <summary>Progressive Tactic Rarity copies received (#163), 0..3.</summary>

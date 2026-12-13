@@ -1,7 +1,7 @@
 namespace BbEeArchipelagoMod.Items;
 
 /// <summary>
-/// #162 item handler for the three-copy Reborn Life family. The #74 ledger owns the
+/// #162 item handler for the three-copy Escape death family. The #74 ledger owns the
 /// permanent received copy count (0..3); the reborn watcher pushes it into
 /// <c>js/bbee_reborn.js</c>, which grants it at every individual Mind Training session
 /// start. The handler only validates the count so a fourth copy cannot be half-applied.

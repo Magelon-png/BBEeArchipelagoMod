@@ -49,7 +49,7 @@ def _classification_for(item: data.ItemDef) -> ItemClassification:
         # (owner decision 2026-12-01) but no access rule gated on it.
         return ItemClassification.progression
     if item.name in FIXED_USEFUL_NAMES:
-        # Reborn Life (#162) and Tactic Rarity (#163) are useful upgrades that
+        # Escape death (#162) and Tactic Rarity (#163) are useful upgrades that
         # never gate a location, a goal or a rule.
         return ItemClassification.useful
     if item.name in POTENTIAL_NAMES:

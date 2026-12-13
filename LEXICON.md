@@ -24,6 +24,7 @@ game's code and data use internal names that are not the names shown in the Engl
 | `Normal` (`EBreedDungeonMode.Normal`, `modeId=1`) | **Normal** | Same name in the UI. |
 | individual Breed mode (`BattleBreed`, `BattleBreedRun`) | **Mind Training session** | The game's English UI name (owner-confirmed 2026-11-30). Use for the run/session concept; `Breed` stays an internal name. |
 | `curse` (trap design term) | **debuff** | The game's own debuff-pool terminology (#164). The game-provided Mind Crystal name **Curse to Boon** is the explicit exception and is never renamed. |
+| `Reborn` / `RebornMax` / `ExtraRebornMax` / `RebornRemain` (internal) | **Escape death** | The game's English UI name (owner-confirmed 2026-12-13). The AP item is **Escape death** (`6208001`); its key stays `bbee_item_reborn_life` and the ledger field stays `rebornLives`. Never write `Reborn` or `Reborn Life` on a player-facing surface. |
 | `heat_regulator` / heat regulator (internal) | **Progressive Entropy Reduction** | AP-authored item name (#179). The item lowers the shared Advanced/Extreme Entropy floor; its family key stays `bbee_item_heat_regulator`. |
 | `mind_upgrade` / mind upgrade (internal) | **Progressive Mind Upgrade** | AP-authored item name. |
 | `progressive_zone_access` (internal) | **Progressive Zone Access** | AP-authored item name. |
@@ -32,7 +33,8 @@ game's code and data use internal names that are not the names shown in the Engl
 Do **not** use `Master` or `Expert` in the player template or user-facing docs. The
 generated-template test rejects them. Do not use `Breed` / `Breed run` on a player-facing
 surface either: write **Mind Training session**. The same test rejects `Breed` in the
-template.
+template. Do not use `Reborn` / `Reborn Life` on a player-facing surface either: write
+**Escape death** (internal `Reborn`).
 
 ## AP-authored item and location names
 
@@ -49,7 +51,7 @@ game's English localization exactly, including odd spacing, punctuation or quote
 | `Filler: <kind>` | `Filler: Exchange Points` | Kinds: Exchange Points, Repair Kit, AP, Fragmented Mind. |
 | `Trap: <tier>` | `Trap: Short Debuff`, `Trap: Debuff Burst`, `Trap: Run Debuff` | `debuff`, never `curse`. |
 | Progressive family | `Progressive Mind Upgrade`, `Progressive Zone Access`, `Progressive Entropy Reduction` | Title case on every word. |
-| Mode/fixed upgrades | `Advanced Mode`, `Normal Mode`, `Reborn Life`, `Tactic Rarity` | Exact spelling. |
+| Mode/fixed upgrades | `Advanced Mode`, `Normal Mode`, `Escape death`, `Tactic Rarity` | Exact spelling. **Escape death** is the game's sentence-case UI name and keeps that exact spelling. |
 | `<Actor> - Zone N` / `<Actor> - Zone N: <Boss>` / `<Actor> - Clear` | `Es - Zone 3: Arakune`, `Es - Clear` | Boss name is game-provided. |
 | `Mind Upgrade - Level N` | `Mind Upgrade - Level 35` | One-based check level. |
 | `Mind Crystal - <Crystal>` | `Mind Crystal - Curse to Boon` | Crystal name is game-provided. |
@@ -74,7 +76,6 @@ using them in a player-facing surface, and update this table with the verified n
 | `ConsciousCrystalPool` / mind crystal | Mind Crystal | project term; game UI name not verified |
 | `blessSelect` / `BlessConf` | Tactics, tactics thresholds | project term; game UI name not verified |
 | `BlessConf.quality` (1..4) | tactic rarity | project term for the card rarity axis (Discovery 44 §3.1); the game shows a badge, not a label |
-| `RebornMax` / `ExtraRebornMax` / `RebornRemain` | Reborn Life | the AP item name proposed in #160; the game's English UI label is not yet verified (Discovery 43 §10) |
 | `BaseActorPotentialConf` / potential line | Potential | project term; game UI name not verified |
 | `EBreedDungeonResType.Coin` | Exchange Points (EP) | confirmed in discovery 23 |
 | `EAttrType.HealthFlaskCount` / health flask | Repair Kit | run healing charge; the filler item is `Filler: Repair Kit`; game UI name not re-verified |

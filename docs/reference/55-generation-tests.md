@@ -136,7 +136,7 @@ includes the N=17/15/13 normal seeds, the N=1/3/5 random-subset seeds, and the
 
 A `normal` seed now places 0 regulators, so ten formerly-progression slots are traps or
 filler; that is why the goal spheres moved earlier than 3.0.0 (p50 10 → 8). The six fixed
-Reborn Life / Tactic Rarity copies replace trap/filler slots without changing logic, so
+Escape death / Tactic Rarity copies replace trap/filler slots without changing logic, so
 the pooled bands stay within one sphere of the #153/#170 measurement. A
 `progressive_entropy` seed still places the derived regulator count.
 

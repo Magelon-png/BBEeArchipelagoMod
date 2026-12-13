@@ -52,7 +52,7 @@ count (10 for 100/10, 20 for 100/5, 5 for 50/10, 0 for a 0 starting minimum). F2
 omits the Progressive Entropy Reduction line for a normal seed, because there is no AP
 minimum Entropy (#170).
 
-**Debuff burst trap, Reborn Life and Tactic Rarity (#159/#162/#163/#164).** Added on
+**Debuff burst trap, Escape death and Tactic Rarity (#159/#162/#163/#164).** Added on
 2026-12-07 while 4.0.0 was still unreleased, so they fold into the same catalog 5.
 
 - `Trap: Zone Curse` (`6204002`, `bbee_item_trap_zone`) is retired and never reused. It is
@@ -61,10 +61,16 @@ minimum Entropy (#170).
   rooms. A pre-4.0.0 ledger's pending/active zone trap still resolves with its legacy
   phase-boundary expiry. The trap split stays 27 short / 20 burst / 14 run, so the item
   count is unchanged by this swap.
+- **Intermittent Butterflies** (pool-1 debuff 8040) is selectable again, so all 15
+  individual debuffs are in the random pool. V1 had disabled it after a room-completion
+  block was attributed to its spawned actors; the block was later traced to a vanilla
+  bug where clearing a room very fast can soft-lock the room until the player returns to
+  the main menu. It reproduces under God mode without the debuff, so the debuff is not
+  the cause.
 - Trap display names now say **Debuff** (`Trap: Short Debuff`, `Trap: Debuff Burst`,
   `Trap: Run Debuff`) and the player-facing trap text follows (#164). `Curse to Boon`
   (Mind Crystal 43) is a game-provided name and is unchanged.
-- `Reborn Life` (`6208001`, 3 copies) grants one extra reborn at the start of every
+- `Escape death` (`6208001`, 3 copies; internal `Reborn`) grants one extra Escape death at the start of every
   individual Mind Training session, permanently, through the game's own
   `ExtraRebornMax`/`SetExtraRebornCount` path.
 - `Tactic Rarity` (`6208002`, 3 copies) raises the guaranteed tactic rarity floor by one
@@ -109,7 +115,7 @@ client-only).**
 location families (Mind levels, Mind Crystals, Tactics, shared bosses); Progression shows
 `Effective mind level: min(raw, 5 × copies, 50)` with the raw level and `copies/10`,
 Zone access, the entropy floor (omitted on a `normal` seed), unlocked difficulties, the
-goal, and the Reborn Life, Tactic Rarity and filler rows. The mind value comes from the
+goal, and the Escape death, Tactic Rarity and filler rows. The mind value comes from the
 live raw level and the ledger copies, shows a waiting row instead of `0` before the first
 watcher snapshot, and keeps the last value in the cached model with the existing offline
 marker. F1 `progress=` adds `mind=effective/raw copies=n`. No item, location or

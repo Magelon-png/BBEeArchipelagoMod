@@ -3,7 +3,7 @@
 const { suite, test, equal, ok, includes } = require("../lib/harness");
 const { createSandbox } = require("../lib/sandbox");
 
-// Discovery 43 / #162: the Reborn Life grant. The module writes
+// Discovery 43 / #162: the Escape death grant. The module writes
 // `EAttrType.ExtraRebornMax` on the run fesActor before `breedSelfPlayerLoad` creates the
 // player, then asserts the probe-proven `SetExtraRebornCount` on the live player.
 // Both steps set the value; neither adds, so a per-room seam never refunds a used reborn.

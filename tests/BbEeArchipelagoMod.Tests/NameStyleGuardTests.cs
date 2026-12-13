@@ -32,7 +32,7 @@ public sealed class NameStyleGuardTests
         "Progressive Entropy Reduction",
         "Advanced Mode",
         "Normal Mode",
-        "Reborn Life",
+        "Escape death",
         "Tactic Rarity"
     };
 
@@ -109,6 +109,9 @@ public sealed class NameStyleGuardTests
             Assert.IsFalse(
                 itemKeys.ContainsKey("Progressive entropy reduction"),
                 $"{label} still ships the old sentence-case name");
+            Assert.IsFalse(
+                itemKeys.ContainsKey("Reborn Life"),
+                $"{label} still ships the old Reborn Life name (use Escape death)");
         }
     }
 
