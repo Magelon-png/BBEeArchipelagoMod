@@ -1,21 +1,31 @@
 # STATUS
 
-_Last updated: 2026-12-13 - **Intermittent Butterflies re-enabled for the unreleased 4.0.0.** `intermittent_butterflies` (8040) is selectable again, so all 15 individual debuffs are in the random pool. The V1 exclusion blamed its spawned actors, but the room-completion block was a vanilla fast-clear bug that also reproduces under God mode with no trap active. `Data/traps.json` no longer disables it; the `disabled` flag stays in the parser for local overrides and future safety findings. No catalog/`slot_data` change: `WORLD_VERSION`/plugin stay **4.0.0**, `catalog_version` **5**, `schema_version` **4**. Mod tests **530 passed** Debug. The remaining in-game matrix is unchanged and still pending. Also in the working tree: the **Escape death** terminology rename (#179) and the Susanoo access-rule hardening._
+_Last updated: 2026-12-13 - **#185: the progressive Entropy preset race is fixed.** On an existing `progressive_entropy` save the forced path now waits for the item ledger before it is armed, so the login heat save can no longer replace a valid composition with the 0-regulator preset (visible after an unclean quit). Mod **543 passed** Debug/Release (13 new policy tests); JS **109 passed**; `check_versions.py` clean. **Intermittent Butterflies re-enabled for the unreleased 4.0.0.** `intermittent_butterflies` (8040) is selectable again, so all 15 individual debuffs are in the random pool. The V1 exclusion blamed its spawned actors, but the room-completion block was a vanilla fast-clear bug that also reproduces under God mode with no trap active. `Data/traps.json` no longer disables it; the `disabled` flag stays in the parser for local overrides and future safety findings. No catalog/`slot_data` change: `WORLD_VERSION`/plugin stay **4.0.0**, `catalog_version` **5**, `schema_version` **4**. The remaining in-game matrix is unchanged and still pending. The **Escape death** terminology rename (#179) and the Susanoo access-rule hardening are committed as `772520c`._
 
-## Now — Intermittent Butterflies re-enabled (folded into 4.0.0): IMPLEMENTED; automated tests green.
+## Now — #185 progressive Entropy ledger race: IMPLEMENTED; automated tests green.
+
+- **Problem:** on an existing `progressive_entropy` save, `ApDifficultyService.BuildPlan()` armed `allowForced` before `ApItemApplier.LedgerLoaded`; `HeatRegulators` was the null-ledger fallback **0**, so the JS record guard used the 0-regulator floor and the native login heat save replaced a valid composition (especially after `Alt+F4`).
+- **Fix:** new pure `Difficulty/ApDifficultyForcedPolicy.Allow(safeGate, model, isNewSave, ledgerLoaded)`. A `progressive_entropy` **existing** save is held until the ledger is loaded; a new save keeps the first-run preset; a non-progressive/unknown model keeps the old behaviour. Wired into both the connected and cached `BuildPlan()` branches.
+- **Diagnostics:** one rate-limited `[Difficulty] waiting for the item ledger before the progressive Entropy preset` line; F1 shows `allowForced=False regulators=0` during the hold, then re-arms with the real count (the plan signature includes `AllowForced` and `HeatRegulators`).
+- **Files:** `Difficulty/ApDifficultyForcedPolicy.cs`, `Difficulty/ApDifficultyService.cs`, `tests/BbEeArchipelagoMod.Tests/ApDifficultyForcedPolicyTests.cs`, `tests/BbEeArchipelagoMod.Tests/BbEeArchipelagoMod.Tests.csproj`, `docs/reference/108-progressive-entropy.md`, `docs/reference/74-item-ledger.md`, `docs/plans/progressive-entropy-ledger-race.md`, `CHANGELOG.md`.
+- **Tests:** mod **543 passed** Debug/Release (13 new cases: safe/unsafe, progressive/normal/unknown, new/existing, ledger loaded/not loaded, late install); JS **109 passed**; `check_versions.py` 4.0.0/schema 4/catalog 5/244/356.
+- **Owner matrix:** the exact `Alt+F4` report, a normal quit control, a no-completion relaunch, a below-floor composition after the ledger, above-cap, a new save, a `normal` seed and the log audit (no 0-regulator preset write before the ledger read).
+- **Git:** implemented on `fix/difficulty-ledger-race` (worktree), from `staging/4.0.0` at `772520c`.
+
+## Previously — Intermittent Butterflies re-enabled (folded into 4.0.0): IMPLEMENTED; automated tests green.
 
 - **Catalog:** `Data/traps.json` drops `"disabled": true` and `disabledReason` from `intermittent_butterflies` (8040). All 15 pool-1 entries are selectable; `disabled` remains a general safety/local-override mechanism and no shipped entry uses it.
 - **Root cause:** the V1 exclusion blamed the butterfly-spawned actors (`AI357201_empty`). The block is a **vanilla bug**: clearing a room very fast can leave the room uncompleted until the player returns to the main menu, and it reproduces under God mode with no trap active. Documented in `docs/reference/79-traps.md`, `docs/reference/god-mode.md` and `docs/discovery/13-traps.md`.
 - **Tests:** `ApTrapPolicyTests` asserts that no shipped catalog entry is disabled; the disabled-entry behaviour (never selected, expired from an active save) is still covered through an inline two-entry catalog.
 - **Files:** `Data/traps.json`, `Traps/ApTrapCatalog.cs` (doc comment), `tests/BbEeArchipelagoMod.Tests/ApTrapPolicyTests.cs`, `docs/reference/79-traps.md`, `docs/reference/god-mode.md`, `docs/discovery/13-traps.md`, `CHANGELOG.md`, `STATUS.md`.
-- **Git:** uncommitted on `staging/4.0.0`; commit/push and the PR #181 update wait for owner approval.
+- **Git:** committed as `772520c` on `staging/4.0.0`.
 
 ## Also (2026-12-13) — Escape death terminology and Susanoo rule (#179 scope addendum): IMPLEMENTED; tests green.
 
 - **Lexicon:** the game's English UI name for internal `Reborn` / `RebornMax` / `ExtraRebornMax` / `RebornRemain` is **Escape death** (owner-confirmed 2026-12-13). `LEXICON.md` moves it to the confirmed table and forbids `Reborn` / `Reborn Life` on player-facing surfaces.
 - **Item:** `6208001` (`bbee_item_reborn_life`) is renamed from `Reborn Life` to **Escape death**; the key, id, ledger field `rebornLives` and the internal `Reborn/` code are unchanged. The catalog CSV, `worlds/bbee/data.py`, the three fixtures, the F2 string, the player page, `playing.md`, the reference tables and both CHANGELOGs are updated.
 - **#179 scope:** the issue now also covers this rename and the Susanoo access-rule hardening (zone 5 needs `can_use_advanced`; zone 6 provides the Extreme-only route).
-- **Validation:** world **396 OK**; mod **530 passed** Debug/Release; JS **109 passed**; `check_versions.py` 4.0.0/schema 4/catalog 5/244/356; `generate_world_data.py --check` clean; 100-seed generation matrix PASS (rule change). Uncommitted on `staging/4.0.0`.
+- **Validation:** world **396 OK**; mod **530 passed** Debug/Release; JS **109 passed**; `check_versions.py` 4.0.0/schema 4/catalog 5/244/356; `generate_world_data.py --check` clean; 100-seed generation matrix PASS (rule change). Committed as `772520c` on `staging/4.0.0`.
 
 ## Previously — #169 shared game-mode identity and #179 AP name audit: IMPLEMENTED; automated gates green.
 

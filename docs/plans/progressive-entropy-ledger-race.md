@@ -1,7 +1,8 @@
 # Implementation plan — progressive Entropy preset race after an unclean quit
 
-> Status: **proposed** — no code changes in this document.
-> Issue: to be filed from the 2026-12-09 in-game report.
+> Status: **implemented** (#185) on `fix/difficulty-ledger-race`.
+> Issue: [#185](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/185), from the
+> 2026-12-09 in-game report.
 > Scope: client-only fix for `progressive_entropy` seeds on an **existing** save.
 > No catalog, `slot_data`, schema or world-logic change.
 
@@ -283,10 +284,9 @@ math.
 3. Do we need a saved-mirror/sidecar to recover a composition already overwritten by the
    game's native validation? (Out of scope; needs a probe of `CheckHeatRecord`.)
 
-## 11. Suggested branch and commit
+## 11. Branch and commit
 
 - Branch: `fix/difficulty-ledger-race` (local, from `staging/4.0.0`).
 - Commit: `fix(difficulty): wait for the item ledger before forcing the Entropy preset`
   with the agent trailer.
-- Do not commit or push until the owner validates the plan; the implementation is a
-  separate step.
+- The implementation follows §3.1–§3.3 exactly; no JS change and no version bump.

@@ -118,6 +118,14 @@ namespace, or a client still waiting for the save, does not force anything; the 
 pass applies once the namespace is safe. This keeps the forced write behind the same
 fail-closed gate as the ledger.
 
+On an **existing** `progressive_entropy` save the forced path additionally waits for
+`ApItemApplier.LedgerLoaded` (#185). The plan is built before the ledger read, so the
+null-ledger regulator count is **0**; forcing then would evaluate the 0-regulator floor
+and replace a valid composition with the wrong preset. A new save bypasses the wait (it
+has no composition to preserve). The plan signature includes `allowForced` and the
+regulator count, so the JS side re-arms as soon as the ledger is read. A rate-limited
+`[Difficulty] waiting for the item ledger ...` line explains the hold in the log.
+
 No `SaveCurHeat`/`SaveCurExpertHeat` request is posted by this path: the game's own
 `InitHeat` already posted its login save, and the mod only updates the model/DB and calls
 one `ManualSave` when the batch changed. This is the "no second save at login" rule.
@@ -143,6 +151,9 @@ implementation differs deliberately:
 
 - the apply is a login/new-save pass plus an ensure fallback, not a per-tick write;
 - a valid composition at or above the floor is **preserved** (no re-write);
+- an existing progressive save never forces before the item ledger supplies the regulator
+  count, so a valid composition cannot be replaced by the 0-regulator preset during login
+  (#185);
 - while the menu is open or a run is active nothing is written or rehydrated;
 - the mode decision is applied once per session/plan (keep the saved unlocked mode, or
   seed Extreme for a new/invalid/locked save) and is never re-applied after a pedestal
@@ -165,8 +176,11 @@ modeChoice=<id> modeSource=<saved|new-save|fallback|none>
 presets=<count> reapplied=<count> blocked=<menu>/<mode> heatRewardsDropped=<count>
 ```
 
-The existing `mode/maxPhase/heat/uiHeat/expert/...` fields remain. The probe is
-diagnostics-only and is compiled out of Release (#122).
+The existing `mode/maxPhase/heat/uiHeat/expert/...` fields remain. While an existing
+progressive save waits for the ledger, F1 shows `allowForced=False regulators=0` and the
+rate-limited `[Difficulty] waiting for the item ledger before the progressive Entropy
+preset` line appears once per 30 s. The probe is diagnostics-only and is compiled out of
+Release (#122).
 
 ## 9. Acceptance checklist
 
@@ -180,6 +194,11 @@ diagnostics-only and is compiled out of Release (#122).
   unlocked) keeps that mode and its own composition after a quit/relaunch/reconnect;
   F1 reports `modeSeeded=True modeSource=saved modeChoice=<id>` and no Extreme write is
   performed.
+- An existing progressive save with a composition above the floor survives an unclean
+  quit (`Alt+F4`) mid-run: the first `difficulty armed plan` shows
+  `allowForced=False regulators=0`, then the forced pass uses the real regulator count;
+  no `progressive Entropy preset written` with the 0-regulator floor appears before the
+  ledger read (#185).
 - An unknown load state (late install) behaves like an existing save: a valid unlocked
   mode is kept instead of guessing "new".
 - A stored mode that is invalid (Easy/None), or locked by `difficulty_unlocks`, is

@@ -130,6 +130,14 @@ whose character has no lines in this slot gets nothing. The offer pool is closed
 players' offers. No item, location, `slot_data`, catalog or world change. F1 `potential=`
 reports `actors=` for the reconciled set.
 
+**Progressive Entropy preset race fixed (client-only, #185).** On an existing
+`progressive_entropy` save the forced Entropy path now waits for the item ledger before it
+is armed. The plan used to be built with the null-ledger `0` regulator count, so the
+native login heat save could replace a valid composition with the 0-regulator preset
+(most visible after an unclean quit such as `Alt+F4`). A new save still gets the first-run
+preset, and a composition at or above the real floor is preserved. No item, location,
+`slot_data`, catalog or version change.
+
 **Non-DLC character colours (#176).** On an AP save, every colour that is free without a
 DLC purchase is unlocked for the characters the save owns, through the game's own
 resource path (81 durable rows, including the 16 boss-rush colours). DLC packs, the

@@ -237,6 +237,41 @@ a new save) remains owner-run.
 
 ---
 
+## 2026-12-13 — #185 progressive Entropy preset ledger race
+
+### Why the gate belongs in C#, not JS
+
+The floor is derived from the seed's starting/step and the received Progressive Entropy
+Reduction copies. On an existing save the copy count only exists after the item ledger is
+read. `BuildPlan()` was allowed to arm the forced path before that read, so
+`HeatRegulators` was the null-ledger fallback `0`: the JS record guard computed the
+0-regulator floor and the native login heat save replaced a valid composition. JS cannot
+distinguish "no regulators" from "ledger not read yet", so the correct place for the gate
+is the C# plan that hands both `allowForced` and the count to the module.
+
+### Why a new-save exception is safe
+
+A new save has no composition to preserve; the first-run preset is the intended
+behaviour. Only an existing `progressive_entropy` save waits. A `normal`/unknown model
+also returns true, matching the old plan; the JS forced path is inert without the
+progressive model. The plan signature includes both `AllowForced` and `HeatRegulators`,
+so the module re-arms as soon as the ledger is loaded and the record guard starts
+protecting the real floor.
+
+### Why no JS or version change
+
+The module already keys the record guard and `applyForced()` off `state.forced`; once the
+C# plan reports `allowForced=false`, both are inert. The fix is client-only, with no
+catalog, `slot_data`, schema or world change, so it folds into the unreleased 4.0.0.
+
+### Validation
+
+New `ApDifficultyForcedPolicyTests` matrix (13 cases) plus the full suites: mod **543**
+Debug/Release, JS **109**, `check_versions.py` 4.0.0/schema 4/catalog 5/244/356. The
+owner in-game matrix is in the issue and in `docs/plans/progressive-entropy-ledger-race.md`.
+
+---
+
 ## 2026-12-13 — Escape death terminology and #179 scope
 
 ### Why the item name changed

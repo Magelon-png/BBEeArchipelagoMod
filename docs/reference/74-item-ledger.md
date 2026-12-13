@@ -196,6 +196,11 @@ The desired state is ledger-owned and idempotent:
 One-shot items are never re-enqueued from an `index: 0` replay: the ledger cursor
 skips items before it, and the queue entries are keyed by stream index.
 
+The Progressive Entropy Reduction counter is also a **difficulty-plan dependency**:
+`ApDifficultyService` must not arm the forced Entropy path on an existing save until
+`ApItemApplier.LedgerLoaded` is true, otherwise it reads the null-ledger `0` fallback and
+would overwrite a valid composition with the 0-regulator preset (#185).
+
 ## Handler seam
 
 ```csharp

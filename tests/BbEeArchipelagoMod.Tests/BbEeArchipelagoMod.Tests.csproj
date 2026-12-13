@@ -35,6 +35,7 @@
         <Compile Include="../../DungeonMode.cs" Link="Source/DungeonMode.cs"/>
         <Compile Include="../../Bootstrap/ApBootstrapPolicy.cs" Link="Source/ApBootstrapPolicy.cs"/>
         <Compile Include="../../Difficulty/ApDifficultyModePolicy.cs" Link="Source/ApDifficultyModePolicy.cs"/>
+        <Compile Include="../../Difficulty/ApDifficultyForcedPolicy.cs" Link="Source/ApDifficultyForcedPolicy.cs"/>
         <Compile Include="../../Mind/ApMindPolicy.cs" Link="Source/ApMindPolicy.cs"/>
         <Compile Include="../../Mind/ApMindCatalog.cs" Link="Source/ApMindCatalog.cs"/>
         <Compile Include="../../Potential/ApPotentialCatalog.cs" Link="Source/ApPotentialCatalog.cs"/>
