@@ -79,5 +79,29 @@ suite("module arm payloads", () => {
 
         const disarmed = api.arm({ enabled: false, model: "progressive_entropy", allowForced: true });
         equal(disarmed.forced, false, "disarmed is never forced");
+
+        // #185: an existing progressive save is held before the item ledger is read, so
+        // C# arms with allowForced=false and a null-ledger 0 count; the JS record guard
+        // must stay inert until the ledger re-arms with the real copy count.
+        const held = api.arm({
+            enabled: true,
+            model: "progressive_entropy",
+            allowForced: false,
+            regulators: 0
+        });
+        equal(held.forced, false, "the hold is never forced");
+        equal(held.plan.regulators, 0, "the null-ledger count is only diagnostics");
+
+        // The ledger arrives: the plan re-arms with the real copies and the forced path
+        // resumes without a module reload.
+        const released = api.arm({
+            enabled: true,
+            model: "progressive_entropy",
+            allowForced: true,
+            regulators: 25,
+            regulatorMax: 20
+        });
+        equal(released.forced, true, "re-armed once the ledger reports the copies");
+        equal(released.plan.regulators, 20, "released count clamped");
     });
 });

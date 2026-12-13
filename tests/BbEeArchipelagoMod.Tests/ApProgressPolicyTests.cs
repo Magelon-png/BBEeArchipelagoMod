@@ -772,7 +772,12 @@ public sealed class ApProgressPolicyTests
             .GetProperty("strings")
             .GetProperty("en");
 
-        var keys = new List<string> { ApProgressUiKeys.TabProgression };
+        var keys = new List<string>
+        {
+            ApProgressUiKeys.TabCharacters,
+            ApProgressUiKeys.TabShared,
+            ApProgressUiKeys.TabProgression
+        };
         keys.AddRange(ApProgressUiKeys.ProgressionRows);
         keys.Add(ApProgressUiKeys.TabBosses);
         keys.AddRange(ApProgressUiKeys.BossRows);

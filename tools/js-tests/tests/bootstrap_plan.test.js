@@ -383,4 +383,39 @@ suite("bootstrap / complete tutorial and quest plan", () => {
         equal(Object.keys(setup.quests.Quests).length, 0, "no quest created");
         ok(api.state().errors > 0, "the empty plan is reported");
     });
+
+    test("a restart with the plan already applied is a no-op", async () => {
+        const first = bootstrapSandbox();
+        const firstGuide = guideInstance(first.sandbox);
+
+        // First login on a fresh save applies the whole plan.
+        await firstGuide.GetStatusFromServer();
+        equal(first.setup.counters.saves, 1, "the first login saved once");
+
+        // A game restart is a fresh JS environment over the same persisted save: every
+        // plan quest is already Reward with no claim prompt, the guides hold their
+        // targets and the lobby dialogues are already finished.
+        const again = bootstrapSandbox();
+        const againGuide = guideInstance(again.sandbox);
+        for (const quest of Object.values(first.setup.quests.Quests)) {
+            const restored = again.setup.quests.createQuest(quest.questId);
+            restored.state = REWARD;
+            restored.needFinishPrompt = false;
+        }
+        againGuide.CurProgs.GuideNewbie = 1;
+        againGuide.CurProgs.GuideBreed = 4;
+        againGuide.CurProgs.TipHpLow = 1;
+        again.setup.dialogue.plotDialogue[DIALOGUE] = { finished: true };
+        again.setup.dialogue.plotDialogue[90200] = { finished: true };
+        again.setup.dialogue.plotDialogue[90301] = { finished: true };
+
+        await againGuide.GetStatusFromServer();
+
+        equal(again.setup.counters.forcePosts, 0, "no guide post on restart");
+        equal(again.setup.counters.refreshes, 0, "no quest refresh on restart");
+        equal(again.setup.counters.saves, 0, "no save on restart");
+        equal(again.setup.counters.handIns, 0, "HandIn is never called");
+        equal(again.api.state().lobbyApplied, true, "the lobby is still marked open");
+        equal(again.api.state().errors, 0, "a no-op pass reports no error");
+    });
 });

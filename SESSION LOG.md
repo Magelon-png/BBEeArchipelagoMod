@@ -11,6 +11,82 @@ Rules:
 
 ---
 
+## 2026-12-13 — PR #181 oversight audit and the #186 hardening
+
+### Why the audit produced fixes instead of just a report
+
+The fc193df restart fix was the template: a bug whose cause (an unstable game field) was
+already documented in Discovery 40 and whose class (restore/restart) was already a
+harness pattern in other modules. Auditing the whole release PR with that lens found
+three more instances of the same shape, so the session closed them rather than listing
+them.
+
+### Why the route pin needed the compute path's gate
+
+The #186 scope promise ("Co-op/Team are untouched") was enforced only where the route is
+**computed**: `onSessionStart` checks `BreedDungeonConf.tag`. The **pin** path had no such
+gate, and the Co-op second model (`ModelSecondBreedDungeon`) inherits the wrapped
+`randomStageIdx`, so a stale individual route — in memory or restored from the ledger —
+could pin a Co-op/Team boss room. The fix is the same tag gate in `adoptRoute`, so the
+model, not the arm state, decides whether a route applies. The harness gained the
+missing "Co-op / Team keeps the vanilla roll" case that `reborn`, `filler` and
+`tactic_rarity` already had.
+
+### Why the vanilla pool order was inverted
+
+Vanilla's `randomStageIdx` boss branch rolls the **first** Boss room of a phase from
+`mustStageList` (the placement call passes a "no Boss room placed yet" flag) and only
+falls back to `stageList` when that list is empty; the mirror preferred `stageList`.
+The harness could not see the difference because every route mock set
+`mustStageList: []`, which silently baked the fallback shape into the tests. The mirror
+now follows vanilla per room type (`Boss` → must-first, `FinalBoss` → stageList-first),
+the mocks can express both lists, and two new tests pin each order. The decoded
+`BreedDungeonRoomConf` (Discovery 24 §13.1) was throwaway, so whether any shipped zone
+row has a non-empty `mustStageList` is still only verifiable in the pending in-game
+matrix — but with the order fixed either answer now matches vanilla.
+
+### Why the abandoned run-key design left fossils
+
+fc193df replaced the `beginTimestamp` run key with a mod-owned `run-…` key but kept the
+artefacts of the old design: `ApBossRoutePolicy.IsCurrentRun` (dead in production, its
+test asserting the exact "reload-stable" property the fix disproved), the
+`ApLedgerBossRoute.RunId` doc comment, the reference doc's persistence example and the
+test fixture's bare-timestamp `runId`. Nothing anywhere pinned the real key format (the
+parser only checks non-empty/length). The fossils are now removed and the fixture uses
+the real `run-<timestamp>-<actor>-<random>` shape.
+
+### Why the wiring guards are source scans
+
+#185's pure `ApDifficultyForcedPolicy` matrix is fully tested, but `ApDifficultyService`
+is Unity-bound and deliberately not compiled into the test project, so nothing failed if
+a `BuildPlan` branch stopped calling the policy — the exact regression surface the fix
+closed. `DifficultyWiringGuardTests` therefore pins the source contract the way
+`DiagnosticsReleaseGuardTests` pins the Release exclusion: both branches must call
+`Allow(...)` with `ApItemApplier.LedgerLoaded`, and the bridge signature must carry
+`AllowForced`/`HeatRegulators` so the ledger load re-arms. The JS-side hold
+(`allowForced: false` on an existing progressive save) gained its first harness case in
+`module_arm`, and the bootstrap's claimed "idempotent restart" is now actually tested
+(fresh environment, quests already `Reward`, zero posts/refreshes/saves).
+
+### Why the packaging guard lists had to grow
+
+`build_mod_release.py`'s own rule says every shipped JS module must be listed in
+`REQUIRED_JS`; `bbee_colours.js`, `bbee_reborn.js` and `bbee_tactic_rarity.js` were
+missing (and the csproj copy guards missed `bbee_adoption.js`/the two #162/#163
+modules). The artifact stayed correct only because the directory scan packs everything;
+the guards now cover all 18 shipped modules so a copy regression fails the build
+instead of surfacing at runtime as a silent module gap.
+
+### Validation
+
+Mod **557 passed** Debug/Release; JS harness **124 passed** (new: Co-op vanilla roll,
+must-pool order, FinalBoss pool order, bootstrap restart; the difficulty hold extends the
+arm-normalisation case); `node --check` all modules; Debug/Release builds clean. No
+catalog, `slot_data`, world or version change — everything folds into the unreleased
+4.0.0. `bbee_bosses.js` is now v6 and must be re-copied to the game plugin folder.
+
+---
+
 ## 2026-12-13 — #186 zone boss route pinned at session start
 
 ### Why precompute instead of observing the first roll
