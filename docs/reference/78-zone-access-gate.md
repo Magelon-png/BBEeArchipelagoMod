@@ -79,7 +79,7 @@ overlapping seams cannot quit twice. A new run gets a new sequence.
 
 The forced-loss event is `{"outcome":"forced-loss","zone":2,"from":1,...}`. `UI/ApUiEvents`
 calls `ShowZoneLocked(zone)`, which logs and toasts the `toast.zone_locked` string from
-`Data/ui_strings.json` ("Zone {zone} locked - earn more Progressive Zone Access"). The JS
+`Data/ui_strings.json` ("Zone {zone} locked - Earn more Progressive Zone Access"). The JS
 module does not hard-code player-facing text.
 
 ## Diagnostics

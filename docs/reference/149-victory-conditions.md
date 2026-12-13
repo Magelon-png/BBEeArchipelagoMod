@@ -144,9 +144,9 @@ counts normally.
 The F2 Shared tab goal row shows the selected condition, for example:
 
 ```text
-Goal: 2/5 distinct characters | any difficulty, min Entropy 0 | victory not sent
-Goal: Clear with Mai Natsume (0/1) | minimum Advanced, min Entropy 50 | victory not sent
-Goal: 3/10 clears | minimum Extreme, min Entropy 75 | victory not sent
+Goal: 2/5 distinct characters | Any difficulty, min Entropy 0 | Victory not sent
+Goal: Clear with Mai Natsume (0/1) | Minimum Advanced, min Entropy 50 | Victory not sent
+Goal: 3/10 clears | Minimum Extreme, min Entropy 75 | Victory not sent
 ```
 
 The character name comes from the seed's own item names, never an actor id. The F1

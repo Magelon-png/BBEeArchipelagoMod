@@ -78,6 +78,10 @@ minimum Entropy (#170).
   with the native `QualityPoint` delta preserved. The F2 row names the guaranteed tier by
   its game badge colour (`Tactic Rarity: 3/3 copies - Guaranteed gold tactics`) instead of
   a raw floor number.
+- Player-facing UI copy capitalises the first word of every section after a spaced `-` or
+  `|` (`... - Minimum Entropy 0`, `Zones: ...`, `... | Victory not sent`, the footer
+  bars), and the unknown-Potential fallback uses the ASCII ` - ` separator
+  (`<actorId> - Potential <orderId>`).
 
 A 4.0.0 normal seed's trap/filler budget becomes `T+F = 14N - 132 + E`: 106 slots at
 N=17, 100 at N=15 and 92 at N=13. The F1/F2 diagnostics add `reborn=` and

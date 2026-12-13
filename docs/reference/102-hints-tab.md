@@ -61,7 +61,7 @@ The Hints tab is the fourth tab of the log panel (#101), cycled with `F11`:
 - Row: `HH:mm  Item → Location, for Player — status`, item coloured by classification,
   status coloured found = green, priority = yellow, avoid = red, no priority/not found =
   grey. Status labels: `found`, `not found`, `priority`, `avoid`, `no priority`.
-- Empty state: "No hints yet - search below or use !hint in chat." A loading state
+- Empty state: "No hints yet - Search below or use !hint in chat." A loading state
   ("Loading hints…") is shown for the first 10 s after opening while the initial
   `TrackHints` retrieval is in flight; an empty answer then falls back to the empty state.
 - Search: case-insensitive substring over `slot_data.item_keys` keys, max 5 proposals,

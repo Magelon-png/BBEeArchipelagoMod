@@ -67,7 +67,7 @@ Rules:
   reconnect. A re-login still replaces the whole set from `Connected.checked_locations`.
 - **Potential lines**: parsed from the seed’s `bbee_item_potential_<actor>_<orderId>`
   item keys. The display name comes from `item_keys` (for example
-  `Ragna the Bloodedge - Attack`); the fallback is `<actorId> - potential <orderId>`.
+  `Ragna the Bloodedge - Attack`); the fallback is `<actorId> - Potential <orderId>`.
   `received` = the #74 ledger set; `history` = the save’s ever-obtained list;
   **`mismatch` = history and not received**. Received-but-not-taken is the normal state
   and is never flagged. Within an included actor, a received line that the seed’s pool
@@ -146,7 +146,7 @@ game keeps running behind it).
   the game's badge colours white, blue, purple and gold). The goal line shows the selected
   condition and its qualified progress plus the difficulty/Entropy filter (#149), for
   example
-  `Goal: 2/5 distinct characters | minimum Advanced, min Entropy 50`. All rows are client
+  `Goal: 2/5 distinct characters | Minimum Advanced, min Entropy 50`. All rows are client
   state, so they also render from the offline snapshot.
 - **Tabs**: click a tab header; `Tab` cycles Characters → Shared → Progression →
   Characters and Left/Right select the previous/next tab.
