@@ -168,6 +168,30 @@ suite("colours", () => {
         equal(state.errors, 0, "errors");
     });
 
+    test("every platform DLC id field rejects an otherwise durable row", () => {
+        // Discovery 47: `hasAnyDlcId` checks all five platform fields, not just
+        // `steamDlcId`; a BASE-tagged row carrying any of them is still a DLC row.
+        const rows = [
+            colour(100101210),
+            colour(100101211, { wegameDlcId: "9001" }),
+            colour(100101212, { nsDlcId: "7002" }),
+            colour(100101213, { tappcDlcId: "5003" })
+        ];
+        const { api, player } = load({ rows });
+        api.arm({ enabled: true });
+
+        player.Login();
+
+        equal(JSON.stringify(player.granted), JSON.stringify([100101210]),
+            "only the row without any platform id is granted");
+
+        const state = api.state();
+        equal(state.total, 4, "total colour rows");
+        equal(state.skippedDlc, 3, "the wegame/ns/tappc rows are DLC-skipped");
+        equal(state.skippedPlatform, 0, "no console-tag rows in this table");
+        equal(state.errors, 0, "errors");
+    });
+
     test("an already-owned colour is never re-granted", () => {
         const { api, player } = load({ skins: [100101020] });
         api.arm({ enabled: true });

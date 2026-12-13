@@ -51,6 +51,15 @@ public sealed class ItemLedgerTests
             TrapId = "bbee_item_trap_short",
             Tier = "short"
         });
+        // A pre-4.0.0 save can still hold a pending row of the retired zone tier; it must
+        // survive the round-trip so the client can apply its legacy phase-boundary expiry
+        // (#159: the tier is parseable and never regenerated).
+        ledger.PendingTraps.Add(new ApLedgerTrap
+        {
+            StreamIndex = 9,
+            TrapId = "bbee_item_trap_zone",
+            Tier = "zone"
+        });
         ledger.BufferedFillers.Add(new ApLedgerFiller { StreamIndex = 1, Kind = "ap" });
         ledger.FillerReceived = new ApLedgerFillerReceived { ExchangePoints = 2, RepairKits = 1 };
         ledger.RecomputeFillerBalances();
@@ -87,7 +96,10 @@ public sealed class ItemLedgerTests
         Assert.AreEqual(2, parsed.FillerReceived!.ExchangePoints);
         Assert.AreEqual(1, parsed.FillerReceived.RepairKits);
         Assert.IsTrue(parsed.FillerReceivedMigrated);
-        Assert.AreEqual(1, parsed.PendingTraps.Count);
+        Assert.AreEqual(2, parsed.PendingTraps.Count);
+        var zoneRow = parsed.PendingTraps.Single(trap => trap.Tier == "zone");
+        Assert.AreEqual("bbee_item_trap_zone", zoneRow.TrapId);
+        Assert.AreEqual(9, zoneRow.StreamIndex);
         Assert.AreEqual(1, parsed.BufferedFillers.Count);
     }
 

@@ -6,12 +6,13 @@ const { createSandbox } = require("../lib/sandbox");
 // #173 follow-up: the bootstrap completes quest 10 "Power of Mind Crystal", and
 // ModelPlayer.CheckCrystalStatus grants its GetFromNpc crystal (23 "Domination") with
 // the PlayerInitialize reason. The mind module must drop that free grant while leaving
-// a real purchase untouched.
+// a real purchase untouched. The reason values are the game's real pbdef enums
+// (`gen/pbdef.js`: PlayerInitialize 10, ConsciousGetNewCrystal 692).
 
 const CRYSTAL = 23;
 
 const EResourceType = { ConsciousCrystal: 7 };
-const EResourceChangeReason = { PlayerInitialize: 1, Purchase: 5 };
+const EResourceChangeReason = { PlayerInitialize: 10, ConsciousGetNewCrystal: 692 };
 
 function makeModules() {
     const calls = [];
@@ -94,8 +95,10 @@ suite("mind / quest-grant suppression", () => {
         api.arm({ enabled: true, copies: 0, crystals: [], questGrantSuppressedCrystals: [CRYSTAL] });
         const P = sandbox.context.require("Gen/pbdef");
 
+        // The game's real crystal-purchase reason (`ConsciousGetNewCrystal`, pbdef 692),
+        // verified against the dump: the suppression must not match it.
         setup.instance.AddResource(
-            P.EResourceChangeReason.Purchase,
+            P.EResourceChangeReason.ConsciousGetNewCrystal,
             0,
             new P.STResource({ type: P.EResourceType.ConsciousCrystal, id: CRYSTAL, count: 1 }));
 
