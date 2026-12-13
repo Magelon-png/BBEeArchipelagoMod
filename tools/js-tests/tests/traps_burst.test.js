@@ -180,17 +180,57 @@ suite("traps / burst", () => {
         equal(model.buffInfo.sanDebuffsRound.length, 0, "expired on the fifth later room");
         equal(sandbox.api("traps").state().active, 0, "active cleared");
 
-        // v4: the burst's rows expire as ONE aggregated notice naming the trap, not one
-        // notice per debuff.
+        // The burst count is drawn by the unseeded JS fallback mirror (1..5), so this
+        // test stays count-agnostic: a one-debuff burst must keep the per-debuff notice
+        // and a multi-debuff burst must aggregate. The aggregated-notice contract is
+        // pinned deterministically by the active-rows cases below.
+    });
+
+    test("a multi-row burst tier expires as one aggregated notice", () => {
+        const run = makeRun(0);
+        const { sandbox, model } = trapsSandbox(run, {
+            pending: [],
+            modelDebuffs: [8002, 8003, 8005],
+            active: [
+                { streamIndex: 1, trapId: "trap_8002", tier: "burst", buffId: 8002, expiresAt: 1, severity: 1, display: "Debuff 8002" },
+                { streamIndex: 2, trapId: "trap_8003", tier: "burst", buffId: 8003, expiresAt: 1, severity: 1, display: "Debuff 8003" },
+                { streamIndex: 3, trapId: "trap_8005", tier: "burst", buffId: 8005, expiresAt: 1, severity: 3, display: "Debuff 8005" }
+            ]
+        });
+
+        model.UpdateBuffInfo();
         stageInit(sandbox);
-        const events = appliedEvents(sandbox);
-        const expiredEvents = events.filter((notice) => notice.expired);
-        equal(expiredEvents.length, 1, "one aggregated expiry notice");
-        equal(expiredEvents[0].trap, "Trap: Debuff Burst", "trap-level name");
-        equal(expiredEvents[0].count, added, "count matches the applied debuffs");
-        ok(
-            String(expiredEvents[0].message).indexOf("debuffs") >= 0,
-            "aggregated message: " + String(expiredEvents[0].message));
+
+        const events = appliedEvents(sandbox).filter((notice) => notice.expired);
+        equal(events.length, 1, "one aggregated expiry notice");
+        equal(events[0].trap, "Trap: Debuff Burst", "trap-level name");
+        equal(events[0].count, 3, "count matches the expiring rows");
+        equal(
+            events[0].message,
+            "Trap expired: Trap: Debuff Burst - 3 debuffs",
+            "aggregated message");
+        equal(sandbox.api("traps").state().active, 0, "active cleared");
+    });
+
+    test("a single expired row keeps the per-debuff notice", () => {
+        const run = makeRun(0);
+        const { sandbox, model } = trapsSandbox(run, {
+            pending: [],
+            modelDebuffs: [8002],
+            active: [
+                { streamIndex: 1, trapId: "trap_8002", tier: "short", buffId: 8002, expiresAt: 1, severity: 1, display: "Debuff 8002" }
+            ]
+        });
+
+        model.UpdateBuffInfo();
+        stageInit(sandbox);
+
+        const events = appliedEvents(sandbox).filter((notice) => notice.expired);
+        equal(events.length, 1, "one notice");
+        equal(events[0].trap, "Debuff 8002", "per-debuff name");
+        equal(events[0].count, 1, "count 1");
+        equal(events[0].message, "Trap expired: Debuff 8002", "historical message");
+        equal(sandbox.api("traps").state().active, 0, "active cleared");
     });
 
     test("a foreign model debuff is never reused", () => {
