@@ -1096,7 +1096,7 @@ public sealed class ApProgressScreen : IDisposable
                 ApProgressUiKeys.TacticRarity,
                 ("copies", rarity.Copies),
                 ("max", rarity.MaxCopies),
-                ("floor", rarity.Floor)),
+                ("rarity", TacticRarityName(rarity.FloorTier))),
             rarity.Copies >= rarity.MaxCopies ? CheckedColor
             : rarity.Copies > 0 ? PendingColor
             : TextNormal));
@@ -1209,6 +1209,16 @@ public sealed class ApProgressScreen : IDisposable
             ApGoalDifficulty.Advanced => _strings.Get("progress.difficulty.advanced"),
             ApGoalDifficulty.Extreme => _strings.Get("progress.difficulty.extreme"),
             _ => _strings.Get("progress.difficulty.any")
+        };
+
+    /// <summary>The #163 F2 row names the guaranteed tier, not the raw quality number.</summary>
+    private string TacticRarityName(ApTacticRarityTier tier)
+        => tier switch
+        {
+            ApTacticRarityTier.White => _strings.Get("progress.rarity.white"),
+            ApTacticRarityTier.Blue => _strings.Get("progress.rarity.blue"),
+            ApTacticRarityTier.Purple => _strings.Get("progress.rarity.purple"),
+            _ => _strings.Get("progress.rarity.gold")
         };
 
     private string UnlockedDifficulties(ApDifficultyProgress difficulties)

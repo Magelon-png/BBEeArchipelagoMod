@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-12-13 - **#185: the progressive Entropy preset race is fixed.** On an existing `progressive_entropy` save the forced path now waits for the item ledger before it is armed, so the login heat save can no longer replace a valid composition with the 0-regulator preset (visible after an unclean quit). Mod **543 passed** Debug/Release (13 new policy tests); JS **109 passed**; `check_versions.py` clean. **Intermittent Butterflies re-enabled for the unreleased 4.0.0.** `intermittent_butterflies` (8040) is selectable again, so all 15 individual debuffs are in the random pool. The V1 exclusion blamed its spawned actors, but the room-completion block was a vanilla fast-clear bug that also reproduces under God mode with no trap active. `Data/traps.json` no longer disables it; the `disabled` flag stays in the parser for local overrides and future safety findings. No catalog/`slot_data` change: `WORLD_VERSION`/plugin stay **4.0.0**, `catalog_version` **5**, `schema_version` **4**. The remaining in-game matrix is unchanged and still pending. The **Escape death** terminology rename (#179) and the Susanoo access-rule hardening are committed as `772520c`._
+_Last updated: 2026-12-13 - **#185: the progressive Entropy preset race is fixed.** On an existing `progressive_entropy` save the forced path now waits for the item ledger before it is armed, so the login heat save can no longer replace a valid composition with the 0-regulator preset (visible after an unclean quit). Mod **543 passed** Debug/Release (13 new policy tests); JS **109 passed**; `check_versions.py` clean. **Intermittent Butterflies re-enabled for the unreleased 4.0.0.** `intermittent_butterflies` (8040) is selectable again, so all 15 individual debuffs are in the random pool. The V1 exclusion blamed its spawned actors, but the room-completion block was a vanilla fast-clear bug that also reproduces under God mode with no trap active. `Data/traps.json` no longer disables it; the `disabled` flag stays in the parser for local overrides and future safety findings. No catalog/`slot_data` change: `WORLD_VERSION`/plugin stay **4.0.0**, `catalog_version` **5**, `schema_version` **4**. The remaining in-game matrix is unchanged and still pending. The **Escape death** terminology rename (#179) and the Susanoo access-rule hardening are committed as `772520c`. The F2 Tactic Rarity row now names the guaranteed badge tier (white/blue/purple/gold); that wording fix is uncommitted._
 
 ## Now — #185 progressive Entropy ledger race: IMPLEMENTED; automated tests green.
 
@@ -11,6 +11,14 @@ _Last updated: 2026-12-13 - **#185: the progressive Entropy preset race is fixed
 - **Tests:** mod **543 passed** Debug/Release (13 new cases: safe/unsafe, progressive/normal/unknown, new/existing, ledger loaded/not loaded, late install); JS **109 passed**; `check_versions.py` 4.0.0/schema 4/catalog 5/244/356.
 - **Owner matrix:** the exact `Alt+F4` report, a normal quit control, a no-completion relaunch, a below-floor composition after the ledger, above-cap, a new save, a `normal` seed and the log audit (no 0-regulator preset write before the ledger read).
 - **Git:** implemented on `fix/difficulty-ledger-race` (worktree), from `staging/4.0.0` at `772520c`.
+
+## Also (2026-12-13) — F2 Tactic Rarity row wording (#163 follow-up): IMPLEMENTED; tests green.
+
+- **F2 line:** the row now reads `Tactic Rarity: {copies}/{max} copies - Guaranteed {tier} tactics` instead of `guaranteed floor N`. The tier names the game's card badge colour: quality 1 **white**, 2 **blue**, 3 **purple**, 4 **gold** (0 copies is the inert white baseline).
+- **Code:** new pure `ApTacticRarityTier` enum plus `ApTacticRarityProgress.FloorTier`; `ApProgressScreen` maps the tier to the four `progress.rarity.*` UI strings.
+- **Files:** `Data/ui_strings.json` (v19 content), `UI/ApProgressPolicy.cs`, `UI/ApProgressScreen.cs`, `tests/BbEeArchipelagoMod.Tests/ApProgressPolicyTests.cs`, `docs/reference/163-tactic-rarity.md`, `docs/reference/131-progress-screen.md`, `docs/guides/playing.md`, `CHANGELOG.md`.
+- **Validation:** mod **548 passed** Debug/Release (5 new tier rows); no catalog/`slot_data`/version change.
+- **Git:** uncommitted on `staging/4.0.0` (commit/push wait for owner approval).
 
 ## Previously — Intermittent Butterflies re-enabled (folded into 4.0.0): IMPLEMENTED; automated tests green.
 

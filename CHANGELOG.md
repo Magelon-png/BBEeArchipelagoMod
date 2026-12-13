@@ -75,7 +75,9 @@ minimum Entropy (#170).
   `ExtraRebornMax`/`SetExtraRebornCount` path.
 - `Tactic Rarity` (`6208002`, 3 copies) raises the guaranteed tactic rarity floor by one
   tier per copy (`min(4, copies + 1)`); every selectable card of a new offer is raised,
-  with the native `QualityPoint` delta preserved.
+  with the native `QualityPoint` delta preserved. The F2 row names the guaranteed tier by
+  its game badge colour (`Tactic Rarity: 3/3 copies - Guaranteed gold tactics`) instead of
+  a raw floor number.
 
 A 4.0.0 normal seed's trap/filler budget becomes `T+F = 14N - 132 + E`: 106 slots at
 N=17, 100 at N=15 and 92 at N=13. The F1/F2 diagnostics add `reborn=` and

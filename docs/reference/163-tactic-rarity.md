@@ -60,7 +60,8 @@ and is evaluated once; a re-rendered or restored offer is already at the floor.
 F1 `tacticRarity=` reports `floor`, `copies/3`, `offers`, `raisedOffers`, `raisedCards`,
 the skip buckets (`already`, `noSelectable`, `notBreed`, `noOffer`, `wrongType`, `inert`),
 `last` (before/after qualities and the last id), `errors` and `lastAction`. F2 shows
-`Tactic rarity: copies/3 - guaranteed floor N`.
+`Tactic Rarity: copies/3 - Guaranteed <tier> tactics`, where the tier is the game's card
+badge colour for the floor: quality 1 **white**, 2 **blue**, 3 **purple**, 4 **gold**.
 
 ## Versioning
 

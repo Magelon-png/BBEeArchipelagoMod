@@ -380,6 +380,15 @@ public sealed class ApFillerProgress
     public int SessionRepairKits { get; }
 }
 
+/// <summary>The game's four tactic card tiers, from quality 1 (white) to 4 (gold).</summary>
+public enum ApTacticRarityTier
+{
+    White = 1,
+    Blue = 2,
+    Purple = 3,
+    Gold = 4
+}
+
 /// <summary>
 /// The shared progressive Tactic Rarity status (#163): received copies and the guaranteed
 /// rarity floor (<c>min(4, copies + 1)</c>).
@@ -399,6 +408,9 @@ public sealed class ApTacticRarityProgress
 
     /// <summary>The guaranteed tactic rarity floor; 1 at 0 copies.</summary>
     public int Floor => Math.Min(MaxFloor, Copies + 1);
+
+    /// <summary>The guaranteed tier named by the F2 row; white at 0 copies.</summary>
+    public ApTacticRarityTier FloorTier => (ApTacticRarityTier)Floor;
 }
 
 /// <summary>The shared goal row: the selected condition and its progress (#149).</summary>

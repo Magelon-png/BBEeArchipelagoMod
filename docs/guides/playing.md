@@ -194,7 +194,8 @@ adoption.
 - **Tactic Rarity (3 copies):** each copy raises the minimum rarity the tactic selection
   screen guarantees, up to the highest tier. Every selectable card of a new offer is
   raised; locked cards and the native offer count are unchanged. The F2 **Progression**
-  tab shows the received copies and the guaranteed floor.
+  tab shows the received copies and the guaranteed tier by its badge colour: white, blue,
+  purple or gold.
 - **Filler:** Exchange Points and Repair Kit are permanent received counts. Every
   individual Mind Training session starts with `EP copies × 200` Exchange Points and up
   to the game's native flask maximum in Repair Kits; the grant is not consumed, so the

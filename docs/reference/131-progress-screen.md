@@ -141,8 +141,11 @@ game keeps running behind it).
   (`max(0, starting − step·copies)`). A `normal` seed has no AP Entropy floor, so the line
   is omitted entirely (#170). The difficulties line reflects the mode ladder: all three
   modes when `difficulty_unlocks` is off, otherwise Extreme plus the received
-  Advanced/Normal unlocks. The goal line shows the selected condition and its qualified
-  progress plus the difficulty/Entropy filter (#149), for example
+  Advanced/Normal unlocks. The Tactic Rarity row names the guaranteed tier instead of the
+  raw quality number (`Tactic Rarity: 1/3 copies - Guaranteed blue tactics`; the tiers are
+  the game's badge colours white, blue, purple and gold). The goal line shows the selected
+  condition and its qualified progress plus the difficulty/Entropy filter (#149), for
+  example
   `Goal: 2/5 distinct characters | minimum Advanced, min Entropy 50`. All rows are client
   state, so they also render from the offline snapshot.
 - **Tabs**: click a tab header; `Tab` cycles Characters → Shared → Progression →

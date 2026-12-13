@@ -620,6 +620,23 @@ public sealed class ApProgressPolicyTests
         Assert.AreSame(capped.TacticRarity, offline.TacticRarity);
     }
 
+    [DataTestMethod]
+    [DataRow(0, ApTacticRarityTier.White)]
+    [DataRow(1, ApTacticRarityTier.Blue)]
+    [DataRow(2, ApTacticRarityTier.Purple)]
+    [DataRow(3, ApTacticRarityTier.Gold)]
+    [DataRow(9, ApTacticRarityTier.Gold)]
+    public void TacticRarityFloorNamesTheGuaranteedTier(int copies, ApTacticRarityTier tier)
+    {
+        var progress = ApProgressPolicy.Build(new ApProgressInput
+        {
+            TacticRarityCopies = copies,
+            TacticRarityMaxCopies = 3
+        });
+
+        Assert.AreEqual(tier, progress.TacticRarity.FloorTier);
+    }
+
     [TestMethod]
     public void FillerRowFollowsThePermanentReceivedCounts()
     {
