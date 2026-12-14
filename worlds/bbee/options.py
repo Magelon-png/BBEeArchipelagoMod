@@ -174,8 +174,8 @@ class DifficultyModel(Choice):
 
     ``progressive_entropy``: the same three modes are available from the start, and the
     mod applies the progressive Entropy setup: both Advanced and Extreme share the
-    floor set by ``starting_minimum_entropy`` and lowered by each Progressive entropy
-    reduction copy, Extreme is selected first, and saving the Entropy menu below that
+    floor set by ``starting_minimum_entropy`` and lowered by each **Progressive Entropy
+    Reduction** copy, Extreme is selected first, and saving the Entropy menu below that
     floor is refused.
 
     No item or check requires you to play a specific difficulty either way.
@@ -197,7 +197,7 @@ class DifficultyUnlocks(Toggle):
     the normal difficulty model.
 
     On: the player starts with Extreme only. Advanced Mode and Normal Mode are
-    progression items in the pool, and the AP clear can be earned on the easiest
+    progression items in the pool, and the victory goal can be met on the easiest
     unlocked mode.
     """
 
@@ -209,11 +209,10 @@ class StartingMinimumEntropy(Range):
     """The shared Entropy floor before any Progressive Entropy Reduction copy.
 
     Used only with **Difficulty Model** set to ``progressive_entropy``. Ignored
-    when **Difficulty Model** is ``normal``: the seed publishes the effective 100/10
-    values but places no regulator copies (#170).
+    when **Difficulty Model** is ``normal``: no copies are placed.
 
-    ``100`` (default) starts the floor at the live Entropy cap. Each Progressive
-    entropy reduction copy lowers it by ``progressive_entropy_step`` until it reaches
+    ``100`` (default) starts the floor at the live Entropy cap. Each **Progressive
+    Entropy Reduction** copy lowers it by ``progressive_entropy_step`` until it reaches
     0. ``0`` places no copies at all.
     """
 

@@ -20,7 +20,7 @@ options and declare the same required Archipelago and world versions. The sample
 concrete example (Rachel + Hazama DLC); the template is the empty default.
 
 The seed fixes the characters, items and checks. The mod reads all of it from the
-server's `slot_data`; you do not edit files for a particular seed.
+server's seed data; you do not edit files for a particular seed.
 
 The full option and gameplay reference is the world page
 ([`en_BlazBlue Entropy Effect.md`](../../worlds/bbee/docs/en_BlazBlue%20Entropy%20Effect.md)).
@@ -37,7 +37,7 @@ The full option and gameplay reference is the world page
 What happens next:
 
 - the client connects and logs in;
-- the world version, schema/catalog and DLC packs are validated;
+- the world version and DLC packs are validated;
 - a seed whose DLC is not installed is **blocked before any AP save is created**;
 - the mod creates `Ap/<seed>/` for the room's server seed and reloads the account
   caches;
@@ -65,7 +65,7 @@ The login screen stays open with the error. Common refusals:
 | Key | Default | What it does |
 |---|---|---|
 | **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
-| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials. **Shared** lists the shared location families (Mind levels, Mind Crystals, Tactics, shared bosses). **Bosses** lists the zone 1–4 boss route fixed when the current Mind Training session started. **Progression** shows the effective mind level, Zone access, entropy floor, unlocked difficulties, goal, Escape death, Tactic Rarity and filler counts. Works offline with the last snapshot. |
+| **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials. **Shared** lists the shared location families (Mind levels, Mind Crystals, Tactics, shared bosses). **Bosses** lists the zone 1–4 boss route fixed when the current Mind Training session started. **Progression** shows the effective Mind level, Zone access, Entropy floor, unlocked difficulties, goal, Escape death, Tactic Rarity and filler counts. Works offline with the last snapshot. |
 | **F3** | Event log | Received items, sent checks, server events and hints. |
 | **F4** | Chat | Archipelago chat and commands. |
 | **F11** | Log tabs | Cycle the log tabs while the panel is open. |
@@ -108,8 +108,8 @@ Rules:
 - A save file without the `ap-session.json` sidecar is treated as a **foreign** save:
   the mod asks for adoption and applies nothing until you decide.
 - Steam Auto-Cloud tracks the vanilla save folder, not `Ap/`. Copy AP saves yourself.
-- The item ledger lives **inside** the AP save (`bbee_ap` custom data), so restoring a
-  save restores its item progress and cursor together. Do not edit it.
+- Item progress is stored **inside** the AP save, so restoring a save restores its items
+  and cursor together. Do not edit it.
 
 ### Back up
 
@@ -128,34 +128,30 @@ adoption.
 
 ## 5. What the mod changes in a run
 
-- **A new AP save starts ready to play:** the tutorial and all 54 PC guide completion
-  flags are completed, and a safe 35-quest subset is written as already rewarded (main
-  quests through quest 12, plus the 1001–1012, 2000–2007 and 3100–3101 branches). No quest
-  reward is handed in, so `Item 4001`, currency, decorations and the ICEY chain stay
-  untouched; quest 32 and the four ICEY quests are intentionally not written. Quest 10
-  stays completed, but its free `GetFromNpc` grant of crystal 23 "Domination" is filtered
-  out, so Domination must be bought normally; its location fires on that purchase and the
-  AP item still gates equipping. The lobby opens normally, and a restart does not rewrite
-  anything. A progressed save is never rewritten.
-- **Characters:** only characters received as items (plus the one starting character)
-  can start a run. Natural unlocks and the character-token conversion are blocked.
-- **Character colours:** on an AP save, every colour that is free without a DLC purchase is
-  unlocked for the characters the save owns, through the game's own resource path. DLC
-  packs, the collaboration palette, console/mobile-only rows and the quest-gated co-op
-  colours stay locked. This is cosmetic: it grants no item, check or reward, and a vanilla
-  save is untouched.
+- **A new AP save is ready to play.** The tutorial is skipped, the lobby opens normally
+  and the basic features are available from the first run: you do not need to complete
+  any quest for them.
+- **Characters:** you can start a run with your starting character and any character you
+  have received as an item. Characters are not unlocked by normal play, and characters you
+  have not received cannot be used.
+- **Character colours:** on an AP save, every colour that is free without a DLC purchase
+  is unlocked for the characters you own. Colours that need a DLC pack, the collaboration
+  event, another platform or a quest stay locked.
 - **Zones:** Zone 1 is free; the shared `Progressive Zone Access` copies unlock zones
-  2..6 in order (copy 1 → zone 2, … copy 5 → zone 6). Missing
-  the next zone's item forces the run to end at the transition with a message. The goal
-  path is zones 1–4 on Normal.
-- **Potential:** a received potential line is either offered or granted according to
-  `potential_handling` (`auto_grant` is the default and grants the whole line; `add_to_pool` keeps the potential rooms, where selecting the line grants one level at a time).
-  A fresh save with no line offers no potential room and grants nothing.
-- **Mind and crystals:** the raw Mind level drives the level checks; the effective level
-  is `min(raw, 5 × Progressive Mind Upgrade copies, 50)`. The F2 **Progression** tab shows
-  the effective level with the raw level and copy count. A purchased crystal is not
-  usable until its item arrives; the location still fires on first acquisition.
-- **Tactics:** ten thresholds (15, 30 … 150) are checked from the live valid count.
+  2–6 in order (copy 1 → zone 2, … copy 5 → zone 6). Missing the next zone's item ends
+  the run at the transition with a message. The goal path is zones 1–4 on Normal.
+- **Potential:** the seed's `potential_handling` option decides how a received Potential
+  line is delivered. `auto_grant` (the default) grants the whole line; `add_to_pool`
+  offers it in Potential and exchange rooms, where choosing one grants a level at a time.
+  A save with no line received offers no Potential room.
+- **Mind and crystals:** Mind-level checks follow your in-game Mind level. The level that
+  applies during a run is capped by the **Progressive Mind Upgrade** items you have
+  received, and the same cap limits how many Mind crystals you can equip. Each copy raises
+  the cap by five levels, up to 50. The F2 **Progression** tab shows the applied level and
+  copy count. A crystal you buy is not usable until its item arrives; its check still fires
+  the first time you acquire it.
+- **Tactics:** ten thresholds, from 15 to 150 collected tactics, are checked as your
+  collection grows.
 - **Bosses:** zone bosses count per character; the three zone-5/6 bosses count once per
   seed.
 - **Clears:** a winning individual Mind Training session that finishes its final phase
@@ -163,28 +159,8 @@ adoption.
   characters, sent once; a seed can instead require a specific character, a number of
   clears (repeats count) and/or a minimum difficulty/Entropy. A clear below those filters
   still sends its own check and rewards.
-- **Co-op and Team runs are not tracked.** Only individual Mind Training sessions emit
-  checks and count for the goal. The received Potential lines are still applied: with
-  `potential_handling: auto_grant` both players' characters are granted the lines your
-  slot received for them, and the Potential offer pool stays filtered.
-- **Difficulty:** by default Normal, Advanced and Extreme are available from the start in
-  either model. There is one **Progressive Entropy Reduction** progression item: each
-  copy lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step`
-  from `starting_minimum_entropy` (default 100/10 → 10 copies, 100, 90, … 0). No check
-  requires it. With `difficulty_model: normal` (the default) the Entropy menu
-  stays your own choice. With `progressive_entropy`, the mod composes the preset to the
-  shared floor for both modes, starts a **new** save on Extreme and keeps your saved mode
-  on later launches, and refuses saving below the floor;
-  you can still make the run harder up to the cap. `starting_minimum_entropy` (0..100)
-  and `progressive_entropy_step` (10 or 5) set the floor and the per-copy reduction; the
-  world places `ceil(starting/step)` copies. A `normal` seed ignores both settings and
-  places no regulator copies (#170). A run keeps the Entropy and mode it started with; a
-  new regulator applies to the next run. If the seed sets
-  `difficulty_unlocks: true`, you start on **Extreme only** and the **Advanced Mode** and
-  **Normal Mode** items unlock the two easier difficulties; the goal can be cleared on the
-  easiest unlocked mode. The F2 **Progression** tab shows the regulator count, the minimum
-  Entropy and the unlocked difficulties; a `normal` seed has no AP Entropy floor, so the
-  regulator line is omitted (#170).
+- **Co-op and Team runs are not tracked.** Only individual Mind Training sessions send
+  checks and count for the goal.
 - **Traps:** the game's own negative effects for a short, burst or run duration. A burst
   trap applies 1 to 5 different debuffs at once, all lasting five rooms. Traps never remove
   a check.
@@ -192,17 +168,15 @@ adoption.
   individual Mind Training session. The copy is permanent, so every session (including a
   restored one) grants the same count; the Escape death is spent like a native one.
 - **Tactic Rarity (3 copies):** each copy raises the minimum rarity the tactic selection
-  screen guarantees, up to the highest tier. Every selectable card of a new offer is
-  raised; locked cards and the native offer count are unchanged. The F2 **Progression**
-  tab shows the received copies and the guaranteed tier by its badge colour: white, blue,
-  purple or gold.
-- **Filler:** Exchange Points and Repair Kit are permanent received counts. Every
-  individual Mind Training session starts with `EP copies × 200` Exchange Points and up
-  to the game's native flask maximum in Repair Kits; the grant is not consumed, so the
-  next session receives it again. A copy received mid-session applies from the next
-  session. AP and Fragmented Mind remain one-shot currencies applied in the lobby. A save
-  from before this rule recovers its received counts from the item stream on the next
-  connected load.
+  screen guarantees, up to the highest tier. Every selectable card is raised to that
+  minimum; locked cards and the number of cards offered stay the same. The F2
+  **Progression** tab shows the received copies and the guaranteed tier by its badge
+  colour: white, blue, purple or gold.
+- **Filler:** each Mind Training session starts with 200 Exchange Points for each Exchange
+  Points item you received and Repair Kits filled to the game's native maximum. A copy
+  received mid-session applies from the next session. AP and Fragmented Mind are one-shot
+  currencies applied in the lobby. A save from before this rule recovers its counts the
+  next time you connect and load it.
 - **DeathLink:** if the world option is on, your death is sent to the other linked
   players and an incoming link kills you in your current run. Your own link never
   echoes back to you.
@@ -211,14 +185,12 @@ adoption.
 
 Universal Tracker is a **separate** read-only app; the mod does not embed a tracker.
 
-- It regenerates the seed from the server's `slot_data`; you do not need a YAML
-  (`ut_can_gen_without_yaml`).
-- Use the **same** `bbee.apworld` version as the server. A mismatch produces UT's
-  checksum warning and is not a supported state.
-- The V1 pin is UT **v0.3.8** (`tracker` branch, based on Archipelago 0.6.9) while the
-  supported server is **0.6.8**. UT can pair with the slot, but keep the UT build and
-  the room compatible; a strict `compatibility: 0` room can reject the 0.6.8/0.6.9
-  mix.
+- It regenerates the seed from the server's seed data; you do not need a YAML file.
+- Use the **same** `bbee.apworld` version as the server. A mismatch triggers UT's
+  checksum warning and is not supported.
+- The V1 pin is UT **v0.3.8** while the supported server is **0.6.8**. UT can pair with
+  the slot, but keep the UT build and the room compatible; a strict `compatibility: 0`
+  room can reject the mix.
 
 ## 7. Known limitations
 
@@ -226,8 +198,8 @@ These are intentional V1 boundaries, not defects:
 
 | Limitation | Detail |
 |---|---|
-| Individual Mind Training only | Co-op and Team do not emit checks or count for the goal (Team runtime validation is V1.1, #48). |
-| Difficulty lock is opt-in | By default Normal/Advanced/Extreme are always available and no difficulty item gates them. The progressive Entropy setup (shared floor for **both Advanced and Extreme**, 100 cap, Extreme on a new save and your saved mode afterwards, save guard) applies only to `progressive_entropy` seeds (#108, #158); a `normal` seed keeps the menu free. `difficulty_unlocks: true` is the opt-in mode ladder (Extreme start, two unlock items); it is only valid with `progressive_entropy`. |
+| Individual Mind Training only | Co-op and Team do not send checks or count for the goal. |
+| Difficulty lock is opt-in | By default all three difficulties are available. A `progressive_entropy` seed adds the shared Entropy floor; `difficulty_unlocks` starts on Extreme and unlocks Advanced and Normal with items. |
 | No in-game tracker | Use Universal Tracker separately. |
 | English-only mod UI | Game-provided names still follow the game's language (they can appear in Chinese on a `chs` client). |
 | PC only | Non-PC releases are out of scope. |
@@ -270,10 +242,10 @@ room, or start a fresh AP save. Do not hand-edit the ledger.
 
 ### "Adoption required"
 
-The save has no item ledger (a pre-AP or copied save). Accept to rebuild the ledger
-from the server's item stream and queue the checks the save corroborates, or decline
-and use a fresh slot. Declining is sticky for the loaded save and applies no AP state.
-A mismatch dialog applies nothing.
+The save has no item progress (a pre-AP or copied save). Accept to rebuild it from the
+server's items and queue the checks the save corroborates, or decline and use a fresh
+slot. Declining is sticky for the loaded save and applies no AP state. A mismatch dialog
+applies nothing.
 
 ### A check does not register
 

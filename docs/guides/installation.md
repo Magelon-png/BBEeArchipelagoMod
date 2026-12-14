@@ -124,8 +124,8 @@ asks for:
 | Password | *(optional)* | Never written to disk or to the log |
 | Slot name | your player name | An empty slot disables the mod |
 
-Press **Save**. The mod connects, reads the seed's `slot_data`, validates the DLC and
-world version, creates the `Ap/<seed>/` save namespace and reloads the account caches.
+Press **Save**. The mod connects, reads the seed data, validates the DLC and world
+version, creates the `Ap/<seed>/` save namespace and reloads the account caches.
 You can then start or continue an AP save.
 
 The same screen is the place to change the host/slot later; it is only available on

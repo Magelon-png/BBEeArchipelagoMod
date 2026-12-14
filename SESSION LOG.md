@@ -11,6 +11,31 @@ Rules:
 
 ---
 
+## 2026-12-14 — Player-facing docs say what the player gets, not how it works
+
+### Why the guide dropped the quest map and the level formula
+
+The new-save bootstrap and the Mind cap are valuable to a player as two outcomes: "you can
+play now without doing quests" and "your Mind Upgrade items raise the level and crystal
+cap". The guide had copied the implementation contract instead: quest ids, branch ranges,
+completion flags, `GetFromNpc`, `Item 4001`, and `min(raw, 5 × copies, 50)`. A player cannot
+act on any of that, and it goes stale whenever the world or the game data changes.
+
+The rule now applied to `docs/guides/`, the world info page and the option docstrings is:
+state the visible effect and the limits a player acts on; keep the mechanism in
+`docs/reference/` and `docs/discovery/`. The same pass removed issue numbers and the
+`ceil(starting/step)` copy-count formula from player text; the option semantics and the
+reference docs are unchanged.
+
+### Why the guide still names options
+
+The guide is read after a seed exists, but a player may still need to understand what their
+seed's options did (for example why Extreme starts selected or why a run stops at a zone
+transition). Option names and visible outcomes stay; internal item ids and data fields do
+not.
+
+---
+
 ## 2026-12-13 — PR #181 oversight audit and the #186 hardening
 
 ### Why the audit produced fixes instead of just a report

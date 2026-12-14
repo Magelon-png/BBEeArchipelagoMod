@@ -140,25 +140,23 @@ BlazBlue Entropy Effect:
     #
     # false (default): Normal, Advanced and Extreme are available from the start.
     # true: start with Extreme only; Advanced Mode and Normal Mode are progression
-    # items. The AP clear can be earned on the easiest unlocked mode.
+    # items. The victory goal can be met on the easiest unlocked mode.
     'false': 50
     'true': 0
 
   starting_minimum_entropy:
-    # The shared Advanced/Extreme Entropy floor before any Progressive entropy
-    # reduction copy. Used only with difficulty_model: progressive_entropy;
-    # ignored when difficulty_model is normal, where the effective 100/10 shape
-    # stays. 100 (default) starts at the live cap; each copy lowers it by
-    # progressive_entropy_step until it reaches 0. 0 places no Progressive
-    # entropy reduction copies.
+    # The shared Advanced/Extreme Entropy floor before any Progressive Entropy
+    # Reduction copy. Used only with difficulty_model: progressive_entropy;
+    # ignored when difficulty_model is normal. 100 (default) starts at the live
+    # cap; each copy lowers it by progressive_entropy_step until it reaches 0.
+    # 0 places no copies.
     100: 50
     50: 0
 
   progressive_entropy_step:
     # How much one Progressive Entropy Reduction copy lowers the floor. Used only
     # with difficulty_model: progressive_entropy; ignored when difficulty_model is
-    # normal. The world places ceil(starting_minimum_entropy / step) copies. 10
-    # (default) reaches 0 in 10 copies from 100; 5 needs 20.
+    # normal. 10 (default) reaches 0 in 10 copies from 100; 5 needs 20.
     10: 50
     5: 0
 

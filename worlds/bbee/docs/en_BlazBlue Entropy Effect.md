@@ -32,7 +32,7 @@ to configure and export a config file. A complete, copy-paste sample is
   and
   <https://github.com/Magelon-png/BBEeArchipelagoMod/blob/dev/docs/guides/playing.md>.
 - **A generated seed**, from [archipelago.gg](https://archipelago.gg) or any compatible
-  Archipelago server. The mod reads the seed's `slot_data` when it connects and uses it for
+  Archipelago server. The mod reads the seed data when it connects and uses it for
   every item, location and option, so the same mod build works for every seed.
 
 The mod also checks at connect that the DLC character packs you declared in your YAML are
@@ -77,15 +77,11 @@ requirement to finish.
   and so on: a later zone never opens with fewer copies. The gate is checked at the zone
   transition: if the next copy is missing, the run stops there with a message instead of
   loading the locked zone.
-- The **first copy is placed early** in your multiworld; the other four copies are
-  normal items you find like any other. The copy count decides the depth: two copies
-  cannot open zone 4 without the missing copy.
+- The **first copy is placed early**; the other four are normal items.
 - The goal path is zones 1–4, and the **clear check needs four copies** (one more than
   entering zone 4): you can win a run with three, but the third clear only counts after
   the fourth copy arrives.
-- Zones 2–5 also expect **five Mind crystals and five Mind levels per preceding zone** (5
-  for zone 2, 10 for zone 3, 15 for zone 4, 20 for zone 5). Zone 6 needs only its own
-  copy.
+- Deeper zones also need more Mind levels and crystals; zone 6 needs only its copy.
 - **Zone 5 only exists in Advanced and Extreme runs** and ends with Susanoo;
   **zone 6 only exists in Extreme runs** and ends with Take-Mikazuchi and Izanami. Both are
   optional: the fourth and fifth copies exist for completionists and for the three shared
@@ -93,18 +89,14 @@ requirement to finish.
 
 ### Mind, crystals and tactics
 
-- **Mind levels.** The 49 Mind-level checks start at level 2: a new save already begins at
-  level 1, so level 1 is not a check. They follow your raw in-game level and are paced with
-  the zones: levels 2–9 open once any character has finished a first run, 10–17 need one
-  progressive zone copy, 18–25 two, 26–33 three, 34–41 four and 42–50 five.
-- **Progressive Mind Upgrade.** Ten copies of this item raise the *effective* Mind level
-  used by the game's attributes, slots and effects: each copy is worth five levels, up to
-  the cap of 50. Copies are useful everywhere but never gate the Mind level checks.
-- **Mind crystals.** 42 crystals are 42 item unlocks and 39 checks: three are granted by NPC
-  quests when a save starts and have no check. The checks are grouped in bands of five: the
-  first band opens with a first run, the next four bands follow the zone 2–5 pacing above,
-  and the remaining bands open after a first clear. A crystal whose in-game unlock needs a
-  zone also requires the matching progressive zone copies.
+- **Mind levels.** The 49 Mind Upgrade level checks start at level 2 (a new save begins
+  at level 1) and follow your in-game Mind level. They open as you finish runs and unlock
+  deeper zones.
+- **Progressive Mind Upgrade.** Each copy adds five levels to the cap on the level that
+  applies in a run, up to 50. They help everywhere but never gate the Mind level checks.
+- **Mind crystals.** 42 crystals are 42 item unlocks and 39 checks; three are granted at
+  save start and have no check. Crystal checks open as you finish runs, reach deeper zones
+  and clear a run. A crystal that unlocks in a zone also needs that zone's copies.
 - **Tactics.** Collecting tactics in runs is tracked by ten thresholds: 15, 30, 45, 60, 75,
   90, 105, 120, 135 and 150 collected tactics. They open after a first clear.
 
@@ -152,7 +144,7 @@ the number of checks in it.
 | `<character> - Clear` | 1 per character | Finishing a winning run with that character. |
 | `Susanoo` | 1 | Defeating Susanoo in a zone 5 boss room, with any character. |
 | `Take-Mikazuchi`, `Izanami` | 2 | Defeating them in a zone 6 boss room, with any character. |
-| `Mind Upgrade - Level 2` … `Level 50` | 49 | Reaching each raw Mind level from 2; level 1 is the save's start value and is not a check. |
+| `Mind Upgrade - Level 2` … `Level 50` | 49 | Reaching each in-game Mind level from 2; level 1 is the save's start value and is not a check. |
 | `Mind Crystal - <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
 | `Tactics Collected - <n>` | 10 | Reaching each tactic threshold. |
 
@@ -191,10 +183,10 @@ tracked.
 | `character_selection` | `all` | How included characters are chosen: `all`, `random` or `manual`. |
 | `character_count` | `17` | How many characters `random` includes, starting character included. |
 | `character_list` | `[]` | The included characters for `manual`; lowercase keys shared with `starting_character`. |
-| `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the progressive Entropy setup (shared floor from Progressive Entropy Reduction, Extreme selected first, save guard). |
+| `difficulty_model` | `normal` | `normal` keeps the Entropy menu yours; `progressive_entropy` also applies the shared Entropy floor, selects Extreme first and refuses a save below the floor. |
 | `difficulty_unlocks` | `false` | When `true` (only with `progressive_entropy`), Advanced and Normal start locked behind the Advanced Mode / Normal Mode items. |
 | `starting_minimum_entropy` | `100` | Shared Advanced/Extreme floor before any Progressive Entropy Reduction copy (0..100); only applied with `progressive_entropy`. `0` places no copies. |
-| `progressive_entropy_step` | `10` | How much one Progressive Entropy Reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The world places `ceil(starting/step)` copies. |
+| `progressive_entropy_step` | `10` | How much one Progressive Entropy Reduction copy lowers the floor (`10` or `5`); only applied with `progressive_entropy`. The default 100/10 places ten copies. |
 | `starting_character` | `random` | Which character your slot starts with, or `random` for a draw from the included set. A named character must be included. |
 | `potential_handling` | `auto_grant` | `auto_grant` grants the whole received Potential line in a Mind Training session; `add_to_pool` offers it in potential rooms, shops and other reward screens, where selecting it grants one level inside the line. |
 | `trap_percentage` | `50` | Percentage of the leftover item slots that become traps; the rest becomes filler. |
@@ -243,11 +235,11 @@ checks each.
 ### `difficulty_model`
 
 Normal, Advanced and Extreme are all available from the start in either model. The only
-difficulty-adjacent item is the **progression Progressive Entropy Reduction**: each copy
-lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` from
-`starting_minimum_entropy`; the world places `ceil(starting/step)` copies. The defaults
-are 100 starting and a 10 step, so 0 copies = 100, 1 = 90, … 10 = 0. No check requires
-it. The two values change how the Entropy menu is set up.
+difficulty-adjacent item is the **Progressive Entropy Reduction**: each copy lowers the
+shared Advanced/Extreme Entropy floor by the configured step from the configured starting
+minimum. With the defaults (100 starting, 10 step) the world places ten copies, so 0 copies
+allow 100 Entropy, 1 allows 90, … 10 allow 0. No check requires it. The two values change
+how the Entropy menu is set up.
 
 - **`normal`** (default): the Entropy menu stays your own choice. Pick any Advanced or
   Extreme Entropy composition you like.
@@ -255,7 +247,7 @@ it. The two values change how the Entropy menu is set up.
   floor for both modes, and Extreme is selected first. The native Entropy menu stays open
   so you can redistribute the options or make the run harder, but saving it below the
   floor is refused with a native message. A run that is already in progress keeps the
-  Entropy and mode it started with; a new regulator applies to the next run.
+  Entropy and mode it started with; a new copy applies to the next run.
 
 Either value produces the same locations, item pool and reachability. Choose
 `progressive_entropy` when you want the harder default without managing the Entropy
@@ -267,21 +259,19 @@ Optional, default `false`, and only valid with `progressive_entropy`.
 
 - **`false`** (default): Normal, Advanced and Extreme are available from the start.
 - **`true`**: the player starts with **Extreme only**. `Advanced Mode` and `Normal Mode`
-  are progression items; the AP clear can be earned on the easiest unlocked mode. The
+  are progression items; the victory goal can be met on the easiest unlocked mode. The
   items are optional in the sense that the seed still works without them, but they are
   the intended way to play an easier clear.
 
 ### `starting_minimum_entropy` and `progressive_entropy_step`
 
-Only applied with `progressive_entropy`; a `normal` seed publishes the effective 100/10
-values but places 0 copies.
+Only applied with `progressive_entropy`; a `normal` seed places no copies.
 
 - **`starting_minimum_entropy`** (`0..100`, default `100`): the shared Advanced/Extreme
   floor before any Progressive Entropy Reduction copy. `0` places no copies.
 - **`progressive_entropy_step`** (`10` default or `5`): how much one copy lowers the
-  floor. The world places `ceil(starting / step)` copies; `100/10` is 10 copies,
-  `100/5` is 20, `50/10` is 5. A `normal` seed ignores both settings and places no
-  copies (#170).
+  floor. The defaults (100 starting, 10 step) give ten copies; 100/5 gives twenty and
+  50/10 gives five. A `normal` seed places no copies.
 
 ### `starting_character`
 
@@ -390,14 +380,12 @@ They apply one or more temporary debuffs to your run. They never take a check aw
 [What do traps do?](#what-do-traps-do).
 
 **Can I use Universal Tracker?**
-Yes. The world supports Universal Tracker regeneration from `slot_data`, so the tracker works
-without a YAML.
+Yes. The world supports Universal Tracker regeneration from the server's seed data, so the
+tracker works without a YAML.
 
 ## How long is a seed? (measured bands)
 
-These are the measured numbers of the current production world (2026-11-30 run on the
-1.3.0 world: six option configurations × 100 seeds, plus ten spot checks with
-`trap_percentage: 0`, 610 seeds in total):
+These are the measured numbers of the current production world (610 generated seeds):
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
@@ -492,7 +480,7 @@ BlazBlue Entropy Effect:
     #
     # false (default): Normal, Advanced and Extreme are available from the start.
     # true: start with Extreme only; Advanced Mode and Normal Mode are progression
-    # items. The AP clear can be earned on the easiest unlocked mode.
+    # items. The victory goal can be met on the easiest unlocked mode.
     false
 
   starting_minimum_entropy: 100

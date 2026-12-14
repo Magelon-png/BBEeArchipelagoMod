@@ -84,7 +84,7 @@ BlazBlue Entropy Effect:
     #
     # false (default): Normal, Advanced and Extreme are available from the start.
     # true: start with Extreme only; Advanced Mode and Normal Mode are progression
-    # items. The AP clear can be earned on the easiest unlocked mode.
+    # items. The victory goal can be met on the easiest unlocked mode.
     false
 
   starting_minimum_entropy: 100  # Ignored when difficulty_model is normal.
