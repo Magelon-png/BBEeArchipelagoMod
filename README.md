@@ -35,8 +35,6 @@ tables and saves stay out of the repository.
 |---|---|
 | [Architecture](docs/architecture.md) | How the plugin is put together: layers, threads, contracts, flows, extension guide. |
 | [Player guides](docs/guides/README.md) | Install, connect, play, back up and troubleshoot. |
-| [V1 acceptance](docs/reference/91-v1-acceptance.md) | The recorded acceptance matrix, known limits and release checklist. |
-| [V1 milestones](docs/V1%20milestones.md) | The V1 scope and the issue that implemented each line. |
 | [Versioning](docs/reference/versioning.md) | World/client semver, `slot_data` compatibility and the release checklist. |
 | [World README](worlds/bbee/README.md) | The AP world, catalog and packaging. |
 | [Reference index](docs/reference/) | Per-issue implementation references (#50–#131). |
