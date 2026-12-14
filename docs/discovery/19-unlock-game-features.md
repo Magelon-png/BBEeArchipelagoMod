@@ -258,6 +258,10 @@ its resource whenever the tag itself is unlocked.
 * **None of them gates a V1 system.** They gate DLC/platform content (issue #21),
   story/quest UI, heat/conscious UI and cosmetic variants. `EXPERT_UNLOCK` and
   `MAX_HEAT_100` are difficulty-side (issue #20), not story.
+* The colour-variant tags are the non-DLC palette rows analysed in
+  [Discovery 47](47-non-dlc-colours.md): 140 character colours, 83 non-DLC, 81 safely
+  grantable (including the 16 boss-rush colours, corrected by #176). They remain cosmetic
+  and grant no AP state or logic.
 * `PC_Phy_HeroCanBeUnlcok` is `CurrentPlatform Pc` + `ActorCanUnlock` (more than one
   `4001` and at least one listed actor not owned). It is a *UI hint* for the character
   unlock button, not the unlock itself.
@@ -758,6 +762,11 @@ visible to the lobby checks until `QuestNetWorkHandler.GetQuests()` runs again, 
 9. **`FixModeHeat` overwrites difficulty state** on every login; see §5.4.
 10. **The MVP confirmed the safe path.** Writing the main chain in order to `Reward`
     without `HandIn` kept `4001` at 0 and opened the lobby locks (§4.7).
+11. **A full quest write is not safe.** [Discovery 46](46-complete-tutorial-quests.md)
+    enumerated all 71 PC quests and found two hard blockers: `CheckCrystalStatus` would
+    grant four extra `GetFromNpc` crystals that still have locations (15/23/34/43), and
+    quest 32 re-locks plot fragments and shows the ending door. The largest safe set is the
+    32-quest subset in §Recommendation there.
 
 ## 8. "Completed save" / new game plus
 

@@ -7,6 +7,7 @@ using System.Threading;
 using BbEeArchipelagoMod.Bootstrap;
 using BbEeArchipelagoMod.Characters;
 using BbEeArchipelagoMod.Fillers;
+using BbEeArchipelagoMod.Items;
 using BbEeArchipelagoMod.Traps;
 using BbEeArchipelagoMod.UI;
 using Il2CppInterop.Runtime.Injection;
@@ -25,6 +26,7 @@ public static class ApJsBridge
 {
     public const string RuntimeFile = "bbee_runtime.js";
     public const string CharacterRuntimeFile = "bbee_characters.js";
+    public const string ColourRuntimeFile = "bbee_colours.js";
     public const string BootstrapRuntimeFile = "bbee_bootstrap.js";
     public const string DifficultyRuntimeFile = "bbee_difficulty.js";
     public const string MindRuntimeFile = "bbee_mind.js";
@@ -32,8 +34,10 @@ public static class ApJsBridge
     public const string ZonesRuntimeFile = "bbee_zones.js";
     public const string BossesRuntimeFile = "bbee_bosses.js";
     public const string TacticsRuntimeFile = "bbee_tactics.js";
+    public const string TacticRarityRuntimeFile = "bbee_tactic_rarity.js";
     public const string TrapsRuntimeFile = "bbee_traps.js";
     public const string FillerRuntimeFile = "bbee_filler.js";
+    public const string RebornRuntimeFile = "bbee_reborn.js";
     public const string DeathLinkRuntimeFile = "bbee_deathlink.js";
     public const string ClearRuntimeFile = "bbee_clear.js";
     public const string AdoptionRuntimeFile = "bbee_adoption.js";
@@ -50,6 +54,7 @@ public static class ApJsBridge
     private static ApJsLoader? _loader;
     private static string? _runtimeScript;
     private static string? _characterScript;
+    private static string? _colourScript;
     private static string? _bootstrapScript;
     private static string? _difficultyScript;
     private static string? _mindScript;
@@ -57,8 +62,10 @@ public static class ApJsBridge
     private static string? _zonesScript;
     private static string? _bossesScript;
     private static string? _tacticsScript;
+    private static string? _tacticRarityScript;
     private static string? _trapsScript;
     private static string? _fillerScript;
+    private static string? _rebornScript;
     private static string? _deathLinkScript;
     private static string? _clearScript;
     private static string? _adoptionScript;
@@ -84,6 +91,7 @@ public static class ApJsBridge
         _loader = loader;
         _runtimeScript = null;
         _characterScript = null;
+        _colourScript = null;
         _bootstrapScript = null;
         _difficultyScript = null;
         _mindScript = null;
@@ -91,8 +99,10 @@ public static class ApJsBridge
         _zonesScript = null;
         _bossesScript = null;
         _tacticsScript = null;
+        _tacticRarityScript = null;
         _trapsScript = null;
         _fillerScript = null;
+        _rebornScript = null;
         _deathLinkScript = null;
         _clearScript = null;
         _adoptionScript = null;
@@ -149,6 +159,28 @@ public static class ApJsBridge
                 "js",
                 "The character firewall script is missing; character ownership is not AP-controlled.",
                 key: "js-characters-missing");
+        }
+
+        try
+        {
+            _colourScript = loader.Require(ColourRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"colour script ready ({ColourRuntimeFile}, {_colourScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            // Cosmetic only: the rest of the mod remains usable and the watcher reports
+            // the missing module in F1.
+            ApLog.Error(
+                "JS",
+                $"{ColourRuntimeFile} is missing or unreadable; the non-DLC colour " +
+                $"grant is disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The colour script is missing; non-DLC character colours are not granted.",
+                key: "js-colours-missing");
         }
 
         try
@@ -297,6 +329,26 @@ public static class ApJsBridge
 
         try
         {
+            _tacticRarityScript = loader.Require(TacticRarityRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"tactic rarity script ready ({TacticRarityRuntimeFile}, {_tacticRarityScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{TacticRarityRuntimeFile} is missing or unreadable; the guaranteed tactic " +
+                $"rarity floor is disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The tactic rarity script is missing; tactic offers are not AP-adjusted.",
+                key: "js-tacticrarity-missing");
+        }
+
+        try
+        {
             _trapsScript = loader.Require(TrapsRuntimeFile).Text;
             ApLog.Info(
                 "JS",
@@ -326,13 +378,33 @@ public static class ApJsBridge
         {
             ApLog.Error(
                 "JS",
-                $"{FillerRuntimeFile} is missing or unreadable; buffered filler items stay " +
-                $"queued: {exception.Message}");
+                $"{FillerRuntimeFile} is missing or unreadable; filler items stay " +
+                $"unapplied: {exception.Message}");
             ApEventBus.Publish(
                 ApEventType.Error,
                 "js",
-                "The filler script is missing; Archipelago filler items stay queued.",
+                "The filler script is missing; Archipelago filler items stay unapplied.",
                 key: "js-fillers-missing");
+        }
+
+        try
+        {
+            _rebornScript = loader.Require(RebornRuntimeFile).Text;
+            ApLog.Info(
+                "JS",
+                $"reborn script ready ({RebornRuntimeFile}, {_rebornScript.Length} chars)");
+        }
+        catch (Exception exception)
+        {
+            ApLog.Error(
+                "JS",
+                $"{RebornRuntimeFile} is missing or unreadable; the Escape death grant is " +
+                $"disabled: {exception.Message}");
+            ApEventBus.Publish(
+                ApEventType.Error,
+                "js",
+                "The reborn script is missing; Escape death copies grant no extra revive.",
+                key: "js-reborn-missing");
         }
 
         try
@@ -584,6 +656,7 @@ public static class ApJsBridge
         _loader = null;
         _runtimeScript = null;
         _characterScript = null;
+        _colourScript = null;
         _bootstrapScript = null;
         _difficultyScript = null;
         _mindScript = null;
@@ -591,7 +664,9 @@ public static class ApJsBridge
         _zonesScript = null;
         _bossesScript = null;
         _tacticsScript = null;
+        _tacticRarityScript = null;
         _trapsScript = null;
+        _rebornScript = null;
         _drainRequested = false;
         _nextInstallAt = 0;
         ApLog.Info("JS", "bridge shut down");
@@ -944,6 +1019,18 @@ public static class ApJsBridge
                 .Append("}\n");
         }
 
+        if (!string.IsNullOrEmpty(_colourScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_colourScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeColourError) {\n")
+                .Append("try { console.error('[AP-JS] colour module install failed: ' + ")
+                .Append("String((__bbeeColourError && (__bbeeColourError.stack || ")
+                .Append("__bbeeColourError.message)) || __bbeeColourError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
         if (!string.IsNullOrEmpty(_bootstrapScript))
         {
             builder.Append("try {\n(function(require){\n")
@@ -1028,6 +1115,18 @@ public static class ApJsBridge
                 .Append("}\n");
         }
 
+        if (!string.IsNullOrEmpty(_tacticRarityScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_tacticRarityScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeTacticRarityError) {\n")
+                .Append("try { console.error('[AP-JS] tactic rarity module install failed: ' + ")
+                .Append("String((__bbeeTacticRarityError && (__bbeeTacticRarityError.stack || ")
+                .Append("__bbeeTacticRarityError.message)) || __bbeeTacticRarityError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
         if (!string.IsNullOrEmpty(_trapsScript))
         {
             builder.Append("try {\n(function(require){\n")
@@ -1049,6 +1148,18 @@ public static class ApJsBridge
                 .Append("try { console.error('[AP-JS] filler module install failed: ' + ")
                 .Append("String((__bbeeFillerError && (__bbeeFillerError.stack || ")
                 .Append("__bbeeFillerError.message)) || __bbeeFillerError)); } catch (__bbeeIgnored) {}\n")
+                .Append("}\n");
+        }
+
+        if (!string.IsNullOrEmpty(_rebornScript))
+        {
+            builder.Append("try {\n(function(require){\n")
+                .Append(_rebornScript)
+                .Append("\n})(require);\n")
+                .Append("} catch (__bbeeRebornError) {\n")
+                .Append("try { console.error('[AP-JS] reborn module install failed: ' + ")
+                .Append("String((__bbeeRebornError && (__bbeeRebornError.stack || ")
+                .Append("__bbeeRebornError.message)) || __bbeeRebornError)); } catch (__bbeeIgnored) {}\n")
                 .Append("}\n");
         }
 
@@ -1405,6 +1516,13 @@ public sealed class ApJsBridgeResult : Il2CppSystem.Object
     /// </summary>
     public static bool TrapCommit(string stateJson)
         => ApTrapPolicyBridge.Commit(stateJson);
+
+    /// <summary>
+    /// Synchronous boss-route commit used by <c>js/bbee_bosses.js</c> at session start
+    /// (#186). The JS module also publishes a <c>BossRoute</c> event as the fallback path.
+    /// </summary>
+    public static bool BossRouteCommit(string routeJson)
+        => ApItemApplier.ApplyBossRoute(routeJson, out _);
 
     /// <summary>
     /// Synchronous filler decision used by <c>js/bbee_filler.js</c> when the injected

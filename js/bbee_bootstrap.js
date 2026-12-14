@@ -1,17 +1,19 @@
-// @version 1
-// bbee_bootstrap.js — story-free bootstrap for a fresh Archipelago save (#86).
+// @version 2
+// bbee_bootstrap.js — story-free bootstrap for a fresh Archipelago save (#86/#173).
 //
 // Installed next to bbee_runtime.js and bbee_characters.js, once per Puerts
 // environment. It owns:
 //   * the tutorial skip at GuideManager.prototype.GetStatusFromServer (postfix, async),
-//   * the owner-validated "fully open lobby" story write for a fresh save,
+//   * the owner-validated "fully open lobby" story write for a fresh save, including the
+//     complete 54-key PC guide map and the safe 35-quest subset (#173),
 //   * the client-only GuideUtils.GetTotalBreedTimes pedestal patch,
 //   * the prep-room guard that waits for the #75 starting-character grant,
 //   * the late-install BattleTutorial.SkipTutorial fallback.
 //
-// The decision table lives in C# (Bootstrap/ApBootstrapPolicy) and is reached through
-// ApJsBridgeResult.BootstrapPolicy. The local mirror only runs when that bridge is
-// unreachable; it must never invent a grant or write a different story chain.
+// The decision table and the guide/quest plan live in C# (Bootstrap/ApBootstrapPolicy)
+// and are reached through ApJsBridgeResult.BootstrapPolicy and the bootstrap.arm payload.
+// The local mirror only runs when that bridge is unreachable; it must never invent a
+// grant or write a different story chain.
 
 "use strict";
 
@@ -26,13 +28,13 @@
     }
 
     ap.register("bootstrap", function (runtime) {
-        var QUEST_CHAIN = [1, 2, 3, 4, 5, 6, 61, 7, 8];
-        var SIDE_QUEST = 2000;
         var DIALOGUE_ID = 30000;
+        var OCMIC_WAKE_DIALOGUE_ID = 90200;
+        var NEO_DIALOGUE_ID = 90301;
         var TUTORIAL_KEY = "GuideNewbie";
 
         var state = {
-            version: "1",
+            version: "2",
             armed: false,
             patched: false,
             tutorialPatched: false,
@@ -59,7 +61,19 @@
             lastAction: "",
             lastDecision: null,
             realBreedTimes: 0,
-            plan: { seed: "", team: -1, slot: -1, slotName: "", startingCharacter: 0 },
+            plan: {
+                seed: "",
+                team: -1,
+                slot: -1,
+                slotName: "",
+                startingCharacter: 0,
+                dialogue: DIALOGUE_ID,
+                dialogues: [],
+                guides: [],
+                quests: [],
+                questAudit: [],
+                omittedQuests: []
+            },
             policyFallbackLogged: false
         };
 
@@ -238,6 +252,19 @@
         function playerInstance() {
             var type = playerType();
             return type && type.Instance ? type.Instance : null;
+        }
+
+        function notifyGuideChanged(key, value) {
+            try {
+                var binding = tryRequire("DataBinding");
+                var db = binding && binding.DB;
+                if (db && db.GuideProgressChanged
+                    && typeof db.GuideProgressChanged.Invoke === "function") {
+                    db.GuideProgressChanged.Invoke(key, value);
+                }
+            } catch (error) {
+                recordDiagnosticError(error);
+            }
         }
 
         function guideInstance() {
@@ -467,6 +494,96 @@
                 recordDiagnosticError(error);
                 return 0;
             }
+        }
+
+        function crystalCount() {
+            try {
+                var player = playerInstance();
+                return player && typeof player.GetConsciousCrystalCount === "function"
+                    ? asInt(player.GetConsciousCrystalCount(), 0)
+                    : 0;
+            } catch (error) {
+                recordDiagnosticError(error);
+                return 0;
+            }
+        }
+
+        function guideProgress() {
+            var result = { done: 0, total: 0 };
+            var guide = guideInstance();
+            var guides = Array.isArray(state.plan.guides) ? state.plan.guides : [];
+            if (!guide || typeof guide.GetGuideProgByIndex !== "function") {
+                result.total = guides.length;
+                return result;
+            }
+
+            for (var index = 0; index < guides.length; index++) {
+                var row = guides[index];
+                var key = row && typeof row.key === "string" ? row.key : "";
+                if (!key) {
+                    continue;
+                }
+                result.total += 1;
+                if (asInt(guide.GetGuideProgByIndex(key), 0) >= asInt(row.value, 0)) {
+                    result.done += 1;
+                }
+            }
+
+            return result;
+        }
+
+        function questProgress() {
+            var result = { reward: 0, total: 0, hist: "" };
+            var quests = questModel();
+            var audit = Array.isArray(state.plan.questAudit) ? state.plan.questAudit : [];
+            if (!quests || typeof quests.GetQuestState !== "function") {
+                result.total = audit.length;
+                return result;
+            }
+
+            var counts = {};
+            for (var index = 0; index < audit.length; index++) {
+                var questId = asInt(audit[index], 0);
+                if (questId <= 0) {
+                    continue;
+                }
+
+                result.total += 1;
+                var name = questState(questId) || "None";
+                counts[name] = (counts[name] || 0) + 1;
+                if (name === "Reward") {
+                    result.reward += 1;
+                }
+            }
+
+            var parts = [];
+            var names = ["Reward", "Finished", "InProgress", "Unlock", "None"];
+            for (var nameIndex = 0; nameIndex < names.length; nameIndex++) {
+                if (counts[names[nameIndex]]) {
+                    parts.push(names[nameIndex] + ":" + counts[names[nameIndex]]);
+                }
+            }
+            for (var key in counts) {
+                if (names.indexOf(key) < 0) {
+                    parts.push(key + ":" + counts[key]);
+                }
+            }
+            result.hist = parts.join(",");
+            return result;
+        }
+
+        function omittedQuestSummary() {
+            var omitted = Array.isArray(state.plan.omittedQuests)
+                ? state.plan.omittedQuests
+                : [];
+            var ids = [];
+            for (var index = 0; index < omitted.length && index < 8; index++) {
+                ids.push(String(asInt(omitted[index], 0)));
+            }
+            return {
+                count: omitted.length,
+                ids: ids.join(",") + (omitted.length > 8 ? ",..." : "")
+            };
         }
 
         function elevatorRequireTask() {
@@ -865,6 +982,8 @@
                 state.savePending = true;
             }
 
+            var lobbyDialogues = await ensureLobbyDialogues(source);
+
             var saved = false;
             if (state.savePending) {
                 saved = trySave(source);
@@ -875,6 +994,7 @@
                 + (skippedBattle ? " late-skip" : "")
                 + (opened ? " lobby" : "")
                 + (modes.changed ? " modes" : "")
+                + (lobbyDialogues ? " neo" : "")
                 + (saved ? " saved" : "");
 
             return result(
@@ -928,8 +1048,20 @@
                 U.SetPlayerData("NewbieTutorial", true);
 
                 // SetAndSendGuideProg posts the WHOLE CurProgs map; never post a partial
-                // map or the server would replace every other guide entry.
-                await guide.SetAndSendGuideProg(TUTORIAL_KEY, 1);
+                // map or the server would replace every other guide entry. The lobby pass
+                // may post again for the remaining guide keys; both posts carry the whole
+                // map, so the second one cannot erase the first.
+                var cur = guide.CurProgs || (guide.CurProgs = {});
+                if (asInt(cur[TUTORIAL_KEY], 0) < 1) {
+                    cur[TUTORIAL_KEY] = 1;
+                }
+
+                if (typeof guide.ForceSendStatus !== "function") {
+                    recordError("bootstrap.tutorial", new Error("ForceSendStatus is unavailable"));
+                    return false;
+                }
+                await guide.ForceSendStatus();
+                notifyGuideChanged(TUTORIAL_KEY, 1);
 
                 var after = guideNewbie();
                 state.tutorialSkipped = after >= 1;
@@ -981,11 +1113,27 @@
                 return false;
             }
 
+            var guides = Array.isArray(state.plan.guides) ? state.plan.guides : [];
+            var questIds = Array.isArray(state.plan.quests) ? state.plan.quests : [];
+            if (guides.length === 0 || questIds.length === 0) {
+                // Fail closed: the C# plan is authoritative. Never fall back to the old
+                // partial chain silently.
+                recordError("bootstrap.lobby", new Error("the guide/quest plan is empty"));
+                return false;
+            }
+
             var quests = questModel();
             var dialogue = dialogueModel();
             var P = pbdef();
+            var guide = guideInstance();
             if (!quests || !dialogue || !P || !P.EQuestState) {
                 recordError("bootstrap.lobby", new Error("the quest/dialogue model is unavailable"));
+                return false;
+            }
+
+            if (!guide || typeof guide.GetGuideProgByIndex !== "function"
+                || typeof guide.ForceSendStatus !== "function") {
+                recordError("bootstrap.lobby", new Error("the guide manager is unavailable"));
                 return false;
             }
 
@@ -994,48 +1142,89 @@
                 var changed = [];
                 var index;
 
-                // The main chain is written in order. Every entry is Reward before the
-                // next one is touched, so CheckQuestStatus on the next login never
-                // force-finishes/hands-in an earlier quest (which would grant 4001).
-                for (index = 0; index < QUEST_CHAIN.length; index++) {
-                    var questId = QUEST_CHAIN[index];
-                    var quest = map[questId];
-                    if (!quest) {
-                        quest = quests.createQuest(questId);
-                        changed.push(questId + ":create");
+                // Write the safe set in plan order (main quests in MainQuestList order,
+                // then the branches). Every earlier main is Reward before the next one is
+                // touched, so CheckQuestStatus never force-finishes/hands-in (which would
+                // grant 4001 or currency).
+                for (index = 0; index < questIds.length; index++) {
+                    var questId = asInt(questIds[index], 0);
+                    if (questId <= 0) {
+                        continue;
                     }
 
-                    if (quest && quest.state !== P.EQuestState.Reward) {
+                    var quest = map[questId];
+                    if (!quest && typeof quests.createQuest === "function") {
+                        quest = quests.createQuest(questId);
+                        if (quest) {
+                            changed.push(questId + ":create");
+                        }
+                    }
+
+                    if (quest && (quest.state !== P.EQuestState.Reward
+                        || quest.needFinishPrompt !== false)) {
                         quest.state = P.EQuestState.Reward;
                         quest.needFinishPrompt = false;
                         changed.push(questId);
                     }
                 }
 
-                // The elevator/F02R row is driven by quest 8; 2000 completes the
-                // owner-validated side chain from discovery 19 §5.5.
-                var side = map[SIDE_QUEST];
-                if (!side) {
-                    side = quests.createQuest(SIDE_QUEST);
-                    changed.push(SIDE_QUEST + ":create");
-                }
-                if (side && side.state !== P.EQuestState.Reward) {
-                    side.state = P.EQuestState.Reward;
-                    side.needFinishPrompt = false;
-                    changed.push(SIDE_QUEST);
+                // Dialogue 30000 is still the plot-fragment switch; quest 32 is never
+                // written, so the station stays open (Discovery 46 §5.6/§7). Dialogue
+                // 90301 is the Neo scene dialogue that enables the lobby mind-level
+                // widget next to Neo.
+                var dialogueIds = Array.isArray(state.plan.dialogues)
+                    && state.plan.dialogues.length > 0
+                    ? state.plan.dialogues
+                    : [asInt(state.plan.dialogue, DIALOGUE_ID)];
+                for (index = 0; index < dialogueIds.length; index++) {
+                    var dialogueId = asInt(dialogueIds[index], 0);
+                    if (!dialogue || dialogueId <= 0) {
+                        continue;
+                    }
+
+                    var unlocked = typeof dialogue.dialogueUnlocked === "function"
+                        && dialogue.dialogueUnlocked(dialogueId);
+                    if (!unlocked && typeof dialogue.UnlockDialogue === "function") {
+                        dialogue.UnlockDialogue(dialogueId);
+                        changed.push("dialogue:" + dialogueId + ":unlock");
+                    }
+
+                    var entry = dialogue.plotDialogue && dialogue.plotDialogue[dialogueId];
+                    if (entry && !entry.finished) {
+                        entry.finished = true;
+                        changed.push("dialogue:" + dialogueId);
+                    }
                 }
 
-                var unlocked = typeof dialogue.dialogueUnlocked === "function"
-                    && dialogue.dialogueUnlocked(DIALOGUE_ID);
-                if (!unlocked && typeof dialogue.UnlockDialogue === "function") {
-                    dialogue.UnlockDialogue(DIALOGUE_ID);
-                    changed.push("dialogue:" + DIALOGUE_ID + ":unlock");
+                // One whole-map POST for all 54 PC guide keys. Raise-only; never post a
+                // hand-built partial map (the server replaces tutorialSteps).
+                var cur = guide.CurProgs || (guide.CurProgs = {});
+                var guidesChanged = 0;
+                var lastGuideKey = "";
+                var lastGuideValue = 0;
+                for (index = 0; index < guides.length; index++) {
+                    var row = guides[index];
+                    var key = row && typeof row.key === "string" ? row.key : "";
+                    var value = asInt(row && row.value, 0);
+                    if (!key || value <= 0) {
+                        continue;
+                    }
+
+                    if (asInt(cur[key], 0) < value) {
+                        cur[key] = value;
+                        guidesChanged += 1;
+                        lastGuideKey = key;
+                        lastGuideValue = value;
+                    }
                 }
 
-                var entry = dialogue.plotDialogue && dialogue.plotDialogue[DIALOGUE_ID];
-                if (entry && !entry.finished) {
-                    entry.finished = true;
-                    changed.push("dialogue:" + DIALOGUE_ID);
+                if (guidesChanged > 0) {
+                    await guide.ForceSendStatus();
+                    // A direct CurProgs assignment does not fire the game's guide-change
+                    // signal; the only consumer is the lobby lock refresh. Mirror the
+                    // setter so the pedestal is refreshed by the existing #86 wrapper.
+                    notifyGuideChanged(lastGuideKey, lastGuideValue);
+                    changed.push("guides:" + guidesChanged);
                 }
 
                 if (changed.length > 0) {
@@ -1044,7 +1233,8 @@
                     state.lobbyWrites += 1;
                     log("info", "lobby story opened (" + changed.join(",") + ") source=" + source);
                 } else {
-                    log("info", "lobby story already open; no quest/dialogue write source=" + source);
+                    log("info", "lobby story already open; no quest/dialogue/guide write source="
+                        + source);
                 }
 
                 if (state.questRefreshPending) {
@@ -1060,6 +1250,65 @@
                 recordError("bootstrap.lobby", error);
                 return false;
             }
+        }
+
+        // The normal save has dialogues 90200 and 90301 finished; an AP save may have the
+        // entries missing or unfinished. 90200 (LC_NEO_03) is the Ocmic wake dialogue, so
+        // without it the lobby mind-level screen next to Neo stays in its newborn state.
+        // This is a targeted migration for existing AP saves (the fresh-save lobby write
+        // already covers it) and never touches dialogue 30000 on a progressed save.
+        var LOBBY_DIALOGUE_IDS = [OCMIC_WAKE_DIALOGUE_ID, NEO_DIALOGUE_ID];
+
+        async function ensureLobbyDialogues(source) {
+            var dialogue = dialogueModel();
+            if (!dialogue || typeof dialogue.plotDialogue !== "object") {
+                return false;
+            }
+
+            try {
+                var changed = false;
+                for (var index = 0; index < LOBBY_DIALOGUE_IDS.length; index++) {
+                    var id = LOBBY_DIALOGUE_IDS[index];
+                    var unlocked = typeof dialogue.dialogueUnlocked === "function"
+                        && dialogue.dialogueUnlocked(id);
+                    if (!unlocked && typeof dialogue.UnlockDialogue === "function") {
+                        dialogue.UnlockDialogue(id);
+                        changed = true;
+                    }
+
+                    var entry = dialogue.plotDialogue[id];
+                    if (entry && !entry.finished) {
+                        entry.finished = true;
+                        changed = true;
+                    }
+                }
+
+                if (changed) {
+                    state.savePending = true;
+                    log("info", "lobby mind-level dialogues marked finished source=" + source);
+                }
+
+                return changed;
+            } catch (error) {
+                recordError("bootstrap.lobbyDialogues", error);
+                return false;
+            }
+        }
+
+        function lobbyDialoguesPending() {
+            var dialogue = dialogueModel();
+            if (!dialogue || typeof dialogue.plotDialogue !== "object") {
+                return false;
+            }
+
+            for (var index = 0; index < LOBBY_DIALOGUE_IDS.length; index++) {
+                var entry = dialogue.plotDialogue[LOBBY_DIALOGUE_IDS[index]];
+                if (!entry || !entry.finished) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         async function refreshQuests() {
@@ -1209,7 +1458,15 @@
                 team: args ? asInt(args.team, -1) : -1,
                 slot: args ? asInt(args.slot, -1) : -1,
                 slotName: args && typeof args.slotName === "string" ? args.slotName : "",
-                startingCharacter: args ? asInt(args.startingCharacter, 0) : 0
+                startingCharacter: args ? asInt(args.startingCharacter, 0) : 0,
+                dialogue: args ? asInt(args.dialogue, DIALOGUE_ID) : DIALOGUE_ID,
+                dialogues: args && Array.isArray(args.dialogues) ? args.dialogues.slice(0) : [],
+                guides: args && Array.isArray(args.guides) ? args.guides.slice(0) : [],
+                quests: args && Array.isArray(args.quests) ? args.quests.slice(0) : [],
+                questAudit: args && Array.isArray(args.questAudit) ? args.questAudit.slice(0) : [],
+                omittedQuests: args && Array.isArray(args.omittedQuests)
+                    ? args.omittedQuests.slice(0)
+                    : []
             };
 
             var patched = installPatches();
@@ -1219,7 +1476,9 @@
                 armed: state.armed,
                 patched: patched,
                 patchParts: patchParts(),
-                plan: state.plan
+                plan: state.plan,
+                guides: state.plan.guides.length,
+                quests: state.plan.quests.length
             };
         }
 
@@ -1275,7 +1534,8 @@
             var needs = !!decision.skipTutorial || !!decision.skipActiveBattle
                 || !!decision.openLobby || state.savePending
                 || state.questRefreshPending
-                || (facts.loginSeen && modesMissing());
+                || (facts.loginSeen && modesMissing())
+                || (facts.loginSeen && lobbyDialoguesPending());
 
             if (needs) {
                 runBootstrap("ensure").catch(function (error) {
@@ -1319,6 +1579,9 @@
 
             var locks = lockStatus();
             var decision = state.lastDecision;
+            var guides = guideProgress();
+            var quests = questProgress();
+            var omitted = omittedQuestSummary();
 
             return {
                 ok: true,
@@ -1344,7 +1607,13 @@
                 saves: state.saves,
                 pedestalForced: state.pedestalForced,
                 policyFallback: state.policyFallbackLogged,
-                plan: state.plan,
+                plan: {
+                    seed: state.plan.seed,
+                    team: state.plan.team,
+                    slot: state.plan.slot,
+                    slotName: state.plan.slotName,
+                    startingCharacter: state.plan.startingCharacter
+                },
                 sessionKey: state.sessionKey,
                 saveLoaded: saveLoaded(),
                 tutorialBattleActive: tutorialBattleActive(),
@@ -1362,6 +1631,14 @@
                 quest8: questState(8),
                 totalBreedTimes: totalBreedTimes(),
                 item4001: itemCount(4001),
+                guidesDone: guides.done,
+                guidesTotal: guides.total,
+                questsReward: quests.reward,
+                questsTotal: quests.total,
+                questHist: quests.hist,
+                questOmitted: omitted.count,
+                questOmittedIds: omitted.ids,
+                crystals: crystalCount(),
                 lastDecision: decision,
                 lastAction: state.lastAction,
                 errors: state.errors,

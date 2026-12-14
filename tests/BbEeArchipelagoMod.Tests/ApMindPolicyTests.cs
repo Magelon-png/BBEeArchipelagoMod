@@ -11,6 +11,17 @@ namespace BbEeArchipelagoMod.Tests;
 public sealed class ApMindPolicyTests
 {
     [TestMethod]
+    public void EffectiveCapIsFivePerCopyAndCapsAtFifty()
+    {
+        Assert.AreEqual(0, ApMindPolicy.EffectiveCap(0));
+        Assert.AreEqual(5, ApMindPolicy.EffectiveCap(1));
+        Assert.AreEqual(10, ApMindPolicy.EffectiveCap(2));
+        Assert.AreEqual(50, ApMindPolicy.EffectiveCap(10));
+        Assert.AreEqual(50, ApMindPolicy.EffectiveCap(99));
+        Assert.AreEqual(0, ApMindPolicy.EffectiveCap(-1));
+    }
+
+    [TestMethod]
     public void ZeroCopiesHasNoEffectiveLevel()
     {
         Assert.AreEqual(0, ApMindPolicy.EffectiveLevel(rawLevel: 0, copies: 0));
@@ -137,6 +148,22 @@ public sealed class ApMindPolicyTests
         CollectionAssert.DoesNotContain(ApMindCatalog.LocatedCrystalIds.ToArray(), 24);
         CollectionAssert.DoesNotContain(ApMindCatalog.LocatedCrystalIds.ToArray(), 33);
         CollectionAssert.DoesNotContain(ApMindCatalog.LocatedCrystalIds.ToArray(), 45);
+    }
+
+    [TestMethod]
+    public void DominationIsTheOnlySuppressedQuestGrant()
+    {
+        CollectionAssert.AreEqual(
+            new[] { 23 },
+            ApMindCatalog.QuestGrantSuppressedCrystalIds.ToArray());
+
+        Assert.IsTrue(ApMindCatalog.IsKnownCrystal(23));
+        Assert.IsTrue(ApMindCatalog.IsQuestGrantSuppressedCrystal(23));
+        // It keeps its location and is not one of the #115 no-location grants.
+        Assert.IsTrue(ApMindCatalog.HasLocation(23));
+        Assert.IsFalse(ApMindCatalog.IsQuestGrantedCrystal(23));
+        Assert.IsFalse(ApMindCatalog.IsQuestGrantSuppressedCrystal(24));
+        Assert.IsFalse(ApMindCatalog.IsQuestGrantSuppressedCrystal(2));
     }
 
     [TestMethod]

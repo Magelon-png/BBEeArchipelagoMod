@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using BbEeArchipelagoMod.Runtime;
 
@@ -84,6 +85,14 @@ public sealed class ApBootstrapSnapshot
     public string Quest8 { get; init; } = string.Empty;
     public int TotalBreedTimes { get; init; }
     public int Item4001 { get; init; }
+    public int GuidesDone { get; init; }
+    public int GuidesTotal { get; init; }
+    public int QuestsReward { get; init; }
+    public int QuestsTotal { get; init; }
+    public string QuestHist { get; init; } = string.Empty;
+    public int QuestOmitted { get; init; }
+    public string QuestOmittedIds { get; init; } = string.Empty;
+    public int Crystals { get; init; }
 
     public string DiagnosticsKey
         => $"{PatchParts}|{LoginSeen}|{TutorialSkipped}|{LobbyApplied}|{QuestRefreshPending}|{Busy}|{SavePending}|" +
@@ -91,12 +100,15 @@ public sealed class ApBootstrapSnapshot
            $"{Errors}|{LastError}|{LastAction}|{SaveLoaded}|{TutorialBattleActive}|" +
            $"{GuideNewbie}|{NewbieTutorial}|{OwnedActors}|{StdTryTimes}|{HeatLevel}|" +
            $"{string.Join(",", Modes)}|{CurrentMode}|{string.Join(",", LockParts)}|" +
-           $"{LockPlotFragment}|{LockHeat}|{ElevatorRequire}|{Quest8}|{TotalBreedTimes}|{Item4001}";
+           $"{LockPlotFragment}|{LockHeat}|{ElevatorRequire}|{Quest8}|{TotalBreedTimes}|{Item4001}|" +
+           $"{GuidesDone}/{GuidesTotal}|{QuestsReward}/{QuestsTotal}|{QuestHist}|" +
+           $"{QuestOmitted}|{QuestOmittedIds}|{Crystals}";
 
     public string EnsureKey
         => $"{SessionKey}|{SaveLoaded}|{LoginSeen}|{TutorialSkipped}|{LobbyApplied}|{QuestRefreshPending}|" +
            $"{Busy}|{SavePending}|{PrepBlocked}|{Errors}|{TutorialBattleActive}|{GuideNewbie}|" +
-           $"{OwnedActors}|{StdTryTimes}|{string.Join(",", Modes)}";
+           $"{OwnedActors}|{StdTryTimes}|{string.Join(",", Modes)}|" +
+           $"{GuidesDone}/{GuidesTotal}|{QuestsReward}/{QuestsTotal}|{Crystals}";
 
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
@@ -106,7 +118,12 @@ public sealed class ApBootstrapSnapshot
            $"stdTry={StdTryTimes} heat={HeatLevel} modes=[{string.Join(",", Modes)}] " +
            $"current={CurrentMode} lock=[{string.Join(",", LockParts)}] " +
            $"lockPlot={LockPlotFragment} quest8={Quest8} elevator={(ElevatorRequire.Length == 0 ? "<none>" : ElevatorRequire)} " +
-           $"totalRuns={TotalBreedTimes} item4001={Item4001} prepBlocked={PrepBlocked} " +
+           $"totalRuns={TotalBreedTimes} item4001={Item4001} " +
+           $"guides={GuidesDone}/{GuidesTotal} quests={QuestsReward}/{QuestsTotal} " +
+           $"questHist={(QuestHist.Length == 0 ? "<none>" : QuestHist)} " +
+           $"questOmitted={QuestOmitted}" +
+           $"{(QuestOmittedIds.Length == 0 ? string.Empty : "(" + QuestOmittedIds + ")")} " +
+           $"crystals={Crystals} prepBlocked={PrepBlocked} " +
            $"lateSkips={LateSkips} saves={Saves} policyFallback={PolicyFallback} errors={Errors} " +
            $"lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
@@ -130,7 +147,15 @@ public static class ApBootstrapBridge
             team = plan.Team,
             slot = plan.Slot,
             slotName = plan.SlotName,
-            startingCharacter = plan.StartingCharacter
+            startingCharacter = plan.StartingCharacter,
+            dialogue = ApBootstrapPolicy.DialogueId,
+            dialogues = ApBootstrapPolicy.DialogueIds.ToArray(),
+            guides = ApBootstrapPolicy.GuidePlan
+                .Select(guide => new { key = guide.Key, value = guide.Value })
+                .ToArray(),
+            quests = ApBootstrapPolicy.QuestPlan.ToArray(),
+            questAudit = ApBootstrapPolicy.PcQuestIds.ToArray(),
+            omittedQuests = ApBootstrapPolicy.OmittedQuestIds.ToArray()
         });
 
         if (!TryCall("bootstrap.arm", args, out var root, out detail))
@@ -232,7 +257,15 @@ public static class ApBootstrapBridge
             ElevatorRequire = GetString(root, "elevatorRequire"),
             Quest8 = GetString(root, "quest8"),
             TotalBreedTimes = GetInt(root, "totalBreedTimes"),
-            Item4001 = GetInt(root, "item4001")
+            Item4001 = GetInt(root, "item4001"),
+            GuidesDone = GetInt(root, "guidesDone"),
+            GuidesTotal = GetInt(root, "guidesTotal"),
+            QuestsReward = GetInt(root, "questsReward"),
+            QuestsTotal = GetInt(root, "questsTotal"),
+            QuestHist = GetString(root, "questHist"),
+            QuestOmitted = GetInt(root, "questOmitted"),
+            QuestOmittedIds = GetString(root, "questOmittedIds"),
+            Crystals = GetInt(root, "crystals")
         };
     }
 

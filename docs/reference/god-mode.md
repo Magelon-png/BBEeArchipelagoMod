@@ -22,6 +22,11 @@ In **Breed battles only**:
 It does **not** touch enemies' damage numbers, hitstop, statistics, achievements or the game
 save. It changes actual HP loss, so the fight ends faster and the player survives.
 
+**Known vanilla limit:** clearing a room very fast under God mode can leave the room
+uncompleted (the next room never opens) until the player returns to the main menu. This
+reproduces without any Archipelago trap or effect active; it is a game bug, not a mod or
+trap-catalog fault. Do not disable catalog entries because of it.
+
 ## 2. The two traps that broke the first version
 
 ### 2.1 Every actor is a `PlayerObj`
@@ -409,3 +414,7 @@ Press the key once before the test death and confirm the toast/log shows
 not reflect `ExtraRebornCount` immediately, but `RebornRemain` (the value the HP-zero logic
 consumes) moved to 1 and the reborn worked. Do not use `max` to decide whether the probe
 worked.
+
+The production shape of this grant (write `ExtraRebornMax` into the run fesActor before
+`breedSelfPlayerLoad` creates the player) and its lifetime/cap are documented in
+[Discovery 43](../discovery/43-reborn-life.md).

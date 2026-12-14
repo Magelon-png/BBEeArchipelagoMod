@@ -114,6 +114,17 @@ DLC_TAGS = tuple(DLC_ACTOR_BY_TAG)
 DLC_ACTORS = frozenset(DLC_ACTOR_BY_TAG.values())
 COLLAB_ACTORS = frozenset((103701, 103801))
 
+# This harness is deliberately frozen at the #44 (catalog 1.x) item model: it still
+# models the five per-zone access items. The production world moved to one
+# Progressive Zone Access family in 2.0.0, so importing this module against the 4.x
+# catalog is unsupported. Fail with the documented alternative instead of a KeyError.
+if "bbee_item_zone_access_2" not in ITEM_BY_KEY:
+    raise RuntimeError(
+        "tools/seed_simulation is frozen at the pre-2.0 catalog (five Zone 2..6 "
+        "Access items); the committed docs/data catalog now uses Progressive Zone "
+        "Access. Use tools/apworld/run_generation_tests.py for the current matrix."
+    )
+
 ZONE_ACCESS_ITEM_BY_ZONE: dict[int, ItemDef] = {
     zone: ITEM_BY_KEY[f"bbee_item_zone_access_{zone}"] for zone in range(2, 7)
 }
@@ -149,7 +160,7 @@ CRYSTAL_ID_BY_ITEM_KEY: dict[str, int] = {
     row["itemKey"]: int(row["crystalId"]) for row in _CRYSTAL_ROWS
 }
 
-TRAP_ITEM_KEYS = ("bbee_item_trap_short", "bbee_item_trap_zone", "bbee_item_trap_run")
+TRAP_ITEM_KEYS = ("bbee_item_trap_short", "bbee_item_trap_burst", "bbee_item_trap_run")
 TRAP_ITEMS = tuple(ITEM_BY_KEY[key] for key in TRAP_ITEM_KEYS)
 FILLER_ITEM_KEYS = (
     "bbee_item_filler_ep",
@@ -234,9 +245,13 @@ ZONE_BOSSES_BY_ZONE: dict[int, tuple[int, ...]] = {
 # Sanity checks: the world's static name maps must be complete and unique.
 # ---------------------------------------------------------------------------
 
-assert len(ITEM_DEFS) == 243, f"expected 243 item definitions, got {len(ITEM_DEFS)}"
+assert len(ITEM_DEFS) == len(_ITEM_ROWS), (
+    f"expected one item definition per catalog row, got {len(ITEM_DEFS)}"
+)
 assert len(ITEM_NAME_TO_ID) == len(ITEM_DEFS), "duplicate item names in the catalog"
-assert len(LOCATION_DEFS) == 356, f"expected 356 locations, got {len(LOCATION_DEFS)}"
+assert len(LOCATION_DEFS) == len(_LOCATION_ROWS), (
+    f"expected one location definition per catalog row, got {len(LOCATION_DEFS)}"
+)
 assert len(LOCATION_NAME_TO_ID) == len(LOCATION_DEFS), "duplicate location names in the catalog"
 assert len(ACTORS) == 17
 assert len(POTENTIAL_ITEMS_BY_ACTOR) == 17

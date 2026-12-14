@@ -130,7 +130,7 @@ public sealed class ApConfig
             "UI",
             "ShowInRunChip",
             false,
-            "Show the text status chip during an individual Breed run. The in-run dot remains available.");
+            "Show the text status chip during an individual Mind Training session. The in-run dot remains available.");
 
         Hotkey = file.Bind(
             "UI",

@@ -19,7 +19,7 @@ def create_all_regions(world: Any) -> None:
     menu = Region("Menu", world.player, world.multiworld)
 
     world.zone_regions: dict[tuple[int, int], Region] = {}
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         for zone in data.ZONES:
             world.zone_regions[(actor, zone)] = Region(
                 data.region_zone_name(actor, zone), world.player, world.multiworld

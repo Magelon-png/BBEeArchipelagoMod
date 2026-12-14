@@ -28,13 +28,22 @@ public sealed class ApFillerSnapshot
     public int EpAmount { get; init; }
     public int ApAmount { get; init; }
     public int FragAmount { get; init; }
+    public int ReceivedEp { get; init; }
+    public int ReceivedHeal { get; init; }
+    public int SessionEp { get; init; }
+    public int SessionHeal { get; init; }
+    public bool SessionGranted { get; init; }
+    public bool SessionRestored { get; init; }
+    public string LastGrant { get; init; } = string.Empty;
     public int Errors { get; init; }
     public string LastError { get; init; } = string.Empty;
     public string LastAction { get; init; } = string.Empty;
 
     public string DiagnosticsKey
         => $"{Armed}|{Patched}|{Pending}|{PendingKinds}|{Lobby}|{InRun}|{BattleClass}|" +
-           $"{AppliedEp}|{AppliedHeal}|{AppliedAp}|{AppliedFrag}|{Errors}|{LastError}|{LastAction}";
+           $"{AppliedEp}|{AppliedHeal}|{AppliedAp}|{AppliedFrag}|" +
+           $"{ReceivedEp}|{ReceivedHeal}|{SessionEp}|{SessionHeal}|{SessionGranted}|" +
+           $"{SessionRestored}|{LastGrant}|{Errors}|{LastError}|{LastAction}";
 
     public string Describe()
         => $"armed={Armed} patched={Patched} parts={(PatchParts.Length == 0 ? "none" : PatchParts)} " +
@@ -43,17 +52,20 @@ public sealed class ApFillerSnapshot
            $"lobby={Lobby} inRun={InRun} class={(BattleClass.Length == 0 ? "none" : BattleClass)} " +
            $"flask={FlaskRemain}/{FlaskMax} " +
            $"amounts=ep:{EpAmount}/ap:{ApAmount}/frag:{FragAmount} " +
+           $"received=ep{ReceivedEp}/heal{ReceivedHeal} " +
+           $"session=ep{SessionEp}/heal{SessionHeal} granted={SessionGranted} restored={SessionRestored} " +
+           $"lastGrant={(LastGrant.Length == 0 ? "none" : LastGrant)} " +
            $"applied=ep{AppliedEp}/heal{AppliedHeal}/ap{AppliedAp}/frag{AppliedFrag} " +
            $"errors={Errors} lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
            $"lastError={(LastError.Length == 0 ? "none" : LastError)}";
 }
 
 /// <summary>
-/// C# wrapper around <c>js/bbee_filler.js</c> (#80). It pushes the buffered receipts and
-/// the per-item amounts and calls the main-thread <c>filler.apply</c> tick (in-run EP and
-/// Repair Kit, lobby AP/Fragmented Mind); the room-load/stage-init hooks report their
-/// consumption through the <c>FillerState</c> event instead (the injected bridge is not
-/// always visible, the same #75/#79 environment limitation).
+/// C# wrapper around <c>js/bbee_filler.js</c> (#80/#165). It pushes the permanent
+/// EP/Repair counts, the per-item amounts and the AP/Fragmented Mind pending receipts, and
+/// calls the main-thread <c>filler.apply</c> tick; the lobby hooks report consumption
+/// through the <c>FillerState</c> event instead (the injected bridge is not always
+/// visible, the same #75/#79 environment limitation).
 /// </summary>
 public static class ApFillerBridge
 {
@@ -63,9 +75,11 @@ public static class ApFillerBridge
         bool enabled,
         string scope,
         ApFillerAmounts amounts,
+        ApLedgerFillerReceived received,
         IReadOnlyList<ApLedgerFiller> pending)
     {
         amounts ??= new ApFillerAmounts();
+        received ??= new ApLedgerFillerReceived();
 
         var args = JsonSerializer.Serialize(new
         {
@@ -76,6 +90,11 @@ public static class ApFillerBridge
                 ep = amounts.Ep,
                 ap = amounts.Ap,
                 frag = amounts.Frag
+            },
+            received = new
+            {
+                ep = Math.Max(0, received.ExchangePoints),
+                heal = Math.Max(0, received.RepairKits)
             },
             pending = pending.Select(filler => new
             {
@@ -128,6 +147,13 @@ public static class ApFillerBridge
             EpAmount = GetInt(root, "epAmount"),
             ApAmount = GetInt(root, "apAmount"),
             FragAmount = GetInt(root, "fragAmount"),
+            ReceivedEp = GetInt(root, "receivedEp"),
+            ReceivedHeal = GetInt(root, "receivedHeal"),
+            SessionEp = GetInt(root, "sessionEp"),
+            SessionHeal = GetInt(root, "sessionHeal"),
+            SessionGranted = GetBool(root, "sessionGranted"),
+            SessionRestored = GetBool(root, "sessionRestored"),
+            LastGrant = GetString(root, "lastGrant"),
             Errors = GetInt(root, "errors"),
             LastError = GetString(root, "lastError"),
             LastAction = GetString(root, "lastAction")

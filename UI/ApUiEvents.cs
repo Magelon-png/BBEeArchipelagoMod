@@ -301,8 +301,8 @@ public static class ApUiEvents
                        ("repair", Math.Max(0, repairKits)),
                        ("ap", Math.Max(0, abilityPoints)),
                        ("frag", Math.Max(0, fragments)))
-                   ?? $"EP {exchangePoints} | Repair {repairKits} | " +
-                      $"AP {abilityPoints} | Frag {fragments}";
+                   ?? $"EP received {exchangePoints} | Repair Kits received {repairKits} | " +
+                      $"AP pending {abilityPoints} | Fragmented Mind pending {fragments}";
 
         SetFillerBuffer(text);
     }

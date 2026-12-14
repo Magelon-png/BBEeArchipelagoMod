@@ -27,7 +27,7 @@ def _add_location(world: Any, region: Region, definition: data.LocationDef) -> B
 def create_all_locations(world: Any) -> None:
     """Populate every region created by :mod:`regions`.
 
-    Per entitled actor: six zone checks, two zone-boss checks in each of zones
+    Per included actor: six zone checks, two zone-boss checks in each of zones
     1..4, and one clear check in zone 4.  Shared: three boss checks, 49 mind
     level checks in six zone tiers, ten tactics thresholds and 39 crystal
     checks.  The two milestone events are address-``None`` event locations.
@@ -36,7 +36,7 @@ def create_all_locations(world: Any) -> None:
     world.created_location_keys = set()
     world.clear_locations = []
 
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         for zone in data.ZONES:
             region = world.zone_regions[(actor, zone)]
             _add_location(world, region, data.ZONE_LOCATION[(actor, zone)])

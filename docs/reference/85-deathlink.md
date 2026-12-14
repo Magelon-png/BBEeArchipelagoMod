@@ -39,7 +39,7 @@ path share it with a real death (discovery 12 §1.3). Pause **Abort** / **Return
 do not call `NotifyPlayerDie`, so they cannot send.
 
 The outgoing cause is a full sentence, for example
-`Alice died in a Breed run at depth 3 on Advanced`. Difficulty uses the player-facing names
+`Alice died in a Mind Training session at depth 3 on Advanced`. Difficulty uses the player-facing names
 **Normal / Advanced / Extreme** (internal `Master` / `Expert` never leak). The actor id,
 dungeon id and killer are logged locally, not sent.
 

@@ -107,7 +107,9 @@ public sealed class ApAdoptionPolicyTests
         CollectionAssert.Contains(result.Ledger.ZoneAccess.ToList(), 2);
         Assert.AreEqual(0, result.Ledger.PendingTraps.Count);
         Assert.AreEqual(0, result.Ledger.BufferedFillers.Count);
-        Assert.AreEqual(2, result.Summary.Effects);
+        Assert.AreEqual(1, result.Ledger.FillerReceived!.ExchangePoints);
+        Assert.IsTrue(result.Ledger.FillerReceivedMigrated);
+        Assert.AreEqual(1, result.Summary.Effects);
         Assert.AreEqual(7, result.Ledger.LastAppliedIndex);
         Assert.AreEqual(stream.PrefixHashText(7), result.Ledger.AppliedHash);
         Assert.IsTrue(result.Ledger.Adopted);

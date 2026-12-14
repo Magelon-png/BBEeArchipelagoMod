@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using BbEeArchipelagoMod.Potential;
+using BbEeArchipelagoMod.Tactics;
 
 namespace BbEeArchipelagoMod.Items;
 
@@ -20,6 +21,15 @@ public sealed class ApItemLedger
     public const int CurrentSchemaVersion = 1;
     public const string CustomDataKey = "bbee_ap";
     public const int MindUpgradeCap = 10;
+
+    /// <summary>
+    /// Upper bound for the monotonic <c>qualifiedClears</c> counter. It only guards the
+    /// persisted integer against a corrupt/overflowing input; no real seed needs this many.
+    /// </summary>
+    private const int QualifiedClearsCap = 9999;
+
+    /// <summary>Maximum persisted run id length (truncated beyond this).</summary>
+    private const int RunIdMaxLength = 96;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -126,6 +136,45 @@ public sealed class ApItemLedger
     [JsonPropertyName("normalMode")]
     public bool NormalModeUnlocked { get; set; }
 
+    /// <summary>
+    /// Escape death copies received (#162). The count is permanent and never consumed;
+    /// the JS run-start seam sets <c>ExtraRebornMax</c> to it on every session.
+    /// </summary>
+    [JsonPropertyName("rebornLives")]
+    public int RebornLives { get; set; }
+
+    public const int RebornLifeCap = 3;
+
+    /// <summary>
+    /// Progressive Tactic Rarity copies received (#163). The guaranteed floor is
+    /// <see cref="TacticRarityFloor"/>; the value is never consumed.
+    /// </summary>
+    [JsonPropertyName("tacticRarity")]
+    public int TacticRarity { get; set; }
+
+    public const int TacticRarityCap = ApTacticRarity.MaxCopies;
+
+    /// <summary>The tactic rarity floor: 1 at 0 copies, 4 at the cap.</summary>
+    [JsonIgnore]
+    public int TacticRarityFloor
+        => ApTacticRarity.Floor(TacticRarity);
+
+    /// <summary>
+    /// Permanent EP/Repair Kit counts for this save+slot (#165). They are the number of
+    /// copies ever received, never consumed; the session-start seam grants the whole
+    /// amount again on every individual Mind Training session.
+    /// </summary>
+    [JsonPropertyName("fillerReceived")]
+    public ApLedgerFillerReceived? FillerReceived { get; set; }
+
+    /// <summary>
+    /// True once the permanent counts are known to cover the whole applied prefix. A
+    /// pre-#165 ledger has no counts; the applier seeds them from the server item stream
+    /// on the first connected load and sets this flag.
+    /// </summary>
+    [JsonPropertyName("fillerReceivedMigrated")]
+    public bool FillerReceivedMigrated { get; set; }
+
     [JsonPropertyName("fillerBalances")]
     public ApLedgerFillerBalances FillerBalances { get; set; } = new();
 
@@ -142,6 +191,13 @@ public sealed class ApItemLedger
     /// <summary>Last room key counted by the trap module, for idempotent room finishes (#79).</summary>
     [JsonPropertyName("trapRoomKey")]
     public string TrapRoomKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The zone 1–4 boss route pinned at the start of the current run (#186). It survives a
+    /// save/reload so the remaining boss rooms use the same stage choices.
+    /// </summary>
+    [JsonPropertyName("bossRoute")]
+    public ApLedgerBossRoute? BossRoute { get; set; }
 
     [JsonPropertyName("bufferedFillers")]
     public List<ApLedgerFiller> BufferedFillers { get; set; } = new();
@@ -218,6 +274,8 @@ public sealed class ApItemLedger
             StartingCharacter = startingCharacter,
             LastAppliedIndex = 0,
             AppliedHash = ApItemHash.EmptyHashText,
+            FillerReceived = new ApLedgerFillerReceived(),
+            FillerReceivedMigrated = true,
             UpdatedAt = UtcNow()
         };
 
@@ -450,6 +508,18 @@ public sealed class ApItemLedger
                 NormalModeUnlocked = true;
                 break;
 
+            case ApItemFamily.RebornLife:
+                if (RebornLives >= RebornLifeCap)
+                    return false;
+                RebornLives++;
+                break;
+
+            case ApItemFamily.TacticRarity:
+                if (TacticRarity >= TacticRarityCap)
+                    return false;
+                TacticRarity++;
+                break;
+
             case ApItemFamily.Trap:
                 if (PendingTraps.Any(trap => trap.StreamIndex == streamIndex))
                     return false;
@@ -463,6 +533,19 @@ public sealed class ApItemLedger
                 break;
 
             case ApItemFamily.Filler:
+                // EP and Repair Kit are permanent received counts (#165): every copy is
+                // granted again at the start of each session and is never consumed.
+                if (ApItemKey.IsPermanentFillerKind(key.FillerKind))
+                {
+                    FillerReceived ??= new ApLedgerFillerReceived();
+                    if (key.FillerKind == ApItemKey.FillerExchangePoints)
+                        FillerReceived.ExchangePoints++;
+                    else
+                        FillerReceived.RepairKits++;
+                    RecomputeFillerBalances();
+                    break;
+                }
+
                 if (BufferedFillers.Any(filler => filler.StreamIndex == streamIndex))
                     return false;
 
@@ -524,7 +607,7 @@ public sealed class ApItemLedger
     /// no run id: the watcher passes true only when the actor's clear was already
     /// recorded (the poll normally wins the race against the <c>Quit</c> edge).
     /// </summary>
-    public bool QueueGoalClear(int actorId, int modeId, int heat, string? runId, bool adopted)
+    public bool QueueGoalClear(int actorId, int dungeonMode, int heat, string? runId, bool adopted)
     {
         PendingGoalClears ??= new List<ApLedgerGoalClear>();
         if (actorId <= 0)
@@ -540,7 +623,7 @@ public sealed class ApItemLedger
         PendingGoalClears.Add(new ApLedgerGoalClear
         {
             ActorId = actorId,
-            ModeId = modeId,
+            ModeId = dungeonMode,
             Heat = Math.Max(0, heat),
             RunId = key,
             Adopted = adopted
@@ -581,7 +664,7 @@ public sealed class ApItemLedger
             : !string.Equals(key, LastGoalRun, StringComparison.Ordinal);
         if (counts)
         {
-            QualifiedClears = Math.Clamp(QualifiedClears + 1, 0, 9999);
+            QualifiedClears = Math.Clamp(QualifiedClears + 1, 0, QualifiedClearsCap);
             LastGoalRun = key;
             changed = true;
         }
@@ -611,7 +694,7 @@ public sealed class ApItemLedger
     /// </summary>
     public bool RaiseQualifiedClears(int minimum)
     {
-        var target = Math.Clamp(minimum, 0, 9999);
+        var target = Math.Clamp(minimum, 0, QualifiedClearsCap);
         if (target <= QualifiedClears)
             return false;
 
@@ -650,17 +733,58 @@ public sealed class ApItemLedger
         return removed;
     }
 
-    /// <summary>Filler balances are derived from the buffered receipts (never drifted).</summary>
+    /// <summary>
+    /// Derives the diagnostic balances: EP/Repair Kit are the permanent received counts
+    /// (#165), AP/Fragmented Mind are the pending lobby receipts (#80).
+    /// </summary>
     public void RecomputeFillerBalances()
     {
-        FillerBalances.ExchangePoints = BufferedFillers.Count(
-            filler => filler.Kind == ApItemKey.FillerExchangePoints);
-        FillerBalances.RepairKits = BufferedFillers.Count(
-            filler => filler.Kind == ApItemKey.FillerRepairKit);
+        FillerReceived ??= new ApLedgerFillerReceived();
+        FillerReceived.Normalize();
+        FillerBalances.ExchangePoints = FillerReceived.ExchangePoints;
+        FillerBalances.RepairKits = FillerReceived.RepairKits;
         FillerBalances.AbilityPoints = BufferedFillers.Count(
             filler => filler.Kind == ApItemKey.FillerAbilityPoints);
         FillerBalances.Fragments = BufferedFillers.Count(
             filler => filler.Kind == ApItemKey.FillerFragments);
+    }
+
+    /// <summary>
+    /// Seeds the permanent EP/Repair counts from the applied stream prefix (#165) and
+    /// marks the migration complete. The values only move forward, so a live receipt that
+    /// was already counted is never lost and a replay cannot double-count. Returns true
+    /// when the ledger changed.
+    /// </summary>
+    public bool SetFillerReceivedFromStream(int exchangePoints, int repairKits)
+    {
+        FillerReceived ??= new ApLedgerFillerReceived();
+        var changed = false;
+
+        if (exchangePoints > FillerReceived.ExchangePoints)
+        {
+            FillerReceived.ExchangePoints = exchangePoints;
+            changed = true;
+        }
+
+        if (repairKits > FillerReceived.RepairKits)
+        {
+            FillerReceived.RepairKits = repairKits;
+            changed = true;
+        }
+
+        if (!FillerReceivedMigrated)
+        {
+            FillerReceivedMigrated = true;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            RecomputeFillerBalances();
+            Touch();
+        }
+
+        return changed;
     }
 
     public string Describe()
@@ -671,10 +795,13 @@ public sealed class ApItemLedger
            $"crystals={MindCrystals.Count} progressiveZones={ProgressiveZoneAccess} " +
            $"mindCopies={MindUpgradeCopies} heatRegulators={HeatRegulators} " +
            $"advancedMode={AdvancedModeUnlocked} normalMode={NormalModeUnlocked} " +
+           $"rebornLives={RebornLives} tacticRarity={TacticRarity}/{TacticRarityFloor} " +
            $"traps={PendingTraps.Count}/{ActiveTraps.Count} roomCounter={RoomCounter} " +
+           $"bossRoute={(BossRoute == null ? "none" : BossRoute.Entries.Count.ToString())} " +
            $"fillers={BufferedFillers.Count} " +
            $"filler=ep{FillerBalances.ExchangePoints}/heal{FillerBalances.RepairKits}" +
            $"/ap{FillerBalances.AbilityPoints}/frag{FillerBalances.Fragments} " +
+           $"fillerReceivedMigrated={FillerReceivedMigrated} " +
            $"clears={ClearedActors.Count} victorySent={VictorySent} " +
            $"qualified={QualifiedActors.Count}/{QualifiedClears} " +
            $"goalQueue={PendingGoalClears.Count} " +
@@ -714,6 +841,7 @@ public sealed class ApItemLedger
         FillerBalances ??= new ApLedgerFillerBalances();
         PendingTraps ??= new List<ApLedgerTrap>();
         ActiveTraps ??= new List<ApLedgerTrap>();
+        BossRoute?.Normalize();
         BufferedFillers ??= new List<ApLedgerFiller>();
         ClearedActors ??= new List<int>();
         UnmappedItems ??= new List<ApLedgerUnmappedItem>();
@@ -732,6 +860,7 @@ public sealed class ApItemLedger
         BufferedFillers.RemoveAll(filler => filler == null);
         foreach (var filler in BufferedFillers)
             filler.Normalize();
+        MigrateLegacyFillerReceipts();
 
         ClearedActors.RemoveAll(actorId => actorId <= 0);
         ClearedActors = ClearedActors.Distinct().OrderBy(actorId => actorId).ToList();
@@ -739,7 +868,7 @@ public sealed class ApItemLedger
         QualifiedActors ??= new List<int>();
         QualifiedActors.RemoveAll(actorId => actorId <= 0);
         QualifiedActors = QualifiedActors.Distinct().OrderBy(actorId => actorId).ToList();
-        QualifiedClears = Math.Clamp(QualifiedClears, 0, 9999);
+        QualifiedClears = Math.Clamp(QualifiedClears, 0, QualifiedClearsCap);
         LastGoalRun = TrimRunId(LastGoalRun);
 
         PendingGoalClears ??= new List<ApLedgerGoalClear>();
@@ -762,6 +891,8 @@ public sealed class ApItemLedger
 
         MindUpgradeCopies = Math.Clamp(MindUpgradeCopies, 0, MindUpgradeCap);
         HeatRegulators = Math.Clamp(HeatRegulators, 0, HeatRegulatorCap);
+        RebornLives = Math.Clamp(RebornLives, 0, RebornLifeCap);
+        TacticRarity = Math.Clamp(TacticRarity, 0, TacticRarityCap);
         RoomCounter = Math.Max(0, RoomCounter);
         FillerBalances.Normalize();
         RecomputeFillerBalances();
@@ -788,6 +919,36 @@ public sealed class ApItemLedger
         LegacyZoneAccess = null;
         ProgressiveZoneAccess = Math.Clamp(
             ProgressiveZoneAccess, 0, ProgressiveZoneAccessCap);
+    }
+
+    /// <summary>
+    /// Migrates a pre-#165 ledger (#165). A save written before the permanent counts
+    /// existed may still hold pending EP/Repair Kit receipts; they become the initial
+    /// received counts, which is the best offline lower bound. The migration flag stays
+    /// false so the connected applier can raise the counts from the full item stream.
+    /// </summary>
+    private void MigrateLegacyFillerReceipts()
+    {
+        if (FillerReceived != null)
+        {
+            FillerReceived.Normalize();
+            return;
+        }
+
+        var received = new ApLedgerFillerReceived
+        {
+            ExchangePoints = BufferedFillers.Count(
+                filler => filler.Kind == ApItemKey.FillerExchangePoints),
+            RepairKits = BufferedFillers.Count(
+                filler => filler.Kind == ApItemKey.FillerRepairKit)
+        };
+
+        BufferedFillers.RemoveAll(
+            filler => filler.Kind is ApItemKey.FillerExchangePoints
+                or ApItemKey.FillerRepairKit);
+
+        FillerReceived = received;
+        FillerReceivedMigrated = false;
     }
 
     private bool Validate(out string error)
@@ -848,7 +1009,7 @@ public sealed class ApItemLedger
             return string.Empty;
 
         var value = runId.Trim();
-        return value.Length <= 96 ? value : value[..96];
+        return value.Length <= RunIdMaxLength ? value : value[..RunIdMaxLength];
     }
 }
 
@@ -931,6 +1092,86 @@ public sealed class ApLedgerTrap
     public override string ToString() => $"{TrapId}@{StreamIndex}({State})";
 }
 
+/// <summary>
+/// The per-run zone 1–4 boss route (#186). The route is computed once at session start
+/// from the game's own deterministic sequence; it is not a location or an item.
+/// </summary>
+public sealed class ApLedgerBossRoute
+{
+    /// <summary>
+    /// Mod-owned run key (<c>run-&lt;timestamp&gt;-&lt;actor&gt;-&lt;random&gt;</c>, #186). The game has no
+    /// stable cross-restart run identity: <c>baseInfo.seed</c> is 0 for single-player and
+    /// <c>baseInfo.beginTimestamp</c> is rewritten on load and after every room (discovery 40).
+    /// </summary>
+    [JsonPropertyName("runId")]
+    public string RunId { get; set; } = string.Empty;
+
+    [JsonPropertyName("actorId")]
+    public int ActorId { get; set; }
+
+    [JsonPropertyName("dungeonId")]
+    public int DungeonId { get; set; }
+
+    [JsonPropertyName("modeId")]
+    public int ModeId { get; set; }
+
+    /// <summary>The dungeon seed the route was computed from (0 when the build omits it).</summary>
+    [JsonPropertyName("seed")]
+    public long Seed { get; set; }
+
+    [JsonPropertyName("entries")]
+    public List<ApLedgerBossRouteEntry> Entries { get; set; } = new();
+
+    internal void Normalize()
+    {
+        RunId ??= string.Empty;
+        Entries ??= new List<ApLedgerBossRouteEntry>();
+        Entries.RemoveAll(entry => entry == null);
+        foreach (var entry in Entries)
+            entry.Normalize();
+    }
+
+    public override string ToString() => $"route:{RunId}({Entries.Count})";
+}
+
+/// <summary>One pinned boss room: zone, stage index, room type and theme.</summary>
+public sealed class ApLedgerBossRouteEntry
+{
+    [JsonPropertyName("phase")]
+    public int Phase { get; set; }
+
+    [JsonPropertyName("stageIndex")]
+    public int StageIndex { get; set; }
+
+    [JsonPropertyName("roomType")]
+    public int RoomType { get; set; }
+
+    [JsonPropertyName("theme")]
+    public int Theme { get; set; }
+
+    [JsonPropertyName("stageIdx")]
+    public string StageIdx { get; set; } = string.Empty;
+
+    [JsonPropertyName("bossId")]
+    public int BossId { get; set; }
+
+    /// <summary>Game-provided localized boss name for the F2 tab.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    internal void Normalize()
+    {
+        StageIdx ??= string.Empty;
+        Name ??= string.Empty;
+        Phase = Math.Clamp(Phase, 0, 6);
+        StageIndex = Math.Clamp(StageIndex, 0, 64);
+        Theme = Math.Max(0, Theme);
+        BossId = Math.Max(0, BossId);
+    }
+
+    public override string ToString() => $"z{Phase}/s{StageIndex}/{StageIdx}#{BossId}";
+}
+
 /// <summary>One queued filler receipt. It is consumed at a run boundary by #80.</summary>
 public sealed class ApLedgerFiller
 {
@@ -959,9 +1200,28 @@ public sealed class ApLedgerFiller
 }
 
 /// <summary>
-/// Grant-once totals derived from the buffered receipts. They are AP ledger counters,
-/// not the live game balance (#80): EP/Repair are run-scoped, AP/Fragmented Mind are the
-/// save-level mind currencies.
+/// Permanent received EP/Repair Kit counts (#165). They are AP ledger counters, not the
+/// live game balance: every session start grants the whole amount again and the counts
+/// are never decremented.
+/// </summary>
+public sealed class ApLedgerFillerReceived
+{
+    [JsonPropertyName("ep")]
+    public int ExchangePoints { get; set; }
+
+    [JsonPropertyName("heal")]
+    public int RepairKits { get; set; }
+
+    internal void Normalize()
+    {
+        ExchangePoints = Math.Max(0, ExchangePoints);
+        RepairKits = Math.Max(0, RepairKits);
+    }
+}
+
+/// <summary>
+/// Diagnostic filler balances: EP/Repair Kit are the permanent received counts (#165),
+/// AP/Fragmented Mind are the pending lobby receipts (#80).
 /// </summary>
 public sealed class ApLedgerFillerBalances
 {

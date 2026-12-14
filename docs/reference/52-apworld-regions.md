@@ -13,7 +13,7 @@
 
 ## Regions
 
-`Menu` plus six regions per entitled actor, `Susanoo`, `Extreme Bosses`, six Mind zone
+`Menu` plus six regions per included actor, `Susanoo`, `Extreme Bosses`, six Mind zone
 tiers, 39 crystal regions, `Tactics`, and the two milestone event regions.
 
 | Region | Count at N=17 | Contents |
@@ -28,7 +28,9 @@ tiers, 39 crystal regions, `Tactics`, and the two milestone event regions.
 | `Post First Run` | 1 | event only |
 | `Post Clear` | 1 | event only |
 
-Total: `51 + 6N` = **153 / 141 / 129** for N=17/15/13. Discovery 38 §3.2 predates the
+Total: `51 + 6N` = **153 / 141 / 129** for N=17/15/13. Since 4.0.0 (#153) N is the
+seed's included count; the default `character_selection: all` keeps these values.
+Discovery 38 §3.2 predates the
 catalog 1.2.0 removals and the #136 Mind tiers (it counted 42 crystal regions, ten Mind
 bands and a `victory` region); this graph has 39 crystal regions, six Mind tier regions
 and no empty victory region. The topology is otherwise the §3.3 graph.
@@ -38,10 +40,11 @@ and no empty victory region. The topology is otherwise the §3.3 graph.
 | Edge / region | Rule |
 |---|---|
 | `Menu -> char_A_zone_1` | `has(character_item(A))` |
-| `char_A_zone_n -> char_A_zone_n+1` | `has("Progressive Zone Access", n)`; target zones 2–5 also require `5 × (target zone − 1)` crystals and effective mind levels; zone 5 also `can_use_advanced`; zone 6 also `can_use_extreme` |
+| `char_A_zone_n -> char_A_zone_n+1` | `has("Progressive Zone Access", n)`; target zones 2–5 also require `5 × (target zone − 1)` crystals and effective mind levels; zone 6 also `can_use_extreme`. Zone 5 stays open to an Extreme-only seed (the mode ladder may lock Advanced); the difficulty gate is on the Susanoo edge instead |
 | any `zone_1 -> Post First Run` | no rule; event item |
 | any `zone_4 -> Post Clear` | no rule; event item |
-| any `zone_5 -> Susanoo` | no additional rule |
+| any `zone_5 -> Susanoo` | `can_use_advanced` (Susanoo is the phase-5 final boss on Advanced) |
+| any `zone_6 -> Susanoo` | `not can_use_advanced` (Extreme-only route: Susanoo can be the phase-6 final boss) |
 | any `zone_6 -> Extreme Bosses` | no additional rule |
 | `Menu -> Mind Zone 1` | `Post First Run` |
 | `Mind Zone k-1 -> Mind Zone k` | `has("Progressive Zone Access", k - 1)`; the copy count is contiguous, so a lower count can never skip a tier |
@@ -69,7 +72,7 @@ The goal is an **event**, not a location:
 
 ```text
 victory_reachable(state) =
-    count(A in entitled) where state.can_reach(clear(A)) >= 3
+    count(A in included) where state.can_reach(clear(A)) >= 3
 ```
 
 Any single character can clear Normal (zones 1–4), but the **clear location is gated at
@@ -130,7 +133,7 @@ zero unreachable progression items under `full`.
 
 ## Why no `can_reach` in entrance rules
 
-Discovery 44 proved that `state.can_reach(...)` inside an entrance rule without AP
+Discovery 38 proved that `state.can_reach(...)` inside an entrance rule without AP
 indirect conditions makes the fill run-order dependent. Milestones are therefore
 ordinary event items (`Post First Run`, `Post Clear`). `can_reach` appears only in the
 completion rule, where it is evaluated after a sweep and cannot gate an entrance.

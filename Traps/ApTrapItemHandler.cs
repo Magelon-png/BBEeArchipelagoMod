@@ -18,7 +18,7 @@ public sealed class ApTrapItemHandler : IItemHandler
         if (tier == ApTrapTier.None)
         {
             return ApItemHandlerResult.Reject(
-                $"trap tier '{context.TrapTier}' is not short/zone/run");
+                $"trap tier '{context.TrapTier}' is not short/burst/zone/run");
         }
 
         return ApItemHandlerResult.Ok();

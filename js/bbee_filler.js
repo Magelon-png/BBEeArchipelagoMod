@@ -1,23 +1,23 @@
-// @version 4
-// bbee_filler.js — V1 buffered filler application (#80).
+// @version 5
+// bbee_filler.js — filler application (#80/#165).
 //
-// The AP world sends four one-shot filler kinds. C# queues every receipt in the save
-// ledger and pushes the queue here; this module applies them only at safe boundaries:
+// EP and Repair Kit are **permanent received counts**. The ledger counts every copy ever
+// received for the save+slot and this module grants the whole amount again at the start
+// of every individual Mind Training session:
 //
-//   * ep    -> +200 Exchange Points at a Breed room start (all pending receipts summed);
-//   * heal  -> +1 usable Repair Kit (a run healing-flask charge) while the room player is
-//              created, only while the flask count is below its maximum;
-//   * ap    -> +10000 Ability Points (the Mind Upgrade currency) on a safe lobby tick;
-//   * frag  -> +2 Fragmented Mind (the Mind Crystal upgrade currency) on a lobby tick.
+//   * ep    -> epCount × 200 Exchange Points, once at the first room;
+//   * heal  -> healCount Repair Kits, once at the first room, capped by the native flask
+//              maximum (a kit is a usable healing-flask charge).
 //
-// EP/Repair are run-scoped and stay queued outside a Breed run. AP/Frag are save-level
-// meta currencies: a run end never clears them, and they are applied at the first lobby
-// tick after the run. Nothing is applied from the socket callback, the preparation room,
-// the results screen or after `dungeon.finished`.
+// Nothing is consumed. A receipt received during a session counts for the next session;
+// a restored session is skipped because its persisted run state already contains the
+// grant. AP and Fragmented Mind stay one-shot lobby currencies and are buffered until a
+// safe lobby tick.
 //
-// The Repair Kit increments the run fesActor `EAttrType.HealthFlaskCount` in the
-// `breedSelfPlayerLoad` prefix, so the room player is created with the extra flask and
-// the room-finish active-info keeps it. It never calls `Attr.SetHP`.
+// The Repair Kit grant writes the run fesActor `EAttrType.ExtraHealthFlaskCount` before
+// `breedSelfPlayerLoad` creates the player, so the room player is created with the extra
+// flasks. A live retry (stage init / 1 Hz) updates the live player too, and the game's
+// own room upload persists the active attr. It never calls `Attr.SetHP`.
 //
 // The decision table is evaluated by C# (`FillerPolicy`) when the injected bridge is
 // visible; a local mirror keeps the feature working when it is not (the same #75/#79
@@ -40,22 +40,28 @@
         var RETRY_COMMIT_MS = 2500;
 
         var state = {
-            version: "4",
+            version: "5",
             armed: false,
             scope: "",
             loaded: false,
             patched: false,
             patches: {
                 playerLoad: false,
-                stageInit: false
+                stageInit: false,
+                runStart: false
             },
             pending: [],
+            received: { ep: 0, heal: 0 },
+            receivedLoaded: false,
             consumed: {},
             consumedCount: 0,
             epAmount: 200,
             apAmount: 10000,
             fragAmount: 2,
             applied: { ep: 0, heal: 0, ap: 0, frag: 0 },
+            runToken: 0,
+            session: null,
+            lastGrant: "",
             pendingCommit: null,
             commitAt: 0,
             calls: 0,
@@ -426,43 +432,118 @@
 
         // The run's healing flasks when no battle player exists: the fesActor capacity
         // minus the used count plus contract extras. The HUD max is the capacity
-        // (`MaxHealthFlask` / `HealthFlaskCount`); `HealthFlaskCountMax` is only the
-        // absolute attr clamp and must not be used here.
+        // (`MaxHealthFlask` / `HealthFlaskCount`); `HealthFlaskCountMax` is the absolute
+        // native clamp used as the per-session Repair Kit cap.
         function flaskFacts(fes) {
             var Fes = fesActorUtils();
             var P = pbdef();
             if (!Fes || !P || !P.EAttrType || !fes
                 || typeof Fes.GetFesActorAttrByType !== "function") {
-                return { remain: -1, max: -1, count: -1, use: 0, extra: 0 };
+                return { remain: -1, max: -1, count: -1, use: 0, extra: 0, capacity: -1 };
             }
 
             try {
                 var count = asInt(Fes.GetFesActorAttrByType(fes, P.EAttrType.HealthFlaskCount, false), 0);
                 var use = asInt(Fes.GetFesActorAttrByType(fes, P.EAttrType.HealthFlaskUseCount, true), 0);
                 var extra = asInt(Fes.GetFesActorAttrByType(fes, P.EAttrType.ExtraHealthFlaskCount, true), 0);
+                var capacity = asInt(Fes.GetFesActorAttrByType(fes, P.EAttrType.HealthFlaskCountMax, false), 0);
+                if (capacity <= 0) {
+                    capacity = count;
+                }
                 return {
                     remain: Math.max(0, count - use + extra),
                     max: count,
                     count: count,
                     use: use,
-                    extra: extra
+                    extra: extra,
+                    capacity: capacity
                 };
             } catch (error) {
-                return { remain: -1, max: -1, count: -1, use: 0, extra: 0 };
+                return { remain: -1, max: -1, count: -1, use: 0, extra: 0, capacity: -1 };
             }
         }
 
-        // One usable Repair Kit: refill a used flask. The caller already checked
-        // remain < max, which in the game model means at least one flask was used.
-        function grantRepairKitToFesActor(fes, Fes, P) {
-            var count = asInt(Fes.GetFesActorAttrByType(fes, P.EAttrType.HealthFlaskCount, false), 0);
-            var use = asInt(Fes.GetFesActorAttrByType(fes, P.EAttrType.HealthFlaskUseCount, true), 0);
-            if (use > 0) {
-                Fes.SetFesActorAttrByType(fes, P.EAttrType.HealthFlaskUseCount, use - 1, true);
-            } else {
-                Fes.SetFesActorAttrByType(fes, P.EAttrType.HealthFlaskCount, count + 1, false);
+        // ------------------------------------------------------------ run identity
+
+        // A new run is identified by BattleBreedRun.SetStartData with an enter request;
+        // a restore goes through NotifyServerForRestore (or SetStartData(null, …) for the
+        // init restore). The singleton run object is reused, so a monotonic token is what
+        // distinguishes one session from the next. Discovery 40: the game exposes no
+        // stable single-player run id.
+        function restoredDatabase() {
+            var binding = db();
+            var value = binding && binding.BreedDungeon ? binding.BreedDungeon.Value : null;
+            return !!value;
+        }
+
+        function ensureRunToken(run) {
+            if (!run || run.__bbeeFillerRunToken !== undefined) {
+                return;
             }
-            return true;
+
+            run.__bbeeFillerRunToken = ++state.runToken;
+            run.__bbeeFillerRestored = restoredDatabase();
+        }
+
+        function sessionFor(run) {
+            ensureRunToken(run);
+            var token = run ? run.__bbeeFillerRunToken : 0;
+            if (!state.session || state.session.token !== token) {
+                state.session = {
+                    token: token,
+                    restored: !!(run && run.__bbeeFillerRestored === true),
+                    ep: state.received.ep,
+                    heal: state.received.heal,
+                    grantedEp: false,
+                    grantedHeal: false
+                };
+                state.lastGrant = "";
+            }
+
+            return state.session;
+        }
+
+        function installRunIdentityHooks() {
+            var B = breedRunClass();
+            if (!B) {
+                return false;
+            }
+
+            var proto = B.prototype;
+            if (proto && typeof proto.SetStartData === "function"
+                && !proto.SetStartData.__bbeeFillerRunStart) {
+                var originalSetStartData = proto.SetStartData;
+                proto.SetStartData = function (request) {
+                    var isNew = !!request;
+                    this.__bbeeFillerRunToken = ++state.runToken;
+                    this.__bbeeFillerRestored = !isNew;
+                    return originalSetStartData.apply(this, arguments);
+                };
+                proto.SetStartData.__bbeeFillerRunStart = true;
+            }
+
+            if (typeof B.NotifyServerForRestore === "function"
+                && !B.NotifyServerForRestore.__bbeeFillerRunRestore) {
+                var originalRestore = B.NotifyServerForRestore;
+                B.NotifyServerForRestore = async function () {
+                    var result = await originalRestore.apply(this, arguments);
+                    var run = B.SilentInstance;
+                    if (run) {
+                        run.__bbeeFillerRunToken = ++state.runToken;
+                        run.__bbeeFillerRestored = true;
+                    }
+                    return result;
+                };
+                B.NotifyServerForRestore.__bbeeFillerRunRestore = true;
+            }
+
+            var installed = !!(proto
+                && proto.SetStartData
+                && proto.SetStartData.__bbeeFillerRunStart
+                && B.NotifyServerForRestore
+                && B.NotifyServerForRestore.__bbeeFillerRunRestore);
+            state.patches.runStart = installed;
+            return installed;
         }
 
         // ------------------------------------------------------------ effects
@@ -513,61 +594,96 @@
             return true;
         }
 
-        // Adds one usable Repair Kit (a run healing-flask charge). In a live room it
-        // refills a used flask, or adds an extra usable flask when none was used; at the
-        // room-load prefix it updates the fesActor so the player is created with it. It
-        // never heals HP directly.
-        function applyRepairKit() {
-            var facts = liveFlaskFacts();
-            if (facts.max <= 0 || facts.remain < 0 || facts.remain >= facts.max) {
-                return false;
-            }
-
-            var battle = battleNow();
-            var attr = battle && battle.PlayerSelf && battle.PlayerSelf.Attr;
-            if (attr) {
-                try {
-                    if (facts.use > 0 && typeof attr.SetHealthFlaskUseCount === "function") {
-                        attr.SetHealthFlaskUseCount(facts.use - 1);
-                        return true;
-                    }
-
-                    if (typeof attr.SetExtraHealthFlaskCount === "function") {
-                        attr.SetExtraHealthFlaskCount(facts.extra + 1);
-                        return true;
-                    }
-
-                    return false;
-                } catch (error) {
-                    recordError("filler.repairKitLive", error);
-                    return false;
-                }
+        // Grants up to `amount` usable Repair Kits (healing-flask charges) once per
+        // session. The native flask maximum (`HealthFlaskCountMax`) is the cap; extra
+        // copies beyond it have no effect this session. Returns the number actually
+        // granted (0 is a valid cap result) or -1 when the flask facts are unavailable.
+        function applyRepairKits(amount) {
+            var value = Math.max(0, asInt(amount, 0));
+            if (value <= 0) {
+                return 0;
             }
 
             var Fes = fesActorUtils();
             var P = pbdef();
             var clientFes = currentFesActor();
-            if (!Fes || !P || !P.EAttrType || !clientFes
-                || typeof Fes.GetFesActorAttrByType !== "function"
-                || typeof Fes.SetFesActorAttrByType !== "function") {
-                return false;
-            }
-
             var Model = modelClass();
             var model = Model && Model.Instance;
             var serverFes = model && model.actorInfo ? model.actorInfo.fesActor : null;
 
-            try {
-                grantRepairKitToFesActor(clientFes, Fes, P);
-                if (serverFes && serverFes !== clientFes) {
-                    grantRepairKitToFesActor(serverFes, Fes, P);
-                }
-            } catch (error) {
-                recordError("filler.repairKit", error);
-                return false;
+            if (!Fes || !P || !P.EAttrType || !clientFes
+                || typeof Fes.GetFesActorAttrByType !== "function"
+                || typeof Fes.SetFesActorAttrByType !== "function") {
+                return -1;
             }
 
-            return true;
+            var clientFacts = flaskFacts(clientFes);
+            if (clientFacts.capacity <= 0) {
+                return -1;
+            }
+
+            var clientRoom = Math.max(
+                0,
+                clientFacts.capacity - (clientFacts.count - clientFacts.use + clientFacts.extra));
+            var grant = Math.min(value, clientRoom);
+            if (grant <= 0) {
+                return 0;
+            }
+
+            try {
+                Fes.SetFesActorAttrByType(
+                    clientFes,
+                    P.EAttrType.ExtraHealthFlaskCount,
+                    clientFacts.extra + grant,
+                    true);
+            } catch (error) {
+                recordError("filler.repairKitFes", error);
+                return -1;
+            }
+
+            if (serverFes && serverFes !== clientFes) {
+                try {
+                    var serverFacts = flaskFacts(serverFes);
+                    var serverRoom = serverFacts.capacity <= 0
+                        ? 0
+                        : Math.max(
+                            0,
+                            serverFacts.capacity
+                            - (serverFacts.count - serverFacts.use + serverFacts.extra));
+                    var serverGrant = Math.min(value, serverRoom);
+                    if (serverGrant > 0) {
+                        Fes.SetFesActorAttrByType(
+                            serverFes,
+                            P.EAttrType.ExtraHealthFlaskCount,
+                            serverFacts.extra + serverGrant,
+                            true);
+                    }
+                } catch (error) {
+                    recordError("filler.repairKitServer", error);
+                }
+            }
+
+            // A live retry (stage init / 1 Hz) must also update the current player. The
+            // game's room upload persists the active attr at the next boundary.
+            var battle = battleNow();
+            var attr = battle && battle.PlayerSelf && battle.PlayerSelf.Attr;
+            if (attr) {
+                try {
+                    var liveExtra = asInt(attr.ExtraHealthFlask, 0);
+                    var liveRemain = asInt(attr.HealthFlaskRemainCount, -1);
+                    var liveRoom = liveRemain >= 0
+                        ? Math.max(0, clientFacts.capacity - liveRemain)
+                        : grant;
+                    var liveGrant = Math.min(value, liveRoom);
+                    if (liveGrant > 0 && typeof attr.SetExtraHealthFlaskCount === "function") {
+                        attr.SetExtraHealthFlaskCount(liveExtra + liveGrant);
+                    }
+                } catch (error) {
+                    recordError("filler.repairKitLive", error);
+                }
+            }
+
+            return grant;
         }
 
         function applyPlayerResource(type, amount) {
@@ -666,6 +782,23 @@
                 : label;
         }
 
+        function addPermanent(decision, kind, charges, perReceipt, label) {
+            var count = Math.max(0, asInt(charges, 0));
+            if (count === 0) {
+                return;
+            }
+
+            decision.effects.push({
+                kind: kind,
+                charges: count,
+                amount: Math.min(count * Math.max(0, perReceipt), 1000000000)
+            });
+
+            decision.action = decision.action
+                ? decision.action + "; " + label
+                : label;
+        }
+
         function localDecide(request) {
             var decision = {
                 ok: true,
@@ -696,115 +829,36 @@
 
             var run = request.run || {};
             var inRun = !!run.inRun;
-            var finished = !!run.finished;
 
-            if (decision.boundary === "runLoad") {
+            if (decision.boundary === "runStart") {
                 if (!inRun || String(run.battleClass || "") !== "BattleBreed") {
-                    decision.action = "waiting for an individual Breed room load";
+                    decision.action = "waiting for an individual Mind Training session";
                     return decision;
                 }
 
-                if (finished) {
-                    decision.action = "run finished: no filler applied";
+                if (run.finished) {
+                    decision.action = "session finished: no filler applied";
                     return decision;
                 }
 
-                for (var healIndex = 0; healIndex < pending.length; healIndex++) {
-                    if (String(pending[healIndex].kind) !== "heal") {
-                        continue;
-                    }
-
-                    var remain = asInt(request.flaskRemain, -1);
-                    var max = asInt(request.flaskMax, -1);
-                    if (remain < 0 || max <= 0) {
-                        decision.action = "flask count unavailable: Repair Kit stays queued";
-                        return decision;
-                    }
-
-                    if (remain >= max) {
-                        decision.action = "flasks are full: Repair Kit stays queued";
-                        return decision;
-                    }
-
-                    decision.consumed.push({
-                        streamIndex: asInt(pending[healIndex].streamIndex, -1),
-                        kind: "heal"
-                    });
-                    decision.effects.push({ kind: "heal", charges: 1, amount: 1 });
-                    decision.action = "repair kit at room load";
+                if (run.restored) {
+                    decision.action = "restored session: permanent filler grant skipped";
                     return decision;
                 }
 
-                decision.action = "no Repair Kit pending";
-                return decision;
-            }
-
-            if (decision.boundary === "runTick") {
-                if (!inRun || String(run.battleClass || "") !== "BattleBreed") {
-                    decision.action = "waiting for an individual Breed run";
+                if (run.granted) {
+                    decision.action = "permanent filler grant already applied";
                     return decision;
                 }
 
-                if (finished) {
-                    decision.action = "run finished: no filler applied";
-                    return decision;
-                }
-
-                addGroup(decision, pending, "ep", state.epAmount, "ep at run tick");
-
-                for (var tickHeal = 0; tickHeal < pending.length; tickHeal++) {
-                    if (String(pending[tickHeal].kind) !== "heal") {
-                        continue;
-                    }
-
-                    var tickRemain = asInt(request.flaskRemain, -1);
-                    var tickMax = asInt(request.flaskMax, -1);
-                    if (tickRemain < 0 || tickMax <= 0) {
-                        decision.action = decision.action
-                            ? decision.action + "; flask count unavailable: Repair Kit stays queued"
-                            : "flask count unavailable: Repair Kit stays queued";
-                        return decision;
-                    }
-
-                    if (tickRemain >= tickMax) {
-                        decision.action = decision.action
-                            ? decision.action + "; flasks are full: Repair Kit stays queued"
-                            : "flasks are full: Repair Kit stays queued";
-                        return decision;
-                    }
-
-                    decision.consumed.push({
-                        streamIndex: asInt(pending[tickHeal].streamIndex, -1),
-                        kind: "heal"
-                    });
-                    decision.effects.push({ kind: "heal", charges: 1, amount: 1 });
-                    decision.action = decision.action
-                        ? decision.action + "; repair kit at run tick"
-                        : "repair kit at run tick";
-                    return decision;
-                }
+                var received = request.received || {};
+                addPermanent(decision, "ep", asInt(received.ep, 0), state.epAmount,
+                    "ep at session start");
+                addPermanent(decision, "heal", asInt(received.heal, 0), 1,
+                    "repair kits at session start");
 
                 if (!decision.action) {
-                    decision.action = "no run filler pending";
-                }
-                return decision;
-            }
-
-            if (decision.boundary === "stageInit") {
-                if (!inRun || String(run.battleClass || "") !== "BattleBreed") {
-                    decision.action = "waiting for an individual Breed room start";
-                    return decision;
-                }
-
-                if (finished) {
-                    decision.action = "run finished: no filler applied";
-                    return decision;
-                }
-
-                addGroup(decision, pending, "ep", state.epAmount, "ep at room start");
-
-                if (!decision.action) {
-                    decision.action = "no Exchange Points pending";
+                    decision.action = "no permanent filler received";
                 }
                 return decision;
             }
@@ -858,20 +912,25 @@
 
         // ------------------------------------------------------------ boundaries
 
-        function buildRequest(boundary) {
+        function buildRequest(boundary, session) {
             var run = individualRun();
-            var facts = boundary === "runLoad"
-                ? flaskFacts(currentFesActor())
-                : (boundary === "runTick" ? liveFlaskFacts() : null);
+            var facts = boundary === "runStart" ? liveFlaskFacts() : null;
+            var received = session
+                ? { ep: session.ep, heal: session.heal }
+                : { ep: state.received.ep, heal: state.received.heal };
+
             return {
                 boundary: boundary,
                 lobby: boundary === "meta" ? inLobby() : false,
                 flaskRemain: facts ? facts.remain : -1,
                 flaskMax: facts ? facts.max : -1,
+                received: received,
                 run: {
                     inRun: !!run,
                     battleClass: battleClassNameNow(),
-                    finished: runFinished(run)
+                    finished: runFinished(run),
+                    restored: session ? !!session.restored : false,
+                    granted: session ? (session.grantedEp && session.grantedHeal) : false
                 },
                 pending: state.pending.map(function (receipt) {
                     return {
@@ -889,7 +948,7 @@
                 return applyExchangePoints(amount);
             }
             if (kind === "heal") {
-                return applyRepairKit();
+                return applyRepairKits(amount) >= 0;
             }
             if (kind === "ap") {
                 return applyAbilityPoints(amount);
@@ -900,12 +959,76 @@
             return false;
         }
 
+        function runStartGrant() {
+            if (!state.armed || !state.receivedLoaded) {
+                return false;
+            }
+
+            var run = individualRun();
+            if (!run || runFinished(run) || prepareRunActive()) {
+                return false;
+            }
+
+            var session = sessionFor(run);
+            if (session.restored) {
+                state.lastAction = "session grant skipped (restored)";
+                return false;
+            }
+
+            if (session.grantedEp && session.grantedHeal) {
+                return false;
+            }
+
+            var request = buildRequest("runStart", session);
+            var decision = decide(request);
+            if (!decision || !decision.ok) {
+                return false;
+            }
+
+            var effects = decision.effects || [];
+            for (var index = 0; index < effects.length; index++) {
+                var effect = effects[index];
+                var kind = String(effect && effect.kind || "");
+                if (kind === "ep") {
+                    if (session.grantedEp) {
+                        continue;
+                    }
+                    if (applyExchangePoints(asInt(effect.amount, 0))) {
+                        session.grantedEp = true;
+                    }
+                } else if (kind === "heal") {
+                    if (session.grantedHeal) {
+                        continue;
+                    }
+                    var granted = applyRepairKits(asInt(effect.amount, 0));
+                    if (granted >= 0) {
+                        session.grantedHeal = true;
+                    }
+                }
+            }
+
+            if (session.ep <= 0) {
+                session.grantedEp = true;
+            }
+            if (session.heal <= 0) {
+                session.grantedHeal = true;
+            }
+
+            var done = session.grantedEp && session.grantedHeal;
+            state.lastGrant = "ep=" + (session.grantedEp ? session.ep : 0) +
+                " heal=" + (session.grantedHeal ? session.heal : 0);
+            state.lastAction = done
+                ? "session grant applied"
+                : "session grant pending";
+            return done;
+        }
+
         function runBoundary(boundary) {
             if (!state.armed || state.pending.length === 0) {
                 return [];
             }
 
-            var request = buildRequest(boundary);
+            var request = buildRequest(boundary, null);
             var decision = decide(request);
             if (!decision || !decision.ok) {
                 return [];
@@ -951,7 +1074,7 @@
                     state.consumedCount += 1;
                 }
 
-                if (applied[entryKind] === true || entryKind === "heal") {
+                if (applied[entryKind] === true) {
                     state.applied[entryKind] = (state.applied[entryKind] || 0) + 1;
                 }
             }
@@ -1029,7 +1152,7 @@
                 return;
             }
 
-            runBoundary("runLoad");
+            runStartGrant();
         }
 
         function onStageInit() {
@@ -1041,13 +1164,15 @@
                 return;
             }
 
-            runBoundary("stageInit");
+            runStartGrant();
         }
 
         // ------------------------------------------------------------ patches
 
         function installPatches() {
             try {
+                installRunIdentityHooks();
+
                 var BattleBreed = battleBreedClass();
                 var proto = BattleBreed && BattleBreed.prototype;
                 if (!proto
@@ -1086,8 +1211,10 @@
 
                 state.patches.playerLoad = true;
                 state.patches.stageInit = true;
-                state.patched = true;
-                return true;
+                state.patched = state.patches.playerLoad
+                    && state.patches.stageInit
+                    && state.patches.runStart;
+                return state.patched;
             } catch (error) {
                 state.patched = false;
                 recordError("filler.patches", error);
@@ -1097,12 +1224,19 @@
 
         function patchesStillInstalled() {
             var BattleBreed = battleBreedClass();
+            var B = breedRunClass();
             return !!(BattleBreed
                 && BattleBreed.prototype
                 && BattleBreed.prototype.breedSelfPlayerLoad
                 && BattleBreed.prototype.breedSelfPlayerLoad.__bbeeFillerPlayerLoad
                 && BattleBreed.prototype.breedStageInit
-                && BattleBreed.prototype.breedStageInit.__bbeeFillerStageInit);
+                && BattleBreed.prototype.breedStageInit.__bbeeFillerStageInit
+                && B
+                && B.prototype
+                && B.prototype.SetStartData
+                && B.prototype.SetStartData.__bbeeFillerRunStart
+                && B.NotifyServerForRestore
+                && B.NotifyServerForRestore.__bbeeFillerRunRestore);
         }
 
         function patchParts() {
@@ -1111,6 +1245,8 @@
                 parts.push("playerLoad");
             if (state.patches.stageInit)
                 parts.push("stageInit");
+            if (state.patches.runStart)
+                parts.push("runStart");
             return parts.length > 0 ? parts.join(",") : "none";
         }
 
@@ -1127,11 +1263,19 @@
             state.apAmount = clampAmount(asNumber(amounts.ap, state.apAmount));
             state.fragAmount = clampAmount(asNumber(amounts.frag, state.fragAmount));
 
+            var received = args && args.received ? args.received : {};
+            state.received = {
+                ep: clampAmount(asNumber(received.ep, state.received.ep)),
+                heal: clampAmount(asNumber(received.heal, state.received.heal))
+            };
+            state.receivedLoaded = true;
+
             var pending = args && Array.isArray(args.pending) ? args.pending : [];
 
             if (!state.armed || changedScope || !state.loaded) {
                 state.consumed = {};
                 state.consumedCount = 0;
+                state.session = null;
                 state.loaded = true;
             }
 
@@ -1151,7 +1295,8 @@
 
             var patched = installPatches();
             state.lastAction = state.armed
-                ? "armed pending=" + String(state.pending.length)
+                ? "armed pending=" + String(state.pending.length) +
+                  " received=ep" + state.received.ep + "/heal" + state.received.heal
                 : "disarmed";
 
             return {
@@ -1159,21 +1304,21 @@
                 armed: state.armed,
                 patched: patched,
                 patchParts: patchParts(),
-                pending: state.pending.length
+                pending: state.pending.length,
+                receivedEp: state.received.ep,
+                receivedHeal: state.received.heal
             };
         }
 
         function applyTick() {
             var consumed = [];
-            var run = individualRun();
-            if (run && !runFinished(run) && !prepareRunActive()) {
-                consumed = consumed.concat(runBoundary("runTick"));
-            }
+            runStartGrant();
 
             if (inLobby()) {
                 consumed = consumed.concat(runBoundary("meta"));
             }
 
+            var run = individualRun();
             return {
                 ok: true,
                 armed: state.armed,
@@ -1205,6 +1350,7 @@
 
             var run = individualRun();
             var facts = liveFlaskFacts();
+            var session = run && state.receivedLoaded ? sessionFor(run) : state.session;
             return {
                 ok: true,
                 version: state.version,
@@ -1220,6 +1366,7 @@
                 flaskMax: facts.max,
                 flaskCount: facts.count,
                 flaskUse: facts.use,
+                flaskCapacity: facts.capacity,
                 appliedEp: state.applied.ep || 0,
                 appliedHeal: state.applied.heal || 0,
                 appliedAp: state.applied.ap || 0,
@@ -1227,6 +1374,13 @@
                 epAmount: state.epAmount,
                 apAmount: state.apAmount,
                 fragAmount: state.fragAmount,
+                receivedEp: state.received.ep,
+                receivedHeal: state.received.heal,
+                sessionEp: session ? session.ep : 0,
+                sessionHeal: session ? session.heal : 0,
+                sessionGranted: session ? (session.grantedEp && session.grantedHeal) : false,
+                sessionRestored: session ? !!session.restored : false,
+                lastGrant: state.lastGrant,
                 calls: state.calls,
                 errors: state.errors,
                 lastError: state.lastError,

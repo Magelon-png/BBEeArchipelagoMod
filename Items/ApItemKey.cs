@@ -17,7 +17,9 @@ public enum ApItemFamily
     ProgressiveZoneAccess,
     HeatRegulator,
     AdvancedMode,
-    NormalMode
+    NormalMode,
+    RebornLife,
+    TacticRarity
 }
 
 /// <summary>
@@ -47,8 +49,10 @@ public readonly record struct ApItemKey(
     public const string HeatRegulatorKey = "bbee_item_heat_regulator";
     public const string AdvancedModeKey = "bbee_item_advanced_mode";
     public const string NormalModeKey = "bbee_item_normal_mode";
+    public const string RebornLifeKey = "bbee_item_reborn_life";
+    public const string TacticRarityKey = "bbee_item_tactic_rarity";
 
-    /// <summary>The four V1 buffered filler kinds (#80).</summary>
+    /// <summary>The four V1 filler kinds (#80/#165).</summary>
     public const string FillerExchangePoints = "ep";
     public const string FillerRepairKit = "heal";
     public const string FillerAbilityPoints = "ap";
@@ -57,6 +61,13 @@ public readonly record struct ApItemKey(
     public static bool IsKnownFillerKind(string? kind)
         => kind is FillerExchangePoints or FillerRepairKit
             or FillerAbilityPoints or FillerFragments;
+
+    /// <summary>
+    /// EP and Repair Kit are permanent received counts (#165): they are granted at every
+    /// session start. AP and Fragmented Mind stay one-shot lobby currencies.
+    /// </summary>
+    public static bool IsPermanentFillerKind(string? kind)
+        => kind is FillerExchangePoints or FillerRepairKit;
 
     public static ApItemKey Unknown(string? key = null)
         => new(key ?? string.Empty, ApItemFamily.Unknown, 0, 0, 0, 0, string.Empty, string.Empty);
@@ -109,7 +120,9 @@ public readonly record struct ApItemKey(
         if (key.StartsWith(TrapPrefix, StringComparison.Ordinal))
         {
             var tier = key[TrapPrefix.Length..];
-            if (tier is "short" or "zone" or "run")
+            // `zone` stays parseable for a pre-5.x ledger row; the catalog no
+            // longer generates it (#159).
+            if (tier is "short" or "burst" or "zone" or "run")
             {
                 parsed = parsed with { Family = ApItemFamily.Trap, TrapTier = tier };
                 return true;
@@ -151,6 +164,18 @@ public readonly record struct ApItemKey(
         if (string.Equals(key, NormalModeKey, StringComparison.Ordinal))
         {
             parsed = parsed with { Family = ApItemFamily.NormalMode };
+            return true;
+        }
+
+        if (string.Equals(key, RebornLifeKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.RebornLife };
+            return true;
+        }
+
+        if (string.Equals(key, TacticRarityKey, StringComparison.Ordinal))
+        {
+            parsed = parsed with { Family = ApItemFamily.TacticRarity };
             return true;
         }
 

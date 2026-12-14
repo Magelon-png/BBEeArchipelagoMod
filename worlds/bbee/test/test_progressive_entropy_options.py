@@ -66,9 +66,9 @@ class SettingsMatrixTest(unittest.TestCase):
         ("progressive_entropy", 95, 10, 95, 10, 10),
         ("progressive_entropy", 0, 10, 0, 10, 0),
         ("progressive_entropy", 0, 5, 0, 5, 0),
-        # normal ignores the options and keeps the 2.3.0 effective default
-        ("normal", 50, 5, 100, 10, 10),
-        ("normal", 0, 10, 100, 10, 10),
+        # normal ignores the options, publishes 100/10, and places no copies (#170)
+        ("normal", 50, 5, 100, 10, 0),
+        ("normal", 0, 10, 100, 10, 0),
     )
 
     def test_effective_settings_and_count(self) -> None:
@@ -91,7 +91,7 @@ class PoolCountTest(unittest.TestCase):
             ("progressive_entropy", 50, 10, 5),
             ("progressive_entropy", 50, 5, 10),
             ("progressive_entropy", 0, 10, 0),
-            ("normal", 50, 5, 10),
+            ("normal", 50, 5, 0),
         )
         for model, starting, step, expected in cases:
             with self.subTest(model=model, starting=starting, step=step):
@@ -131,7 +131,19 @@ class SlotDataTest(unittest.TestCase):
         options = slot_data.build_slot_data(world)["options"]
         self.assertEqual(options["starting_minimum_entropy"], 100)
         self.assertEqual(options["progressive_entropy_step"], 10)
-        self.assertEqual(options["progressive_entropy_items"], 10)
+        self.assertEqual(options["progressive_entropy_items"], 0)
+
+    def test_validation_accepts_the_legacy_normal_payload(self) -> None:
+        # A pre-#170 normal seed published 10 items; it still validates on 4.0.0.
+        payload = slot_data.build_slot_data(_world(3, difficulty_model="normal"))
+        payload["options"]["progressive_entropy_items"] = 10
+        slot_data.validate_slot_data(payload)
+
+    def test_validation_rejects_an_unknown_normal_count(self) -> None:
+        payload = slot_data.build_slot_data(_world(3, difficulty_model="normal"))
+        payload["options"]["progressive_entropy_items"] = 4
+        with self.assertRaises(slot_data.SlotDataError):
+            slot_data.validate_slot_data(payload)
 
     def test_validation_rejects_out_of_range_start(self) -> None:
         payload = slot_data.build_slot_data(_world(4))

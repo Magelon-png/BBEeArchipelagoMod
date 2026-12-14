@@ -15,7 +15,10 @@ public enum ApTrapTier
     /// <summary>Five room finishes.</summary>
     Short,
 
-    /// <summary>Until the current dungeon phase changes.</summary>
+    /// <summary>One to five distinct debuffs, each for five room finishes (#159).</summary>
+    Burst,
+
+    /// <summary>Until the current dungeon phase changes. Legacy only (#159).</summary>
     Zone,
 
     /// <summary>Until the Breed run ends.</summary>
@@ -54,9 +57,10 @@ public sealed class ApTrapDefinition
     public int BuffId { get; }
 
     /// <summary>
-    /// Kept in the catalog for documentation/diagnostics but never selected. The first
-    /// user is <c>intermittent_butterflies</c>, whose spawned actors can keep a Breed
-    /// room's enemy count nonzero and soft-lock room completion.
+    /// Kept in the catalog for documentation/diagnostics but never selected; an active
+    /// row is expired at the next safe boundary. No shipped entry sets it. It exists for
+    /// local overrides and for disabling a debuff after a safety finding (for example, an
+    /// effect whose spawned actors can block room completion).
     /// </summary>
     public bool Disabled { get; }
 
@@ -74,6 +78,10 @@ public sealed class ApTrapDefinition
 public sealed class ApTrapCatalog
 {
     public const int CurrentVersion = 1;
+
+    /// <summary>Valid <c>severity</c> range in <c>Data/traps.json</c> (1..3).</summary>
+    public const int MinSeverity = 1;
+    public const int MaxSeverity = 3;
 
     private ApTrapCatalog(IReadOnlyList<ApTrapDefinition> traps, IReadOnlyList<string> warnings)
     {
@@ -152,9 +160,9 @@ public sealed class ApTrapCatalog
             }
 
             var severity = ReadInt(element, "severity");
-            if (severity is < 1 or > 3)
+            if (severity < MinSeverity || severity > MaxSeverity)
             {
-                skipped.Add($"skipped trap '{id}': severity {severity} is outside 1..3");
+                skipped.Add($"skipped trap '{id}': severity {severity} is outside {MinSeverity}..{MaxSeverity}");
                 continue;
             }
 
@@ -194,6 +202,7 @@ public sealed class ApTrapCatalog
         => value switch
         {
             "short" => ApTrapTier.Short,
+            "burst" => ApTrapTier.Burst,
             "zone" => ApTrapTier.Zone,
             "run" => ApTrapTier.Run,
             _ => ApTrapTier.None
@@ -203,6 +212,7 @@ public sealed class ApTrapCatalog
         => tier switch
         {
             ApTrapTier.Short => "short",
+            ApTrapTier.Burst => "burst",
             ApTrapTier.Zone => "zone",
             ApTrapTier.Run => "run",
             _ => string.Empty
@@ -212,6 +222,7 @@ public sealed class ApTrapCatalog
         => tier switch
         {
             ApTrapTier.Short => "for 5 rooms",
+            ApTrapTier.Burst => "for 5 rooms",
             ApTrapTier.Zone => "until the end of this zone",
             ApTrapTier.Run => "until the end of this run",
             _ => string.Empty

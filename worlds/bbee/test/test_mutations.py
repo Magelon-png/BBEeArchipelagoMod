@@ -141,7 +141,7 @@ def _region_locations(region) -> set[str]:
 
 
 def _zone_locations(world, zones: Iterable[int], actors: Iterable[int] | None = None) -> set[str]:
-    actors = world.entitled_actors if actors is None else actors
+    actors = world.included_actors if actors is None else actors
     names: set[str] = set()
     for actor in actors:
         for zone in zones:
@@ -218,7 +218,7 @@ def _zone_chain_delta(world, copies: int) -> set[str]:
         # The clear condition is one copy above zone 4 (#140); when zone 4
         # itself is locked the clear is already part of that zone's region set.
         lost |= {
-            data.CLEAR_LOCATION[actor].name for actor in world.entitled_actors
+            data.CLEAR_LOCATION[actor].name for actor in world.included_actors
         }
     if data.zone_access_copies(4) > copies:
         lost |= _crystal_locations(
@@ -434,7 +434,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
 
         actor = next(
             actor
-            for actor in self.world.entitled_actors
+            for actor in self.world.included_actors
             if actor != self.world.starting_actor
         )
         name = data.CHARACTER_ITEM_BY_ACTOR[actor].name
@@ -456,7 +456,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
 
         witness = next(
             candidate
-            for candidate in self.world.entitled_actors
+            for candidate in self.world.included_actors
             if candidate not in (actor, self.world.starting_actor)
         )
         self.assertLessEqual(
@@ -711,18 +711,18 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         reachable = _reachable_names(self.world, state)
         reachable_clears = [
             data.CLEAR_LOCATION[actor].name
-            for actor in self.world.entitled_actors
+            for actor in self.world.included_actors
             if data.CLEAR_LOCATION[actor].name in reachable
         ]
         self.assertEqual(
             len(reachable_clears),
-            len(self.world.entitled_actors) - 1,
+            len(self.world.included_actors) - 1,
             f"remove {row} ({name}): only the starting actor's clear is lost",
         )
         self.assertTrue(
             self.multiworld.has_beaten_game(state),
             f"remove {row} ({name}): the goal is 3 distinct clears, so the other "
-            f"{len(self.world.entitled_actors) - 1} characters keep victory reachable",
+            f"{len(self.world.included_actors) - 1} characters keep victory reachable",
         )
 
 

@@ -30,6 +30,7 @@ public sealed class ApTrapsSnapshot
     public int Applied { get; init; }
     public int Extended { get; init; }
     public int Expired { get; init; }
+    public int LastBurstCount { get; init; }
     public int GameRemoved { get; init; }
     public int Skipped { get; init; }
     public bool CommitPending { get; init; }
@@ -50,6 +51,7 @@ public sealed class ApTrapsSnapshot
            $"class={(BattleClass.Length == 0 ? "none" : BattleClass)} " +
            $"activeBuffs=[{ActiveBuffIds}] modelBuffs=[{ModelBuffIds}] pendingBuffs=[{PendingBuffIds}] " +
            $"applied={Applied} extended={Extended} expired={Expired} " +
+           $"lastBurst={LastBurstCount} " +
            $"gameRemoved={GameRemoved} skipped={Skipped} " +
            $"commitPending={CommitPending} " +
            $"errors={Errors} lastAction={(LastAction.Length == 0 ? "none" : LastAction)} " +
@@ -142,6 +144,7 @@ public static class ApTrapsBridge
             Applied = GetInt(root, "applied"),
             Extended = GetInt(root, "extended"),
             Expired = GetInt(root, "expired"),
+            LastBurstCount = GetInt(root, "lastBurstCount"),
             GameRemoved = GetInt(root, "gameRemoved"),
             Skipped = GetInt(root, "skipped"),
             CommitPending = GetBool(root, "commitPending"),

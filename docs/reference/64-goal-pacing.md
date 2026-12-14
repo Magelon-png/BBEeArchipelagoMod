@@ -146,7 +146,7 @@ same class of catalog-vs-world correction).
 
 **How a "pacing character" would be added.** With a new default-off option:
 
-1. Draw the pacing actor from `self.placed_characters` (never `entitled_actors`, so the
+1. Draw the pacing actor from `self.placed_characters` (never the eligible set, so the
    starting character — which is not in the pool — can never be drawn) using
    `world.random` inside `generate_early`, *inside the `if option` branch only*.
 2. `self.multiworld.early_items[self.player][data.CHARACTER_ITEM_BY_ACTOR[actor].name] = 1`.
@@ -484,7 +484,7 @@ Discovery 38 §10.2's goal-pacing item is resolved by this decision. The open qu
    also p90/p95 (a shorter tail is what "feels late" usually means)? Please fix this before
    the A/B, otherwise the result is unarguable in both directions.
 2. **Scope of the draw.** If B is accepted: should the pacing actor be the *first placed*
-   character item the player receives (maximally useful) or a random entitled non-starting
+   character item the player receives (maximally useful) or a random included non-starting
    actor (simpler, and what `early_items` can actually express)?
 3. **Baseline hygiene.** This note cites the production baseline from
    [reference 52](52-apworld-regions.md) (10 / 12 / 13 / 16). Confirm that the A/B may

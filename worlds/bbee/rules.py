@@ -187,11 +187,11 @@ def tactics_rule(world: Any) -> Rule:
 
 
 def connect_all_regions(world: Any) -> None:
-    """Connect the region graph; one chain per entitled actor."""
+    """Connect the region graph; one chain per included actor."""
 
     menu = world.get_region("Menu")
 
-    for actor in world.entitled_actors:
+    for actor in world.included_actors:
         zone_one = world.zone_regions[(actor, 1)]
         menu.connect(
             zone_one,
@@ -216,9 +216,20 @@ def connect_all_regions(world: Any) -> None:
             world.post_clear_region,
             f"{data.region_zone_name(actor, 4)} -> Post Clear",
         )
+        # Susanoo is the phase-5 final boss on Advanced (Master) and can be the
+        # phase-6 final boss on Extreme. The zone-5 path therefore needs Advanced
+        # access; on an Extreme-only seed (the Advanced Mode item is absent from the
+        # mode ladder) the boss is reached from zone 6 instead. See Discovery 48 for
+        # the Extreme phase-6 route.
         world.zone_regions[(actor, 5)].connect(
             world.susanoo_region,
             f"{data.region_zone_name(actor, 5)} -> Susanoo",
+            rule=lambda state: can_use_advanced(world, state),
+        )
+        world.zone_regions[(actor, 6)].connect(
+            world.susanoo_region,
+            f"{data.region_zone_name(actor, 6)} -> Susanoo (Extreme route)",
+            rule=lambda state: not can_use_advanced(world, state),
         )
         world.zone_regions[(actor, 6)].connect(
             world.extreme_boss_region,

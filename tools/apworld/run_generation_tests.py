@@ -89,6 +89,9 @@ class SimConfig:
     dlc_owned: tuple[str, ...]
     accessibility: str
     difficulty_model: str
+    character_selection: str = "all"
+    character_count: int | None = None
+    goal_character_count: int | None = None
     # None means "use --trap-percentage"; 0 marks a trap-off spot check.
     trap_percentage: int | None = None
 
@@ -126,7 +129,23 @@ TRAP0_CONFIGS: tuple[SimConfig, ...] = tuple(
     if config.name in ("n17-full-normal", "n17-minimal-normal")
 )
 
-CONFIGS: tuple[SimConfig, ...] = BASE_CONFIGS + TRAP0_CONFIGS
+# #153: a subset seed keeps the same hard graph assertions at every tested N.
+SUBSET_CONFIGS: tuple[SimConfig, ...] = tuple(
+    SimConfig(
+        name=f"n{n}-{accessibility}-random",
+        n=n,
+        dlc_owned=("Rachel", "Hazama", "Bullet", "Naoto"),
+        accessibility=accessibility,
+        difficulty_model="normal",
+        character_selection="random",
+        character_count=n,
+        goal_character_count=min(n, 3),
+    )
+    for n in (1, 3, 5)
+    for accessibility in ("full", "minimal")
+)
+
+CONFIGS: tuple[SimConfig, ...] = BASE_CONFIGS + SUBSET_CONFIGS + TRAP0_CONFIGS
 
 
 def install_world(ap_path: Path, *, force: bool = False) -> None:
@@ -161,6 +180,10 @@ def write_player_yaml(path: Path, config: SimConfig, trap_percentage: int) -> No
         f"  difficulty_model: {config.difficulty_model}\n"
         f"  dlc_owned: [{dlc}]\n"
         "  include_collab_characters: true\n"
+        f"  character_selection: {config.character_selection}\n"
+        f"  character_count: {config.character_count or config.n}\n"
+        "  character_list: []\n"
+        f"  goal_character_count: {config.goal_character_count or 3}\n"
         f"  trap_percentage: {trap_percentage}\n"
         "  death_link: false\n"
         "  starting_character: random\n",
@@ -274,7 +297,7 @@ def extract_metrics(multiworld, world, config: SimConfig, seed: int, CollectionS
     return {
         "config": config.name,
         "seed": seed,
-        "n": len(world.entitled_actors),
+        "n": len(world.included_actors),
         "accessibility": config.accessibility,
         "difficulty_model": config.difficulty_model,
         "starting_character": world.starting_actor,

@@ -103,22 +103,25 @@ public static class ApDeathLinkPolicy
     /// Full sentence for other games' clients (discovery 12 §6.5). It never contains the
     /// raw incoming cause: the local cause is the sender's own description of their death.
     /// </summary>
-    public static string BuildCause(string? slotName, int phase, int mode)
+    public static string BuildCause(string? slotName, int phase, int dungeonMode)
     {
         var who = string.IsNullOrWhiteSpace(slotName) ? "A player" : slotName.Trim();
         var depth = phase is >= 1 and <= 6 ? $" at depth {phase}" : string.Empty;
-        var modeName = ModeName(mode);
+        var modeName = ModeName(dungeonMode);
         var suffix = modeName.Length == 0 ? string.Empty : $" on {modeName}";
-        return $"{who} died in a Breed run{depth}{suffix}";
+        return $"{who} died in a Mind Training session{depth}{suffix}";
     }
 
-    /// <summary>User-facing difficulty name; internal <c>Master</c>/<c>Expert</c> never leak.</summary>
-    public static string ModeName(int mode)
-        => mode switch
+    /// <summary>
+    /// User-facing difficulty name for a <see cref="DungeonMode"/> value; internal
+    /// <c>Master</c>/<c>Expert</c> never leak.
+    /// </summary>
+    public static string ModeName(int dungeonMode)
+        => dungeonMode switch
         {
-            1 => "Normal",
-            2 => "Advanced",
-            4 => "Extreme",
+            DungeonMode.Normal => "Normal",
+            DungeonMode.Advanced => "Advanced",
+            DungeonMode.Extreme => "Extreme",
             _ => string.Empty
         };
 }

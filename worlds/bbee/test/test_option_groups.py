@@ -10,6 +10,9 @@ from Options import DeathLink, OptionGroup, ProgressionBalancing
 from worlds.bbee.options import (
     BBeeAccessibility,
     BBeeOptions,
+    CharacterCount,
+    CharacterList,
+    CharacterSelection,
     DifficultyModel,
     DifficultyUnlocks,
     DlcOwned,
@@ -34,6 +37,9 @@ OPTIONS_DOC = REPO_ROOT / "docs" / "reference" / "51-apworld-options.md"
 CUSTOM_OPTIONS = {
     DlcOwned,
     IncludeCollabCharacters,
+    CharacterSelection,
+    CharacterCount,
+    CharacterList,
     DifficultyModel,
     DifficultyUnlocks,
     StartingMinimumEntropy,

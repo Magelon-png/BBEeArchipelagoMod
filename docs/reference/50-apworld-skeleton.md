@@ -67,7 +67,7 @@ from the code.
 
 | Catalog | Rows | Use |
 |---|---:|---|
-| `docs/data/23-item_catalog.csv` | 242 | `item_name_to_id`, definitions, classifications |
+| `docs/data/23-item_catalog.csv` | 244 | `item_name_to_id`, definitions, classifications |
 | `docs/data/23-potential_items.csv` | 171 | per-actor potential item lines |
 | `docs/data/23-mind_crystals.csv` | 42 | crystal item/location pairs |
 | `docs/data/24-location_catalog.csv` | 356 | `location_name_to_id`, families, actor |
@@ -91,9 +91,9 @@ compares every item/location/potential/crystal/zone-boss row; the generator
 ## Verification
 
 - AP 0.6.8 registers `BlazBlue Entropy Effect` (`AutoWorldRegister.world_types`).
-- The static maps are exactly **239 items / 356 locations** (catalog 2 retired the five
-  zone items and added one; catalog 1.2.0 retired four 1.0.0 location rows), all names and
-  numeric ids unique and inside the documented ranges.
+- The static maps match the catalog: **244 items / 356 locations** at 4.0.0 (catalog 2
+  retired the five zone items and added one; catalog 1.2.0 retired four 1.0.0 location
+  rows), all names and numeric ids unique and inside the documented ranges.
 - The tests assert retired ids are not reused and the generated blocks are not stale.
 - The full world suite runs on AP 0.6.8.
 

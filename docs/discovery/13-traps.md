@@ -510,6 +510,13 @@ also have no localized `TriggerName_`/`TriggerDesc_` in this build: the HUD fall
 `Trigger_<buffId>` and the game logs `[Localization] Missing localization` warnings. Do not
 put them on the HUD path without a display override.
 
+**8040 soft-lock attribution (corrected 2026-12-13).** V1 disabled `intermittent_butterflies`
+(8040) because a room-completion block was attributed to its spawned actors
+(`AI357201_empty`). The block was later traced to a **vanilla bug**: clearing a room very
+fast can leave the room uncompleted until the player returns to the main menu. It
+reproduces under God mode with no trap active, so the debuff is not the cause. 8040 is
+selectable again in 4.0.0.
+
 ### 5.2 Extra candidates (off-pool, opt-in)
 
 | buffId | Name | Effect | Category | Severity | Rooms |

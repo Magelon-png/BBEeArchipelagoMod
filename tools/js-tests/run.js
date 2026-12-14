@@ -29,4 +29,9 @@ for (const file of files) {
     require(path.join(testsDir, file));
 }
 
-process.exit(harness.run());
+harness.run()
+    .then((code) => process.exit(code))
+    .catch((error) => {
+        console.error(error);
+        process.exit(1);
+    });

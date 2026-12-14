@@ -3,6 +3,11 @@
 > The production world now lives in [`worlds/bbee/`](../../worlds/bbee); this reference
 > world and harness are kept for the #44 measured bands. The production acceptance
 > matrix is [`tools/apworld/run_generation_tests.py`](../apworld/run_generation_tests.py).
+>
+> **Frozen at the pre-2.0 catalog.** The reference world still models the five
+> `Zone 2..6 Access` items. It intentionally refuses to import against the 4.x catalog,
+> which uses one `Progressive Zone Access` family; use the production matrix above for
+> current seeds. The item/location counts are derived from the CSVs, not hard-coded.
 
 Deterministic 100-seed simulation of the V1 BBEe region graph, run through the **real
 Archipelago 0.6.8 generator, fill and sphere code**. It replaces the design-target sphere
@@ -15,7 +20,7 @@ rules.
 ## What it does
 
 * Reads the committed catalogs, never hand-counts:
-  * `docs/data/23-item_catalog.csv` (243 definitions)
+  * `docs/data/23-item_catalog.csv` (244 definitions)
   * `docs/data/23-potential_items.csv` (171 lines)
   * `docs/data/23-mind_crystals.csv` (42 crystals)
   * `docs/data/24-location_catalog.csv` (356 locations)

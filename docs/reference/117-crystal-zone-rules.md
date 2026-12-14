@@ -63,7 +63,10 @@ crystal whose quest is in `EQuestState.Reward` when the save loads without it. T
 The owner decision in #115 keeps that vanilla behaviour (the crystals stay visibly
 unlocked, no firewall, no save rewrite) and stops emitting their locations instead. The
 other four `GetFromNpc` pool crystals (15, 23, 34, 43) are out of scope until their own
-quests reach `Reward`.
+quests reach `Reward`. The #173 bootstrap completes quest 10, so crystal **23** can also
+be owned from the quest path; unlike 24/33/45 it keeps its location and check. [Discovery 46 §5.4](../discovery/46-complete-tutorial-quests.md#54-checkcrystalstatus-a-ids-from-b)
+identifies those quests (18/10/14/22) and confirms that writing them would grant four
+located crystals, which is why the full 71-quest completion is a no-go.
 
 `ModelPlayer.Login` also sets `consciousInfo.level = 1` when the saved level is 0, so level
 1 would fire on every new save; #116 makes levels 2..50 the milestones.
@@ -113,7 +116,7 @@ generation matrix is the guard. The 6-config acceptance matrix runs with the new
 
 ## Tests
 
-- `test_catalog`: 356 locations, 39 crystal locations, 49 mind levels, 239 items.
+- `test_catalog`: 356 locations, 39 crystal locations, 49 mind levels, 244 items.
 - `test_rules.CrystalZoneRuleTest`: the exact 26-entry rule table, a gated crystal
   unreachable without its copies and reachable with them, zone 1 free, and Giant Slayer
   needing Post First Run + 1 copy.

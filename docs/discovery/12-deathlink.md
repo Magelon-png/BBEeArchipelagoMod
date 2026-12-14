@@ -99,6 +99,10 @@ display enabled. Therefore:
 * HP zero with `RebornRemain > 0` is a **revive**, not a run-ending death;
 * `NotifyPlayerDie` only runs on the death that actually ends the run.
 
+The seam, lifetime and cap of an **item-granted** extra reborn (`EAttrType.ExtraRebornMax`,
+restored through the run fesActor) are documented in
+[Discovery 43](43-reborn-life.md).
+
 This is a code-level conclusion (the C# bodies are not in the dummies); it must be confirmed
 at runtime with a reborn blessing (§8).
 

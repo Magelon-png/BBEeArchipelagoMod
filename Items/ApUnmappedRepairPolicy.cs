@@ -21,7 +21,8 @@ public readonly record struct ApUnmappedRepairItem(
 /// handler for non-effect families), because adoption skipped it;</item>
 /// <item>the normal cursor already passed it → prune only, the stream walk already
 /// applied it;</item>
-/// <item>a trap/filler receipt → prune without replaying a historical one-shot effect;</item>
+/// <item>a trap or AP/Fragmented Mind receipt → prune without replaying a historical
+/// one-shot effect; a permanent EP/Repair Kit receipt is desired state and may be applied;</item>
 /// <item>anything still unknown, out of range or not matching the replay → keep.</item>
 /// </list>
 /// </summary>
@@ -92,7 +93,9 @@ public static class ApUnmappedRepairPolicy
                 continue;
             }
 
-            var isEffect = key.Family is ApItemFamily.Trap or ApItemFamily.Filler;
+            var isEffect = key.Family == ApItemFamily.Trap
+                || (key.Family == ApItemFamily.Filler
+                    && !ApItemKey.IsPermanentFillerKind(key.FillerKind));
             var repair = new ApUnmappedRepairItem(
                 index,
                 item,

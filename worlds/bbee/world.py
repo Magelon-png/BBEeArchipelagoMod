@@ -12,6 +12,10 @@ from worlds.AutoWorld import WebWorld, World
 from . import data, items, locations, regions, rules, slot_data
 from .options import (
     BBeeOptions,
+    CHARACTER_OPTION_VALUES,
+    CharacterCount,
+    CharacterList,
+    CharacterSelection,
     DifficultyModel,
     DifficultyUnlocks,
     DlcOwned,
@@ -36,7 +40,14 @@ class BbEeWebWorld(WebWorld):
     option_groups = [
         OptionGroup(
             "Characters",
-            [DlcOwned, IncludeCollabCharacters, StartingCharacter],
+            [
+                DlcOwned,
+                IncludeCollabCharacters,
+                CharacterSelection,
+                CharacterCount,
+                CharacterList,
+                StartingCharacter,
+            ],
         ),
         OptionGroup(
             "Victory Goal",
@@ -66,12 +77,12 @@ class BbEeWebWorld(WebWorld):
 
 
 class BbEeWorld(World):
-    """BlazBlue Entropy Effect — Breed runs as an Archipelago game.
+    """BlazBlue Entropy Effect - Breed runs as an Archipelago game.
 
-    The logic is a linear six-zone chain per entitled character.  The starting
-    character is drawn per slot from the entitled actor set and precollected as
+    The logic is a linear six-zone chain per included character. The starting
+    character is drawn per slot from the included actor set and precollected as
     an event item (code ``None``) for logic only; the mod grants it from
-    ``slot_data.starting_character``.  The victory condition is the selected
+    ``slot_data.starting_character``. The victory condition is the selected
     ``victory_condition`` (#149); the default is three distinct character clears.
     """
 
@@ -90,7 +101,8 @@ class BbEeWorld(World):
     # Universal Tracker support (discovery 37): UT regenerates from slot_data.
     ut_can_gen_without_yaml = True
 
-    entitled_actors: list[int]
+    eligible_actors: list[int]
+    included_actors: list[int]
     placed_characters: list[int]
     dlc_characters: list[int]
     starting_actor: int
@@ -142,52 +154,118 @@ class BbEeWorld(World):
 
     def _apply_yaml_options(self) -> None:
         owned_tags = set(self.options.dlc_owned.value)
-        self.entitled_actors = data.entitled_actors(
+        self.eligible_actors = data.entitled_actors(
             owned_tags, bool(self.options.include_collab_characters.value)
         )
-        if not self.entitled_actors:
+        if not self.eligible_actors:
             raise OptionError(
                 "No entitled actors: enable at least one DLC pack or "
                 "include_collab_characters."
             )
 
-        chosen = int(self.options.starting_character.value)
-        if chosen == 0:
-            # Draw from the entitled set, never from every defined option: AP's
-            # built-in random can pick an unowned DLC actor.
-            self.starting_actor = self.random.choice(self.entitled_actors)
-        elif chosen in self.entitled_actors:
-            self.starting_actor = chosen
-        else:
-            dlc_tag = data.DLC_TAG_BY_ACTOR.get(chosen)
-            if dlc_tag is not None:
-                raise OptionError(
-                    f"starting_character {dlc_tag} ({chosen}) requires "
-                    f"'{dlc_tag}' in dlc_owned; add it or choose another actor. "
-                    f"Entitled actors: {sorted(self.entitled_actors)}"
-                )
-            if chosen in data.COLLAB_ACTORS:
-                raise OptionError(
-                    f"starting_character {data.ACTOR_NAMES[chosen]} ({chosen}) "
-                    "requires include_collab_characters: true; enable it or "
-                    "choose another actor. "
-                    f"Entitled actors: {sorted(self.entitled_actors)}"
-                )
-            raise OptionError(
-                f"starting_character {chosen} is not a known entitled actor. "
-                f"Entitled actors: {sorted(self.entitled_actors)}"
-            )
+        self.included_actors = self._resolve_included_actors()
+        self._resolve_starting_character()
 
         # Reflect the resolved draw in the option so the spoiler/logs show the
         # actual actor instead of the "random" sentinel.
         self.options.starting_character.value = self.starting_actor
         self.placed_characters = [
-            actor for actor in self.entitled_actors if actor != self.starting_actor
+            actor for actor in self.included_actors if actor != self.starting_actor
         ]
         self.dlc_characters = [
-            actor for actor in self.entitled_actors if actor in data.DLC_ACTORS
+            actor for actor in self.included_actors if actor in data.DLC_ACTORS
         ]
         self._resolve_goal()
+
+    def _resolve_included_actors(self) -> list[int]:
+        """Resolve the seed's included set from the selection options.
+
+        ``all`` keeps the previous behaviour (every eligible actor). ``random``
+        and ``manual`` only narrow the eligible set, so an unowned DLC actor or a
+        disabled collab character can never be included.
+        """
+
+        selection = self.options.character_selection.current_key
+
+        if selection == "all":
+            return list(self.eligible_actors)
+
+        if selection == "random":
+            count = int(self.options.character_count.value)
+            if not 1 <= count <= len(self.eligible_actors):
+                raise OptionError(
+                    f"character_count {count} is outside 1..{len(self.eligible_actors)}, "
+                    "the number of characters these options entitle you to; lower the "
+                    "count or add a DLC pack to dlc_owned / enable "
+                    "include_collab_characters"
+                )
+            return sorted(self.random.sample(self.eligible_actors, count))
+
+        if selection != "manual":  # pragma: no cover - Choice guards this
+            raise OptionError(
+                f"character_selection {selection!r} is not a supported selection"
+            )
+
+        if bool(getattr(self.options.character_list, "duplicate_keys", False)):
+            raise OptionError(
+                "character_list contains a duplicate character; list each character once"
+            )
+        keys = sorted(self.options.character_list.value)
+        if not keys:
+            raise OptionError(
+                "character_list is empty; add at least one character or use "
+                "character_selection: all"
+            )
+        unknown = [key for key in keys if key not in CHARACTER_OPTION_VALUES]
+        if unknown:
+            raise OptionError(
+                f"character_list has unknown character(s) {unknown}; use the lowercase "
+                "names from the YAML template"
+            )
+
+        included: list[int] = []
+        for key in keys:
+            actor = CHARACTER_OPTION_VALUES[key]
+            if actor not in self.eligible_actors:
+                self._raise_ineligible("character_list", key, actor)
+            included.append(actor)
+        return sorted(included)
+
+    def _resolve_starting_character(self) -> None:
+        chosen = int(self.options.starting_character.value)
+        if chosen == 0:
+            # Draw from the included set, never from every defined option: AP's
+            # built-in random can pick an actor the selection excluded.
+            self.starting_actor = self.random.choice(self.included_actors)
+        elif chosen in self.included_actors:
+            self.starting_actor = chosen
+        elif chosen in self.eligible_actors:
+            raise OptionError(
+                f"starting_character {data.ACTOR_NAMES[chosen]} ({chosen}) is eligible "
+                "but not included by character_selection; add it to character_list or "
+                "choose another actor. Included actors: "
+                f"{sorted(self.included_actors)}"
+            )
+        else:
+            self._raise_ineligible("starting_character", str(chosen), chosen)
+
+    def _raise_ineligible(self, option: str, label: str, actor: int) -> None:
+        dlc_tag = data.DLC_TAG_BY_ACTOR.get(actor)
+        if dlc_tag is not None:
+            raise OptionError(
+                f"{option} {label} ({actor}) requires '{dlc_tag}' in dlc_owned; add it "
+                f"or choose another actor. Eligible actors: {sorted(self.eligible_actors)}"
+            )
+        if actor in data.COLLAB_ACTORS:
+            raise OptionError(
+                f"{option} {label} ({data.ACTOR_NAMES[actor]}) requires "
+                "include_collab_characters: true; enable it or choose another actor. "
+                f"Eligible actors: {sorted(self.eligible_actors)}"
+            )
+        raise OptionError(
+            f"{option} {label} ({actor}) is not a known eligible actor. "
+            f"Eligible actors: {sorted(self.eligible_actors)}"
+        )
 
     def _resolve_goal(self) -> None:
         """Validate the victory condition and resolve the specific character.
@@ -202,12 +280,13 @@ class BbEeWorld(World):
 
         if condition == "distinct_characters":
             count = int(self.options.goal_character_count.value)
-            if not 1 <= count <= len(self.entitled_actors):
+            if not 1 <= count <= len(self.included_actors):
                 raise OptionError(
                     "goal_character_count "
-                    f"{count} is outside 1..{len(self.entitled_actors)}, the number of "
-                    "characters these options entitle you to; lower the count or add "
-                    "a DLC pack to dlc_owned / enable include_collab_characters"
+                    f"{count} is outside 1..{len(self.included_actors)}, the number of "
+                    "characters this seed includes; lower the count or include more "
+                    "characters with character_selection / character_count / "
+                    "character_list"
                 )
             # Only specific_character uses this option; keep the resolved value
             # honest for the other conditions (a leftover YAML value must not
@@ -231,30 +310,20 @@ class BbEeWorld(World):
 
         chosen = int(self.options.goal_specific_character.value)
         if chosen == 0:
-            # Draw from the entitled set, never from every defined option: AP's
-            # built-in random can pick an unowned DLC actor.
-            self.goal_actor = self.random.choice(self.entitled_actors)
-        elif chosen in self.entitled_actors:
+            # Draw from the included set, never from every defined option: AP's
+            # built-in random can pick an actor the selection excluded.
+            self.goal_actor = self.random.choice(self.included_actors)
+        elif chosen in self.included_actors:
             self.goal_actor = chosen
-        else:
-            dlc_tag = data.DLC_TAG_BY_ACTOR.get(chosen)
-            if dlc_tag is not None:
-                raise OptionError(
-                    f"goal_specific_character {dlc_tag} ({chosen}) requires "
-                    f"'{dlc_tag}' in dlc_owned; add it or choose another actor. "
-                    f"Entitled actors: {sorted(self.entitled_actors)}"
-                )
-            if chosen in data.COLLAB_ACTORS:
-                raise OptionError(
-                    f"goal_specific_character {data.ACTOR_NAMES[chosen]} ({chosen}) "
-                    "requires include_collab_characters: true; enable it or "
-                    "choose another actor. "
-                    f"Entitled actors: {sorted(self.entitled_actors)}"
-                )
+        elif chosen in self.eligible_actors:
             raise OptionError(
-                f"goal_specific_character {chosen} is not a known entitled actor. "
-                f"Entitled actors: {sorted(self.entitled_actors)}"
+                f"goal_specific_character {data.ACTOR_NAMES[chosen]} ({chosen}) is "
+                "eligible but not included by character_selection; add it to "
+                "character_list or choose another actor. Included actors: "
+                f"{sorted(self.included_actors)}"
             )
+        else:
+            self._raise_ineligible("goal_specific_character", str(chosen), chosen)
 
         # Reflect the resolved draw in the option so the spoiler/logs show the
         # actual actor instead of the "random" sentinel.

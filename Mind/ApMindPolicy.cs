@@ -19,12 +19,14 @@ public static class ApMindPolicy
     /// </summary>
     public const int FirstMilestoneLevel = 2;
 
-    public static int EffectiveLevel(int rawLevel, int copies)
+    public static int EffectiveCap(int copies)
     {
-        var boundedRaw = Math.Max(0, rawLevel);
         var boundedCopies = Math.Clamp(copies, 0, MaxCopies);
-        return Math.Min(Math.Min(boundedRaw, boundedCopies * LevelsPerCopy), LevelCap);
+        return Math.Min(boundedCopies * LevelsPerCopy, LevelCap);
     }
+
+    public static int EffectiveLevel(int rawLevel, int copies)
+        => Math.Min(Math.Max(0, rawLevel), EffectiveCap(copies));
 
     /// <summary>
     /// Raw-level milestones <c>2..rawLevel</c> (capped at 50), in order. These are the

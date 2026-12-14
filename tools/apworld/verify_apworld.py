@@ -37,12 +37,15 @@ CHECK_SCRIPT = textwrap.dedent(
     logging.disable(logging.CRITICAL)
     import worlds
     from worlds import AutoWorldRegister
+    from worlds.bbee import data
 
     game = "BlazBlue Entropy Effect"
     assert game in AutoWorldRegister.world_types, worlds.failed_world_loads
     world = AutoWorldRegister.world_types[game]
-    assert len(world.item_name_to_id) == 239
-    assert len(world.location_name_to_id) == 356
+    # Derive the expected counts from the installed world data so a catalog append
+    # never leaves this load-only check with a stale hard-coded number.
+    assert len(world.item_name_to_id) == len(data.ITEM_DEFS)
+    assert len(world.location_name_to_id) == len(data.LOCATION_DEFS)
     print(f"loaded {game} from apworld version {world.world_version}")
     """
 )

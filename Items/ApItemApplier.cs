@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using BbEeArchipelagoMod.Adoption;
+using BbEeArchipelagoMod.Bosses;
 using BbEeArchipelagoMod.Client;
 using BbEeArchipelagoMod.Fillers;
 using BbEeArchipelagoMod.Potential;
@@ -137,6 +138,15 @@ public static class ApItemApplier
     /// <summary>True when Normal Mode was received (#108 optional mode ladder).</summary>
     public static bool NormalModeUnlocked => _ledger?.NormalModeUnlocked == true;
 
+    /// <summary>Escape death copies received (#162), 0..3; never consumed.</summary>
+    public static int RebornLives => _ledger?.RebornLives ?? 0;
+
+    /// <summary>Progressive Tactic Rarity copies received (#163), 0..3.</summary>
+    public static int TacticRarity => _ledger?.TacticRarity ?? 0;
+
+    /// <summary>The tactic rarity floor derived from the copy count (#163).</summary>
+    public static int TacticRarityFloor => _ledger?.TacticRarityFloor ?? 1;
+
     /// <summary>Queued trap receipts (#79); applied by the JS room-finish boundary.</summary>
     public static IReadOnlyList<ApLedgerTrap> PendingTraps
         => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.PendingTraps;
@@ -145,9 +155,19 @@ public static class ApItemApplier
     public static IReadOnlyList<ApLedgerTrap> ActiveTraps
         => _ledger == null ? Array.Empty<ApLedgerTrap>() : _ledger.ActiveTraps;
 
+    /// <summary>The per-run zone 1–4 boss route (#186); null before the first armed session.</summary>
+    public static ApLedgerBossRoute? BossRoute => _ledger?.BossRoute;
+
     /// <summary>Queued filler receipts (#80); applied by the JS boundary module.</summary>
     public static IReadOnlyList<ApLedgerFiller> PendingFillers
         => _ledger == null ? Array.Empty<ApLedgerFiller>() : _ledger.BufferedFillers;
+
+    /// <summary>Permanent EP/Repair Kit received counts (#165).</summary>
+    public static ApLedgerFillerReceived FillerReceived
+        => _ledger?.FillerReceived ?? new ApLedgerFillerReceived();
+
+    /// <summary>True once the permanent filler counts cover the applied prefix (#165).</summary>
+    public static bool FillerReceivedMigrated => _ledger?.FillerReceivedMigrated ?? false;
 
     /// <summary>Distinct characters that cleared a run in this seed+slot (#83).</summary>
     public static IReadOnlyList<int> ClearedActors
@@ -174,12 +194,12 @@ public static class ApItemApplier
     /// Unity thread; the next applier tick commits/saves the ledger.
     /// </summary>
     public static bool QueueGoalClear(
-        int actorId, int modeId, int heat, string? runId, bool adopted)
+        int actorId, int dungeonMode, int heat, string? runId, bool adopted)
     {
         if (_ledger == null || actorId <= 0)
             return false;
 
-        if (!_ledger.QueueGoalClear(actorId, modeId, heat, runId, adopted))
+        if (!_ledger.QueueGoalClear(actorId, dungeonMode, heat, runId, adopted))
             return false;
 
         _dirty = true;
@@ -273,6 +293,39 @@ public static class ApItemApplier
                 .ToList();
             _ledger.RoomCounter = Math.Max(0, update.RoomCounter);
             _ledger.TrapRoomKey = update.LastRoomKey ?? string.Empty;
+            _ledger.Touch();
+            _dirty = true;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Persists the zone 1–4 boss route computed by <c>js/bbee_bosses.js</c> at session start
+    /// (#186). The parser validates every range; a new run replaces the previous route. The
+    /// caller must be on the Unity thread and the next applier tick commits/saves the ledger.
+    /// </summary>
+    public static bool ApplyBossRoute(string? json, out string error)
+    {
+        error = string.Empty;
+
+        if (!ApRuntimeHost.IsMainThread)
+        {
+            error = "the boss route update was not on the Unity thread";
+            return false;
+        }
+
+        if (!ApBossRouteUpdate.TryParse(json, out var route, out error))
+            return false;
+
+        lock (Sync)
+        {
+            if (_ledger == null)
+            {
+                error = "the boss route arrived before the save ledger was loaded";
+                return false;
+            }
+
+            _ledger.BossRoute = route;
             _ledger.Touch();
             _dirty = true;
             return true;
@@ -477,7 +530,8 @@ public static class ApItemApplier
               $"x{ledger.MindCrystals.Count} z{ledger.ProgressiveZoneAccess} " +
               $"heat{ledger.HeatRegulators} " +
               $"m{ledger.MindUpgradeCopies} t{ledger.PendingTraps.Count}/{ledger.ActiveTraps.Count} " +
-              $"f{ledger.BufferedFillers.Count} u{ledger.UnmappedItems.Count}";
+              $"f{ledger.BufferedFillers.Count} u{ledger.UnmappedItems.Count} " +
+              $"reborn{ledger.RebornLives} rarity{ledger.TacticRarity}";
 
         return $"state={_state} cursor={cursor}/{count} applied={_appliedThisSession} " +
                $"unmapped={_unmappedThisSession} sets={sets} dirty={_dirty} " +
@@ -492,10 +546,10 @@ public static class ApItemApplier
         if (ledger == null)
             return string.Empty;
 
-        return $"EP {ledger.FillerBalances.ExchangePoints} | " +
-               $"Repair {ledger.FillerBalances.RepairKits} | " +
-               $"AP {ledger.FillerBalances.AbilityPoints} | " +
-               $"Frag {ledger.FillerBalances.Fragments}";
+        return $"EP received {ledger.FillerBalances.ExchangePoints} | " +
+               $"Repair Kits received {ledger.FillerBalances.RepairKits} | " +
+               $"AP pending {ledger.FillerBalances.AbilityPoints} | " +
+               $"Fragmented Mind pending {ledger.FillerBalances.Fragments}";
     }
 
     // ---------------------------------------------------------------- scheduler
@@ -636,6 +690,8 @@ public static class ApItemApplier
         _state = ApItemApplierState.Ready;
         RepairUnmapped(client.ItemStream, session.SlotDataModel!);
         ApplyToStream(client.ItemStream, session.SlotDataModel!);
+        if (!_blocked)
+            MigrateFillerReceived(client.ItemStream, session.SlotDataModel!);
         CommitIfDirty();
     }
 
@@ -729,9 +785,39 @@ public static class ApItemApplier
             $"remaining={ledger.UnmappedItems.Count}");
     }
 
-    private static void ResetForLoad(string token)
+    /// <summary>
+    /// Seeds a pre-#165 ledger's permanent EP/Repair Kit counts from the full applied
+    /// stream prefix (#165). The cursor/hash gate has already validated the stream, so
+    /// every item before <see cref="ApItemLedger.LastAppliedIndex"/> was applied to this
+    /// save. The migration runs once; an offline load keeps the pending-derived lower
+    /// bound and retries when a session is connected.
+    /// </summary>
+    private static void MigrateFillerReceived(ApItemStream stream, ApSlotData slotData)
     {
-        _loaded = true;
+        var ledger = _ledger;
+        if (ledger == null || ledger.FillerReceivedMigrated)
+            return;
+
+        var client = ApClient.Current;
+        if (client == null || !client.ItemStreamReady)
+            return;
+
+        var count = Math.Clamp(ledger.LastAppliedIndex, 0, stream.Count);
+        var counts = ApFillerPolicy.CountReceivedInPrefix(stream.Items, slotData, count);
+
+        if (!ledger.SetFillerReceivedFromStream(counts.ExchangePoints, counts.RepairKits))
+            return;
+
+        _dirty = true;
+        ApLog.Info(
+            "Fillers",
+            $"permanent filler counts migrated from the stream prefix " +
+            $"ep={ledger.FillerReceived?.ExchangePoints ?? 0} " +
+            $"heal={ledger.FillerReceived?.RepairKits ?? 0} cursor={count}");
+    }
+
+    private static void ResetForLoad(string token)
+    {        _loaded = true;
         _loadToken = token;
         _loadAttempted = false;
         _ledger = null;
@@ -879,7 +965,9 @@ public static class ApItemApplier
                 {
                     SchemaVersion = ApItemLedger.CurrentSchemaVersion,
                     LastAppliedIndex = 0,
-                    AppliedHash = ApItemHash.EmptyHashText
+                    AppliedHash = ApItemHash.EmptyHashText,
+                    FillerReceived = new ApLedgerFillerReceived(),
+                    FillerReceivedMigrated = true
                 };
                 _needsNewIdentity = true;
                 _state = ApItemApplierState.WaitingForClient;

@@ -26,7 +26,8 @@
 
 At N=17 this is **356** locations: 102 zones, 136 zone-boss checks, 17 clears, 3 shared
 bosses, 49 mind levels, 10 tactics thresholds and 39 crystal unlocks. The counts are
-`15N + 101`.
+`15N + 101`. Since 4.0.0 (#153) `N` is the seed's included-character count;
+`character_selection: all` keeps the previous N.
 
 ## Region assignment
 
@@ -48,13 +49,22 @@ a catalog location would be added twice.
 never in `slot_data.location_ids`. They gate crystals, Mind tier 1, tactics and the
 Extreme unlock rule (see [regions/rules](52-apworld-regions.md)).
 
+## Name ownership and style
+
+The AP layer only wraps game data: `<Actor> - Zone N`, `<Actor> - Zone N: <Boss>`,
+`<Actor> - Clear`, `Mind Upgrade - Level N`, `Mind Crystal - <Crystal>` and
+`Tactics Collected - N` are AP-authored wrappers, while the actor, boss and Crystal
+names are game-provided. Shared boss names (`Susanoo`, `Take-Mikazuchi`, `Izanami`)
+are game-provided too. [`LEXICON.md`](../../LEXICON.md) owns the approved spellings and
+style rules (#179); `CatalogNameStyleTest` and `NameStyleGuardTests` enforce them.
+
 ## Verification
 
 The location tests build N=17/15/13 worlds and assert:
 
-- the created real-location names equal the catalog rows for the entitled actors plus
+- the created real-location names equal the catalog rows for the included actors plus
   the shared families;
-- each entitled actor has exactly 15 locations;
+- each included actor has exactly 15 locations;
 - every zone/boss/clear/mind/crystal/tactics location is in the documented region;
 - the shared bosses are in `Susanoo`/`Extreme Bosses`;
 - event locations have address `None`, are absent from the pool and are not counted as

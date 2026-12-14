@@ -20,26 +20,29 @@ check belongs to the mod ([`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.m
 
 ## World-side filtering contract
 
-`data.entitled_actors(dlc_owned, include_collab_characters)` is the only source of truth
-([`data.py`](../../worlds/bbee/data.py)). `BbEeWorld._apply_yaml_options` runs it in
-`generate_early`, i.e. before `create_regions`, `create_items` and `set_rules`:
+`data.entitled_actors(dlc_owned, include_collab_characters)` is the only source of
+**eligibility** ([`data.py`](../../worlds/bbee/data.py)). `BbEeWorld._apply_yaml_options`
+runs it in `generate_early`, then `character_selection` resolves the seed's
+`included_actors` subset before `create_regions`, `create_items` and `set_rules`. With the
+default `character_selection: all`, the included set is the eligible set.
 
 | Excluded | When |
 |---|---|
 | Rachel `100401`, Hazama `101401`, Bullet `102201`, Naoto `103101` | the tag is absent from `dlc_owned` |
 | ICEY `103701`, The Prisoner `103801` | `include_collab_characters: false` |
 
-Eleven actors are always entitled: Ragna, Jin, Noel, Taokaka, Hakumen, Platinum,
-Kokonoe, Λ-No.11-, Hibiki, Es and Mai. `N = 11 + |dlc_owned| + (2 if collab else 0)`, so
-`11 <= N <= 17`.
+Eleven actors are always eligible: Ragna, Jin, Noel, Taokaka, Hakumen, Platinum,
+Kokonoe, Λ-No.11-, Hibiki, Es and Mai. For the default `all` selection,
+`N = 11 + |dlc_owned| + (2 if collab else 0)`, so `11 <= N <= 17`. A `random` or
+`manual` selection produces a subset of that eligible set (#153).
 
-Consequences of filtering before creation, per excluded actor:
+Consequences of filtering before creation, per excluded or unselected actor:
 
-* **zero regions** — `regions.create_all_regions` iterates `world.entitled_actors`, so no
+* **zero regions** — `regions.create_all_regions` iterates `world.included_actors`, so no
   `<Actor> Zone 1..6` region exists;
-* **zero locations** — `locations.create_all_locations` iterates `world.entitled_actors`,
+* **zero locations** — `locations.create_all_locations` iterates `world.included_actors`,
   so no zone, zone-boss or clear check for that actor exists;
-* **zero items** — `items.create_all_items` iterates `world.entitled_actors`, so neither
+* **zero items** — `items.create_all_items` iterates `world.included_actors`, so neither
   the character item nor any potential line of that actor is in the pool.
 
 The counts make this checkable arithmetically: 15 locations per actor (6 zone, 8 zone boss,
@@ -47,15 +50,16 @@ The counts make this checkable arithmetically: 15 locations per actor (6 zone, 8
 actor + 55 shared (see [regions](52-apworld-regions.md)). The item pool is then sized
 against the address-carrying locations, so an excluded actor cannot leave a dangling item.
 
-`starting_character` is resolved against the **entitled** set only:
+`starting_character` is resolved against the **included** set:
 
-* value `0` (`random`) is drawn with `world.random` from `entitled_actors`, never from AP's
+* value `0` (`random`) is drawn with `world.random` from `included_actors`, never from AP's
   built-in resolver over all option values;
-* an explicit unentitled actor raises `OptionError` from `generate_early` — naming the
-  missing pack, or `include_collab_characters` for the collab characters — and
-  **generation stops**. The world never substitutes a different actor, because a silent
-  substitution would make the YAML and the generated seed disagree;
-* the resolved actor is never in `placed_characters`, and `entitled_actors` always equals
+* an explicit ineligible actor raises `OptionError` from `generate_early` — naming the
+  missing pack, or `include_collab_characters` for the collab characters — and an eligible
+  actor excluded by the selection also raises, naming the included set. **Generation
+  stops**; the world never substitutes a different actor, because a silent substitution
+  would make the YAML and the generated seed disagree;
+* the resolved actor is never in `placed_characters`, and `included_actors` always equals
   `[starting_actor] + placed_characters`.
 
 ## Exhaustive subset x collab matrix
@@ -78,20 +82,21 @@ actor gets its own subtest, so a failure names the offending subset and actor.
 
 Each generated world pins:
 
-1. `len(world.entitled_actors) == 11 + |owned| + (2 if collab else 0)`, and the set equals
-   `ACTOR_SET` minus the options' exclusions (computed independently in the test, not read
-   back from the world).
+1. `len(world.included_actors) == 11 + |owned| + (2 if collab else 0)` under the default
+   `all` selection, and both `eligible_actors` and `included_actors` equal `ACTOR_SET`
+   minus the options' exclusions (computed independently in the test, not read back from
+   the world).
 2. **No trace of an excluded actor**: the catalog's location names, item names and region
    names for that actor (from `ZONE_LOCATION`, `ZONE_BOSS_LOCATIONS`, `CLEAR_LOCATION`,
    `CHARACTER_ITEM_BY_ACTOR`, `POTENTIAL_ITEMS_BY_ACTOR`, `region_zone_name`) are absent
    from `multiworld.get_locations(1)`, `multiworld.itempool` and
    `multiworld.get_regions(1)`; so are the reserved location ids and item ids. A delimiter
-   aware scan (`"<Actor> —"`, `"<Actor> Zone "`, `"Character: <Actor>"`) catches any
+   aware scan (`"<Actor> -"`, `"<Actor> Zone "`, `"Character: <Actor>"`) catches any
    remaining mention without false-positives on names such as
-   `"Noel Vermillion — Zero-gun: Fenrir/Bullet Rain"`.
+   `"Noel Vermillion - Zero-gun: Fenrir/Bullet Rain"`.
 3. **Counts**: `15N + 101` address-carrying locations, `6N + 55` regions, plus exactly the
    two `address=None` milestone events.
-4. **Draw**: `starting_actor` is in `entitled_actors`, is never an excluded actor and is
+4. **Draw**: `starting_actor` is in `included_actors`, is never an excluded actor and is
    never in `placed_characters`.
 5. **`slot_data`**: `world.fill_slot_data()` passes `slot_data.validate_slot_data` and its
    `characters` / `dlc_characters` / `options` describe this exact configuration (next
@@ -100,7 +105,9 @@ Each generated world pins:
 Two rejection cases are asserted from `generate_early`, for every pack and every collab
 character: an unowned DLC actor (e.g. Rachel with `dlc_owned: []`) raises `OptionError`
 naming the pack, and a collab actor with `include_collab_characters: false` raises
-`OptionError` naming the option. Both messages list the entitled actor ids.
+`OptionError` naming the option. Both messages list the eligible actor ids. The
+`test_character_selection.py` suite adds random/manual subsets, the count edge cases and
+the starting/goal subset rules.
 
 ## `slot_data.characters` and `dlc_characters`
 
@@ -113,10 +120,12 @@ The wire contract ([`63-slot-data.md`](63-slot-data.md)) publishes the filtered 
 | `dlc_characters` | the DLC actors of `characters ∪ {starting_character}`, sorted — exactly the packs this seed uses |
 | `options.dlc_owned` / `options.include_collab_characters` | the raw declarations, so the mod can report a declared-but-unused pack as a warning |
 
-`slot_data.validate_slot_data` re-derives the entitled set from `options` and rejects any
-payload where `[starting_character, *characters]` or `dlc_characters` disagree with it. The
-invariant is therefore closed on both ends: a hand-edited or stale payload cannot claim an
-actor the options did not entitle, and the mod never sees an actor the seed did not create.
+`slot_data.validate_slot_data` re-derives the eligible set from `options`, checks the
+selection fields, and rejects any payload where `[starting_character, *characters]` is not
+a subset of it, does not match the selection (`all`/`random`/`manual`), or disagrees with
+`dlc_characters`. The invariant is closed on both ends: a hand-edited or stale payload
+cannot claim an actor the options did not entitle, and the mod never sees an actor the
+seed did not create.
 
 ## Mod side — blocked, never silently changed
 
@@ -145,9 +154,10 @@ never *repairs* a seed that asks for one — the player fixes their YAML or buys
 |---|---|
 | Excluded DLC characters are absent from a seed (no regions, locations, items) | `DlcEntitlementMatrixTest.test_all_16_subsets_with_and_without_collab` (per-actor name/id and count assertions) |
 | Collab characters are filtered by `include_collab_characters` | same matrix, `include_collab=False` half |
-| Entitled-set size follows the declared packs | same matrix, `len(entitled_actors)` assertion for all 32 combinations (superset of the N=17/15/13 cases in `EntitledDrawTest`) |
-| An unentitled `starting_character` is rejected, never substituted | `test_unowned_dlc_start_is_rejected`, `test_disabled_collab_start_is_rejected`, plus the per-pack and collab tests in `StartingCharacterOptionTest` |
-| The starting character is drawn inside the entitled set and placed once | matrix draw assertions and `StartingCharacterPrecollectTest` |
+| Eligible-set size follows the declared packs | same matrix, `len(included_actors)` assertion for all 32 combinations (superset of the N=17/15/13 cases in `EntitledDrawTest`) |
+| A random/manual subset keeps the count and pool math | `test_character_selection.py` (N=1/3/5/13/17, `15N + 101` locations, `N-1` character items) |
+| An ineligible or excluded `starting_character` is rejected, never substituted | `test_unowned_dlc_start_is_rejected`, `test_disabled_collab_start_is_rejected`, plus the per-pack and collab tests in `StartingCharacterOptionTest` |
+| The starting character is drawn inside the included set and placed once | matrix draw assertions and `StartingCharacterPrecollectTest` |
 | `slot_data` publishes the filtered actor sets | matrix `fill_slot_data()` assertions, `SlotDataBuildTest`, `slot_data.validate_slot_data` |
 | The mod blocks a seed whose packs are missing instead of changing it | [`73-slot-data-dlc-drift.md`](73-slot-data-dlc-drift.md) (client tests and runtime acceptance; not exercised by the world suite) |
 

@@ -52,7 +52,14 @@ public static class ApTrapCatalogRuntime
             catch (Exception exception)
             {
                 _lastError = $"{exception.GetType().Name}: {exception.Message}";
-                ApLog.Exception("Traps", "the trap catalog could not be loaded", exception);
+                // The 1 Hz watcher retries the load on every poll; a broken catalog is a
+                // persistent condition, so the repeated failure is rate-limited (F1 keeps
+                // `catalogUnavailable` and `LastError` on every attempt).
+                ApLog.RateLimited(
+                    "traps-catalog-load",
+                    TimeSpan.FromSeconds(30),
+                    "Traps",
+                    $"the trap catalog could not be loaded: {_lastError}");
                 return null;
             }
         }

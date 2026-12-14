@@ -257,7 +257,7 @@ class TemplateAcceptanceTest(unittest.TestCase):
         self.assertEqual(world.options.trap_percentage.value, 50)
         self.assertNotIn(world.starting_actor, data.DLC_ACTORS)
         # 11 always-entitled characters plus the two collab characters.
-        self.assertEqual(len(world.entitled_actors), 13)
+        self.assertEqual(len(world.included_actors), 13)
         locations = [location for location in multiworld.get_locations(1) if location.address is not None]
         self.assertEqual(len(locations), 15 * 13 + 101)
         self.assertEqual(len(multiworld.itempool), len(locations))

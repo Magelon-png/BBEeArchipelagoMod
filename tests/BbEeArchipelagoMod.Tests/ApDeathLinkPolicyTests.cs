@@ -104,37 +104,38 @@ public sealed class ApDeathLinkPolicyTests
     public void CauseIsAFullSentenceWithTheUserFacingMode()
     {
         Assert.AreEqual(
-            "Alice died in a Breed run at depth 3 on Normal",
-            ApDeathLinkPolicy.BuildCause("Alice", 3, 1));
+            "Alice died in a Mind Training session at depth 3 on Normal",
+            ApDeathLinkPolicy.BuildCause("Alice", 3, DungeonMode.Normal));
         Assert.AreEqual(
-            "Alice died in a Breed run at depth 6 on Advanced",
-            ApDeathLinkPolicy.BuildCause("Alice", 6, 2));
+            "Alice died in a Mind Training session at depth 6 on Advanced",
+            ApDeathLinkPolicy.BuildCause("Alice", 6, DungeonMode.Advanced));
         Assert.AreEqual(
-            "Alice died in a Breed run at depth 2 on Extreme",
-            ApDeathLinkPolicy.BuildCause("Alice", 2, 4));
+            "Alice died in a Mind Training session at depth 2 on Extreme",
+            ApDeathLinkPolicy.BuildCause("Alice", 2, DungeonMode.Extreme));
     }
 
     [TestMethod]
     public void CauseFallsBackForAPhaseThatIsNotARealZone()
     {
         Assert.AreEqual(
-            "Alice died in a Breed run",
-            ApDeathLinkPolicy.BuildCause("Alice", 0, 0));
+            "Alice died in a Mind Training session",
+            ApDeathLinkPolicy.BuildCause("Alice", 0, DungeonMode.None));
         Assert.AreEqual(
-            "Alice died in a Breed run on Normal",
-            ApDeathLinkPolicy.BuildCause(" Alice ", 99, 1));
+            "Alice died in a Mind Training session on Normal",
+            ApDeathLinkPolicy.BuildCause(" Alice ", 99, DungeonMode.Normal));
         Assert.AreEqual(
-            "A player died in a Breed run",
-            ApDeathLinkPolicy.BuildCause(null, 0, 3));
+            "A player died in a Mind Training session",
+            ApDeathLinkPolicy.BuildCause(null, 0, DungeonMode.Easy));
     }
 
     [TestMethod]
     public void ModeNamesAreTheEnglishUiNames()
     {
-        Assert.AreEqual("Normal", ApDeathLinkPolicy.ModeName(1));
-        Assert.AreEqual("Advanced", ApDeathLinkPolicy.ModeName(2));
-        Assert.AreEqual("Extreme", ApDeathLinkPolicy.ModeName(4));
-        Assert.AreEqual(string.Empty, ApDeathLinkPolicy.ModeName(0));
-        Assert.AreEqual(string.Empty, ApDeathLinkPolicy.ModeName(3));
+        Assert.AreEqual("Normal", ApDeathLinkPolicy.ModeName(DungeonMode.Normal));
+        Assert.AreEqual("Advanced", ApDeathLinkPolicy.ModeName(DungeonMode.Advanced));
+        Assert.AreEqual("Extreme", ApDeathLinkPolicy.ModeName(DungeonMode.Extreme));
+        Assert.AreEqual(string.Empty, ApDeathLinkPolicy.ModeName(DungeonMode.None));
+        Assert.AreEqual(string.Empty, ApDeathLinkPolicy.ModeName(DungeonMode.Easy));
+        Assert.AreEqual(string.Empty, ApDeathLinkPolicy.ModeName(99));
     }
 }

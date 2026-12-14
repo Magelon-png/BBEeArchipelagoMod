@@ -317,10 +317,10 @@ class BBeeWorld(World):
         return parts
 
     def _repeat_trap_items(self, total: int) -> list[str]:
-        short, zone, run = self._split(total, (27, 20, 14))
+        short, burst, run = self._split(total, (27, 20, 14))
         return (
             [data.TRAP_ITEMS[0].name] * short
-            + [data.TRAP_ITEMS[1].name] * zone
+            + [data.TRAP_ITEMS[1].name] * burst
             + [data.TRAP_ITEMS[2].name] * run
         )
 

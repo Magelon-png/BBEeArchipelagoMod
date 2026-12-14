@@ -1,6 +1,7 @@
-// @version 4
-// bbee_mind.js — V1 "Conscious" mind cap and mind-crystal usability (#77), and the
-// Extreme→Advanced boss-kill crystal credit (#152).
+// @version 5
+// bbee_mind.js — V1 "Conscious" mind cap and mind-crystal usability (#77), the
+// Extreme→Advanced boss-kill crystal credit (#152), and the quest-grant filter for
+// crystals the world wants the player to acquire in-game (Domination, crystal 23).
 //
 // The item ledger is the authority: Progressive Mind Upgrade copies and the AP mind
 // crystal set are pushed by C# (`mind.apply`). This module only enforces the effective
@@ -17,6 +18,12 @@
 // Advanced (internal `Master`) mode parameter, and lets an Extreme (internal `Expert`)
 // boss defeat advance the same task through the native `TaskUtil.CheckTask` path. The
 // crystal stays locked until purchased; this only completes the unlock condition.
+//
+// v5 drops the automatic `GetFromNpc` crystal grant for the ids C# marks as
+// quest-grant-suppressed (crystal 23 "Domination"). The #173 bootstrap writes quest 10
+// to `Reward`, and `ModelPlayer.CheckCrystalStatus` would otherwise add crystal 23 on
+// the next login for free. The quest stays completed, but the crystal must be acquired
+// in-game, so its location fires on a real purchase and the AP item keeps its meaning.
 
 "use strict";
 
@@ -47,15 +54,21 @@
             42, 43, 45, 46, 47, 48, 51, 52, 53, 54,
             55, 56
         ];
+        // v5: crystal 23 "Domination" is the `GetFromNpc` reward of quest 10, which the
+        // #173 bootstrap completes. C# replaces this set with the authoritative list in
+        // `mind.arm`/`mind.apply`; the fallback keeps the filter active at first login.
+        var FALLBACK_QUEST_GRANT_SUPPRESSED = [23];
 
         var state = {
-            version: "4",
+            version: "5",
             armed: false,
             patched: false,
             loginSeen: false,
             copies: 0,
             crystals: [],
             crystalSet: {},
+            questGrantSuppressed: FALLBACK_QUEST_GRANT_SUPPRESSED.slice(0),
+            questGrantSuppressedSet: crystalSetFrom(FALLBACK_QUEST_GRANT_SUPPRESSED),
             rawLevel: 0,
             effectiveLevel: 0,
             levelRevision: 0,
@@ -89,6 +102,7 @@
                 score: false,
                 levelUp: false,
                 crystal: false,
+                questGrant: false,
                 crystalUi: false,
                 crystalDesc: false,
                 slotUi: false,
@@ -1506,6 +1520,57 @@
             state.patches.crystal = !!(proto.ChangeConsciousCrystal
                 && proto.ChangeConsciousCrystal.__bbeeMindWrapper);
 
+            // v5: `CheckCrystalStatus` grants every `GetFromNpc` crystal whose quest is
+            // `Reward` with the PlayerInitialize reason. Drop the suppressed ids there so
+            // the #173 quest write cannot hand out a located crystal for free. A real
+            // purchase uses a different reason, so its location still fires.
+            if (typeof proto.AddResource === "function"
+                && !proto.AddResource.__bbeeMindWrapper) {
+                var originalQuestGrantAdd = proto.AddResource;
+                proto.AddResource = function (reason) {
+                    if (!state.armed
+                        || reason !== P.EResourceChangeReason.PlayerInitialize
+                        || state.questGrantSuppressed.length === 0) {
+                        return originalQuestGrantAdd.apply(this, arguments);
+                    }
+
+                    var args = Array.prototype.slice.call(arguments);
+                    var resources = args.slice(2);
+                    var kept = [];
+                    var dropped = [];
+                    for (var index = 0; index < resources.length; index++) {
+                        var resource = resources[index];
+                        var id = resource ? asId(resource.id, 0) : 0;
+                        if (resource
+                            && resource.type === P.EResourceType.ConsciousCrystal
+                            && state.questGrantSuppressedSet[id]) {
+                            dropped.push(id);
+                        } else {
+                            kept.push(resource);
+                        }
+                    }
+
+                    if (dropped.length === 0)
+                        return originalQuestGrantAdd.apply(this, arguments);
+
+                    state.lastAction = "suppressed quest-granted crystal(s) " +
+                        dropped.join(",");
+                    log("info", state.lastAction + " reason=" + reason);
+                    if (kept.length === 0) {
+                        return typeof this.GetResourceChangeList === "function"
+                            ? this.GetResourceChangeList()
+                            : [];
+                    }
+
+                    return originalQuestGrantAdd.apply(
+                        this,
+                        args.slice(0, 2).concat(kept));
+                };
+                proto.AddResource.__bbeeMindWrapper = true;
+            }
+            state.patches.questGrant = !!(proto.AddResource
+                && proto.AddResource.__bbeeMindWrapper);
+
             var Crystal = crystalType();
             if (Crystal && Crystal.prototype
                 && typeof Crystal.prototype.Update === "function"
@@ -1757,6 +1822,20 @@
 
         // ------------------------------------------------------------ public API
 
+        function setQuestGrantSuppressed(args) {
+            var source = args && Array.isArray(args.questGrantSuppressedCrystals)
+                ? args.questGrantSuppressedCrystals
+                : FALLBACK_QUEST_GRANT_SUPPRESSED;
+            var ids = [];
+            for (var index = 0; index < source.length; index++) {
+                var id = asInt(source[index], 0);
+                if (id > 0 && ids.indexOf(id) < 0)
+                    ids.push(id);
+            }
+            state.questGrantSuppressed = ids;
+            state.questGrantSuppressedSet = crystalSetFrom(ids);
+        }
+
         function setAdvancedBossExpected(args) {
             var expected = args && Array.isArray(args.advancedBossCrystals)
                 ? args.advancedBossCrystals
@@ -1778,6 +1857,7 @@
             var crystals = args && Array.isArray(args.crystals) ? args.crystals : [];
             state.crystals = crystals.slice(0);
             state.crystalSet = crystalSetFrom(state.crystals);
+            setQuestGrantSuppressed(args);
             setAdvancedBossExpected(args);
 
             var patched = installPatches();
@@ -1790,6 +1870,7 @@
                 patchParts: patchParts(),
                 copies: state.copies,
                 crystals: state.crystals.length,
+                questGrantSuppressed: state.questGrantSuppressed.slice(0),
                 effective: state.effectiveLevel,
                 raw: state.rawLevel
             };
@@ -1800,6 +1881,7 @@
             var crystals = args && Array.isArray(args.crystals) ? args.crystals : [];
             state.crystals = crystals.slice(0);
             state.crystalSet = crystalSetFrom(state.crystals);
+            setQuestGrantSuppressed(args);
             setAdvancedBossExpected(args);
 
             var patched = installPatches();
@@ -1833,6 +1915,8 @@
                 parts.push("levelUp");
             if (state.patches.crystal)
                 parts.push("crystal");
+            if (state.patches.questGrant)
+                parts.push("questGrant");
             if (state.patches.crystalUi)
                 parts.push("crystalUi");
             if (state.patches.crystalDesc)
@@ -1898,6 +1982,7 @@
                 loginSeen: state.loginSeen,
                 copies: state.copies,
                 apCrystals: state.crystals.slice(0),
+                questGrantSuppressed: state.questGrantSuppressed.slice(0),
                 rawLevel: rawLevel(),
                 effectiveLevel: state.armed ? effectiveLevel() : 0,
                 ownedCrystals: owned,

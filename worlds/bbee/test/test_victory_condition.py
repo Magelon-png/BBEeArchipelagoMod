@@ -124,7 +124,7 @@ class DistinctCharactersGoalTest(unittest.TestCase):
         _collect_actor(world, state, world.starting_actor)
         self.assertFalse(_beaten(world, state), "one clear is not the default goal")
 
-        others = [a for a in world.entitled_actors if a != world.starting_actor]
+        others = [a for a in world.included_actors if a != world.starting_actor]
         _collect_actor(world, state, others[0])
         self.assertFalse(_beaten(world, state), "two clears are not the default goal")
 
@@ -146,7 +146,7 @@ class DistinctCharactersGoalTest(unittest.TestCase):
 
                 others = [
                     actor
-                    for actor in world.entitled_actors
+                    for actor in world.included_actors
                     if actor != world.starting_actor
                 ]
                 for actor in others[: count - 2]:
@@ -199,7 +199,7 @@ class SpecificCharacterGoalTest(unittest.TestCase):
         state = _state(world)
         _prepare_zone_four(world, state)
         other = next(
-            actor for actor in world.entitled_actors if actor != 103501
+            actor for actor in world.included_actors if actor != 103501
         )
         _collect_actor(world, state, other)
         self.assertFalse(_beaten(world, state), "only the goal character counts")
@@ -241,7 +241,7 @@ class SpecificCharacterGoalTest(unittest.TestCase):
                 goal_specific_character="random",
             ),
         )
-        self.assertIn(world.goal_actor, world.entitled_actors)
+        self.assertIn(world.goal_actor, world.included_actors)
 
         payload = slot_data.build_slot_data(world)
         self.assertEqual(payload["options"]["victory_condition"], "specific_character")
@@ -249,7 +249,7 @@ class SpecificCharacterGoalTest(unittest.TestCase):
             payload["options"]["goal_specific_character"], world.goal_actor
         )
         self.assertIn(
-            payload["options"]["goal_specific_character"], world.entitled_actors
+            payload["options"]["goal_specific_character"], world.included_actors
         )
         slot_data.validate_slot_data(payload)
 
@@ -280,7 +280,7 @@ class TotalClearsGoalTest(unittest.TestCase):
                 _prepare_zone_four(world, state)
                 others = [
                     actor
-                    for actor in world.entitled_actors
+                    for actor in world.included_actors
                     if actor != world.starting_actor
                 ]
                 for actor in others[: max(0, expected - 2)]:

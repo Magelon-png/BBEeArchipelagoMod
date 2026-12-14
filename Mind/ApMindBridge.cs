@@ -96,6 +96,7 @@ public static class ApMindBridge
             enabled = enabled,
             copies = copies,
             crystals = crystals,
+            questGrantSuppressedCrystals = ApMindCatalog.QuestGrantSuppressedCrystalIds,
             advancedBossCrystals = ApMindCatalog.AdvancedBossTaskCrystalIds
         });
 
@@ -110,6 +111,7 @@ public static class ApMindBridge
         {
             copies = copies,
             crystals = crystals,
+            questGrantSuppressedCrystals = ApMindCatalog.QuestGrantSuppressedCrystalIds,
             advancedBossCrystals = ApMindCatalog.AdvancedBossTaskCrystalIds
         });
 

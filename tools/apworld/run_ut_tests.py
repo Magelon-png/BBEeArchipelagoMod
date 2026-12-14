@@ -106,6 +106,9 @@ class UtConfig:
     dlc_owned: tuple[str, ...]
     accessibility: str
     difficulty_model: str = "normal"
+    character_selection: str = "all"
+    character_count: int | None = None
+    goal_character_count: int | None = None
 
 
 # The three entitlement shapes of bases.py, both accessibility modes: an empty
@@ -122,6 +125,18 @@ CONFIGS: tuple[UtConfig, ...] = tuple(
         (15, ("Hazama", "Bullet")),
         (13, ()),
     )
+    for accessibility in ("full", "minimal")
+) + tuple(
+    UtConfig(
+        name=f"n{n}-{accessibility}-random",
+        n=n,
+        dlc_owned=("Rachel", "Hazama", "Bullet", "Naoto"),
+        accessibility=accessibility,
+        character_selection="random",
+        character_count=n,
+        goal_character_count=min(n, 3),
+    )
+    for n in (1, 3)
     for accessibility in ("full", "minimal")
 )
 
@@ -237,6 +252,10 @@ def write_player_yaml(path: Path, config: UtConfig, seed: int) -> None:
         f"  difficulty_model: {config.difficulty_model}\n"
         f"  dlc_owned: [{dlc}]\n"
         "  include_collab_characters: true\n"
+        f"  character_selection: {config.character_selection}\n"
+        f"  character_count: {config.character_count or config.n}\n"
+        "  character_list: []\n"
+        f"  goal_character_count: {config.goal_character_count or 3}\n"
         "  trap_percentage: 50\n"
         "  death_link: false\n"
         "  starting_character: random\n",
@@ -329,9 +348,9 @@ def phase_dump(args: argparse.Namespace) -> int:
             world = multiworld.worlds[1]
             if world.game != UT_WORLD:
                 raise SystemExit(f"{config.name}: slot 1 generated {world.game!r}")
-            if len(world.entitled_actors) != config.n:
+            if len(world.included_actors) != config.n:
                 raise SystemExit(
-                    f"{config.name}: expected N={config.n}, got {len(world.entitled_actors)}"
+                    f"{config.name}: expected N={config.n}, got {len(world.included_actors)}"
                 )
             precollected = [
                 [item.name, item.code] for item in multiworld.precollected_items[1]

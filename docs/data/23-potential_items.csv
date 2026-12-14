@@ -1,172 +1,172 @@
 itemId,actorId,actorName,orderId,lineName,potentialIds,rowCount,itemKey,itemName
-6201001,100101,Ragna the Bloodedge,1,Attack,5300 5301 5333,3,bbee_item_potential_100101_1,Ragna the Bloodedge — Attack
-6201002,100101,Ragna the Bloodedge,2,Inferno Divider,5303 5304 5305 5306 5334,5,bbee_item_potential_100101_2,Ragna the Bloodedge — Inferno Divider
-6201003,100101,Ragna the Bloodedge,4,Heavy Strike,5307 5308,2,bbee_item_potential_100101_4,Ragna the Bloodedge — Heavy Strike
-6201004,100101,Ragna the Bloodedge,7,Carnage Scissors,5309 5311 5312,3,bbee_item_potential_100101_7,Ragna the Bloodedge — Carnage Scissors
-6201005,100101,Ragna the Bloodedge,8,Blood Scythe,5313 5314 5315,3,bbee_item_potential_100101_8,Ragna the Bloodedge — Blood Scythe
-6201006,100101,Ragna the Bloodedge,9,Black Onslaught,5316 5317,2,bbee_item_potential_100101_9,Ragna the Bloodedge — Black Onslaught
-6201007,100101,Ragna the Bloodedge,10,Devoured by Darkness,5318 5320,2,bbee_item_potential_100101_10,Ragna the Bloodedge — Devoured by Darkness
-6201008,100101,Ragna the Bloodedge,13,Jump,5321 5322 5324,3,bbee_item_potential_100101_13,Ragna the Bloodedge — Jump
-6201009,100101,Ragna the Bloodedge,19,Dash,5325 5326 5327,3,bbee_item_potential_100101_19,Ragna the Bloodedge — Dash
-6201010,100101,Ragna the Bloodedge,20,Dash Attack,5328 5329 5330,3,bbee_item_potential_100101_20,Ragna the Bloodedge — Dash Attack
-6201011,100101,Ragna the Bloodedge,23,Universal Enhancement,5310 5331 5332,3,bbee_item_potential_100101_23,Ragna the Bloodedge — Universal Enhancement
-6201012,100201,Jin Kisaragi,2,Fubuki /Sekkajin,5400 5401 5402,3,bbee_item_potential_100201_2,Jin Kisaragi — Fubuki /Sekkajin
-6201013,100201,Jin Kisaragi,4,Hyouten Danka,5403 5404 5405 5434,4,bbee_item_potential_100201_4,Jin Kisaragi — Hyouten Danka
-6201014,100201,Jin Kisaragi,6,Crystal Moonstorm,5406 5407 5408 5409,4,bbee_item_potential_100201_6,Jin Kisaragi — Crystal Moonstorm
-6201015,100201,Jin Kisaragi,7,Touga Hyoujin,5411 5412,2,bbee_item_potential_100201_7,Jin Kisaragi — Touga Hyoujin
-6201016,100201,Jin Kisaragi,8,Hiyoku Getsumei,5413 5414 5415 5416,4,bbee_item_potential_100201_8,Jin Kisaragi — Hiyoku Getsumei
-6201017,100201,Jin Kisaragi,9,Kokuujin: Yukikaze,5417 5418 5419 5420,4,bbee_item_potential_100201_9,Jin Kisaragi — Kokuujin: Yukikaze
-6201018,100201,Jin Kisaragi,10,Rengoku Hyouya,5421,1,bbee_item_potential_100201_10,Jin Kisaragi — Rengoku Hyouya
-6201019,100201,Jin Kisaragi,13,Jump,5424 5425,2,bbee_item_potential_100201_13,Jin Kisaragi — Jump
-6201020,100201,Jin Kisaragi,19,Dash,5426 5427 5428,3,bbee_item_potential_100201_19,Jin Kisaragi — Dash
-6201021,100201,Jin Kisaragi,23,Universal Enhancement Ⅱ,5429 5430 5433,3,bbee_item_potential_100201_23,Jin Kisaragi — Universal Enhancement Ⅱ
-6201022,100201,Jin Kisaragi,31,Universal Enhancement Ⅰ,5410 5431 5432,3,bbee_item_potential_100201_31,Jin Kisaragi — Universal Enhancement Ⅰ
-6201023,100301,Noel Vermillion,1,Attack,5501 5502 5506,3,bbee_item_potential_100301_1,Noel Vermillion — Attack
-6201024,100301,Noel Vermillion,2,Type XIII: Revolver Blast,5503 5504 5505 5527,4,bbee_item_potential_100301_2,Noel Vermillion — Type XIII: Revolver Blast
-6201025,100301,Noel Vermillion,8,Quick Reload,5512 5513 5514,3,bbee_item_potential_100301_8,Noel Vermillion — Quick Reload
-6201026,100301,Noel Vermillion,9,Shroud Fall,5515 5516 5517,3,bbee_item_potential_100301_9,Noel Vermillion — Shroud Fall
-6201027,100301,Noel Vermillion,10,Zero-gun: Sleipnir,5518 5528,2,bbee_item_potential_100301_10,Noel Vermillion — Zero-gun: Sleipnir
-6201028,100301,Noel Vermillion,13,Jump,5519 5520,2,bbee_item_potential_100301_13,Noel Vermillion — Jump
-6201029,100301,Noel Vermillion,19,Dash,5521 5522 5523 5529,4,bbee_item_potential_100301_19,Noel Vermillion — Dash
-6201030,100301,Noel Vermillion,23,Universal Enhancement,5500 5525 5526,3,bbee_item_potential_100301_23,Noel Vermillion — Universal Enhancement
-6201031,100301,Noel Vermillion,31,Zero-gun: Fenrir/Bullet Rain,5508 5511 5524 5530,4,bbee_item_potential_100301_31,Noel Vermillion — Zero-gun: Fenrir/Bullet Rain
-6201032,100401,Rachel Alucard,1,Attack,6400 6401 6402 6403,4,bbee_item_potential_100401_1,Rachel Alucard — Attack
-6201033,100401,Rachel Alucard,2,Tiny Lobelia,6404 6405 6406,3,bbee_item_potential_100401_2,Rachel Alucard — Tiny Lobelia
-6201034,100401,Rachel Alucard,7,Sword Iris,6407 6408 6409,3,bbee_item_potential_100401_7,Rachel Alucard — Sword Iris
-6201035,100401,Rachel Alucard,8,Tempest Dahlia,6410 6411,2,bbee_item_potential_100401_8,Rachel Alucard — Tempest Dahlia
-6201036,100401,Rachel Alucard,9,Clownish Calendula,6413 6414,2,bbee_item_potential_100401_9,Rachel Alucard — Clownish Calendula
-6201037,100401,Rachel Alucard,13,Jump,6415 6416 6417 6418,4,bbee_item_potential_100401_13,Rachel Alucard — Jump
-6201038,100401,Rachel Alucard,19,Dash,6419 6420 6421 6422 6423,5,bbee_item_potential_100401_19,Rachel Alucard — Dash
-6201039,100401,Rachel Alucard,21,Ivy Blossom,6424 6425 6426 6427 6428,5,bbee_item_potential_100401_21,Rachel Alucard — Ivy Blossom
-6201040,100401,Rachel Alucard,22,George XIII,6429 6430 6431 6432 6433,5,bbee_item_potential_100401_22,Rachel Alucard — George XIII
-6201041,100401,Rachel Alucard,23,Universal Enhancement,6434 6435 6436 6437,4,bbee_item_potential_100401_23,Rachel Alucard — Universal Enhancement
-6201042,100401,Rachel Alucard,31,Silpheed,6438 6439 6440 6441,4,bbee_item_potential_100401_31,Rachel Alucard — Silpheed
-6201043,100401,Rachel Alucard,32,Connecting to Congenital Border,6442 6444 6445,3,bbee_item_potential_100401_32,Rachel Alucard — Connecting to Congenital Border
-6201044,100501,Taokaka,2,Fervent Kaka Knock!,6334 6336 6337 6338,4,bbee_item_potential_100501_2,Taokaka — Fervent Kaka Knock!
-6201045,100501,Taokaka,3,Watch your feet!,6305 6331 6332,3,bbee_item_potential_100501_3,Taokaka — Watch your feet!
-6201046,100501,Taokaka,4,Heavy Strike,6302 6316 6323,3,bbee_item_potential_100501_4,Taokaka — Heavy Strike
-6201047,100501,Taokaka,7,Spinny-Spinny!,6303 6309 6311,3,bbee_item_potential_100501_7,Taokaka — Spinny-Spinny!
-6201048,100501,Taokaka,8,Falling Cat!,6307 6339 6340 6348,4,bbee_item_potential_100501_8,Taokaka — Falling Cat!
-6201049,100501,Taokaka,9,Attack Meow Pow!,6308 6317 6333,3,bbee_item_potential_100501_9,Taokaka — Attack Meow Pow!
-6201050,100501,Taokaka,15,Jump,6306 6312 6313,3,bbee_item_potential_100501_15,Taokaka — Jump
-6201051,100501,Taokaka,19,Dash,6304 6314 6324 6326,4,bbee_item_potential_100501_19,Taokaka — Dash
-6201052,100501,Taokaka,21,Dancing Edge,6300 6315 6319,3,bbee_item_potential_100501_21,Taokaka — Dancing Edge
-6201053,100501,Taokaka,33,Almost Becoming Two!,6301 6322 6346,3,bbee_item_potential_100501_33,Taokaka — Almost Becoming Two!
-6201054,101101,Hakumen,1,Kandachi,6000 6001 6002,3,bbee_item_potential_101101_1,Hakumen — Kandachi
-6201055,101101,Hakumen,4,Zantetsu / Kandachi,6003 6004 6005 6006,4,bbee_item_potential_101101_4,Hakumen — Zantetsu / Kandachi
-6201056,101101,Hakumen,7,Kokuujin: Yukikaze,6007 6008 6009,3,bbee_item_potential_101101_7,Hakumen — Kokuujin: Yukikaze
-6201057,101101,Hakumen,9,Kokuujin: Jinrai,6010,1,bbee_item_potential_101101_9,Hakumen — Kokuujin: Jinrai
-6201058,101101,Hakumen,10,Kokuujin: Shippu,6011 6012 6013,3,bbee_item_potential_101101_10,Hakumen — Kokuujin: Shippu
-6201059,101101,Hakumen,13,Jump,6015 6016 6017,3,bbee_item_potential_101101_13,Hakumen — Jump
-6201060,101101,Hakumen,19,Isaha,6018 6019 6026,3,bbee_item_potential_101101_19,Hakumen — Isaha
-6201061,101101,Hakumen,21,Yanagi,6020 6021 6022 6031,4,bbee_item_potential_101101_21,Hakumen — Yanagi
-6201062,101101,Hakumen,22,Shiden,6023 6024 6027 6028,4,bbee_item_potential_101101_22,Hakumen — Shiden
-6201063,101101,Hakumen,23,Universal Enhancement,6029 6030,2,bbee_item_potential_101101_23,Hakumen — Universal Enhancement
-6201064,101401,Hazama,1,Vengeful Viper,6600 6601 6602 6603,4,bbee_item_potential_101401_1,Hazama — Vengeful Viper
-6201065,101401,Hazama,2,Serpent's Snare [2],6604 6605 6606,3,bbee_item_potential_101401_2,Hazama — Serpent's Snare [2]
-6201066,101401,Hazama,3,Serpent's Snare [3],6606,1,bbee_item_potential_101401_3,Hazama — Serpent's Snare [3]
-6201067,101401,Hazama,7,The Serpent's Unholy Wrath,6607 6608 6609 6610,4,bbee_item_potential_101401_7,Hazama — The Serpent's Unholy Wrath
-6201068,101401,Hazama,8,Serpent's Infernal Rapture,6611 6612 6613,3,bbee_item_potential_101401_8,Hazama — Serpent's Infernal Rapture
-6201069,101401,Hazama,9,Horde of Hungry Souls,6614 6615,2,bbee_item_potential_101401_9,Hazama — Horde of Hungry Souls
-6201070,101401,Hazama,13,Jump / Dash,6616 6617 6618 6619,4,bbee_item_potential_101401_13,Hazama — Jump / Dash
-6201071,101401,Hazama,23,Universal Enhancement,6620 6621 6622 6623 6624,5,bbee_item_potential_101401_23,Hazama — Universal Enhancement
-6201072,101401,Hazama,31,Ouroboros,6625 6626 6627 6628 6629,5,bbee_item_potential_101401_31,Hazama — Ouroboros
-6201073,101801,Platinum the Trinity,1,Fortune Star,5200 5201,2,bbee_item_potential_101801_1,Platinum the Trinity — Fortune Star
-6201074,101801,Platinum the Trinity,7,Magical Symphony,5202 5203,2,bbee_item_potential_101801_7,Platinum the Trinity — Magical Symphony
-6201075,101801,Platinum the Trinity,8,Dream Sally,5204 5205 5206 5207,4,bbee_item_potential_101801_8,Platinum the Trinity — Dream Sally
-6201076,101801,Platinum the Trinity,9,Cure Dot Typhoon,5208 5209 5210 5211,4,bbee_item_potential_101801_9,Platinum the Trinity — Cure Dot Typhoon
-6201077,101801,Platinum the Trinity,13,Jump,5212 5213 5214 5215,4,bbee_item_potential_101801_13,Platinum the Trinity — Jump
-6201078,101801,Platinum the Trinity,19,Dash,5216 5217 5218 5219,4,bbee_item_potential_101801_19,Platinum the Trinity — Dash
-6201079,101801,Platinum the Trinity,20,Dash Attack,5220 5221,2,bbee_item_potential_101801_20,Platinum the Trinity — Dash Attack
-6201080,101801,Platinum the Trinity,31,Precious Rune,5222 5223 5224 5225 5226,5,bbee_item_potential_101801_31,Platinum the Trinity — Precious Rune
-6201081,101801,Platinum the Trinity,39,Prismatic Signal,5227 5228 5229 5230 5231,5,bbee_item_potential_101801_39,Platinum the Trinity — Prismatic Signal
-6201082,102201,Bullet,1,Attack,6700 6701 6702,3,bbee_item_potential_102201_1,Bullet — Attack
-6201083,102201,Bullet,4,Piercing Engage,6703 6704 6705,3,bbee_item_potential_102201_4,Bullet — Piercing Engage
-6201084,102201,Bullet,7,Cannon Vent Slam,6706 6707 6708,3,bbee_item_potential_102201_7,Bullet — Cannon Vent Slam
-6201085,102201,Bullet,8,Snap Hands Fist,6715 6716 6717,3,bbee_item_potential_102201_8,Bullet — Snap Hands Fist
-6201086,102201,Bullet,13,Jump,6709 6710 6711,3,bbee_item_potential_102201_13,Bullet — Jump
-6201087,102201,Bullet,19,Dash,6712 6713 6714,3,bbee_item_potential_102201_19,Bullet — Dash
-6201088,102201,Bullet,21,After Burner,6723 6724 6725,3,bbee_item_potential_102201_21,Bullet — After Burner
-6201089,102201,Bullet,31,Universal Enhancement,6729 6730 6731,3,bbee_item_potential_102201_31,Bullet — Universal Enhancement
-6201090,102201,Bullet,34,Lock On,6726 6727 6728,3,bbee_item_potential_102201_34,Bullet — Lock On
-6201091,102201,Bullet,36,Blast Cartridge,6718 6719 6720,3,bbee_item_potential_102201_36,Bullet — Blast Cartridge
-6201092,102201,Bullet,37,Hard Kill Bringer,6721 6722,2,bbee_item_potential_102201_37,Bullet — Hard Kill Bringer
-6201093,102501,Kokonoe,1,Attack,5800 5801 5802,3,bbee_item_potential_102501_1,Kokonoe — Attack
-6201094,102501,Kokonoe,2,Broken Bunker Assault v3.14,5803 5806 5832 5833,4,bbee_item_potential_102501_2,Kokonoe — Broken Bunker Assault v3.14
-6201095,102501,Kokonoe,3,Universal Enhancement,5826 5827 5829 5830 5831,5,bbee_item_potential_102501_3,Kokonoe — Universal Enhancement
-6201096,102501,Kokonoe,7,Furious Decimator Avalanche v2.19,5807 5808 5809 5810,4,bbee_item_potential_102501_7,Kokonoe — Furious Decimator Avalanche v2.19
-6201097,102501,Kokonoe,8,Heaven's Judgement vE.83,5811 5812 5813 5814,4,bbee_item_potential_102501_8,Kokonoe — Heaven's Judgement vE.83
-6201098,102501,Kokonoe,9,Banishing Rays v7.10,5815 5817 5818,3,bbee_item_potential_102501_9,Kokonoe — Banishing Rays v7.10
-6201099,102501,Kokonoe,10,Meteor Carpet Storm vE.24,5819,1,bbee_item_potential_102501_10,Kokonoe — Meteor Carpet Storm vE.24
-6201100,102501,Kokonoe,13,Jump,5820 5821 5822 5824,4,bbee_item_potential_102501_13,Kokonoe — Jump
-6201101,102501,Kokonoe,19,Dash,5823 5825,2,bbee_item_potential_102501_19,Kokonoe — Dash
-6201102,102801,Λ-No.11-,1,Attack,5700 5701 5702,3,bbee_item_potential_102801_1,Λ-No.11- — Attack
-6201103,102801,Λ-No.11-,2,Sword Summoner EX,5703 5704,2,bbee_item_potential_102801_2,Λ-No.11- — Sword Summoner EX
-6201104,102801,Λ-No.11-,4,Heavy Strike,5705 5706,2,bbee_item_potential_102801_4,Λ-No.11- — Heavy Strike
-6201105,102801,Λ-No.11-,7,Sword Summoner EX Elysium,5707 5708 5709,3,bbee_item_potential_102801_7,Λ-No.11- — Sword Summoner EX Elysium
-6201106,102801,Λ-No.11-,8,Luminous Slave EX,5710 5711 5712 5713,4,bbee_item_potential_102801_8,Λ-No.11- — Luminous Slave EX
-6201107,102801,Λ-No.11-,9,Calamity Sword,5714 5715,2,bbee_item_potential_102801_9,Λ-No.11- — Calamity Sword
-6201108,102801,Λ-No.11-,10,Legacy Edge,5716 5717 5718,3,bbee_item_potential_102801_10,Λ-No.11- — Legacy Edge
-6201109,102801,Λ-No.11-,13,Jump,5719 5720 5721,3,bbee_item_potential_102801_13,Λ-No.11- — Jump
-6201110,102801,Λ-No.11-,19,Dash,5722 5723,2,bbee_item_potential_102801_19,Λ-No.11- — Dash
-6201111,102801,Λ-No.11-,21,Corsair Sabre,5724 5725 5726,3,bbee_item_potential_102801_21,Λ-No.11- — Corsair Sabre
-6201112,102801,Λ-No.11-,22,Act Parcer Tri: Cavalier,5727 5728 5733,3,bbee_item_potential_102801_22,Λ-No.11- — Act Parcer Tri: Cavalier
-6201113,102801,Λ-No.11-,23,Universal Enhancement,5729 5730 5731 5732,4,bbee_item_potential_102801_23,Λ-No.11- — Universal Enhancement
-6201114,102901,Hibiki Kohaku,1,Attack,5900 5901 5902,3,bbee_item_potential_102901_1,Hibiki Kohaku — Attack
-6201115,102901,Hibiki Kohaku,2,Double Wing Rapid Cyclone,5903 5904 5905 5906,4,bbee_item_potential_102901_2,Hibiki Kohaku — Double Wing Rapid Cyclone
-6201116,102901,Hibiki Kohaku,4,Heavy Strike,5937 5939,2,bbee_item_potential_102901_4,Hibiki Kohaku — Heavy Strike
-6201117,102901,Hibiki Kohaku,7,Oblivion Glaive,5911 5912 5913,3,bbee_item_potential_102901_7,Hibiki Kohaku — Oblivion Glaive
-6201118,102901,Hibiki Kohaku,8,Pulverizing Fin,5914 5915 5916 5917,4,bbee_item_potential_102901_8,Hibiki Kohaku — Pulverizing Fin
-6201119,102901,Hibiki Kohaku,9,"Black Thunder: ""Ran",5918,1,bbee_item_potential_102901_9,"Hibiki Kohaku — Black Thunder: ""Ran"
-6201120,102901,Hibiki Kohaku,10,Endlos Lace,5919 5920 5921 5922,4,bbee_item_potential_102901_10,Hibiki Kohaku — Endlos Lace
-6201121,102901,Hibiki Kohaku,15,Jump,5923 5924 5925,3,bbee_item_potential_102901_15,Hibiki Kohaku — Jump
-6201122,102901,Hibiki Kohaku,19,Dash,5926 5927,2,bbee_item_potential_102901_19,Hibiki Kohaku — Dash
-6201123,102901,Hibiki Kohaku,21,Dual Wing Double Smash,5933 5934 5935 5936,4,bbee_item_potential_102901_21,Hibiki Kohaku — Dual Wing Double Smash
-6201124,102901,Hibiki Kohaku,22,Staggering Cuts,5907 5908 5909 5910,4,bbee_item_potential_102901_22,Hibiki Kohaku — Staggering Cuts
-6201125,102901,Hibiki Kohaku,24,Shadow Heel,5929 5930 5931 5932,4,bbee_item_potential_102901_24,Hibiki Kohaku — Shadow Heel
-6201126,103101,Naoto Kurogane,1,Attack,6900 6901 6902,3,bbee_item_potential_103101_1,Naoto Kurogane — Attack
-6201127,103101,Naoto Kurogane,2,Inferno Crusader,6903 6904 6905 6906,4,bbee_item_potential_103101_2,Naoto Kurogane — Inferno Crusader
-6201128,103101,Naoto Kurogane,7,Divine Reaper,6907 6908 6909,3,bbee_item_potential_103101_7,Naoto Kurogane — Divine Reaper
-6201129,103101,Naoto Kurogane,8,Divine Smasher,6910 6911 6912,3,bbee_item_potential_103101_8,Naoto Kurogane — Divine Smasher
-6201130,103101,Naoto Kurogane,13,Jump,6913 6914 6915,3,bbee_item_potential_103101_13,Naoto Kurogane — Jump
-6201131,103101,Naoto Kurogane,19,Dash,6916 6917 6918 6919,4,bbee_item_potential_103101_19,Naoto Kurogane — Dash
-6201132,103101,Naoto Kurogane,20,Banishing Fang,6920 6921 6922,3,bbee_item_potential_103101_20,Naoto Kurogane — Banishing Fang
-6201133,103101,Naoto Kurogane,23,Universal Enhancement,6923 6924 6925,3,bbee_item_potential_103101_23,Naoto Kurogane — Universal Enhancement
-6201134,103101,Naoto Kurogane,38,Blood Repulser,6926 6927 6928,3,bbee_item_potential_103101_38,Naoto Kurogane — Blood Repulser
-6201135,103101,Naoto Kurogane,39,Bloodedge,6929 6930 6931,3,bbee_item_potential_103101_39,Naoto Kurogane — Bloodedge
-6201136,103401,Es,1,Attack,5600 5601,2,bbee_item_potential_103401_1,Es — Attack
-6201137,103401,Es,2,"Type:Slasher ""Mordred",5602 5603 5604 5605,4,bbee_item_potential_103401_2,"Es — Type:Slasher ""Mordred"
-6201138,103401,Es,7,Crest Arts,5606 5607,2,bbee_item_potential_103401_7,Es — Crest Arts
-6201139,103401,Es,8,"Type:Slasher ""Bedivere",5608 5609,2,bbee_item_potential_103401_8,"Es — Type:Slasher ""Bedivere"
-6201140,103401,Es,13,Jump,5610 5612,2,bbee_item_potential_103401_13,Es — Jump
-6201141,103401,Es,18,"Type:Assaulter ""Tristan",5613 5614,2,bbee_item_potential_103401_18,"Es — Type:Assaulter ""Tristan"
-6201142,103401,Es,19,Dash,5615 5616,2,bbee_item_potential_103401_19,Es — Dash
-6201143,103401,Es,21,"Type:Slasher ""Gawain",5617 5618 5619 5620,4,bbee_item_potential_103401_21,"Es — Type:Slasher ""Gawain"
-6201144,103401,Es,22,"Type:Slasher ""Galahad",5621 5622 5623 5624,4,bbee_item_potential_103401_22,"Es — Type:Slasher ""Galahad"
-6201145,103401,Es,23,Universal Enhancement,5625 5626 5627,3,bbee_item_potential_103401_23,Es — Universal Enhancement
-6201146,103501,Mai Natsume,3,Thousand Spears,6109 6147,2,bbee_item_potential_103501_3,Mai Natsume — Thousand Spears
-6201147,103501,Mai Natsume,4,Ayanishiki,6114 6123 6145 6146,4,bbee_item_potential_103501_4,Mai Natsume — Ayanishiki
-6201148,103501,Mai Natsume,7,Exseal,6100 6102 6106,3,bbee_item_potential_103501_7,Mai Natsume — Exseal
-6201149,103501,Mai Natsume,8,Maple Gust,6101 6112,2,bbee_item_potential_103501_8,Mai Natsume — Maple Gust
-6201150,103501,Mai Natsume,9,Falling Cherry Blossom Tempest,6107,1,bbee_item_potential_103501_9,Mai Natsume — Falling Cherry Blossom Tempest
-6201151,103501,Mai Natsume,13,Jump,6110 6122,2,bbee_item_potential_103501_13,Mai Natsume — Jump
-6201152,103501,Mai Natsume,17,Airborne Attack,6111 6140 6141 6143,4,bbee_item_potential_103501_17,Mai Natsume — Airborne Attack
-6201153,103501,Mai Natsume,19,Dash,6104 6105 6113,3,bbee_item_potential_103501_19,Mai Natsume — Dash
-6201154,103501,Mai Natsume,29,Floral Blizzard Blossom,6108 6124 6125 6126,4,bbee_item_potential_103501_29,Mai Natsume — Floral Blizzard Blossom
-6201155,103701,ICEY,1,Attack,6500 6513 6514 6515,4,bbee_item_potential_103701_1,ICEY — Attack
-6201156,103701,ICEY,2,Jump,6502 6516 6517,3,bbee_item_potential_103701_2,ICEY — Jump
-6201157,103701,ICEY,3,Pummel,6503 6504 6508 6531,4,bbee_item_potential_103701_3,ICEY — Pummel
-6201158,103701,ICEY,4,Electron Flow,6505 6507,2,bbee_item_potential_103701_4,ICEY — Electron Flow
-6201159,103701,ICEY,5,Dance of Death,6509 6510 6511 6512,4,bbee_item_potential_103701_5,ICEY — Dance of Death
-6201160,103701,ICEY,8,Lysis,6518 6528 6529,3,bbee_item_potential_103701_8,ICEY — Lysis
-6201161,103701,ICEY,9,Overload,6501 6506,2,bbee_item_potential_103701_9,ICEY — Overload
-6201162,103701,ICEY,10,Dash,6519 6520 6521,3,bbee_item_potential_103701_10,ICEY — Dash
-6201163,103701,ICEY,11,Universal Enhancement,6522 6523 6524 6530,4,bbee_item_potential_103701_11,ICEY — Universal Enhancement
-6201164,103701,ICEY,12,Integration,6525 6526 6527,3,bbee_item_potential_103701_12,ICEY — Integration
-6201165,103801,The Prisoner,1,Weapon Backpack I,6800 6801 6802 6803,4,bbee_item_potential_103801_1,The Prisoner — Weapon Backpack I
-6201166,103801,The Prisoner,7,Skill Backpack I,6804 6805 6806 6807 6808 6809 6810 6811 6812 6813 6814,11,bbee_item_potential_103801_7,The Prisoner — Skill Backpack I
-6201167,103801,The Prisoner,13,Jump / Dash,6815 6816 6817 6818,4,bbee_item_potential_103801_13,The Prisoner — Jump / Dash
-6201168,103801,The Prisoner,23,Mutations,6819 6820 6821 6822 6823 6824 6825 6826 6827,9,bbee_item_potential_103801_23,The Prisoner — Mutations
-6201169,103801,The Prisoner,39,Backpack II,6828,1,bbee_item_potential_103801_39,The Prisoner — Backpack II
-6201170,103801,The Prisoner,40,Universal Enhancement,6829 6830 6831,3,bbee_item_potential_103801_40,The Prisoner — Universal Enhancement
-6201171,103801,The Prisoner,41,Line 41,6832,1,bbee_item_potential_103801_41,The Prisoner — Line 41
+6201001,100101,Ragna the Bloodedge,1,Attack,5300 5301 5333,3,bbee_item_potential_100101_1,Ragna the Bloodedge - Attack
+6201002,100101,Ragna the Bloodedge,2,Inferno Divider,5303 5304 5305 5306 5334,5,bbee_item_potential_100101_2,Ragna the Bloodedge - Inferno Divider
+6201003,100101,Ragna the Bloodedge,4,Heavy Strike,5307 5308,2,bbee_item_potential_100101_4,Ragna the Bloodedge - Heavy Strike
+6201004,100101,Ragna the Bloodedge,7,Carnage Scissors,5309 5311 5312,3,bbee_item_potential_100101_7,Ragna the Bloodedge - Carnage Scissors
+6201005,100101,Ragna the Bloodedge,8,Blood Scythe,5313 5314 5315,3,bbee_item_potential_100101_8,Ragna the Bloodedge - Blood Scythe
+6201006,100101,Ragna the Bloodedge,9,Black Onslaught,5316 5317,2,bbee_item_potential_100101_9,Ragna the Bloodedge - Black Onslaught
+6201007,100101,Ragna the Bloodedge,10,Devoured by Darkness,5318 5320,2,bbee_item_potential_100101_10,Ragna the Bloodedge - Devoured by Darkness
+6201008,100101,Ragna the Bloodedge,13,Jump,5321 5322 5324,3,bbee_item_potential_100101_13,Ragna the Bloodedge - Jump
+6201009,100101,Ragna the Bloodedge,19,Dash,5325 5326 5327,3,bbee_item_potential_100101_19,Ragna the Bloodedge - Dash
+6201010,100101,Ragna the Bloodedge,20,Dash Attack,5328 5329 5330,3,bbee_item_potential_100101_20,Ragna the Bloodedge - Dash Attack
+6201011,100101,Ragna the Bloodedge,23,Universal Enhancement,5310 5331 5332,3,bbee_item_potential_100101_23,Ragna the Bloodedge - Universal Enhancement
+6201012,100201,Jin Kisaragi,2,Fubuki /Sekkajin,5400 5401 5402,3,bbee_item_potential_100201_2,Jin Kisaragi - Fubuki /Sekkajin
+6201013,100201,Jin Kisaragi,4,Hyouten Danka,5403 5404 5405 5434,4,bbee_item_potential_100201_4,Jin Kisaragi - Hyouten Danka
+6201014,100201,Jin Kisaragi,6,Crystal Moonstorm,5406 5407 5408 5409,4,bbee_item_potential_100201_6,Jin Kisaragi - Crystal Moonstorm
+6201015,100201,Jin Kisaragi,7,Touga Hyoujin,5411 5412,2,bbee_item_potential_100201_7,Jin Kisaragi - Touga Hyoujin
+6201016,100201,Jin Kisaragi,8,Hiyoku Getsumei,5413 5414 5415 5416,4,bbee_item_potential_100201_8,Jin Kisaragi - Hiyoku Getsumei
+6201017,100201,Jin Kisaragi,9,Kokuujin: Yukikaze,5417 5418 5419 5420,4,bbee_item_potential_100201_9,Jin Kisaragi - Kokuujin: Yukikaze
+6201018,100201,Jin Kisaragi,10,Rengoku Hyouya,5421,1,bbee_item_potential_100201_10,Jin Kisaragi - Rengoku Hyouya
+6201019,100201,Jin Kisaragi,13,Jump,5424 5425,2,bbee_item_potential_100201_13,Jin Kisaragi - Jump
+6201020,100201,Jin Kisaragi,19,Dash,5426 5427 5428,3,bbee_item_potential_100201_19,Jin Kisaragi - Dash
+6201021,100201,Jin Kisaragi,23,Universal Enhancement Ⅱ,5429 5430 5433,3,bbee_item_potential_100201_23,Jin Kisaragi - Universal Enhancement Ⅱ
+6201022,100201,Jin Kisaragi,31,Universal Enhancement Ⅰ,5410 5431 5432,3,bbee_item_potential_100201_31,Jin Kisaragi - Universal Enhancement Ⅰ
+6201023,100301,Noel Vermillion,1,Attack,5501 5502 5506,3,bbee_item_potential_100301_1,Noel Vermillion - Attack
+6201024,100301,Noel Vermillion,2,Type XIII: Revolver Blast,5503 5504 5505 5527,4,bbee_item_potential_100301_2,Noel Vermillion - Type XIII: Revolver Blast
+6201025,100301,Noel Vermillion,8,Quick Reload,5512 5513 5514,3,bbee_item_potential_100301_8,Noel Vermillion - Quick Reload
+6201026,100301,Noel Vermillion,9,Shroud Fall,5515 5516 5517,3,bbee_item_potential_100301_9,Noel Vermillion - Shroud Fall
+6201027,100301,Noel Vermillion,10,Zero-gun: Sleipnir,5518 5528,2,bbee_item_potential_100301_10,Noel Vermillion - Zero-gun: Sleipnir
+6201028,100301,Noel Vermillion,13,Jump,5519 5520,2,bbee_item_potential_100301_13,Noel Vermillion - Jump
+6201029,100301,Noel Vermillion,19,Dash,5521 5522 5523 5529,4,bbee_item_potential_100301_19,Noel Vermillion - Dash
+6201030,100301,Noel Vermillion,23,Universal Enhancement,5500 5525 5526,3,bbee_item_potential_100301_23,Noel Vermillion - Universal Enhancement
+6201031,100301,Noel Vermillion,31,Zero-gun: Fenrir/Bullet Rain,5508 5511 5524 5530,4,bbee_item_potential_100301_31,Noel Vermillion - Zero-gun: Fenrir/Bullet Rain
+6201032,100401,Rachel Alucard,1,Attack,6400 6401 6402 6403,4,bbee_item_potential_100401_1,Rachel Alucard - Attack
+6201033,100401,Rachel Alucard,2,Tiny Lobelia,6404 6405 6406,3,bbee_item_potential_100401_2,Rachel Alucard - Tiny Lobelia
+6201034,100401,Rachel Alucard,7,Sword Iris,6407 6408 6409,3,bbee_item_potential_100401_7,Rachel Alucard - Sword Iris
+6201035,100401,Rachel Alucard,8,Tempest Dahlia,6410 6411,2,bbee_item_potential_100401_8,Rachel Alucard - Tempest Dahlia
+6201036,100401,Rachel Alucard,9,Clownish Calendula,6413 6414,2,bbee_item_potential_100401_9,Rachel Alucard - Clownish Calendula
+6201037,100401,Rachel Alucard,13,Jump,6415 6416 6417 6418,4,bbee_item_potential_100401_13,Rachel Alucard - Jump
+6201038,100401,Rachel Alucard,19,Dash,6419 6420 6421 6422 6423,5,bbee_item_potential_100401_19,Rachel Alucard - Dash
+6201039,100401,Rachel Alucard,21,Ivy Blossom,6424 6425 6426 6427 6428,5,bbee_item_potential_100401_21,Rachel Alucard - Ivy Blossom
+6201040,100401,Rachel Alucard,22,George XIII,6429 6430 6431 6432 6433,5,bbee_item_potential_100401_22,Rachel Alucard - George XIII
+6201041,100401,Rachel Alucard,23,Universal Enhancement,6434 6435 6436 6437,4,bbee_item_potential_100401_23,Rachel Alucard - Universal Enhancement
+6201042,100401,Rachel Alucard,31,Silpheed,6438 6439 6440 6441,4,bbee_item_potential_100401_31,Rachel Alucard - Silpheed
+6201043,100401,Rachel Alucard,32,Connecting to Congenital Border,6442 6444 6445,3,bbee_item_potential_100401_32,Rachel Alucard - Connecting to Congenital Border
+6201044,100501,Taokaka,2,Fervent Kaka Knock!,6334 6336 6337 6338,4,bbee_item_potential_100501_2,Taokaka - Fervent Kaka Knock!
+6201045,100501,Taokaka,3,Watch your feet!,6305 6331 6332,3,bbee_item_potential_100501_3,Taokaka - Watch your feet!
+6201046,100501,Taokaka,4,Heavy Strike,6302 6316 6323,3,bbee_item_potential_100501_4,Taokaka - Heavy Strike
+6201047,100501,Taokaka,7,Spinny-Spinny!,6303 6309 6311,3,bbee_item_potential_100501_7,Taokaka - Spinny-Spinny!
+6201048,100501,Taokaka,8,Falling Cat!,6307 6339 6340 6348,4,bbee_item_potential_100501_8,Taokaka - Falling Cat!
+6201049,100501,Taokaka,9,Attack Meow Pow!,6308 6317 6333,3,bbee_item_potential_100501_9,Taokaka - Attack Meow Pow!
+6201050,100501,Taokaka,15,Jump,6306 6312 6313,3,bbee_item_potential_100501_15,Taokaka - Jump
+6201051,100501,Taokaka,19,Dash,6304 6314 6324 6326,4,bbee_item_potential_100501_19,Taokaka - Dash
+6201052,100501,Taokaka,21,Dancing Edge,6300 6315 6319,3,bbee_item_potential_100501_21,Taokaka - Dancing Edge
+6201053,100501,Taokaka,33,Almost Becoming Two!,6301 6322 6346,3,bbee_item_potential_100501_33,Taokaka - Almost Becoming Two!
+6201054,101101,Hakumen,1,Kandachi,6000 6001 6002,3,bbee_item_potential_101101_1,Hakumen - Kandachi
+6201055,101101,Hakumen,4,Zantetsu / Kandachi,6003 6004 6005 6006,4,bbee_item_potential_101101_4,Hakumen - Zantetsu / Kandachi
+6201056,101101,Hakumen,7,Kokuujin: Yukikaze,6007 6008 6009,3,bbee_item_potential_101101_7,Hakumen - Kokuujin: Yukikaze
+6201057,101101,Hakumen,9,Kokuujin: Jinrai,6010,1,bbee_item_potential_101101_9,Hakumen - Kokuujin: Jinrai
+6201058,101101,Hakumen,10,Kokuujin: Shippu,6011 6012 6013,3,bbee_item_potential_101101_10,Hakumen - Kokuujin: Shippu
+6201059,101101,Hakumen,13,Jump,6015 6016 6017,3,bbee_item_potential_101101_13,Hakumen - Jump
+6201060,101101,Hakumen,19,Isaha,6018 6019 6026,3,bbee_item_potential_101101_19,Hakumen - Isaha
+6201061,101101,Hakumen,21,Yanagi,6020 6021 6022 6031,4,bbee_item_potential_101101_21,Hakumen - Yanagi
+6201062,101101,Hakumen,22,Shiden,6023 6024 6027 6028,4,bbee_item_potential_101101_22,Hakumen - Shiden
+6201063,101101,Hakumen,23,Universal Enhancement,6029 6030,2,bbee_item_potential_101101_23,Hakumen - Universal Enhancement
+6201064,101401,Hazama,1,Vengeful Viper,6600 6601 6602 6603,4,bbee_item_potential_101401_1,Hazama - Vengeful Viper
+6201065,101401,Hazama,2,Serpent's Snare [2],6604 6605 6606,3,bbee_item_potential_101401_2,Hazama - Serpent's Snare [2]
+6201066,101401,Hazama,3,Serpent's Snare [3],6606,1,bbee_item_potential_101401_3,Hazama - Serpent's Snare [3]
+6201067,101401,Hazama,7,The Serpent's Unholy Wrath,6607 6608 6609 6610,4,bbee_item_potential_101401_7,Hazama - The Serpent's Unholy Wrath
+6201068,101401,Hazama,8,Serpent's Infernal Rapture,6611 6612 6613,3,bbee_item_potential_101401_8,Hazama - Serpent's Infernal Rapture
+6201069,101401,Hazama,9,Horde of Hungry Souls,6614 6615,2,bbee_item_potential_101401_9,Hazama - Horde of Hungry Souls
+6201070,101401,Hazama,13,Jump / Dash,6616 6617 6618 6619,4,bbee_item_potential_101401_13,Hazama - Jump / Dash
+6201071,101401,Hazama,23,Universal Enhancement,6620 6621 6622 6623 6624,5,bbee_item_potential_101401_23,Hazama - Universal Enhancement
+6201072,101401,Hazama,31,Ouroboros,6625 6626 6627 6628 6629,5,bbee_item_potential_101401_31,Hazama - Ouroboros
+6201073,101801,Platinum the Trinity,1,Fortune Star,5200 5201,2,bbee_item_potential_101801_1,Platinum the Trinity - Fortune Star
+6201074,101801,Platinum the Trinity,7,Magical Symphony,5202 5203,2,bbee_item_potential_101801_7,Platinum the Trinity - Magical Symphony
+6201075,101801,Platinum the Trinity,8,Dream Sally,5204 5205 5206 5207,4,bbee_item_potential_101801_8,Platinum the Trinity - Dream Sally
+6201076,101801,Platinum the Trinity,9,Cure Dot Typhoon,5208 5209 5210 5211,4,bbee_item_potential_101801_9,Platinum the Trinity - Cure Dot Typhoon
+6201077,101801,Platinum the Trinity,13,Jump,5212 5213 5214 5215,4,bbee_item_potential_101801_13,Platinum the Trinity - Jump
+6201078,101801,Platinum the Trinity,19,Dash,5216 5217 5218 5219,4,bbee_item_potential_101801_19,Platinum the Trinity - Dash
+6201079,101801,Platinum the Trinity,20,Dash Attack,5220 5221,2,bbee_item_potential_101801_20,Platinum the Trinity - Dash Attack
+6201080,101801,Platinum the Trinity,31,Precious Rune,5222 5223 5224 5225 5226,5,bbee_item_potential_101801_31,Platinum the Trinity - Precious Rune
+6201081,101801,Platinum the Trinity,39,Prismatic Signal,5227 5228 5229 5230 5231,5,bbee_item_potential_101801_39,Platinum the Trinity - Prismatic Signal
+6201082,102201,Bullet,1,Attack,6700 6701 6702,3,bbee_item_potential_102201_1,Bullet - Attack
+6201083,102201,Bullet,4,Piercing Engage,6703 6704 6705,3,bbee_item_potential_102201_4,Bullet - Piercing Engage
+6201084,102201,Bullet,7,Cannon Vent Slam,6706 6707 6708,3,bbee_item_potential_102201_7,Bullet - Cannon Vent Slam
+6201085,102201,Bullet,8,Snap Hands Fist,6715 6716 6717,3,bbee_item_potential_102201_8,Bullet - Snap Hands Fist
+6201086,102201,Bullet,13,Jump,6709 6710 6711,3,bbee_item_potential_102201_13,Bullet - Jump
+6201087,102201,Bullet,19,Dash,6712 6713 6714,3,bbee_item_potential_102201_19,Bullet - Dash
+6201088,102201,Bullet,21,After Burner,6723 6724 6725,3,bbee_item_potential_102201_21,Bullet - After Burner
+6201089,102201,Bullet,31,Universal Enhancement,6729 6730 6731,3,bbee_item_potential_102201_31,Bullet - Universal Enhancement
+6201090,102201,Bullet,34,Lock On,6726 6727 6728,3,bbee_item_potential_102201_34,Bullet - Lock On
+6201091,102201,Bullet,36,Blast Cartridge,6718 6719 6720,3,bbee_item_potential_102201_36,Bullet - Blast Cartridge
+6201092,102201,Bullet,37,Hard Kill Bringer,6721 6722,2,bbee_item_potential_102201_37,Bullet - Hard Kill Bringer
+6201093,102501,Kokonoe,1,Attack,5800 5801 5802,3,bbee_item_potential_102501_1,Kokonoe - Attack
+6201094,102501,Kokonoe,2,Broken Bunker Assault v3.14,5803 5806 5832 5833,4,bbee_item_potential_102501_2,Kokonoe - Broken Bunker Assault v3.14
+6201095,102501,Kokonoe,3,Universal Enhancement,5826 5827 5829 5830 5831,5,bbee_item_potential_102501_3,Kokonoe - Universal Enhancement
+6201096,102501,Kokonoe,7,Furious Decimator Avalanche v2.19,5807 5808 5809 5810,4,bbee_item_potential_102501_7,Kokonoe - Furious Decimator Avalanche v2.19
+6201097,102501,Kokonoe,8,Heaven's Judgement vE.83,5811 5812 5813 5814,4,bbee_item_potential_102501_8,Kokonoe - Heaven's Judgement vE.83
+6201098,102501,Kokonoe,9,Banishing Rays v7.10,5815 5817 5818,3,bbee_item_potential_102501_9,Kokonoe - Banishing Rays v7.10
+6201099,102501,Kokonoe,10,Meteor Carpet Storm vE.24,5819,1,bbee_item_potential_102501_10,Kokonoe - Meteor Carpet Storm vE.24
+6201100,102501,Kokonoe,13,Jump,5820 5821 5822 5824,4,bbee_item_potential_102501_13,Kokonoe - Jump
+6201101,102501,Kokonoe,19,Dash,5823 5825,2,bbee_item_potential_102501_19,Kokonoe - Dash
+6201102,102801,Λ-No.11-,1,Attack,5700 5701 5702,3,bbee_item_potential_102801_1,Λ-No.11- - Attack
+6201103,102801,Λ-No.11-,2,Sword Summoner EX,5703 5704,2,bbee_item_potential_102801_2,Λ-No.11- - Sword Summoner EX
+6201104,102801,Λ-No.11-,4,Heavy Strike,5705 5706,2,bbee_item_potential_102801_4,Λ-No.11- - Heavy Strike
+6201105,102801,Λ-No.11-,7,Sword Summoner EX Elysium,5707 5708 5709,3,bbee_item_potential_102801_7,Λ-No.11- - Sword Summoner EX Elysium
+6201106,102801,Λ-No.11-,8,Luminous Slave EX,5710 5711 5712 5713,4,bbee_item_potential_102801_8,Λ-No.11- - Luminous Slave EX
+6201107,102801,Λ-No.11-,9,Calamity Sword,5714 5715,2,bbee_item_potential_102801_9,Λ-No.11- - Calamity Sword
+6201108,102801,Λ-No.11-,10,Legacy Edge,5716 5717 5718,3,bbee_item_potential_102801_10,Λ-No.11- - Legacy Edge
+6201109,102801,Λ-No.11-,13,Jump,5719 5720 5721,3,bbee_item_potential_102801_13,Λ-No.11- - Jump
+6201110,102801,Λ-No.11-,19,Dash,5722 5723,2,bbee_item_potential_102801_19,Λ-No.11- - Dash
+6201111,102801,Λ-No.11-,21,Corsair Sabre,5724 5725 5726,3,bbee_item_potential_102801_21,Λ-No.11- - Corsair Sabre
+6201112,102801,Λ-No.11-,22,Act Parcer Tri: Cavalier,5727 5728 5733,3,bbee_item_potential_102801_22,Λ-No.11- - Act Parcer Tri: Cavalier
+6201113,102801,Λ-No.11-,23,Universal Enhancement,5729 5730 5731 5732,4,bbee_item_potential_102801_23,Λ-No.11- - Universal Enhancement
+6201114,102901,Hibiki Kohaku,1,Attack,5900 5901 5902,3,bbee_item_potential_102901_1,Hibiki Kohaku - Attack
+6201115,102901,Hibiki Kohaku,2,Double Wing Rapid Cyclone,5903 5904 5905 5906,4,bbee_item_potential_102901_2,Hibiki Kohaku - Double Wing Rapid Cyclone
+6201116,102901,Hibiki Kohaku,4,Heavy Strike,5937 5939,2,bbee_item_potential_102901_4,Hibiki Kohaku - Heavy Strike
+6201117,102901,Hibiki Kohaku,7,Oblivion Glaive,5911 5912 5913,3,bbee_item_potential_102901_7,Hibiki Kohaku - Oblivion Glaive
+6201118,102901,Hibiki Kohaku,8,Pulverizing Fin,5914 5915 5916 5917,4,bbee_item_potential_102901_8,Hibiki Kohaku - Pulverizing Fin
+6201119,102901,Hibiki Kohaku,9,"Black Thunder: ""Ran",5918,1,bbee_item_potential_102901_9,"Hibiki Kohaku - Black Thunder: ""Ran"
+6201120,102901,Hibiki Kohaku,10,Endlos Lace,5919 5920 5921 5922,4,bbee_item_potential_102901_10,Hibiki Kohaku - Endlos Lace
+6201121,102901,Hibiki Kohaku,15,Jump,5923 5924 5925,3,bbee_item_potential_102901_15,Hibiki Kohaku - Jump
+6201122,102901,Hibiki Kohaku,19,Dash,5926 5927,2,bbee_item_potential_102901_19,Hibiki Kohaku - Dash
+6201123,102901,Hibiki Kohaku,21,Dual Wing Double Smash,5933 5934 5935 5936,4,bbee_item_potential_102901_21,Hibiki Kohaku - Dual Wing Double Smash
+6201124,102901,Hibiki Kohaku,22,Staggering Cuts,5907 5908 5909 5910,4,bbee_item_potential_102901_22,Hibiki Kohaku - Staggering Cuts
+6201125,102901,Hibiki Kohaku,24,Shadow Heel,5929 5930 5931 5932,4,bbee_item_potential_102901_24,Hibiki Kohaku - Shadow Heel
+6201126,103101,Naoto Kurogane,1,Attack,6900 6901 6902,3,bbee_item_potential_103101_1,Naoto Kurogane - Attack
+6201127,103101,Naoto Kurogane,2,Inferno Crusader,6903 6904 6905 6906,4,bbee_item_potential_103101_2,Naoto Kurogane - Inferno Crusader
+6201128,103101,Naoto Kurogane,7,Divine Reaper,6907 6908 6909,3,bbee_item_potential_103101_7,Naoto Kurogane - Divine Reaper
+6201129,103101,Naoto Kurogane,8,Divine Smasher,6910 6911 6912,3,bbee_item_potential_103101_8,Naoto Kurogane - Divine Smasher
+6201130,103101,Naoto Kurogane,13,Jump,6913 6914 6915,3,bbee_item_potential_103101_13,Naoto Kurogane - Jump
+6201131,103101,Naoto Kurogane,19,Dash,6916 6917 6918 6919,4,bbee_item_potential_103101_19,Naoto Kurogane - Dash
+6201132,103101,Naoto Kurogane,20,Banishing Fang,6920 6921 6922,3,bbee_item_potential_103101_20,Naoto Kurogane - Banishing Fang
+6201133,103101,Naoto Kurogane,23,Universal Enhancement,6923 6924 6925,3,bbee_item_potential_103101_23,Naoto Kurogane - Universal Enhancement
+6201134,103101,Naoto Kurogane,38,Blood Repulser,6926 6927 6928,3,bbee_item_potential_103101_38,Naoto Kurogane - Blood Repulser
+6201135,103101,Naoto Kurogane,39,Bloodedge,6929 6930 6931,3,bbee_item_potential_103101_39,Naoto Kurogane - Bloodedge
+6201136,103401,Es,1,Attack,5600 5601,2,bbee_item_potential_103401_1,Es - Attack
+6201137,103401,Es,2,"Type:Slasher ""Mordred",5602 5603 5604 5605,4,bbee_item_potential_103401_2,"Es - Type:Slasher ""Mordred"
+6201138,103401,Es,7,Crest Arts,5606 5607,2,bbee_item_potential_103401_7,Es - Crest Arts
+6201139,103401,Es,8,"Type:Slasher ""Bedivere",5608 5609,2,bbee_item_potential_103401_8,"Es - Type:Slasher ""Bedivere"
+6201140,103401,Es,13,Jump,5610 5612,2,bbee_item_potential_103401_13,Es - Jump
+6201141,103401,Es,18,"Type:Assaulter ""Tristan",5613 5614,2,bbee_item_potential_103401_18,"Es - Type:Assaulter ""Tristan"
+6201142,103401,Es,19,Dash,5615 5616,2,bbee_item_potential_103401_19,Es - Dash
+6201143,103401,Es,21,"Type:Slasher ""Gawain",5617 5618 5619 5620,4,bbee_item_potential_103401_21,"Es - Type:Slasher ""Gawain"
+6201144,103401,Es,22,"Type:Slasher ""Galahad",5621 5622 5623 5624,4,bbee_item_potential_103401_22,"Es - Type:Slasher ""Galahad"
+6201145,103401,Es,23,Universal Enhancement,5625 5626 5627,3,bbee_item_potential_103401_23,Es - Universal Enhancement
+6201146,103501,Mai Natsume,3,Thousand Spears,6109 6147,2,bbee_item_potential_103501_3,Mai Natsume - Thousand Spears
+6201147,103501,Mai Natsume,4,Ayanishiki,6114 6123 6145 6146,4,bbee_item_potential_103501_4,Mai Natsume - Ayanishiki
+6201148,103501,Mai Natsume,7,Exseal,6100 6102 6106,3,bbee_item_potential_103501_7,Mai Natsume - Exseal
+6201149,103501,Mai Natsume,8,Maple Gust,6101 6112,2,bbee_item_potential_103501_8,Mai Natsume - Maple Gust
+6201150,103501,Mai Natsume,9,Falling Cherry Blossom Tempest,6107,1,bbee_item_potential_103501_9,Mai Natsume - Falling Cherry Blossom Tempest
+6201151,103501,Mai Natsume,13,Jump,6110 6122,2,bbee_item_potential_103501_13,Mai Natsume - Jump
+6201152,103501,Mai Natsume,17,Airborne Attack,6111 6140 6141 6143,4,bbee_item_potential_103501_17,Mai Natsume - Airborne Attack
+6201153,103501,Mai Natsume,19,Dash,6104 6105 6113,3,bbee_item_potential_103501_19,Mai Natsume - Dash
+6201154,103501,Mai Natsume,29,Floral Blizzard Blossom,6108 6124 6125 6126,4,bbee_item_potential_103501_29,Mai Natsume - Floral Blizzard Blossom
+6201155,103701,ICEY,1,Attack,6500 6513 6514 6515,4,bbee_item_potential_103701_1,ICEY - Attack
+6201156,103701,ICEY,2,Jump,6502 6516 6517,3,bbee_item_potential_103701_2,ICEY - Jump
+6201157,103701,ICEY,3,Pummel,6503 6504 6508 6531,4,bbee_item_potential_103701_3,ICEY - Pummel
+6201158,103701,ICEY,4,Electron Flow,6505 6507,2,bbee_item_potential_103701_4,ICEY - Electron Flow
+6201159,103701,ICEY,5,Dance of Death,6509 6510 6511 6512,4,bbee_item_potential_103701_5,ICEY - Dance of Death
+6201160,103701,ICEY,8,Lysis,6518 6528 6529,3,bbee_item_potential_103701_8,ICEY - Lysis
+6201161,103701,ICEY,9,Overload,6501 6506,2,bbee_item_potential_103701_9,ICEY - Overload
+6201162,103701,ICEY,10,Dash,6519 6520 6521,3,bbee_item_potential_103701_10,ICEY - Dash
+6201163,103701,ICEY,11,Universal Enhancement,6522 6523 6524 6530,4,bbee_item_potential_103701_11,ICEY - Universal Enhancement
+6201164,103701,ICEY,12,Integration,6525 6526 6527,3,bbee_item_potential_103701_12,ICEY - Integration
+6201165,103801,The Prisoner,1,Weapon Backpack I,6800 6801 6802 6803,4,bbee_item_potential_103801_1,The Prisoner - Weapon Backpack I
+6201166,103801,The Prisoner,7,Skill Backpack I,6804 6805 6806 6807 6808 6809 6810 6811 6812 6813 6814,11,bbee_item_potential_103801_7,The Prisoner - Skill Backpack I
+6201167,103801,The Prisoner,13,Jump / Dash,6815 6816 6817 6818,4,bbee_item_potential_103801_13,The Prisoner - Jump / Dash
+6201168,103801,The Prisoner,23,Mutations,6819 6820 6821 6822 6823 6824 6825 6826 6827,9,bbee_item_potential_103801_23,The Prisoner - Mutations
+6201169,103801,The Prisoner,39,Backpack II,6828,1,bbee_item_potential_103801_39,The Prisoner - Backpack II
+6201170,103801,The Prisoner,40,Universal Enhancement,6829 6830 6831,3,bbee_item_potential_103801_40,The Prisoner - Universal Enhancement
+6201171,103801,The Prisoner,41,Line 41,6832,1,bbee_item_potential_103801_41,The Prisoner - Line 41

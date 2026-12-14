@@ -34,6 +34,19 @@ public static class ApMindCatalog
     public static IReadOnlySet<int> QuestGrantedCrystalIdSet { get; } =
         new HashSet<int>(QuestGrantedCrystalIds);
 
+    /// <summary>
+    /// Located crystals whose automatic `GetFromNpc` quest grant must be dropped. The
+    /// #173 bootstrap completes quest 10 "Power of Mind Crystal", and
+    /// <c>ModelPlayer.CheckCrystalStatus</c> would otherwise add crystal 23 "Domination"
+    /// on the next login for free. The quest stays completed; the crystal must be bought
+    /// in-game, so its location fires on the real acquisition and the AP item keeps its
+    /// meaning. This is not the #115 quest-granted set (24/33/45), which has no location.
+    /// </summary>
+    public static readonly IReadOnlyList<int> QuestGrantSuppressedCrystalIds = new[] { 23 };
+
+    public static IReadOnlySet<int> QuestGrantSuppressedCrystalIdSet { get; } =
+        new HashSet<int>(QuestGrantSuppressedCrystalIds);
+
     /// <summary>Crystals that still have a `bbee_mind_crystal_` location (39).</summary>
     public static IReadOnlyList<int> LocatedCrystalIds { get; } =
         CrystalIds.Where(id => !QuestGrantedCrystalIdSet.Contains(id)).ToArray();
@@ -68,6 +81,9 @@ public static class ApMindCatalog
 
     public static bool IsQuestGrantedCrystal(int crystalId)
         => QuestGrantedCrystalIdSet.Contains(crystalId);
+
+    public static bool IsQuestGrantSuppressedCrystal(int crystalId)
+        => QuestGrantSuppressedCrystalIdSet.Contains(crystalId);
 
     /// <summary>True for a crystal the world publishes an unlock location for.</summary>
     public static bool HasLocation(int crystalId)

@@ -294,13 +294,18 @@ public static class ApDifficultyService
                 false, string.Empty, -1, -1, string.Empty, string.Empty, false, 0,
                 false, false, false, 100, 10, 10);
 
-        var allowForced = GameGate.IsSafeForApState;
         var regulators = ApItemApplier.HeatRegulators;
         var session = ApClient.Current?.Session;
         if (session is { IsConnected: true })
         {
             var options = session.SlotDataModel?.Options;
             var model = options?.DifficultyModel ?? string.Empty;
+            var allowForced = ApDifficultyForcedPolicy.Allow(
+                GameGate.IsSafeForApState,
+                model,
+                GameGate.IsNewSave == true,
+                ApItemApplier.LedgerLoaded);
+            LogForcedWait(model, allowForced);
             var advancedUnlocked = ApItemApplier.AdvancedModeUnlocked;
             var normalUnlocked = ApItemApplier.NormalModeUnlocked;
             var starting = options?.StartingMinimumEntropy ?? 100;
@@ -339,12 +344,40 @@ public static class ApDifficultyService
                        && string.Equals(seed, _lastDifficultyModelSeed, StringComparison.Ordinal);
         var cached = sameSeed ? _lastDifficultyModel : string.Empty;
         var cachedLadder = sameSeed && _lastModeLadder;
+        var cachedAllowForced = ApDifficultyForcedPolicy.Allow(
+            GameGate.IsSafeForApState,
+            cached,
+            GameGate.IsNewSave == true,
+            ApItemApplier.LedgerLoaded);
+        LogForcedWait(cached, cachedAllowForced);
         return new ApDifficultyPlan(
-            true, seed, -1, -1, string.Empty, cached, allowForced, regulators,
+            true, seed, -1, -1, string.Empty, cached, cachedAllowForced, regulators,
             cachedLadder, ApItemApplier.AdvancedModeUnlocked,
             ApItemApplier.NormalModeUnlocked,
             sameSeed ? _lastStartingMinimumEntropy : 100,
             sameSeed ? _lastEntropyStep : 10,
             sameSeed ? _lastRegulatorMax : 10);
+    }
+
+    /// <summary>
+    /// #185: one rate-limited line while an existing progressive save waits for the item
+    /// ledger before the forced Entropy path is armed.
+    /// </summary>
+    private static void LogForcedWait(string? model, bool allowForced)
+    {
+        if (allowForced
+            || !string.Equals(model, "progressive_entropy", StringComparison.Ordinal)
+            || GameGate.IsNewSave == true
+            || ApItemApplier.LedgerLoaded)
+        {
+            return;
+        }
+
+        ApLog.RateLimited(
+            "difficulty-ledger-wait",
+            TimeSpan.FromSeconds(30),
+            "Difficulty",
+            "waiting for the item ledger before the progressive Entropy preset " +
+            "(model=progressive_entropy)");
     }
 }

@@ -40,47 +40,99 @@ public sealed class ApGoalPolicyTests
     [TestMethod]
     public void DifficultyRankFollowsTheGameLadder()
     {
-        // EBreedDungeonMode: Normal=1, Master/Advanced=2, Expert/Extreme=4.
-        Assert.AreEqual(1, ApClearPolicy.DifficultyRank(1));
-        Assert.AreEqual(2, ApClearPolicy.DifficultyRank(2));
-        Assert.AreEqual(3, ApClearPolicy.DifficultyRank(4));
+        // DungeonMode values are game mode ids; ApGoalDifficulty values are ordered ranks.
+        Assert.AreEqual(
+            (int)ApGoalDifficulty.Normal,
+            ApClearPolicy.DifficultyRank(DungeonMode.Normal));
+        Assert.AreEqual(
+            (int)ApGoalDifficulty.Advanced,
+            ApClearPolicy.DifficultyRank(DungeonMode.Advanced));
+        Assert.AreEqual(
+            (int)ApGoalDifficulty.Extreme,
+            ApClearPolicy.DifficultyRank(DungeonMode.Extreme));
 
-        // An unknown/missing mode only qualifies for an "any" goal.
-        Assert.AreEqual(0, ApClearPolicy.DifficultyRank(0));
-        Assert.AreEqual(0, ApClearPolicy.DifficultyRank(3));
-        Assert.AreEqual(0, ApClearPolicy.DifficultyRank(99));
+        // Easy is in the game enum but is not a goal tier; an unknown/negative or
+        // missing mode only qualifies for an "any" goal.
+        Assert.AreEqual(
+            (int)ApGoalDifficulty.Any,
+            ApClearPolicy.DifficultyRank(DungeonMode.None));
+        Assert.AreEqual(
+            (int)ApGoalDifficulty.Any,
+            ApClearPolicy.DifficultyRank(DungeonMode.Easy));
+        Assert.AreEqual(
+            (int)ApGoalDifficulty.Any,
+            ApClearPolicy.DifficultyRank(99));
+        Assert.AreEqual(
+            (int)ApGoalDifficulty.Any,
+            ApClearPolicy.DifficultyRank(-1));
     }
 
     [TestMethod]
     public void AnyAcceptsEveryClear()
     {
-        Assert.IsTrue(ApClearPolicy.IsQualified(1, 0, ApGoalDifficulty.Any, 0));
-        Assert.IsTrue(ApClearPolicy.IsQualified(4, 100, ApGoalDifficulty.Any, 0));
-        Assert.IsTrue(ApClearPolicy.IsQualified(0, 0, ApGoalDifficulty.Any, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Normal, heat: 0, ApGoalDifficulty.Any, minimumHeat: 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 100, ApGoalDifficulty.Any, minimumHeat: 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.None, heat: 0, ApGoalDifficulty.Any, minimumHeat: 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Easy, heat: 0, ApGoalDifficulty.Any, minimumHeat: 0));
     }
 
     [TestMethod]
     public void MinimumDifficultyFiltersByTier()
     {
-        Assert.IsFalse(ApClearPolicy.IsQualified(1, 100, ApGoalDifficulty.Advanced, 0));
-        Assert.IsTrue(ApClearPolicy.IsQualified(2, 0, ApGoalDifficulty.Advanced, 0));
-        Assert.IsTrue(ApClearPolicy.IsQualified(4, 0, ApGoalDifficulty.Advanced, 0));
+        // Each game mode qualifies at its own tier and every lower tier, never a higher
+        // one. Values are DungeonMode constants, not ApGoalDifficulty ranks.
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Normal, heat: 0, ApGoalDifficulty.Normal, minimumHeat: 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(
+            DungeonMode.Normal, heat: 100, ApGoalDifficulty.Advanced, minimumHeat: 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(
+            DungeonMode.Normal, heat: 100, ApGoalDifficulty.Extreme, minimumHeat: 0));
 
-        Assert.IsFalse(ApClearPolicy.IsQualified(1, 100, ApGoalDifficulty.Extreme, 0));
-        Assert.IsFalse(ApClearPolicy.IsQualified(2, 100, ApGoalDifficulty.Extreme, 0));
-        Assert.IsTrue(ApClearPolicy.IsQualified(4, 0, ApGoalDifficulty.Extreme, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Advanced, heat: 0, ApGoalDifficulty.Any, minimumHeat: 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Advanced, heat: 0, ApGoalDifficulty.Normal, minimumHeat: 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Advanced, heat: 0, ApGoalDifficulty.Advanced, minimumHeat: 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(
+            DungeonMode.Advanced, heat: 100, ApGoalDifficulty.Extreme, minimumHeat: 0));
 
-        Assert.IsTrue(ApClearPolicy.IsQualified(1, 0, ApGoalDifficulty.Normal, 0));
-        Assert.IsFalse(ApClearPolicy.IsQualified(0, 0, ApGoalDifficulty.Normal, 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 0, ApGoalDifficulty.Advanced, minimumHeat: 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 0, ApGoalDifficulty.Extreme, minimumHeat: 0));
+
+        // Easy and an unknown mode are not goal tiers: not even a Normal goal accepts
+        // them, while an Any goal accepts every clear.
+        Assert.IsFalse(ApClearPolicy.IsQualified(
+            DungeonMode.Easy, heat: 100, ApGoalDifficulty.Normal, minimumHeat: 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(
+            DungeonMode.None, heat: 100, ApGoalDifficulty.Normal, minimumHeat: 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(
+            99, heat: 100, ApGoalDifficulty.Normal, minimumHeat: 0));
     }
 
     [TestMethod]
     public void MinimumHeatComparesTheRunEntropyTotal()
     {
-        Assert.IsFalse(ApClearPolicy.IsQualified(4, 49, ApGoalDifficulty.Any, 50));
-        Assert.IsTrue(ApClearPolicy.IsQualified(4, 50, ApGoalDifficulty.Any, 50));
-        Assert.IsTrue(ApClearPolicy.IsQualified(4, 100, ApGoalDifficulty.Any, 50));
-        Assert.IsTrue(ApClearPolicy.IsQualified(4, 0, ApGoalDifficulty.Any, 0));
+        Assert.IsFalse(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 49, ApGoalDifficulty.Any, minimumHeat: 50));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 50, ApGoalDifficulty.Any, minimumHeat: 50));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 100, ApGoalDifficulty.Any, minimumHeat: 50));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 0, ApGoalDifficulty.Any, minimumHeat: 0));
+
+        // Both sides clamp at zero: a negative run total or filter never rejects.
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: -5, ApGoalDifficulty.Any, minimumHeat: 0));
+        Assert.IsTrue(ApClearPolicy.IsQualified(
+            DungeonMode.Extreme, heat: 10, ApGoalDifficulty.Any, minimumHeat: -5));
     }
 
     [TestMethod]

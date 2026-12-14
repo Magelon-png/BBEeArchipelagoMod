@@ -3,9 +3,9 @@ using BbEeArchipelagoMod.Items;
 namespace BbEeArchipelagoMod.Fillers;
 
 /// <summary>
-/// #80 item handler for the four buffered filler kinds. The #74 ledger queues the receipt
-/// by stream index and the filler module applies it at a safe game boundary; the handler
-/// only validates the kind so a malformed key can never be half-buffered.
+/// #80/#165 item handler for the four filler kinds. The #74 ledger increments the
+/// permanent EP/Repair counts or queues an AP/Fragmented Mind receipt; the handler only
+/// validates the kind so a malformed key can never be half-applied.
 /// </summary>
 public sealed class ApFillerItemHandler : IItemHandler
 {
