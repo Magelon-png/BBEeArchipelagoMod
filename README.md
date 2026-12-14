@@ -9,11 +9,10 @@ The mod and world (**4.0.0**) support:
 - one shared **Progressive Zone Access** item (5 copies) and a zone-access gate;
 - **Progressive Entropy Reduction** copies (configurable count) lowering the shared Advanced/Extreme Entropy floor from a configurable starting minimum;
 - 171 potential lines, 10 Progressive Mind Upgrade copies and 42 Mind crystals;
-- zone, 136 zone-boss, 3 shared-boss, clear, 49 Mind-level, 39 Mind-crystal and
-  10 Tactics location families (**356 checks** at 17 characters);
+- Zone completion, 136 zone-boss kills, 3 shared-boss kills, per character mind training session clear, 49 Mind-level upgrades, 39 Mind-crystal purchases and
+  10 tactics discovered milestones (**356 checks** at 17 characters);
 - a configurable victory condition (three distinct character clears by default);
-- traps, four filler items and DeathLink;
-- existing-save adoption, DLC validation and end-to-end versioning.
+- debuff traps, four filler items and DeathLink;
 
 The mod never ships a game asset. Game assemblies, extracted JavaScript, game data
 tables and saves stay out of the repository.
@@ -22,10 +21,10 @@ tables and saves stay out of the repository.
 
 1. Read [Installation](docs/guides/installation.md) and install BepInEx 6 IL2CPP plus the
    release.
-2. Generate a seed with `bbee.apworld` 4.0.0 and the sample option file in
+2. Generate a seed with `bbee.apworld` 4.0.0 using the option creator or the sample option file in
    `worlds/bbee/docs/bbee-sample.yaml` (the template is
    `tools/apworld/templates/bbee.yaml`).
-3. Start the game, press **F9** on the title, enter the server and slot, and press
+3. Start the game, enter the server and slot, and press
    **Save**.
 4. Read [Playing](docs/guides/playing.md) for the UI, saves, gameplay rules and
    troubleshooting.
