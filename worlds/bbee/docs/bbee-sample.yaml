@@ -2,7 +2,8 @@
 #
 # This is a complete, playable example. Copy it, change "name" to your player
 # name, then adjust the game options below to match what you own and how you
-# want to play. The same file is the committed player template.
+# want to play. The committed template lists the same options with default
+# weights.
 #
 # See the world page ("en_BlazBlue Entropy Effect.md") for the full rules.
 

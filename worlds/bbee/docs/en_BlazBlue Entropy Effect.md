@@ -145,7 +145,7 @@ the number of checks in it.
 | `Susanoo` | 1 | Defeating Susanoo in a zone 5 boss room, with any character. |
 | `Take-Mikazuchi`, `Izanami` | 2 | Defeating them in a zone 6 boss room, with any character. |
 | `Mind Upgrade - Level 2` … `Level 50` | 49 | Reaching each in-game Mind level from 2; level 1 is the save's start value and is not a check. |
-| `Mind Crystal - <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three are granted by NPC quests). |
+| `Mind Crystal - <crystal>` | 42 | Unlocking each Mind crystal. 42 items, 39 checks (three have no check). |
 | `Tactics Collected - <n>` | 10 | Reaching each tactic threshold. |
 
 The three shared bosses only count **once per seed**, whichever character defeats them
@@ -234,7 +234,7 @@ checks each.
 
 ### `difficulty_model`
 
-Normal, Advanced and Extreme are all available from the start in either model. The only
+Normal, Advanced and Extreme are available from the start by default. The only
 difficulty-adjacent item is the **Progressive Entropy Reduction**: each copy lowers the
 shared Advanced/Extreme Entropy floor by the configured step from the configured starting
 minimum. With the defaults (100 starting, 10 step) the world places ten copies, so 0 copies
@@ -249,9 +249,9 @@ how the Entropy menu is set up.
   floor is refused with a native message. A run that is already in progress keeps the
   Entropy and mode it started with; a new copy applies to the next run.
 
-Either value produces the same locations, item pool and reachability. Choose
-`progressive_entropy` when you want the harder default without managing the Entropy
-menu by hand.
+Either value produces the same locations and reachability; `progressive_entropy` adds the
+Progressive Entropy Reduction copies to the item pool. Choose `progressive_entropy` when
+you want the harder default without managing the Entropy menu by hand.
 
 ### `difficulty_unlocks`
 
@@ -361,8 +361,9 @@ No. `random` only draws from the included set, and naming an unowned or excluded
 generation with an error.
 
 **What difficulty should I play?**
-Whatever you like. All three modes are available from the start in V1, no item unlocks them,
-and the shortest route to a clear is Normal through zone 4.
+Whatever you like. All three modes are available from the start by default, and the
+shortest route to a clear is Normal through zone 4. A seed can enable `difficulty_unlocks`
+to start on Extreme and unlock Advanced and Normal with items.
 
 **Which accessibility should I pick?**
 `full` is the default: every check in your slot is reachable. Choose `minimal` only if you
@@ -389,19 +390,16 @@ These are the measured numbers of the current production world (610 generated se
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
-| 17 characters, `full` | 4 | 6 | 11 |
-| 17 characters, `minimal` | 4 | 6 | 11 |
-| 15 characters, `full` | 4 | 6 | 9 |
-| 15 characters, `minimal` | 4 | 6 | 9 |
-| 13 characters, `full` | 4 | 6 | 9 |
-| 13 characters, `minimal` | 4 | 6 | 9 |
+| 17 characters, `full` | 6 | 11 | 15 |
+| 17 characters, `minimal` | 6 | 10 | 15 |
+| 15 characters, `full` | 6 | 10 | 15 |
+| 15 characters, `minimal` | 6 | 10 | 15 |
+| 13 characters, `full` | 5 | 9 | 15 |
+| 13 characters, `minimal` | 5 | 9 | 15 |
 
-Pooled over all 610 seeds the goal is reachable at sphere 6 (median), sphere 8 (90th and
-95th percentile), with a worst case of 11. Sphere 1 is always exactly **three checks**,
+Pooled over the 4.0.0 seeds, the goal is reachable at sphere 8 (median) and sphere 12
+(95th percentile), with a worst case of 15. Sphere 1 is always exactly **three checks**,
 and every seed reaches its goal.
-
-Older published bands came from a retired reference simulator rather than the production
-world, so they are higher than the numbers above; the table is the current measurement.
 
 ## Getting started
 
@@ -425,7 +423,8 @@ template at `tools/apworld/templates/bbee.yaml`.
 #
 # This is a complete, playable example. Copy it, change "name" to your player
 # name, then adjust the game options below to match what you own and how you
-# want to play. The same file is the committed player template.
+# want to play. The committed template lists the same options with default
+# weights.
 #
 # See the world page ("en_BlazBlue Entropy Effect.md") for the full rules.
 
