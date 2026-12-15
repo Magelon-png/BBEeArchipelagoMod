@@ -37,9 +37,11 @@ regenerated; the tests only assert the hard reachability/item-count invariants.
 ### Release
 
 The change is a **patch (4.0.1)**: no catalog, schema or `slot_data` shape change, so the
-world, plugin, generated contract and the three fixtures move together. Validation here:
-mod **563 passed** Debug/Release and `check_versions.py` 4.0.1/schema 4/catalog 5/244/356;
-the world suite and the sphere-matrix regeneration wait for an Archipelago checkout or CI.
+world, plugin, generated contract and the three fixtures move together. Validation:
+mod **563 passed** Debug/Release, `check_versions.py` 4.0.1/schema 4/catalog 5/244/356,
+and the full 100-seed 4.0.1 generation matrix (**1210 rows**, hard assertions PASS, 0
+unreachable under `full`, run `49515224319`). The 4.0.1 bands are recorded in reference 55
+and the world page.
 
 ---
 

@@ -21,7 +21,7 @@ _Last updated: 2026-12-15 - **Outdated player docs corrected (uncommitted on `de
 - **Classification:** `Progressive Mind Upgrade` and the Mind crystals are now runtime `useful` (their catalog category), not `progression | useful`, so the fill no longer treats them as advancement; this removes the remaining early-placement bias.
 - **Unchanged:** crystal bands 2–5 still follow the zone-copy pacing; the 49 Mind-level tiers and crystal locations keep their own rules; the clear still needs four copies; Mind Upgrade copies still cap the in-game effective level.
 - **Tests/docs:** `test_rules.py` (zone-chain/five tests), `test_mutations.py` (Mind/crystal removals now logic-neutral, normal-model reachability), reference 51/52/55/56/57/61/64/117, and `worlds/bbee/CHANGELOG.md`.
-- **Validation:** mod **563 passed** Debug/Release; `check_versions.py` 4.0.1/schema 4/catalog 5/244/356; `py_compile` on the changed world files. The world suite and the 4.0.1 sphere-matrix regeneration are still pending (no Archipelago checkout/venv here).
+- **Validation:** mod **563 passed** Debug/Release; `check_versions.py` 4.0.1/schema 4/catalog 5/244/356. The full 100-seed 4.0.1 generation matrix passed (run `49515224319`, **1210 rows**, hard assertions PASS, 0 unreachable under `full`); the 4.0.1 sphere bands are recorded in reference 55 and the world page. The PR synchronize run covers the pytest/UT job.
 - **Version:** **4.0.1** patch (`worlds/bbee/version.py`, `archipelago.json`, plugin csproj, generated contract and the three `slot_data` fixtures).
 - **Tracking:** [#187](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/187).
 - **Git:** uncommitted on `dev`.

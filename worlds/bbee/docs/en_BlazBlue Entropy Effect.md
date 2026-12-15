@@ -364,21 +364,20 @@ tracker works without a YAML.
 
 ## How long is a seed? (measured bands)
 
-These are the measured numbers of the 4.0.0 production world (610 generated seeds). The
-4.0.1 zone-entry change will be re-measured.
+These are the measured numbers of the 4.0.1 production world (610 generated seeds):
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
-| 17 characters, `full` | 6 | 11 | 15 |
-| 17 characters, `minimal` | 6 | 10 | 15 |
-| 15 characters, `full` | 6 | 10 | 15 |
-| 15 characters, `minimal` | 6 | 10 | 15 |
-| 13 characters, `full` | 5 | 9 | 15 |
-| 13 characters, `minimal` | 5 | 9 | 15 |
+| 17 characters, `full` | 3 | 7 | 13 |
+| 17 characters, `minimal` | 3 | 7 | 13 |
+| 15 characters, `full` | 3 | 6 | 10 |
+| 15 characters, `minimal` | 3 | 6 | 11 |
+| 13 characters, `full` | 3 | 6 | 11 |
+| 13 characters, `minimal` | 3 | 6 | 12 |
 
-Pooled over the 4.0.0 seeds, the goal is reachable at sphere 8 (median) and sphere 12
-(95th percentile), with a worst case of 15. Sphere 1 is always exactly **three checks**,
-and every seed reaches its goal.
+Pooled over the base configs, the goal is reachable at sphere 6 (`full`) or 7 (`minimal`)
+median, and sphere 10 at the 95th percentile, with a worst case of 13. Sphere 1 is always
+exactly **three checks**, and every seed reaches its goal.
 
 ## Getting started
 
