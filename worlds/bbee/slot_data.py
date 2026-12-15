@@ -8,7 +8,8 @@ Drift rules (discovery 23 §10, discovery 24 §9, discovery 37 §4):
 
 * ``schema_version`` is the ``slot_data`` shape version.
 * ``world_version`` is the apworld release; Universal Tracker regenerates with
-  the installed world and must refuse a different version.
+  the installed world. The same major is accepted (patch/minor drift is
+  compatible when schema/catalog match); a different major is refused.
 * ``catalog_version`` changes when ids/keys are appended or a game-table
   rebalance changes the catalog.  Retired ids and keys are never reused.
 * ``item_ids`` / ``location_ids`` are numeric id -> canonical key maps.  They are
@@ -200,6 +201,15 @@ def _require_exact_map(value: Any, expected: dict[str, str], field: str) -> None
         )
 
 
+def _major_version(value: str) -> int | None:
+    """Return the major component of a ``MAJOR.MINOR.PATCH`` string, or None."""
+
+    parts = value.split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    return int(parts[0])
+
+
 def validate_slot_data(slot_data: Any) -> None:
     """Validate the complete contract and raise :class:`SlotDataError` on drift."""
 
@@ -215,9 +225,10 @@ def validate_slot_data(slot_data: Any) -> None:
         raise SlotDataError(
             f"schema_version: expected {version.SCHEMA_VERSION}, got {slot_data['schema_version']}"
         )
-    if slot_data["world_version"] != version.WORLD_VERSION:
+    if _major_version(slot_data["world_version"]) != _major_version(version.WORLD_VERSION):
         raise SlotDataError(
-            f"world_version: expected {version.WORLD_VERSION!r}, got {slot_data['world_version']!r}"
+            f"world_version: incompatible {slot_data['world_version']!r} "
+            f"(installed {version.WORLD_VERSION!r}; major versions must match)"
         )
     if slot_data["catalog_version"] != version.CATALOG_VERSION:
         raise SlotDataError(

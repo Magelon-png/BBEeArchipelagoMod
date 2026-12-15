@@ -19,6 +19,10 @@ in-game effective level. The world now classifies **Progressive Mind Upgrade** a
 Mind crystals as `useful` (their catalog category), so the fill no longer treats them as
 advancement.
 
+Universal Tracker's `validate_slot_data` now follows the documented patch/minor
+compatibility rule: a same-major seed is accepted (a 4.0.0 room can be tracked with the
+4.0.1 world), while a different major is refused and schema/catalog stay exact.
+
 ## 4.0.0 - 2026-12-02
 
 **Breaking** release with the #155/#153 contract changes plus the #179 name fix.

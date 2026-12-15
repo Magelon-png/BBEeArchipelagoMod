@@ -181,7 +181,8 @@ is direction-aware:
 `schema_version` and `catalog_version` mismatches are always blocking, regardless of
 `WORLD_VERSION`. A seed with a different schema/catalog is a **major** compatibility
 case, not a minor; the table's "minor older/newer" rows only apply when both exact gates
-match. The warning names both versions and the direction; it is a toast, not a dialog,
+match. Universal Tracker's world-side `validate_slot_data` applies the same rule: the
+same major is accepted, a different major is refused, and schema/catalog stay exact. The warning names both versions and the direction; it is a toast, not a dialog,
 and the session continues.
 
 ## 5. Universal Tracker and the AP floor
