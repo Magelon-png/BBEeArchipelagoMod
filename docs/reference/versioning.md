@@ -70,6 +70,7 @@ corrected rule is used from **3.0.0** onward. The unreleased 2.3.0 work is folde
 | 3.2.2 makes an Extreme boss defeat advance the matching Advanced-mode Mind Crystal task (#152) | **patch** | Client-only gameplay behaviour with no id, wire-shape, catalog or world-logic change; the world is byte-compatible with 3.2.1. The patch keeps the apworld and mod paired for Universal Tracker's checksum. |
 | 3.2.3 keeps the player's saved difficulty mode across restarts on a `progressive_entropy` seed (#158) | **patch** | Client-only bug fix with no id, wire-shape, catalog or world-logic change; the world is byte-compatible with 3.2.2. The patch keeps the apworld and mod paired for Universal Tracker's checksum. |
 | 4.0.0 replaces the em dash in item and location display names with the spaced ASCII hyphen (#155) and adds configurable character selection (#153), the debuff-burst trap replacement and trap-name wording (#159/#164) and the Escape death / Tactic Rarity families (#162/#163) | **major** | #155 and the trap/new-item changes are catalog changes (every name row is catalog data), so `catalog_version` 5 and `schema_version` 4. #153 changes the `characters` semantics to an included subset and adds three `slot_data` fields, which is also schema-breaking. The #179 renames (`Progressive entropy reduction` → **Progressive Entropy Reduction**, `Reborn Life` → **Escape death**) ride the same unreleased catalog 5. Ids and keys are unchanged except the retired zone trap (`6204002`, kept in the retiree lists); old YAML trap names stop resolving and a 3.x client rejects a 4.0.0 seed (and the reverse). |
+| 4.0.1 drops the crystal/Mind zone-entry pacing and reclassifies Progressive Mind Upgrade/crystals as `useful` | **patch** | No catalog, schema or `slot_data` change; the world logic and internal classification only. UT needs the matching 4.0.1 apworld. |
 | A pure zone-rule or display bug fix with no id/format change | **patch** | Nothing on the wire changes. |
 
 ### What is a major change here
@@ -180,7 +181,8 @@ is direction-aware:
 `schema_version` and `catalog_version` mismatches are always blocking, regardless of
 `WORLD_VERSION`. A seed with a different schema/catalog is a **major** compatibility
 case, not a minor; the table's "minor older/newer" rows only apply when both exact gates
-match. The warning names both versions and the direction; it is a toast, not a dialog,
+match. Universal Tracker's world-side `validate_slot_data` applies the same rule: the
+same major is accepted, a different major is refused, and schema/catalog stay exact. The warning names both versions and the direction; it is a toast, not a dialog,
 and the session continues.
 
 ## 5. Universal Tracker and the AP floor
@@ -250,9 +252,9 @@ No release without the following bookkeeping:
 
 | Value | Current |
 |---|---|
-| `WORLD_VERSION` | `4.0.0` |
+| `WORLD_VERSION` | `4.0.1` |
 | `SCHEMA_VERSION` | `4` |
 | `CATALOG_VERSION` | `5` |
 | `MINIMUM_AP_VERSION` | `0.6.8` |
-| Plugin version | `4.0.0` |
+| Plugin version | `4.0.1` |
 | Items / locations | `244` / `356` |

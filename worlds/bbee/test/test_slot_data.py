@@ -162,6 +162,15 @@ class SlotDataSchemaFailureTest(unittest.TestCase):
     def test_incompatible_world_version(self) -> None:
         self._assert_invalid(lambda payload: payload.__setitem__("world_version", "0.0.0"))
 
+    def test_same_major_world_version_is_accepted(self) -> None:
+        # Patch/minor drift is compatible when schema/catalog match; UT can track
+        # a 4.0.0 room with the 4.0.1 installed world.
+        for world_version in ("4.0.0", "4.1.0", "4.9.9"):
+            with self.subTest(world_version=world_version):
+                payload = copy.deepcopy(self.payload)
+                payload["world_version"] = world_version
+                slot_data.validate_slot_data(payload)
+
     def test_incompatible_catalog_version(self) -> None:
         self._assert_invalid(lambda payload: payload.__setitem__("catalog_version", 0))
 

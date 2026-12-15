@@ -32,7 +32,7 @@ became available in logic.
 That scope was revised by [#87](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/87)
 (2026-11-27). The 2.0.0 release shipped one model, `normal`: Normal, Advanced and
 Extreme are available from the start, so zones 5 and 6 need only their fourth and fifth
-progressive zone copies plus the existing crystal/mind budget, with no difficulty gate.
+progressive zone copies, with no difficulty gate.
 `native_heat` is retired and is not a valid value anywhere. `progressive_entropy` was
 reserved for 2.1.0 and rejected by the 2.0.0 world, player template and `slot_data`
 validator.
@@ -54,7 +54,7 @@ Why `native_heat` was removed:
 
 The decision that makes the simplification safe is that **the goal never needs a
 difficulty gate**: the default victory is three distinct clears, and any character clears a Normal
-run at zone 4 with `Progressive Zone Access` copies + the zone-4 crystal/mind budget.
+run at zone 4 with the required `Progressive Zone Access` copies.
 Advanced and Extreme only own optional content (zones 5/6, the three shared bosses), so
 *making them always available* is strictly more permissive than the old proxies and
 cannot strand a location.
@@ -62,7 +62,7 @@ cannot strand a location.
 | Model | Status | Zones 5/6 rule |
 |---|---|---|
 | `native_heat` | retired — rejected | none (the value is rejected, no rule exists) |
-| `normal` | **shipped** (2.0.0) | progressive zone copy + zone-4 crystal/mind budget; difficulty part always true |
+| `normal` | **shipped** (2.0.0) | progressive zone copy; difficulty part always true |
 | `progressive_entropy` | **shipped** (2.1.0) | identical to `normal` in logic; adds the mod-side runtime setup |
 
 ## 2. Acceptance mapping
@@ -74,7 +74,7 @@ The left column restates the original #57 acceptance from the pre-revision desig
 |---|---|---|
 | `difficulty_model` exposes `native_heat` and `progressive_entropy` | `DifficultyModel` exposes `normal` (1) and `progressive_entropy` (2), and defaults to `normal`. `from_text`/`from_any` raise `KeyError` for `native_heat`, the never-shipped `forced_max`, and the retired numeric slots 0 and 3. | **superseded** (`native_heat` retired; `progressive_entropy` shipped in 2.1.0) |
 | `native_heat`: zone 5 reachable after the post-first-run proxy, zone 6 after the post-clear proxy | The value does not exist; no rule consults a run/clear milestone for zones 5/6. | **obsolete** |
-| `progressive_entropy`: zones 5/6 and the shared bosses reachable with their access items and no run/clear proxy | `can_use_extreme` always returns `True`; `can_use_advanced` returns `True` unless `difficulty_unlocks` is on. The progressive zone copies + 20 crystals + 4 Progressive Mind Upgrade copies reach zone 5, Susanoo, and the fifth copy reaches zone 6 and Extreme Bosses. The zone 5/6 entrance rules evaluate `True` with both milestone events explicitly uncollected. With `difficulty_unlocks` on and no Advanced Mode item, Susanoo is reached from zone 6 (the Extreme phase-6 route) instead of the Advanced phase-5 route (`test_rules.py::ModeLadderRulesTest`). | **met** |
+| `progressive_entropy`: zones 5/6 and the shared bosses reachable with their access items and no run/clear proxy | `can_use_extreme` always returns `True`; `can_use_advanced` returns `True` unless `difficulty_unlocks` is on. The progressive zone copies reach zone 5, Susanoo, and the fifth copy reaches zone 6 and Extreme Bosses. The zone 5/6 entrance rules evaluate `True` with both milestone events explicitly uncollected. With `difficulty_unlocks` on and no Advanced Mode item, Susanoo is reached from zone 6 (the Extreme phase-6 route) instead of the Advanced phase-5 route (`test_rules.py::ModeLadderRulesTest`). | **met** |
 | `slot_data.options.difficulty_model` published for the mod and Universal Tracker | `build_slot_data` publishes the chosen key; `validate_slot_data` accepts `normal` and `progressive_entropy` and rejects `native_heat`/`forced_max`; `restore_slot_data` round-trips both (UT path). | **met** |
 | No logic-gating difficulty item by default | 2.2.0 adds exactly one `progression` Progressive Entropy Reduction (a configured copy count, `6207001`); no location or goal depends on it. 3.0.0's two `progression` unlock items exist but are absent from the pool unless `difficulty_unlocks` is on. | **met (3.0.0)** |
 | `accessibility` defaults to `full` | `BBeeAccessibility.default == Accessibility.option_full` (key `full`); the owner switched the default from `minimal` on 2026-11-29. | **met** |
@@ -132,9 +132,9 @@ entry), so the AP clear can be earned on the easiest unlocked difficulty. The zo
 itself stays mode-agnostic: Extreme is always available and reaches zone 6, so the unlock
 items never hide zone 5/6 checks from an Extreme player.
 
-`zone_entry_rule` still gates zone 5 on the fourth progressive zone copy + 20 crystals and
-20 effective mind levels (4 Progressive Mind Upgrade copies) and zone 6 on the fifth copy,
-so the difficulty model is *availability only*; it is not a substitute for the
+`zone_entry_rule` gates zone 5 on the fourth progressive zone copy and zone 6 on the fifth
+copy plus the Extreme gate; crystals and Mind Upgrade copies are not zone-entry
+requirements. The difficulty model is *availability only*; it is not a substitute for the
 zone-access chain and it never removes a gate.
 
 ## 4. Runtime ownership and the 2.2.0 Progressive Entropy Reduction
@@ -186,7 +186,7 @@ See [`108-progressive-entropy.md`](108-progressive-entropy.md) for the client co
   locations, item pool, spheres and placements at N=17/15/13, with no unreachable
   locations under `full`.
 - Zones 5/6, `Susanoo` and `Extreme Bosses` are reachable from a fresh `CollectionState`
-  with the access items and the zone-4 crystal/mind budget for either model.
+  with the access items for either model.
 - The player template lists both values and Advanced/Extreme "from the start" and contains
   no internal mode name.
 - `difficulty_unlocks` defaults to off, is rejected with `OptionError` on a `normal`
@@ -204,9 +204,8 @@ See [`108-progressive-entropy.md`](108-progressive-entropy.md) for the client co
 3. **Keep the model list in one place.** The option class, `DIFFICULTY_MODEL_KEYS` and the
    client `DifficultyModelValues` must agree; a mismatch makes the mod reject an otherwise
    valid seed at connect.
-4. **The model is availability, not gate removal.** The progressive zone copies and the
-   crystal/mind budget stay required; `progressive_entropy` only switches the runtime
-   setup.
+4. **The model is availability, not gate removal.** The progressive zone copies stay required; `progressive_entropy` only switches the
+   runtime setup.
 5. **The Entropy setup is mod-side; the ladder is world-side.** `progressive_entropy`
    itself adds no heat write, item or region edge. `difficulty_unlocks: true` does add two
    progression items and changes `can_use_*`/`clear_rule`, so it must be restored by UT

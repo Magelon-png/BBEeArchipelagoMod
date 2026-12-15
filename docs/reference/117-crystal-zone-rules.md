@@ -111,7 +111,7 @@ Every crystal location keeps its 5-crystal band rule (`crystal_band_rule`) and g
 
 The gates only close **locations**, never items: crystal items and mind copies still come
 from the whole pool. The dangerous case is a zone-5-gated crystal whose band is reached
-before zone 5 — the band rule still needs its own zone entry and crystals, and the
+before zone 5 — the band rule still needs its own zone entry (copy count), and the
 generation matrix is the guard. The 6-config acceptance matrix runs with the new rules.
 
 ## Tests
@@ -120,9 +120,9 @@ generation matrix is the guard. The 6-config acceptance matrix runs with the new
 - `test_rules.CrystalZoneRuleTest`: the exact 26-entry rule table, a gated crystal
   unreachable without its copies and reachable with them, zone 1 free, and Giant Slayer
   needing Post First Run + 1 copy.
-- `test_mutations`: every progressive-copy threshold includes the crystals gated on that
-  zone in its exact delta (0 copies also loses Giant Slayer), and the mind-copy/post-clear
-  deltas follow the same shape.
+- `test_mutations`: every progressive-copy threshold includes the zone-copy-gated crystal
+  bands in its exact delta (0 copies also loses Giant Slayer); the Mind Upgrade delta is
+  empty and the post-clear delta follows the same shape.
 - `test_locations`, `test_items`, `test_options`, `test_slot_data`, `test_generation`,
   `test_multiworld` and `test_packaging`: the new counts and the 15 N + 101 / 6 N + 55
   formulas.

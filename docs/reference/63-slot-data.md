@@ -18,7 +18,7 @@ never guesses a number.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema_version` | int | shape/compatibility version of `slot_data` (currently `4`; an exact mismatch is blocking) |
-| `world_version` | str | apworld release (`4.0.0`); UT must match it |
+| `world_version` | str | apworld release (`4.0.1`); UT must match it |
 | `catalog_version` | int | catalog generation (currently `5`); append-only changes bump it |
 | `starting_character` | int | actor id granted at login; not an item and not in `characters` |
 | `characters` | int[] | the **included subset minus the starting character** (placed character items); sorted |
@@ -62,7 +62,7 @@ Example (abridged):
 ```json
 {
   "schema_version": 4,
-  "world_version": "4.0.0",
+  "world_version": "4.0.1",
   "catalog_version": 5,
   "starting_character": 100101,
   "characters": [100201, 100301, 100401, 100501],
@@ -215,6 +215,9 @@ Version rules:
   families. `schema_version` is **4** and `catalog_version` is **5**; the full 244/356 maps
   and locations are otherwise unchanged. Existing saves still map by id. The fixtures are
   regenerated at 4.0.0 (244 items) and ship with the mod.
+* **4.0.1** is a **patch**: zone entry now uses only the `Progressive Zone Access`
+  copies, and Progressive Mind Upgrade/crystals are classified `useful`. No field, id,
+  catalog or count change; the fixtures are regenerated for `world_version` only.
 
 ## Universal Tracker
 

@@ -5,6 +5,15 @@ changelog at [`worlds/bbee/CHANGELOG.md`](worlds/bbee/CHANGELOG.md); the two num
 follow the same version from V1 onward (see
 [`docs/reference/versioning.md`](docs/reference/versioning.md)).
 
+## 4.0.1 - 2026-12-15
+
+Ships with AP world **4.0.1**. Patch: the world's zone entry now requires only the
+`Progressive Zone Access` copies, and `Progressive Mind Upgrade`/Mind crystals are
+classified `useful` for the fill. Universal Tracker accepts a same-major seed (4.0.0 room
+with the 4.0.1 world); schema/catalog stay exact. No item, location, catalog or
+`slot_data` change; the client behavior is unchanged and the plugin version mirrors the
+world.
+
 ## 4.0.0 - 2026-12-02
 
 Ships with AP world **4.0.0**. This is a **breaking** release: `schema_version` moves to

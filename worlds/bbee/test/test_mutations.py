@@ -24,14 +24,13 @@ from collections.abc import Iterable, Mapping
 
 from BaseClasses import CollectionState, ItemClassification
 
-from worlds.bbee import data, rules
+from worlds.bbee import data
 
 from .bases import BBeeTestBase
 
 # ``rules.crystal_band_rule`` reads: band 1 = Post First Run, bands 2..5 = the
-# matching zone entry rule (one paced band per zone 2..5), bands 6..9 =
-# Post Clear.  ``max(data.ZONES) - 1`` is the last zone with a crystal/mind
-# requirement, so it is also the last zone-paced crystal band.
+# matching zone entry rule (now the Zone Access copies only), bands 6..9 =
+# Post Clear.  ``LAST_PACED_ZONE`` is the last zone with a Zone Access requirement.
 LAST_PACED_ZONE = max(data.ZONES) - 1
 ZONE_PACED_CRYSTAL_BANDS: tuple[int, ...] = tuple(range(2, LAST_PACED_ZONE + 1))
 POST_CLEAR_CRYSTAL_BANDS: tuple[int, ...] = tuple(
@@ -470,15 +469,11 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         )
 
     def test_remove_one_mind_upgrade_copy(self) -> None:
-        """Mutates ``data.MIND_UPGRADE_ITEM`` (``rules.mind_level_count``).
+        """A Progressive Mind Upgrade copy no longer affects AP reachability.
 
-        §8.3 row: *Remove one Progressive Mind Upgrade -> levels above
-        5 x remaining unreachable*.  The V1 rule does not gate the mind-level
-        locations on copies (``rules.mind_tier_rule`` only needs Post First Run
-        for tier 1 and the Zone N Access chain for the later tiers, #77/#136) and
-        the highest zone requirement is 20 effective levels (zone 5), so one copy
-        fewer out of ten (45 effective) flips no location.  The real threshold is
-        the zone 5 boundary, asserted below.
+        The zone entry rule now uses the Zone Access copies alone, matching the
+        game's gateway. Mind Upgrade copies still raise the in-game effective
+        level, but no location is gated by them.
         """
 
         copies = sum(
@@ -500,57 +495,25 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             set(),
             f"remove 1 data.MIND_UPGRADE_ITEM ({data.MIND_UPGRADE_ITEM.name})",
         )
-        self.assertEqual(
-            rules.mind_level_count(state, self.player),
-            min(
-                (copies - 1) * data.MIND_LEVELS_PER_BAND,
-                data.MIND_LEVEL_CAP,
-            ),
-            "removing one copy only lowers the effective cap",
-        )
 
-        required = data.MIND_LEVELS_PER_BAND * (LAST_PACED_ZONE - 1)
-        exact = required // data.MIND_LEVELS_PER_BAND
-        self.assertGreaterEqual(
-            exact * data.MIND_LEVELS_PER_BAND,
-            required,
-            "the exact copy count must open zone 5",
-        )
-        self.assertLess(
-            (exact - 1) * data.MIND_LEVELS_PER_BAND,
-            required,
-            "one copy fewer must not open zone 5",
-        )
-        below = exact - 1
-        boundary = _mutated_state(
+        # Dropping every copy is also logic-neutral.
+        empty = _mutated_state(
             self.world,
-            dropped_copies={data.MIND_UPGRADE_ITEM.name: copies - below},
-        )
-        # Zone 5 needs 20 effective levels, so zones 5-6, the shared bosses and
-        # crystal band 5 are lost.  The Mind tiers read the progressive copies
-        # (all five are pool items), not the zone regions, so they stay open.
-        boundary_expected = (
-            _zone_locations(self.world, range(LAST_PACED_ZONE, max(data.ZONES) + 1))
-            | _shared_boss_locations(self.world)
-            | _crystal_locations(self.world, {LAST_PACED_ZONE})
+            dropped_copies={data.MIND_UPGRADE_ITEM.name: copies},
         )
         self.assert_exact_delta(
             self.world,
-            boundary,
-            boundary_expected,
-            f"remove {copies - below} data.MIND_UPGRADE_ITEM copies "
-            f"(down to {below}, {data.MIND_UPGRADE_ITEM.name})",
+            empty,
+            set(),
+            f"remove all {copies} data.MIND_UPGRADE_ITEM copies",
         )
 
     def test_remove_one_crystal_item(self) -> None:
-        """Mutates ``data.CRYSTAL_ITEM_BY_ID[crystal_id]`` (``rules.crystal_band_rule``).
+        """A crystal item no longer affects AP zone reachability.
 
-        §8.3 row: *Remove one crystal item -> its crystal location unreachable*.
-        The live rule is the conservative adoption (pitfall 7): the crystal
-        location follows its 5-crystal band and the zone pacing, never the
-        individual item, so the item is pacing-only and its location stays
-        reachable.  The count assertion shows the remaining 41 crystals are still
-        above the 20-crystal zone 5 requirement.
+        The zone entry rule now uses the Zone Access copies alone, so removing
+        one crystal item changes no location. The crystal location stays gated
+        by its band and zone-copy rule, never by the individual item.
         """
 
         crystal_id = min(data.CRYSTAL_ITEM_BY_ID)
@@ -563,15 +526,6 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             _reachable_names(self.world, state),
             f"remove {row} ({name}): the crystal location is gated by its band, "
             "not by the item",
-        )
-        self.assertEqual(
-            rules.crystal_count(state, self.player),
-            len(data.CRYSTAL_ITEM_BY_ID) - 1,
-        )
-        self.assertGreaterEqual(
-            rules.crystal_count(state, self.player),
-            data.MIND_LEVELS_PER_BAND * (LAST_PACED_ZONE - 1),
-            f"remove {row} ({name}): one crystal is below the zone 5 pacing threshold",
         )
 
     def test_remove_post_clear_event(self) -> None:
@@ -617,21 +571,14 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
         ``rules.can_use_advanced``/``can_use_extreme`` are constant True.  There is
         no difficulty gate left to mutate, so the test asserts the V1 equivalent:
         zones 5/6 and both shared-boss regions are reachable from the Zone Access
-        items plus the crystal/mind counts alone, with **no** run or clear
-        milestone in the state.
+        items alone, with **no** run or clear milestone in the state.
         """
 
-        required = data.MIND_LEVELS_PER_BAND * (LAST_PACED_ZONE - 1)
         state = _state(self.world)
         _collect_zone_access(self.world, state, 2, 3, 4, 5, 6)
-        _collect_crystals(self.world, state, required)
-        _collect_mind_copies(
-            self.world, state, required // data.MIND_LEVELS_PER_BAND
-        )
-        # Collecting the pacing items reaches the milestone event regions and a
-        # sweep picks their event items up.  Drop them so the state models "no run
-        # and no clear happened": nothing else was derived from them, so the
-        # recomputed reachability is the no-proxy reachability.
+        # The zone regions reach the milestone event regions and a sweep picks
+        # their event items up. Drop them so the state models "no run and no clear
+        # happened": nothing else was derived from them.
         for event in (data.POST_FIRST_RUN_EVENT, data.POST_CLEAR_EVENT):
             state.remove(self.world.event_locations[event].item)
             self.assertFalse(
@@ -650,7 +597,7 @@ class LogicMutationTest(_ExactDelta, BBeeTestBase):
             _reachable_names(self.world, state),
             expected,
             "normal model: zones 5/6 and the shared bosses must need only their "
-            "Zone Access items and the crystal/mind counts",
+            "Zone Access items",
         )
         self.assertFalse(
             self.multiworld.has_beaten_game(state),

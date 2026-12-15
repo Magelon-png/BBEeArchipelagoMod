@@ -96,8 +96,8 @@ requirement to finish.
 |---|---|---|
 | `Character: <name>` | progression | Unlocks a character for Mind Training sessions. The starting character is granted at login instead. |
 | `Progressive Zone Access` (5 copies) | progression | Each copy unlocks the next zone for every character: copy 1 zone 2, … copy 5 zone 6. |
-| `Progressive Mind Upgrade` (10 copies) | progression + useful | +5 effective Mind levels per copy, up to 50. |
-| Mind crystals (42) | progression + useful | The crystal unlock itself; also the budget for deep zones. |
+| `Progressive Mind Upgrade` (10 copies) | useful | +5 effective Mind levels per copy, up to 50. |
+| Mind crystals (42) | useful | The crystal unlock itself. |
 | `Potential` (one set per character) | useful | Extra move/upgrade choices for that character; never required for the goal. |
 | `Progressive Entropy Reduction` (configured copies) | progression | Lowers the shared Advanced/Extreme Entropy floor by `progressive_entropy_step` per copy, starting at `starting_minimum_entropy`. Defaults: 10 copies, 100 → 90 → … → 0. A `normal` seed places 0 copies. Never required for a check. |
 | `Advanced Mode` (option on) | progression | Unlocks Advanced when `difficulty_unlocks` is on. |
@@ -364,20 +364,20 @@ tracker works without a YAML.
 
 ## How long is a seed? (measured bands)
 
-These are the measured numbers of the current production world (610 generated seeds):
+These are the measured numbers of the 4.0.1 production world (610 generated seeds):
 
 | Configuration | Goal sphere min | median | max |
 |---|---:|---:|---:|
-| 17 characters, `full` | 6 | 11 | 15 |
-| 17 characters, `minimal` | 6 | 10 | 15 |
-| 15 characters, `full` | 6 | 10 | 15 |
-| 15 characters, `minimal` | 6 | 10 | 15 |
-| 13 characters, `full` | 5 | 9 | 15 |
-| 13 characters, `minimal` | 5 | 9 | 15 |
+| 17 characters, `full` | 3 | 7 | 13 |
+| 17 characters, `minimal` | 3 | 7 | 13 |
+| 15 characters, `full` | 3 | 6 | 10 |
+| 15 characters, `minimal` | 3 | 6 | 11 |
+| 13 characters, `full` | 3 | 6 | 11 |
+| 13 characters, `minimal` | 3 | 6 | 12 |
 
-Pooled over the 4.0.0 seeds, the goal is reachable at sphere 8 (median) and sphere 12
-(95th percentile), with a worst case of 15. Sphere 1 is always exactly **three checks**,
-and every seed reaches its goal.
+Pooled over the base configs, the goal is reachable at sphere 6 (`full`) or 7 (`minimal`)
+median, and sphere 10 at the 95th percentile, with a worst case of 13. Sphere 1 is always
+exactly **three checks**, and every seed reaches its goal.
 
 ## Getting started
 
@@ -414,7 +414,7 @@ game: BlazBlue Entropy Effect
 requires:
   version: 0.6.8 # Archipelago version required to generate and play this seed.
   game:
-    BlazBlue Entropy Effect: 4.0.0 # World version required to generate and play this seed.
+    BlazBlue Entropy Effect: 4.0.1 # World version required to generate and play this seed.
 
 BlazBlue Entropy Effect:
   ################

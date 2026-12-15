@@ -11,7 +11,7 @@ SCHEMA_VERSION = 4
 CATALOG_VERSION = 5
 
 # Must match ``archipelago.json``; bump on every release of the apworld.
-WORLD_VERSION = "4.0.0"
+WORLD_VERSION = "4.0.1"
 
 # Pinned compatibility target (issue #22/#61).
 MINIMUM_AP_VERSION = "0.6.8"

@@ -83,8 +83,7 @@ there is no difficulty gate left to mutate.
 
 The replacement test asserts the V1 equivalent of "no difficulty gate":
 
-- collect five progressive zone copies plus the zone-5 pacing counts
-  (20 crystals, 4 Progressive Mind Upgrade copies = 20 effective levels);
+- collect five progressive zone copies;
 - do **not** collect `Post First Run` or `Post Clear`;
 - the reachable set must equal exactly the starting actor's 6 zone regions
   (15 checks), `Susanoo` + `Extreme Bosses` (3 checks) and crystal bands 2–5
@@ -108,12 +107,11 @@ the original model (`has(crystal_item(id))`).
 
 The adopted rule ([52 §Access rules](52-apworld-regions.md), pitfall 7) is
 conservative and pacing-only: `rules.crystal_band_rule` gives band 1 to
-`Post First Run`, bands 2–5 to the matching `zone_entry_rule`, and bands 6–9 to
-`Post Clear`. **No crystal item gates a location.** Removing one of the 42
-crystal items therefore flips nothing; it only lowers `rules.crystal_count` from
-42 to 41, still far above the 20-crystal zone 5 requirement. The game fires the
-unlock on acquisition, so a player can check earlier than the pacing logic —
-Archipelago accepts that (pitfall 7). The same rule is unit-tested by
+`Post First Run`, bands 2–5 to the matching `zone_entry_rule` (Zone Access copies only),
+and bands 6–9 to `Post Clear`. **No crystal item gates a location.** Removing one of the
+42 crystal items therefore flips nothing. The game fires the unlock on acquisition, so a
+player can check earlier than the pacing logic — Archipelago accepts that (pitfall 7). The
+same rule is unit-tested by
 `test_rules.py::ForcedMaxRulesTest::test_crystal_bands_follow_zone_pacing_not_individual_items`.
 
 ### 3.2 Mind copies: an effective cap, not a band gate
@@ -126,18 +124,14 @@ The adopted rule tracks the **raw in-game level** and is paced by the zone
 chain (#136): `rules.mind_tier_rule` gives tier 1 (`Post First Run`) levels 2-9
 and requires *N − 1* progressive zone copies for tier *N* (10-17 ... 42-50).
 Progressive Mind Upgrade copies still only cap the *effective* level
-(`min(copies × 5, 50)`) and are the pacing input of the zone entry rules. The
-all-state holds `data.MIND_UPGRADE_ITEM.max_copies == 10` copies; zone 5 needs
-20 levels and zone 6 needs none, so one copy fewer (45) flips no location. The
-Mind tiers read the progressive copy count, and all five copies are pool items,
-so losing seven Mind Upgrade copies does not touch them.
+(`min(copies × 5, 50)`) in-game; they are no longer a zone-entry input. The
+all-state holds `data.MIND_UPGRADE_ITEM.max_copies == 10` copies, and one copy
+fewer (or every copy fewer) flips no location. The Mind tiers read the
+progressive copy count, and all five copies are pool items, so losing Mind
+Upgrade copies does not touch them.
 
-The real threshold is the zone 5 boundary, and the test asserts it: with 4
-copies (20 levels) zone 5 opens, with 3 copies (15 levels) zones 5–6, both shared
-boss regions and crystal band 5 become unreachable (41 locations).
-The test reports the per-copy delta as empty and the boundary delta as the
-mutation, instead of asserting a `5 × remaining` band that no longer exists. The
-raw-level tier rule is unit-tested by
+The test reports the per-copy delta as empty instead of asserting a `5 × remaining`
+band that no longer exists. The raw-level tier rule is unit-tested by
 `test_rules.py::ForcedMaxRulesTest::test_mind_tiers_follow_the_zone_chain_not_copies`
 and `test_one_copy_opens_exactly_one_tier`.
 

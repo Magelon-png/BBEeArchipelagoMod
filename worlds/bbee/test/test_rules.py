@@ -98,42 +98,35 @@ class ForcedMaxRulesTest(BBeeTestBase):
             _region_reachable(self.world, state, data.region_zone_name(other, 1))
         )
 
-    def test_zone_chain_needs_access_crystals_and_mind_per_zone(self) -> None:
+    def test_zone_chain_needs_access_copies_only(self) -> None:
         state = _state(self.world)
         starting = self.world.starting_actor
         self.assertFalse(
             _region_reachable(self.world, state, data.region_zone_name(starting, 2))
         )
 
-        # One progressive copy alone is not enough: 5 crystals and 5 mind levels.
+        # Zone 2 opens with the first copy; no Mind or crystal item is required.
         _collect_zone_access(self.world, state, 2)
-        self.assertFalse(
-            _region_reachable(self.world, state, data.region_zone_name(starting, 2))
-        )
-        _collect_crystals(self.world, state, 5)
-        _collect_mind_copies(self.world, state, 1)
         self.assertTrue(
             _region_reachable(self.world, state, data.region_zone_name(starting, 2))
+        )
+        self.assertFalse(
+            _region_reachable(self.world, state, data.region_zone_name(starting, 3))
         )
 
-        # Zone 3: 10 crystals / 10 levels; zone 4: 15 / 15.
-        _collect_zone_access(self.world, state, 3, 4)
-        self.assertFalse(
-            _region_reachable(self.world, state, data.region_zone_name(starting, 3))
-        )
-        _collect_crystals(self.world, state, 5)
-        _collect_mind_copies(self.world, state, 1)
+        # Zone 3: second copy. Zone 4: third copy.
+        _collect_zone_access(self.world, state, 3)
         self.assertTrue(
             _region_reachable(self.world, state, data.region_zone_name(starting, 3))
         )
         self.assertFalse(
             _region_reachable(self.world, state, data.region_zone_name(starting, 4))
         )
-        _collect_crystals(self.world, state, 5)
-        _collect_mind_copies(self.world, state, 1)
+        _collect_zone_access(self.world, state, 4)
         self.assertTrue(
             _region_reachable(self.world, state, data.region_zone_name(starting, 4))
         )
+
         # The clear is gated one copy above zone 4: 3 copies are not enough.
         self.assertNotIn(
             data.CLEAR_LOCATION[starting].name,
@@ -163,11 +156,9 @@ class ForcedMaxRulesTest(BBeeTestBase):
             _region_reachable(self.world, state, "Extreme Bosses")
         )
 
-    def test_zone_five_needs_its_access_item_and_counts(self) -> None:
+    def test_zone_five_needs_only_its_access_item(self) -> None:
         state = _state(self.world)
         _collect_zone_access(self.world, state, 2, 3, 4)
-        _collect_crystals(self.world, state, 15)
-        _collect_mind_copies(self.world, state, 3)
         self.assertTrue(
             _region_reachable(self.world, state, data.region_zone_name(self.world.starting_actor, 4))
         )
@@ -181,8 +172,6 @@ class ForcedMaxRulesTest(BBeeTestBase):
         self.assertFalse(_region_reachable(self.world, state, "Extreme Bosses"))
 
         _collect_zone_access(self.world, state, 5)
-        _collect_crystals(self.world, state, 5)
-        _collect_mind_copies(self.world, state, 1)
         self.assertTrue(
             _region_reachable(self.world, state, data.region_zone_name(self.world.starting_actor, 5))
         )
@@ -305,8 +294,6 @@ class ForcedMaxRulesTest(BBeeTestBase):
         )
 
         _collect_zone_access(self.world, state, 2)
-        _collect_crystals(self.world, state, 5)
-        _collect_mind_copies(self.world, state, 1)
         self.assertTrue(
             _region_reachable(self.world, state, data.region_crystal_name(band_two))
         )

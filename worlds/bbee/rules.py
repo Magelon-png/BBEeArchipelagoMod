@@ -44,49 +44,18 @@ def can_use_extreme(world: Any, state: CollectionState) -> bool:
     return True
 
 
-def crystal_count(state: CollectionState, player: int) -> int:
-    """Number of distinct mind crystals collected (0..42)."""
-
-    return sum(
-        1
-        for item in data.CRYSTAL_ITEM_BY_ID.values()
-        if state.has(item.name, player)
-    )
-
-
-def mind_level_count(state: CollectionState, player: int) -> int:
-    """Effective mind levels from Progressive Mind Upgrade copies (0..50)."""
-
-    copies = state.count(data.MIND_UPGRADE_ITEM.name, player)
-    return min(copies * data.MIND_LEVELS_PER_BAND, data.MIND_LEVEL_CAP)
-
-
 def zone_entry_rule(world: Any, zone: int) -> Rule:
     player = world.player
     copies = data.zone_access_copies(zone)
     if zone == 6:
-        # The 5-crystals/5-levels assumption stops once zone 5 is unlocked.
         return lambda state: state.has(
             data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies
         ) and can_use_extreme(world, state)
 
-    # Zones 2..5 assume five crystals and five mind levels per preceding zone.
-    required = data.MIND_LEVELS_PER_BAND * (zone - 1)
-    if zone == 5:
-        # The zone chain represents the maximal (Extreme) progression, which is
-        # always available. The Advanced Mode item only gates the Advanced *clear*
-        # (see ``clear_rule``); it must not hide zone-5/6 checks from an Extreme
-        # player who has not unlocked the easier mode.
-        return lambda state: (
-            state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
-            and crystal_count(state, player) >= required
-            and mind_level_count(state, player) >= required
-        )
-    return lambda state: (
-        state.has(data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, player, copies)
-        and crystal_count(state, player) >= required
-        and mind_level_count(state, player) >= required
-    )
+    # Zones 2..5 open with the Zone Access copies alone, matching the game's own
+    # gateway. Mind levels and crystals are progression pacing for their own
+    # check families, never a zone-entry requirement.
+    return has_item(world, data.PROGRESSIVE_ZONE_ACCESS_ITEM.name, copies)
 
 
 def mind_tier_rule(world: Any, tier: int) -> Rule:
@@ -96,9 +65,8 @@ def mind_tier_rule(world: Any, tier: int) -> Rule:
     after the first run. Each later tier requires ``tier - 1`` copies of the
     Progressive Zone Access item, and the region chain makes that requirement
     contiguous: holding two copies cannot open tier 4 without the lower tiers.
-    The rule deliberately adds no crystal or effective-level requirement;
-    ``zone_entry_rule`` already owns that pacing, and the progressive copies are
-    the tier pacer.
+    The rule adds no crystal or effective-level requirement; the progressive copies
+    are the tier pacer.
 
     ``Progressive Mind Upgrade`` copies cap the *effective* level used by the
     game (attrs, slots, effects); they never gate the raw-level checks.

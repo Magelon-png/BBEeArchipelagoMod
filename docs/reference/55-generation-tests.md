@@ -125,7 +125,31 @@ the current production measurement is below. The script prints the pooled
 `full`/`minimal` goal `p50/p90/p95/max` and the per-config pass rates, so the
 acceptance CSV can be compared with this table after a run.
 
+### 4.0.1 measurement (2026-12-15)
+
+`python3 tools/apworld/run_generation_tests.py --seeds 100` on the 4.0.1 world (zone
+entry uses the Zone Access copies only; Progressive Mind Upgrade/crystals are `useful`):
+**1210 rows**, 0 generation/fill errors, **hard assertions PASS**, 0 unreachable under
+`full`, and `item_count == location_count` in every row. The matrix includes the
+N=17/15/13 normal seeds, the N=1/3/5 random-subset seeds, and the `trap_percentage=0`
+spot checks.
+
+| Configuration | Goal sphere min | median | max |
+|---|---:|---:|---:|
+| n17-full-normal | 3 | 7 | 13 |
+| n17-minimal-normal | 3 | 7 | 13 |
+| n15-full-normal | 3 | 6 | 10 |
+| n15-minimal-normal | 3 | 6 | 11 |
+| n13-full-normal | 3 | 6 | 11 |
+| n13-minimal-normal | 3 | 6 | 12 |
+
+Pooled over the base configs: **full p50=6, p90=9, p95=10, max=13**; **minimal p50=7,
+p90=9, p95=10, max=13**. Sphere 1 remains exactly **three checks** and every seed reaches
+its goal. Workflow run `49515224319` (`AP world tests`, workflow_dispatch, 2026-12-15).
+
 ### 4.0.0 measurement (2026-12-07)
+
+> Superseded by the 4.0.1 measurement above; kept for the historical band comparison.
 
 `python3 tools/apworld/run_generation_tests.py --seeds 100` on the 4.0.0 world
 (#153 character subsets, #170 normal-mode regulators removed, #159/#162/#163 catalog
