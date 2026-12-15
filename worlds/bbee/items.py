@@ -39,11 +39,11 @@ def _classification_for(item: data.ItemDef) -> ItemClassification:
     if item.name in MODE_UNLOCK_NAMES:
         return ItemClassification.progression
     if item.name in MIND_GATE_NAMES:
-        # The catalog calls these ``useful``, but they gate their own locations.
-        # CollectionState only collects advancement items and ``full`` only
-        # protects them, so the world contract is progression | useful
-        # (discovery 38 §5.7.5).
-        return ItemClassification.progression | ItemClassification.useful
+        # The catalog calls these ``useful``. They no longer gate their own
+        # locations or zone entry: crystal bands and Mind tiers are paced by the
+        # Zone Access copies, and Mind Upgrade copies only affect the in-game
+        # effective level.
+        return ItemClassification.useful
     if item.name in HEAT_REGULATOR_NAMES:
         # The regulator lowers the Entropy floor. It is progression for fill
         # (owner decision 2026-12-01) but no access rule gated on it.

@@ -40,7 +40,7 @@ and no empty victory region. The topology is otherwise the §3.3 graph.
 | Edge / region | Rule |
 |---|---|
 | `Menu -> char_A_zone_1` | `has(character_item(A))` |
-| `char_A_zone_n -> char_A_zone_n+1` | `has("Progressive Zone Access", n)`; target zones 2–5 also require `5 × (target zone − 1)` crystals and effective mind levels; zone 6 also `can_use_extreme`. Zone 5 stays open to an Extreme-only seed (the mode ladder may lock Advanced); the difficulty gate is on the Susanoo edge instead |
+| `char_A_zone_n -> char_A_zone_n+1` | `has("Progressive Zone Access", n)`; zone 6 also `can_use_extreme`. Zones 2–5 need no crystal or Mind Upgrade count. Zone 5 stays open to an Extreme-only seed (the mode ladder may lock Advanced); the difficulty gate is on the Susanoo edge instead |
 | any `zone_1 -> Post First Run` | no rule; event item |
 | any `zone_4 -> Post Clear` | no rule; event item |
 | any `zone_5 -> Susanoo` | `can_use_advanced` (Susanoo is the phase-5 final boss on Advanced) |
@@ -60,6 +60,10 @@ and no empty victory region. The topology is otherwise the §3.3 graph.
 > **2026-12-01 annotation (#140).** The five `Zone N Access` items became one
 > `Progressive Zone Access` item with five copies; every rule above reads the copy count
 > instead of a per-zone item.
+>
+> **2026-12-15 annotation.** Zone entry no longer requires crystals or effective Mind
+> levels; the copy count is the only zone gate. Crystal and Mind Upgrade items keep their
+> own band/tier rules and the in-game effective-level cap.
 
 `can_use_advanced` and `can_use_extreme` are always true in V1: the only
 supported difficulty model is `normal`, so Normal, Advanced and Extreme are available
@@ -77,28 +81,27 @@ victory_reachable(state) =
 
 Any single character can clear Normal (zones 1–4), but the **clear location is gated at
 four `Progressive Zone Access` copies** (one more than entering zone 4 needs, #140 owner
-decision). The goal is therefore equivalent to 3 characters + **4 copies** + **15 mind
-crystals + 15 effective mind levels** (the zone 4 pacing), or 3 Progressive Mind Upgrade
-copies. It never needs a zone-5/6 region, the fifth copy, a boss, tactic, potential line
-or Extreme. In-game a Normal run can finish zone 4 with three copies; the AP clear check
-is conservatively stricter and the player may earn it "early".
+decision). The goal is therefore equivalent to 3 characters + **4 copies**; it never needs
+crystals, Mind Upgrade copies, a zone-5/6 region, the fifth copy, a boss, tactic, potential
+line or Extreme. In-game a Normal run can finish zone 4 with three copies; the AP clear
+check is conservatively stricter and the player may earn it "early".
 
 
-## Mind and crystal pacing (five per zone)
+## Zone access and crystal pacing
 
-The early game is paced by mind resources, not by a specific crystal id. Only the
-**first** progressive copy is an `early_items` entry (one count); the other four are
-normal pool items placed by the fill and the access rules. The copy count is the chain,
-so the early pass cannot hand out more than zone 2. Zones 2–5 also require five crystals
-and five effective mind levels for every preceding zone:
+Only the **first** progressive copy is an `early_items` entry (one count); the other four
+are normal pool items placed by the fill and the access rules. The copy count is the
+chain, so the early pass cannot hand out more than zone 2. Zones 2–5 open with the
+**Progressive Zone Access** copies alone, matching the game's own gateway. Mind levels and
+crystals are not zone-entry requirements:
 
-| Target zone | Crystals required | Effective mind levels | Progressive copies |
-|---:|---:|---:|---:|
-| 2 | 5 | 5 | 1 |
-| 3 | 10 | 10 | 2 |
-| 4 | 15 | 15 | 3 |
-| 5 | 20 | 20 | 4 |
-| 6 | — | — | — (Extreme gate only) |
+| Target zone | Progressive copies |
+|---:|---:|
+| 2 | 1 |
+| 3 | 2 |
+| 4 | 3 |
+| 5 | 4 |
+| 6 | 5 (+ the Extreme gate) |
 
 The 49 Mind-level checks are paced separately by the same zone chain (#136): tier 1
 (levels 2-9) opens with `Post First Run` and tier *N* needs *N − 1* progressive copies.
@@ -110,9 +113,9 @@ together after the first run.
 Crystal locations are independent of the crystal items: the 39 crystal locations are grouped
 into nine priority-ordered bands, and the band's entrance rule follows the
 zone pacing. Band 1 needs the first-run milestone, bands 2–5 reuse the matching zone
-entry rule, and bands 6–9 are post-clear completion content. This prevents a single
-high-priority crystal such as `Mind Crystal 42` from becoming a zone-2 bottleneck.
-The crystal items still count for the zone budget and remain in the pool.
+entry rule (now the Zone Access copies only), and bands 6–9 are post-clear completion
+content. This prevents a single high-priority crystal such as `Mind Crystal 42` from
+becoming a zone-2 bottleneck. The crystal items remain in the pool as their own unlocks.
 
 ## Reading the spoiler: "Unreachable Progression Items"
 

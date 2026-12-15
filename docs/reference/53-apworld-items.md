@@ -89,17 +89,13 @@ Crystal upgrade currency (+2 per receipt).
 | Family | Classification |
 |---|---|
 | characters, Progressive Zone Access, Progressive Entropy Reduction | `progression` |
-| Progressive Mind Upgrade, mind crystals | `progression | useful` |
-| potential lines, Escape death, Tactic Rarity | `useful` |
+| potential lines, Progressive Mind Upgrade, mind crystals, Escape death, Tactic Rarity | `useful` |
 | traps | `trap` |
 | filler | `filler` |
 
-The mind/crystal override is required because `CollectionState` only collects
-advancement items and `accessibility: full` only protects them (discovery 38 §5.7.5).
-Crystal items no longer gate their own locations: the 39 crystal locations are grouped
-into nine priority-ordered bands, and zones 2–5 count the crystal items (five
-per preceding zone). The items therefore remain `progression | useful` so the fill and
-`full` protect the five-per-zone budget.
+The mind/crystal families are **`useful`**: crystal locations are gated by their bands and
+the zone-copy pacing, and Mind Upgrade copies only affect the in-game effective level. No
+access rule counts the crystal items anymore.
 The Progressive Entropy Reduction copies are `progression` so the fill treats them as
 advancement (owner decision 2026-12-01), but no access rule or goal checks them.
 

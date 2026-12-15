@@ -91,7 +91,7 @@ compares every item/location/potential/crystal/zone-boss row; the generator
 ## Verification
 
 - AP 0.6.8 registers `BlazBlue Entropy Effect` (`AutoWorldRegister.world_types`).
-- The static maps match the catalog: **244 items / 356 locations** at 4.0.0 (catalog 2
+- The static maps match the catalog: **244 items / 356 locations** at 4.0.1 (catalog 2
   retired the five zone items and added one; catalog 1.2.0 retired four 1.0.0 location
   rows), all names and numeric ids unique and inside the documented ranges.
 - The tests assert retired ids are not reused and the generated blocks are not stale.

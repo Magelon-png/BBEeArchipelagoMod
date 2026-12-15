@@ -143,10 +143,7 @@ class BudgetTestMixin:
             if item.name in items.CHARACTER_NAMES or item.name in items.ZONE_ACCESS_NAMES:
                 self.assertIs(item.classification, ItemClassification.progression, item.name)
             elif item.name in items.MIND_GATE_NAMES:
-                self.assertTrue(
-                    item.classification & ItemClassification.progression, item.name
-                )
-                self.assertTrue(item.classification & ItemClassification.useful, item.name)
+                self.assertIs(item.classification, ItemClassification.useful, item.name)
             elif item.name in items.HEAT_REGULATOR_NAMES:
                 self.assertIs(item.classification, ItemClassification.progression, item.name)
             elif item.name in items.MODE_UNLOCK_NAMES:

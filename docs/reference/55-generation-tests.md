@@ -127,6 +127,10 @@ acceptance CSV can be compared with this table after a run.
 
 ### 4.0.0 measurement (2026-12-07)
 
+> **2026-12-15 (4.0.1):** the zone-entry rule now requires only Zone Access copies (no
+> crystal/Mind pacing), and Progressive Mind Upgrade/crystal items are classified `useful`.
+> The table below predates those changes; rerun the matrix before quoting the bands.
+
 `python3 tools/apworld/run_generation_tests.py --seeds 100` on the 4.0.0 world
 (#153 character subsets, #170 normal-mode regulators removed, #159/#162/#163 catalog
 changes): **1210 rows**, 0 generation/fill errors, **hard assertions PASS**, 0

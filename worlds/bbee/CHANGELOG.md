@@ -3,6 +3,22 @@
 > Versioning policy and release checklist:
 > [`docs/reference/versioning.md`](../../docs/reference/versioning.md).
 
+## 4.0.1 - 2026-12-15
+
+Patch release. `schema_version` stays **4** and `catalog_version` stays **5**;
+`WORLD_VERSION` and the plugin are **4.0.1**. No item, location or `slot_data` shape
+change.
+
+**Zone entry uses the Zone Access copies only.** The `zone_entry_rule` no longer requires
+five crystals and five effective Mind levels per preceding zone. This matches the game's
+own gateway, removes the early progression-item concentration caused by the extra
+requirements, and makes Universal Tracker show zones 2–5 as soon as the copies are
+received. The zone 6 Extreme gate and the clear's four-copy requirement are unchanged.
+Crystal bands 2–5 still follow the zone-copy pacing; Mind Upgrade copies still cap the
+in-game effective level. The world now classifies **Progressive Mind Upgrade** and the
+Mind crystals as `useful` (their catalog category), so the fill no longer treats them as
+advancement.
+
 ## 4.0.0 - 2026-12-02
 
 **Breaking** release with the #155/#153 contract changes plus the #179 name fix.

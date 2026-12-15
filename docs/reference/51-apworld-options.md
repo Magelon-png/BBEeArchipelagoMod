@@ -91,7 +91,7 @@ is the contract.
 
 2.1.0/2.2.0/3.0.0 supports two values. By default both keep **Normal**, **Advanced** and
 **Extreme** available from the start, so zones 5 and 6 need only their fourth and fifth
-progressive zone copies plus the existing crystal/mind budget, with no difficulty gate.
+progressive zone copies, with no difficulty gate.
 The retired `native_heat` model and the never-shipped draft name `forced_max` are
 rejected.
 

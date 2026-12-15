@@ -126,6 +126,10 @@ distinct crystals and 3 mind copies spread over 360 locations, which is exactly 
 median lands near sphere 10–11 and why a mechanism that only moves character/zone items
 one step earlier has a small ceiling.
 
+> **2026-12-15:** the zone entry rule now requires only `Progressive Zone Access` copies;
+> crystals and Mind Upgrade copies are not goal-path pickups. The 23-pickup table above is
+> the historical pre-change analysis.
+
 > These figures are the **1.0.0** analysis. Catalog 1.2.0 retired four locations (356 at
 > N=17) and #55 re-measured the production goal at median 6, p95 8, max 10; the mechanism
 > analysis below is unchanged. The implemented logic, not this historical table, is the
@@ -469,6 +473,10 @@ Why:
    goal that lands at sphere 5.
 4. Goal depth is set by the zone gates (15 crystals + 3 mind copies to reach zone 4), not by
    character placement; changing that is a rule change outside #64.
+
+> **2026-12-15 note.** The zone-entry rule now uses the Progressive Zone Access copies
+> alone; the 15-crystal/3-Mind-Upgrade depth above describes the historical pre-change
+> graph. See `52-apworld-regions.md` for the current rule.
 
 > **2026-11-30 annotation (#136).** Pacing the Mind-level checks by six zone tiers moved the
 > fresh 610-row measurement to goal p50=6 / p90=8 / p95=8 / max=11 (see

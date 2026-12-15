@@ -15,8 +15,8 @@
 
 | Item | Value |
 |---|---|
-| Plugin version | **4.0.0** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
-| World version | **4.0.0** (4.0.0 adds ASCII-hyphen names, character selection and the #159/#162/#163/#164 catalog changes; catalog 5) |
+| Plugin version | **4.0.1** (mirrors the world; the V1 evidence below was recorded at 2.0.0) |
+| World version | **4.0.1** (4.0.0 adds ASCII-hyphen names, character selection and the #159/#162/#163/#164 catalog changes; 4.0.1 drops the crystal/Mind zone-entry pacing; catalog 5) |
 | `schema_version` | 4 |
 | `catalog_version` | 5 |
 | Minimum Archipelago | **0.6.8** |

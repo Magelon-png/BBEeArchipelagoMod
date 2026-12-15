@@ -120,6 +120,7 @@ The current release is:
 | 3.2.2 | 2026-12-02 | Client-only (#152): an Extreme boss defeat advances the matching Advanced-mode Mind Crystal unlock task (11 crystals). No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
 | 3.2.3 | 2026-12-05 | Client-only (#158): a `progressive_entropy` seed keeps the player's saved unlocked mode across restart/reconnect; Extreme is the new-save/invalid default. No location, item, `slot_data`, catalog or world-logic change; keeps the apworld and mod paired for Universal Tracker. |
 | 4.0.0 | 2026-12-02 | **Breaking** (#155/#153): item and location display names use the spaced ASCII hyphen `" - "` instead of the em dash (U+2014), and `character_selection`/`character_count`/`character_list` can narrow a seed to an eligible-character subset (`characters` is now that subset minus the starting character). The trap catalog also swaps the retired `Trap: Zone Curse` for `Trap: Debuff Burst` (#159/#164) and adds `Escape death`/`Tactic Rarity` (#162/#163). Ids and keys are unchanged except the retired trap id/key; the maps are the full 244/356. `schema_version` 4 and `catalog_version` 5. Old em-dash and curse trap names stop resolving. |
+| 4.0.1 | 2026-12-15 | **Patch:** zone entry uses only the `Progressive Zone Access` copies; `Progressive Mind Upgrade` and Mind crystals are classified `useful`. No id, catalog or `slot_data` change; the apworld and mod must stay paired for Universal Tracker. |
 
 The bump rules, the single-source generation and the release checklist are in
 [`versioning.md`](versioning.md). `world_version` is bumped on every release;
@@ -146,8 +147,7 @@ Known gaps:
   Progressive Entropy Reduction ladder (progression; default 100→0 by 10, with
   `starting_minimum_entropy`/`progressive_entropy_step`). By default both keep
   Normal, Advanced and Extreme available from the start, and zones 5/6 need only their
-  fourth/fifth progressive zone copy plus the existing crystal/mind budget, with no
-  difficulty gate. The optional `difficulty_unlocks` ladder (3.0.0) starts on Extreme and
+  fourth/fifth progressive zone copy, with no difficulty gate. The optional `difficulty_unlocks` ladder (3.0.0) starts on Extreme and
   pools the two unlock items. The retired `native_heat` milestone model and the
   never-shipped `forced_max` name are
   not generated; the regulator does not gate any location. The 4.0.0

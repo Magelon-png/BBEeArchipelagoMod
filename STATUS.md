@@ -15,6 +15,17 @@ _Last updated: 2026-12-15 - **Outdated player docs corrected (uncommitted on `de
 - **Plugin folder (2026-12-13, follow-up copy):** the follow-up Release DLL `sha256 3b9caec7…` and the full `js/` set are copied (`bbee_traps.js` **v4** `sha256 52c2bf2f…`, `bbee_bosses.js` v6 `sha256 42e622f5…`); every copy verified byte-for-byte against the committed sources. Restart the game to load the new DLL/JS. The game was not launched.
 - **Git:** the owner-decision batch is committed as `3c4f738`, the CI-flake fix and the test-gap closure are the two commits after it; all pushed, and the PR #181 description carries the 563/129 validation numbers.
 
+## Also (2026-12-15) — zone entry drops the crystal/Mind pacing: IMPLEMENTED; world suite not run here.
+
+- **Rule:** `worlds/bbee/rules.py::zone_entry_rule` now gates zones 2–5 on the `Progressive Zone Access` copies only; zone 6 keeps the Extreme gate. The `crystal_count` and `mind_level_count` helpers are gone. This matches the game's gateway, removes the early progression-item concentration the extra requirements caused, and makes Universal Tracker show zones 2–5 as soon as the copies are received.
+- **Classification:** `Progressive Mind Upgrade` and the Mind crystals are now runtime `useful` (their catalog category), not `progression | useful`, so the fill no longer treats them as advancement; this removes the remaining early-placement bias.
+- **Unchanged:** crystal bands 2–5 still follow the zone-copy pacing; the 49 Mind-level tiers and crystal locations keep their own rules; the clear still needs four copies; Mind Upgrade copies still cap the in-game effective level.
+- **Tests/docs:** `test_rules.py` (zone-chain/five tests), `test_mutations.py` (Mind/crystal removals now logic-neutral, normal-model reachability), reference 51/52/55/56/57/61/64/117, and `worlds/bbee/CHANGELOG.md`.
+- **Validation:** mod **563 passed** Debug/Release; `check_versions.py` 4.0.1/schema 4/catalog 5/244/356; `py_compile` on the changed world files. The world suite and the 4.0.1 sphere-matrix regeneration are still pending (no Archipelago checkout/venv here).
+- **Version:** **4.0.1** patch (`worlds/bbee/version.py`, `archipelago.json`, plugin csproj, generated contract and the three `slot_data` fixtures).
+- **Tracking:** [#187](https://github.com/Magelon-png/BBEeArchipelagoMod/issues/187).
+- **Git:** uncommitted on `dev`.
+
 ## Also (2026-12-15) — outdated player docs corrected: IMPLEMENTED; docs-only; uncommitted on `dev`.
 
 - **Seed steps:** `playing.md` now says install the AP world from the releases, create a YAML with the option creator, then generate and upload it to the Archipelago website; the old fixed `2.2.0` instruction is gone.

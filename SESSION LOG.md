@@ -11,6 +11,38 @@ Rules:
 
 ---
 
+## 2026-12-15 — Zone entry matches the game: Zone Access copies only
+
+### Why the crystal/Mind pacing left the zone gate
+
+The extra requirements were intent-pacing, not a game rule: the in-game zone gate only
+checks `Progressive Zone Access` copies. Requiring five crystals and five effective Mind
+levels before zone 2 made Universal Tracker show only zone 1 while the game allowed zones
+2–3, and it forced those progression items into the small early check pool (zone 1, the
+first Mind tiers and the first crystal band), concentrating early progression on
+Mind-level locations.
+
+The owner decided to drop the requirement. `zone_entry_rule` now uses the copy count alone
+for zones 2–5, with the Extreme gate on zone 6. The zone-copy chain still paces the
+content; crystal bands 2–5 keep their zone-copy pacing, and the Mind-level tiers and
+crystal locations keep their own rules. In-game, `Progressive Mind Upgrade` copies still
+cap the effective level; they no longer gate AP zones.
+
+### Why the generated bands move
+
+The goal path now needs the zone copies, not the 15 crystals + 3 Mind Upgrade copies. The
+4.0.0 sphere table in `55-generation-tests.md` predates this change and must be
+regenerated; the tests only assert the hard reachability/item-count invariants.
+
+### Release
+
+The change is a **patch (4.0.1)**: no catalog, schema or `slot_data` shape change, so the
+world, plugin, generated contract and the three fixtures move together. Validation here:
+mod **563 passed** Debug/Release and `check_versions.py` 4.0.1/schema 4/catalog 5/244/356;
+the world suite and the sphere-matrix regeneration wait for an Archipelago checkout or CI.
+
+---
+
 ## 2026-12-14 — Player-facing docs say what the player gets, not how it works
 
 ### Why the guide dropped the quest map and the level formula

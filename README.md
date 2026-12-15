@@ -3,7 +3,7 @@
 Archipelago implementation for *BlazBlue Entropy Effect*: a BepInEx 6 IL2CPP client
 mod and a Python Archipelago world for individual **Mind Training** sessions.
 
-The mod and world (**4.0.0**) support:
+The mod and world (**4.0.1**) support:
 
 - a configurable character roster (`all`, `random` or `manual`) and one starting character per slot, with all other included characters as items;
 - one shared **Progressive Zone Access** item (5 copies) and a zone-access gate;
@@ -21,7 +21,7 @@ tables and saves stay out of the repository.
 
 1. Read [Installation](docs/guides/installation.md) and install BepInEx 6 IL2CPP plus the
    release.
-2. Generate a seed with `bbee.apworld` 4.0.0 using the option creator or the sample option file in
+2. Generate a seed with `bbee.apworld` 4.0.1 using the option creator or the sample option file in
    `worlds/bbee/docs/bbee-sample.yaml` (the template is
    `tools/apworld/templates/bbee.yaml`).
 3. Start the game, enter the server and slot, and press
