@@ -6,18 +6,9 @@ the mod, Universal Tracker and troubleshooting.
 
 ## 1. Prepare a seed
 
-1. Copy the sample option file `worlds/bbee/docs/bbee-sample.yaml` (it also ships in the
-   apworld as `bbee/docs/bbee-sample.yaml` and is shown on the world page).
-2. Set `name` to your player name.
-3. List only the DLC packs you own in `dlc_owned` (the sample uses `[Rachel, Hazama]`).
-4. Choose `accessibility` (`full` is the default; `minimal` is for short goal-focused
-   seeds) and a `starting_character` (or keep `random`).
-5. Generate the seed on <https://archipelago.gg> or a compatible server using the
-   `bbee.apworld` **2.2.0** world.
-
-The sample and the committed template `tools/apworld/templates/bbee.yaml` list the same
-options and declare the same required Archipelago and world versions. The sample is a
-concrete example (Rachel + Hazama DLC); the template is the empty default.
+1. Install the AP world from the releases
+2. Use the option creator to create your player yaml file.
+3. Generate a world and upload it the archipelago website
 
 The seed fixes the characters, items and checks. The mod reads all of it from the
 server's seed data; you do not edit files for a particular seed.
@@ -44,8 +35,8 @@ What happens next:
 - the game returns to the title; start or continue the AP save.
 
 The server is the seed authority. `General/Seed` in the config is only a cache written
-after login; do not type a seed into it. If the account already has a save loaded, a
-different seed is refused until you return to the title and restart the game.
+after login; do not type a seed into it. If you already loaded into a save after starting the game and modify the configuration, a
+different seed is refused until you restart the game.
 
 ### When the connection is refused
 
@@ -64,7 +55,7 @@ The login screen stays open with the error. Common refusals:
 
 | Key | Default | What it does |
 |---|---|---|
-| **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). |
+| **F1** | Details | Version, connection, seed, ledger, module status and the last error. Safe to copy into a bug report (it never shows the password). Also prints the whole state into the log file. |
 | **F2** | Progress | One row per character included in the seed (excluded characters are not listed), with their checks, bosses, clears and potentials. **Shared** lists the shared location families (Mind levels, Mind Crystals, Tactics, shared bosses). **Bosses** lists the zone 1–4 boss route fixed when the current Mind Training session started. **Progression** shows the effective Mind level, Zone access, Entropy floor, unlocked difficulties, goal, Escape death, Tactic Rarity and filler counts. Works offline with the last snapshot. |
 | **F3** | Event log | Received items, sent checks, server events and hints. |
 | **F4** | Chat | Archipelago chat and commands. |
@@ -107,7 +98,7 @@ Rules:
   modified by AP play.
 - A save file without the `ap-session.json` sidecar is treated as a **foreign** save:
   the mod asks for adoption and applies nothing until you decide.
-- Steam Auto-Cloud tracks the vanilla save folder, not `Ap/`. Copy AP saves yourself.
+- Steam Auto-Cloud tracks the vanilla save folder, not `Ap/`. Copy AP saves yourself if you change machines.
 - Item progress is stored **inside** the AP save, so restoring a save restores its items
   and cursor together. Do not edit it.
 
@@ -180,32 +171,23 @@ adoption.
 - **DeathLink:** if the world option is on, your death is sent to the other linked
   players and an incoming link kills you in your current run. Your own link never
   echoes back to you.
+- **QOL:**
+  Colours are all unlocked by default. DLC locked colours are not unlocked unless you possess the necessary DLC.
+  Mind crystals requiring to complete an action in advanced difficulty are also unlocked by performing the same action in Extreme.
+  Killing the same boss twice completes the location for the other boss in the same zone.
+  Killing the alternative zone 3 boss completes both boss locations for zone 3.
 
 ## 6. Universal Tracker
 
-Universal Tracker is a **separate** read-only app; the mod does not embed a tracker.
-
-- It regenerates the seed from the server's seed data; you do not need a YAML file.
-- Use the **same** `bbee.apworld` version as the server. A mismatch triggers UT's
-  checksum warning and is not supported.
-- The V1 pin is UT **v0.3.8** while the supported server is **0.6.8**. UT can pair with
-  the slot, but keep the UT build and the room compatible; a strict `compatibility: 0`
-  room can reject the mix.
+The world is compatible with YAML-less universal tracker.
 
 ## 7. Known limitations
-
-These are intentional V1 boundaries, not defects:
 
 | Limitation | Detail |
 |---|---|
 | Individual Mind Training only | Co-op and Team do not send checks or count for the goal. |
 | Difficulty lock is opt-in | By default all three difficulties are available. A `progressive_entropy` seed adds the shared Entropy floor; `difficulty_unlocks` starts on Extreme and unlocks Advanced and Normal with items. |
 | No in-game tracker | Use Universal Tracker separately. |
-| English-only mod UI | Game-provided names still follow the game's language (they can appear in Chinese on a `chs` client). |
-| PC only | Non-PC releases are out of scope. |
-| No hot reload | A `js/` or DLL change needs a game restart. |
-| Adoption requires a connection | An existing save is adopted against the server's item stream; it cannot be rebuilt offline. |
-| Conservative logic | The game can allow a check earlier than the logic assumed; the mod still sends it. The logic only protects the other direction. |
 
 ## 8. Troubleshooting
 
