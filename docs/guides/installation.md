@@ -17,9 +17,6 @@ explains what the seed randomizes.
 | Optional DLC | Rachel, Hazama, Bullet, Naoto — declare only what you own |
 | Optional collab | ICEY and The Prisoner (included by default) |
 
-The mod is **not** a BepInEx 5 plugin. Use a BepInEx 6 IL2CPP build; a BepInEx 5
-install will not load it.
-
 ## 1. Install BepInEx
 
 1. Close the game.
@@ -82,10 +79,7 @@ The three DLLs and the `js/` folder are one unit:
 - `Archipelago.MultiClient.Net.dll` (**6.7.1**) is the Archipelago client library.
 - `Newtonsoft.Json.dll` is the matching copy bundled by that package; do not replace it
   with a random newer copy.
-- `js/` contains the game overrides. The C# assembly intentionally has no inline
-  game-override JavaScript.
-
-You do **not** need to install Archipelago, MultiClient or Newtonsoft separately.
+- `js/` contains the game logic overrides. 
 
 ## 3. First launch check
 
@@ -121,7 +115,7 @@ asks for:
 | Field | Example | Notes |
 |---|---|---|
 | Server | `archipelago.gg:38281` or `wss://archipelago.gg:38281` | `wss://` is the default; use `ws://` for a local room |
-| Password | *(optional)* | Never written to disk or to the log |
+| Password | *(optional)* | Never written to disk or to the log. Must be entered on every login if the room is password protected. |
 | Slot name | your player name | An empty slot disables the mod |
 
 Press **Save**. The mod connects, reads the seed data, validates the DLC and world
@@ -144,7 +138,7 @@ entry.
 
 1. Close the game.
 2. Replace the contents of `BepInEx/plugins/BbEeArchipelagoMod/` with the new release.
-3. Keep `BepInEx/config/BbEeArchipelagoMod.cfg` and your `Ap/<seed>/` saves.
+3. Keep `BepInEx/config/BbEeArchipelagoMod.cfg`.
 4. Start the game.
 
 Check the release notes for a world-version bump. A newer server minor warns; a major
