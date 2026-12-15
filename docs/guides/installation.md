@@ -76,7 +76,7 @@ Steps:
 The three DLLs and the `js/` folder are one unit:
 
 - `BbEeArchipelagoMod.dll` is the plugin.
-- `Archipelago.MultiClient.Net.dll` (**6.7.1**) is the Archipelago client library.
+- `Archipelago.MultiClient.Net.dll` is the Archipelago client library.
 - `Newtonsoft.Json.dll` is the matching copy bundled by that package; do not replace it
   with a random newer copy.
 - `js/` contains the game logic overrides. 
