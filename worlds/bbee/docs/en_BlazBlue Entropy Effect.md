@@ -57,8 +57,7 @@ check and rewards.
 
 A clear is a **winning individual Mind Training session that finishes its final phase**.
 On Normal a run ends at zone 4, which is the shortest route to a clear; clearing at
-Advanced or Extreme also counts for that character, because the run's own final phase is
-resolved.
+Advanced or Extreme also counts for that character.
 
 The goal does **not** require zones 5 or 6, the shared bosses, Mind levels, Mind crystals,
 tactics or potentials. Those are optional checks that make the seed richer, not a
@@ -77,15 +76,6 @@ requirement to finish.
   and so on: a later zone never opens with fewer copies. The gate is checked at the zone
   transition: if the next copy is missing, the run stops there with a message instead of
   loading the locked zone.
-- The **first copy is placed early**; the other four are normal items.
-- The goal path is zones 1–4, and the **clear check needs four copies** (one more than
-  entering zone 4): you can win a run with three, but the third clear only counts after
-  the fourth copy arrives.
-- Deeper zones also need more Mind levels and crystals; zone 6 needs only its copy.
-- **Zone 5 only exists in Advanced and Extreme runs** and ends with Susanoo;
-  **zone 6 only exists in Extreme runs** and ends with Take-Mikazuchi and Izanami. Both are
-  optional: the fourth and fifth copies exist for completionists and for the three shared
-  boss checks.
 
 ### Mind, crystals and tactics
 
@@ -99,17 +89,6 @@ requirement to finish.
   and clear a run. A crystal that unlocks in a zone also needs that zone's copies.
 - **Tactics.** Collecting tactics in runs is tracked by ten thresholds: 15, 30, 45, 60, 75,
   90, 105, 120, 135 and 150 collected tactics. They open after a first clear.
-
-### Conservative logic, and checks you get "too early"
-
-The logic follows a path that is always possible, not the exact state of your save. In
-practice the game sometimes lets you collect a crystal, a tactic or a Mind level *earlier*
-than the logic assumed possible.
-
-That is intentional and harmless. The mod sends **every check you legitimately earn**, so a
-check you can do early is yours immediately, whatever the logic thought. The conservative
-assumption only protects the other direction: the world never assumes you can do something
-before the game allows it.
 
 ## What items can I get?
 
@@ -246,8 +225,7 @@ how the Entropy menu is set up.
 - **`progressive_entropy`**: the mod composes the preset to the shared Progressive Entropy Reduction
   floor for both modes, and Extreme is selected first. The native Entropy menu stays open
   so you can redistribute the options or make the run harder, but saving it below the
-  floor is refused with a native message. A run that is already in progress keeps the
-  Entropy and mode it started with; a new copy applies to the next run.
+  floor is refused.
 
 Either value produces the same locations, item pool and reachability. Choose
 `progressive_entropy` when you want the harder default without managing the Entropy
